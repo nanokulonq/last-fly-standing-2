@@ -3,11 +3,10 @@ package game;
 import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
-    Engine engine(int count) { Engine e = new Engine(new Random(42)); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
+    Engine engine(int count) { Engine e = new Engine(); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
     @Test void roomCapacityAndNicknameValidation() {
         Engine e = engine(8); assertThrows(IllegalArgumentException.class, () -> e.join(9, "Extra"));
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x"));
@@ -24,9 +23,9 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
     }
     @Test void settingsAreBoundedAndLocked() {
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 10, 5, 100, 350, 3));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 10, 1001, 100, 350, 3));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 10, 5, 100, 350, 3));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 100, 1, 3, .06, 1.8));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 100, 1, 61, .06, 1.8));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 100, 1, 3, .06, 1.8));
         Engine e = engine(1); e.start(1); assertThrows(IllegalArgumentException.class, () -> e.configure(1, Settings.defaults()));
         assertThrows(IllegalArgumentException.class, () -> e.lobby(1)); assertThrows(IllegalArgumentException.class, () -> e.start(1));
     }
@@ -51,15 +50,10 @@ class EngineTest {
         Engine e = engine(1); e.start(1); e.bossCooldown = 100;
         e.spawn(0, 850, 540, 0, 12000, 10, 0); e.step(); assertEquals(4990, e.bossHp); assertEquals(100, e.players.get(1).hp); assertTrue(e.bullets.isEmpty());
     }
-    @Test void bossProjectileDamagesPlayerAndDeadPlayersCannotAct() {
-        Engine e = engine(2); e.start(1); Engine.Player p = e.players.get(1); e.bossCooldown = 100;
-        e.spawn(1, p.x - 40, p.y, 0, 3000, 100, 0); e.step(); assertEquals(0, p.hp); assertEquals(5000, e.bossHp);
-        double x = p.x; e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(x, p.x); assertTrue(e.bullets.isEmpty());
-    }
-    @Test void targetSwitchesAndTracksDisconnect() {
-        Engine e = engine(3); e.start(1); e.step(); int old = e.target; e.switchAt = 0; e.step(); assertNotEquals(old, e.target);
-        int removed = e.target; e.leave(removed); e.step(); assertNotEquals(removed, e.target);
-        e.players.get(e.target).hp = 0; e.step(); assertTrue(e.players.get(e.target).hp > 0);
+    @Test void deadPlayersCannotAct() {
+        Engine e = engine(2); e.start(1); Engine.Player p = e.players.get(1); p.hp = 0;
+        double x = p.x; e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step();
+        assertEquals(x, p.x); assertTrue(e.bullets.isEmpty());
     }
     @Test void victoryAndRestartClearAllResources() {
         Engine e = engine(2); e.start(1); int epoch = e.epoch;
@@ -85,7 +79,7 @@ class EngineTest {
         Engine e = engine(1); e.start(1); e.spawn(0, 50, 50, 0, 700, 10, 0);
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
-        b.position(48); assertEquals(1, b.getInt()); b.position(72); assertEquals(1, b.getInt());
-        assertEquals(105, frame.length); assertEquals(80, e.frame().length);
+        b.position(80); assertEquals(1, b.getInt()); b.position(112); assertEquals(1, b.getInt());
+        assertEquals(141, frame.length); assertEquals(116, e.frame().length);
     }
 }

@@ -1,0 +1,14 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waddle — персонаж</title><style>body{font:16px system-ui;background:#f5f5f5;color:#222;display:grid;place-items:center;min-height:90vh;margin:0}.stage{position:relative;width:240px;height:340px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:20px}.character{width:160px;transform-origin:50% 95%;animation:waddle .4s ease-in-out infinite;z-index:1}.character svg{display:block;width:100%;height:auto}.shadow{position:absolute;bottom:20px;width:120px;height:15px;background:#0002;border-radius:50%}@keyframes waddle{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(5deg) translateY(-10px)}}.paused .character{animation:none}button{padding:10px 24px;border:1px solid #aaa;border-radius:20px;background:white;cursor:pointer}main{text-align:center}</style><main><h1>Waddle</h1><div class="stage" id="stage"><div class="shadow"></div><div class="character"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 -5 100 180" width="400" height="720"><g id="attacker">
+<path d="M47 111L45 158 63 160 71 125 79 160 96 160 94 111" fill="#38363a" stroke="#18181a" stroke-width="2.5"/>
+<path d="M45 155Q29 164 40 170L64 169 65 157M80 157L80 169 104 170Q113 165 96 155" fill="#55515a" stroke="#222" stroke-width="2.5"/>
+<path d="M48 72Q24 78 28 111L40 120 44 131 96 131 101 120 110 112Q115 80 91 72Z" fill="#72794a" stroke="#292c20" stroke-width="3"/>
+<path d="M72 77V130M43 87L39 112 49 116M97 87L102 112 92 116" fill="none" stroke="#42492f" stroke-width="3"/>
+<ellipse cx="70" cy="46" rx="30" ry="36" fill="#efb184" stroke="#33271e" stroke-width="3"/>
+<path d="M41 38Q30 8 61 8L53 3Q100 -4 102 37L89 20 74 26 81 15 52 28Z" fill="#4a372c" stroke="#261e19" stroke-width="3"/>
+<path d="M42 35Q55 29 66 36L64 48Q50 53 43 46ZM75 36Q88 29 98 35L96 46Q84 52 77 48ZM66 38H75" fill="#fff" stroke="#232124" stroke-width="3.5"/>
+<circle cx="56" cy="40" r="4" fill="#49382a"/><circle cx="86" cy="40" r="4" fill="#49382a"/>
+<path d="M52 65Q70 79 89 65Q84 85 70 84Q57 81 52 65" fill="#4e392c"/>
+<path d="M57 58Q69 51 84 58" fill="none" stroke="#59402e" stroke-width="4" stroke-linecap="round"/>
+<path id="closed" d="M59 62Q71 67 83 61" fill="none" stroke="#763d34" stroke-width="2.5"/>
+<ellipse id="mouth" cx="71" cy="63" rx="12" ry="10" fill="#491f26" opacity="0"/>
+</g></svg></div></div><button id="toggle">Остановить</button><p>Покачивание ±5° · цикл 400 мс</p></main><script>const stage=document.getElementById('stage');const button=document.getElementById('toggle');button.onclick=()=>{const paused=stage.classList.toggle('paused');button.textContent=paused?'Запустить':'Остановить';};</script></html>

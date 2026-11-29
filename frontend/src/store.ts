@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { decodeFrame } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossDamage: number; bossRate: number; bossSpeed: number; bossBulletSpeed: number; switchInterval: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseMultiplier: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; settings: Settings; players: { id: number; name: string }[] };
-export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number };
+export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
+export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
+const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
 export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number };
-export const world = { epoch: 0, tick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0 };
+export const world = { epoch: 0, tick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue() };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; ping: number; revision: number; debug: boolean };
 export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, ping: 0, revision: 0, debug: false }));
@@ -32,7 +34,9 @@ export function connect(name: string, code?: string) {
       metrics.incoming += event.data.byteLength;
       const frame = decodeFrame(event.data);
       if (frame.epoch !== useGame.getState().room?.epoch) return;
+      if (frame.tick <= world.tick) return;
       world.previous = world.actors;
+      world.previousTongue = world.tongue;
       world.previousBossX = world.bossX; world.previousBossY = world.bossY; world.previousBossAngle = world.bossAngle;
       Object.assign(world, { ...frame, received: performance.now() });
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
@@ -48,8 +52,9 @@ export function connect(name: string, code?: string) {
       if (world.epoch !== message.epoch || message.state === 'LOBBY') {
         world.shots.clear(); world.actors = []; world.previous = []; world.tick = 0; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
+        world.tongue = idleTongue(); world.previousTongue = idleTongue();
       }
-      if (message.state !== 'PLAYING') world.shots.clear();
+      if (message.state !== 'PLAYING') { world.shots.clear(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }
@@ -63,6 +68,7 @@ export function connect(name: string, code?: string) {
 }
 export function disconnect(reset = true) {
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear();
+  world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
   if (reset) history.replaceState(null, '', '/');
 }

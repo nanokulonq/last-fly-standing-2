@@ -12,11 +12,11 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'playerSpeed', label: 'Movement speed', unit: 'u / sec', min: 1, max: 1000 },
   { key: 'playerBulletSpeed', label: 'Projectile speed', unit: 'u / sec', min: 1, max: 3000 },
   { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000 },
-  { key: 'bossDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000 },
-  { key: 'bossRate', label: 'Attack speed', unit: '/ sec', min: 1, max: 1000 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
-  { key: 'bossBulletSpeed', label: 'Projectile speed', unit: 'u / sec', min: 1, max: 3000 },
-  { key: 'switchInterval', label: 'Target switch', unit: 'sec', min: .1, max: 60, step: .1 },
+  { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000 },
+  { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
+  { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
+  { key: 'tongueChaseMultiplier', label: 'Chase speed', unit: '× fly', min: .1, max: 5, step: .1 },
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
@@ -30,7 +30,7 @@ function GameSettings() {
     if (n !== room.settings[key]) send({ type: 'settings', settings: { ...room.settings, [key]: n } });
   }
   return <div className="settings-grid">{['player', 'boss'].map((group, i) => <section className="settings-column" key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '♛' : '✦'}</span>{i ? 'The boss' : 'Your squad'}</div>
+    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{i ? 'Timur' : 'Your squad'}</div>
     {fields.filter(f => i ? !f.key.startsWith('player') : f.key.startsWith('player')).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
@@ -47,7 +47,7 @@ function Entry() {
   return <main className="entry"><section className="entry-content"><div className="eyebrow"><span/> REAL-TIME CO-OP BULLET HELL</div><h1>Small wings.<br/>Big <em>problem.</em></h1><p className="intro">One very angry boss. Up to eight very brave flies.<br/>Get your squad together. Try to stay airborne.</p>
     <form onSubmit={enter} className="entry-form"><label htmlFor="nickname">WHAT SHOULD WE CALL YOU?</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder="Your fly name" minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div><button className="primary large" disabled={connecting || name.trim().length < 2}>{connecting ? 'Connecting…' : code ? `Join room ${code}` : 'Create a room'}<span>＋</span></button></form>
     <div className="entry-note"><span className="lock">▣</span> Private rooms. No account. Just wings.</div>
-  </section><section className="encounter-art" aria-label="A squad of flies faces the crowned boss"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><div className="boss-tag"><span className="red-dot"/> THE PROBLEM</div><FlyArt boss className="hero-boss"/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }<div className="you-tag">YOU, PROBABLY.</div><span className="arena-caption">1920 × 1080 · ONE SHARED ARENA</span></section>
+  </section><section className="encounter-art" aria-label="A squad of flies faces Timur"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><div className="boss-tag"><span className="red-dot"/> THE PROBLEM</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt="Timur"/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }<div className="you-tag">YOU, PROBABLY.</div><span className="arena-caption">1920 × 1080 · ONE SHARED ARENA</span></section>
     <div className="entry-bottom"><div><strong>Better together.</strong><span>1–8 players · Play solo or invite your friends</span></div><Controls/></div>
   </main>;
 }
@@ -76,7 +76,7 @@ function Match() {
         <div className="match-top">
           <section className="boss-status" aria-label="Boss health">
             <div className="boss-heading">
-              <div className="boss-label"><strong>THE FLY KING</strong></div>
+              <div className="boss-label"><strong>TIMUR</strong></div>
               <strong className="boss-health-value">
                 {Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()}</small>
               </strong>
@@ -93,6 +93,7 @@ function Match() {
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
+            Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
             Total {world.playerBullets + world.bossBullets} / 10,000<br/>
@@ -123,7 +124,7 @@ function Match() {
             <section className="results panel">
               <span className="eyebrow">{room.state === 'VICTORY' ? 'THE SWARM PREVAILS' : 'A MOMENT OF SILENCE'}</span>
               <h1>{room.state === 'VICTORY' ? 'Victory.' : 'Defeat.'}</h1>
-              <p>{room.state === 'VICTORY' ? 'Small wings. A very big win.' : 'The king keeps his crown. One more flight?'} · {time}</p>
+              <p>{room.state === 'VICTORY' ? 'Small wings. A very big win.' : 'Timur wins this round. One more flight?'} · {time}</p>
               <details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>

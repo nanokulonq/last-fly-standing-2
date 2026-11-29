@@ -27,11 +27,12 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
+- `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
 - `frontend/src/style.css`: menus and match layout. Later scoped rules override earlier compact base styles; review the full cascade when editing selectors.
 - `frontend/src/Art.tsx`: menu artwork.
-- `frontend/public/assets/`: `player.png`, `boss.png`, `projectile.png`.
+- `frontend/public/assets/`: `player.png`, `projectile.png` and `timur/character_idle.svg`, `timur/character_attack.svg`. Original user references remain in `timur/`.
 - `scripts/generate-assets.ps1`: procedural PNG generation; missing textures also have runtime fallbacks.
 - `backend/src/test/java/game/`: JUnit mechanics tests and simulation benchmark.
 - `frontend/tests/`: protocol/input tests, integration/load clients and development-only renderer harness.
@@ -46,7 +47,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Float HUD elements over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable.
 - Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
-- Preserve dark UI, readable cartoon graphics and bright projectiles: yellow for player shots, red for boss shots.
+- Preserve dark UI, readable cartoon graphics, bright yellow player shots and Timur's pink tongue with its dark outline and golden impact sparks.
 
 ## Rules and server authority
 
@@ -56,20 +57,21 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Reject missing/full rooms and active-match joins. Transfer the host role on disconnect; delete empty rooms.
 - Start with full HP, a centered boss and players distributed on a radius-400 circle. Restart preserves the room/players while resetting combat completely.
 - WASD moves, mouse aims, holding left click fires, F3 toggles diagnostics. Normalize diagonal movement, clear input on focus loss and retain the server's stale-input timeout.
-- Boss behavior: pursue a living target, shoot toward it, switch periodically, and immediately replace dead/disconnected targets. Contact causes no damage.
+- Timur only attacks with his tongue. Choose the nearest living connected fly to the mouth; keep that target throughout the attack. Warning lasts 0.6 s and follows the fly until its strike point locks for the final 0.18 s. Extend in 0.06 s by default (host-configurable 0.05–2 s), chase for 0.65 s at 1.8× player speed by default (host-configurable 0.1–5×), retract harmlessly in 0.25 s. Fixed-step phase transitions are quantized to 60 Hz.
+- Timur stands still throughout the attack, then pursues the nearest fly during cooldown. Cooldown starts only after full retraction. A lost/dead target cancels into retraction without transferring the attack. Tongue damage defaults to 1 HP, cooldown to 3 s; both have server-validated settings. Each fly can take damage once per attack from the swept curved shaft or tip. Contact causes no damage.
 - No friendly fire or projectile/projectile collisions. Dead players cannot act and remain spectators. Swept segment/circle collision prevents tunneling.
-- Preserve bounds, projectile expiry and the 10,000-active-projectile cap. Rate limits: 100 shots/s per player, 1000 shots/s for the boss.
+- Preserve bounds, projectile expiry and the 10,000-active-projectile cap. Players can shoot at most 100 shots/s. Timur does not spawn projectiles; synthetic stress fixtures may still inject both projectile teams.
 
 ## Networking, performance and cleanup
 
 - One simulation thread owns mutable room/game state; Netty handlers enqueue bounded commands.
 - Simulation: 60 Hz. Actor/projectile-delta broadcasts: 20 Hz. Client inputs: approximately 30 Hz.
-- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas.
+- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick.
 - When changing frame layout, update `Engine.frame()`, `protocol.mjs`, client types and protocol tests together.
 - Retain projectile extrapolation, remote actor interpolation and immediate local prediction with authoritative reconciliation.
 - Restart increments the epoch. Reject stale epochs/sequences; keep client input sequences monotonic across restarts.
 - Recycle removed projectile objects only after their pending delta frame has been encoded. Retain sprite pooling and swap-and-pop removal.
-- Restarts, lobby transitions and disconnects must not leak timers, listeners, subscriptions, sprites or WebGL contexts. Shared cached PNG textures must survive arena remounts.
+- Restarts, lobby transitions and disconnects must not leak timers, listeners, subscriptions, sprites or WebGL contexts. Shared cached PNG/SVG textures must survive arena remounts. Room membership can precede combat snapshots; skip disconnected actors when drawing actors or hit effects.
 - Keep queues, outbound buffering, connections, rooms and incoming message rates bounded. Do not broadcast full projectile snapshots each tick.
 - Performance claims require measurements. Historical simulation, network and renderer tests are separate scenarios, not proof of a newly tested combined end-to-end workload.
 
@@ -88,7 +90,7 @@ Build the frontend **before** the JAR: `processResources` embeds `frontend/dist`
 
 Development uses two processes: `./gradlew :backend:bootRun` and `npm --prefix frontend run dev`. Backend local port: 8090. Vite local port: 5173, proxying `/ws` and `/api`. `BACKEND_URL` configures the development proxy. Browser sockets always use the current origin with `ws` or `wss` matching its protocol.
 
-Available verification commands, **only when requested**:
+Verification commands (run those appropriate to the change):
 
 ```sh
 ./gradlew :backend:test
@@ -102,7 +104,7 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 
 ## Working preferences and Git
 
-- The user currently requests **no local verification**. Do not run local builds, tests, preview servers or browser checks unless requested or this preference changes. State honestly when checks were not run.
+- After implementing functionality, always run the relevant tests and add meaningful tests when needed. Build affected components and test the resulting game in the browser. Report what was actually checked and any remaining limitations.
 - Do not add tests that merely mirror low-impact reversible edits, including documentation changes.
 - Inspect working-tree state first. Preserve unrelated changes and user-owned assets, including untracked files. Stage only task-related files.
 - Commit and push when requested. This does not by itself request an application restart or deployment.
@@ -110,6 +112,11 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Accelerated Timur's default lunge to 0.06 s and chase to 1.8× fly speed; exposed both settings with server bounds and synchronized lunge rendering. Frontend tests (3), backend tests (29), integration assertions (36) and both builds passed. Browser checks covered defaults, edited speeds, invalid input and the faster attack against a moving fly without console errors.
+
+- Replaced the placeholder boss with Timur, authoritative tongue phases/collisions/settings, an upright hitbox and SVG/Pixi Waddle/attack rendering. Updated protocol, mechanics and integration fixtures. Frontend tests (3), backend tests (26), integration assertions (34) and both production builds passed. Browser checks covered named/locked warnings, angled tongues, movement, settings, resized aiming, guest exits, victory, restart and lobby remounts; fixed and rechecked a disconnected-actor rendering race.
+- Verification preference corrected: run relevant tests, add needed coverage and check implemented functionality in the browser.
 
 - Added this handoff and the requirement to maintain it with every project update; made documentation environment-independent and removed operational details from recorded history at the user's request. No application verification was run for these documentation edits.
 - Boss HUD now has only name, numeric HP and health bar, without a background or timer. Arena fills both viewport axes without black bars. These presentation edits were committed without local verification at the user's request.

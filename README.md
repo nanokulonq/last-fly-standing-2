@@ -74,7 +74,11 @@ The server binds to `0.0.0.0`. If Windows Firewall prompts, allow Java for your 
 
 During a match, the arena fills the entire browser viewport with the page header and footer hidden. The 1920 × 1080 world scales independently to the window's width and height, without black bars or cropping; mouse aiming maps through the same canvas dimensions. The boss HUD consists only of its name, numerical health and health bar, floating over the arena without a panel, background or match timer. Player health and controls also overlay the arena; non-interactive HUD elements let aiming and shooting pass through to the canvas. Match duration is shown on the results screen. Returning to the lobby restores the normal page layout. Players start 400 units from the boss, with full health. Movement is normalized diagonally and constrained to the arena. Focus loss immediately sends neutral input; the server also clears input after 500 ms without updates.
 
-Yellow shots hurt the boss; red shots hurt players. There is no friendly fire, projectile collision, or contact damage. Dead players spectate. The boss pursues a living target, shoots at it, and switches targets every three seconds by default. It immediately replaces a dead or disconnected target.
+Yellow player shots hurt Timur. His only attack is a curved tongue; there is no friendly fire, projectile collision, or contact damage. Dead players spectate.
+
+Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.06 seconds by default, follows the chosen fly for 0.65 seconds at 1.8 times player movement speed by default, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
+
+After full retraction, the cooldown begins and Timur can move toward the nearest fly again. A closer fly does not steal the target during an attack.
 
 The room transitions through `LOBBY → PLAYING → VICTORY / DEFEAT`. Only the host can edit settings, start, restart, or return to the lobby. Settings are locked while playing. Results include the settings in an expandable panel. **Fly again** resets the match in the same room; **Back to lobby** allows the squad to regroup. If the host disconnects, the next connected player becomes host. Empty rooms are deleted. Refreshing a page disconnects that player; reconnecting is allowed only while the room is in the lobby.
 
@@ -85,11 +89,14 @@ Every player uses the same player settings. Changes are applied when a numeric f
 | Parameter | Player default | Boss default | Allowed player / boss range |
 | --- | ---: | ---: | --- |
 | Max HP | 100 | 5000 | 1–1,000,000 / 1–10,000,000 |
-| Projectile damage | 10 | 10 | 1–100,000 / 1–100,000 |
-| Shots per second | 10 | 5 | 1–100 / 1–1000 |
+| Projectile damage | 10 | — | 1–100,000 / — |
+| Shots per second | 10 | — | 1–100 / — |
 | Movement units per second | 300 | 100 | 1–1000 / 0–500 |
-| Projectile units per second | 700 | 350 | 1–3000 / 1–3000 |
-| Target switch seconds | — | 3 | — / 0.1–60 |
+| Projectile units per second | 700 | — | 1–3000 / — |
+| Tongue damage (HP) | — | 1 | — / 1–100,000 |
+| Tongue cooldown seconds | — | 3 | — / 0–60 |
+| Tongue lunge duration seconds (lower is faster) | — | 0.06 | — / 0.05–2 |
+| Tongue chase speed multiplier (relative to fly speed) | — | 1.8 | — / 0.1–5 |
 
 ## Architecture and synchronization
 
@@ -97,15 +104,15 @@ Every player uses the same player settings. Changes are applied when a numeric f
 
 The client uses React for menus/HUD, Zustand for shared UI state, PixiJS v8/WebGL for the arena, and native WebSocket. Actors are sent at 20 Hz and remote players interpolate across snapshots. The local fly predicts movement immediately, then smoothly corrects toward authoritative positions with a bounded latency estimate. Prediction never determines hits or damage.
 
-Lobby/control messages are JSON. Combat frames are little-endian binary deltas: actor snapshots, projectile creation records and removed IDs. A projectile record contains ID, team, position, velocity and baseline tick. Clients extrapolate its position between frames, capped during stalls. TCP/WebSocket ordering preserves the deltas; reconnecting mid-match is deliberately unsupported. Every restart has a new epoch; old input and frames are rejected. Input sequences remain monotonic on the client across restarts.
+Lobby/control messages are JSON. Combat frames are little-endian binary deltas: actor snapshots (including tongue-hit ticks), a 32-byte tongue phase/target/strike/tip record, projectile creation records and removed IDs. A projectile record contains ID, team, position, velocity and baseline tick. Clients extrapolate its position between frames, capped during stalls. TCP/WebSocket ordering preserves the deltas; reconnecting mid-match is deliberately unsupported. Every restart has a new epoch; old input and frames are rejected. Input sequences remain monotonic on the client across restarts.
 
-Projectile objects and Pixi sprites are pooled. Removal is swap-and-pop. Swept segment/circle collision prevents fast shots from tunneling through targets. At most eight players makes a direct projectile/target collision loop simpler than a spatial index. Match end clears projectiles and pending deltas. Sprite pools, subscriptions, timers, listeners and WebGL contexts are released when leaving the arena; shared PNG assets remain cached for later matches.
+Projectile objects and Pixi sprites are pooled. Removal is swap-and-pop. Swept segment/circle collision prevents fast shots from tunneling through targets. At most eight players makes a direct projectile/target collision loop simpler than a spatial index. Match end clears projectiles and pending deltas. Sprite pools, subscriptions, timers, listeners and WebGL contexts are released when leaving the arena; shared PNG/SVG assets remain cached for later matches.
 
 Load protection includes 10,000 active projectiles per room, a 12-second projectile lifetime, 64 rooms, 128 connections, an 8192-command queue, 150 inbound messages/second/connection, 4096-byte application messages, a 32-frame outbound queue, 15-second join timeout and 20-second inactivity timeout. Slow clients are disconnected instead of buffering indefinitely. The game uses same-host WebSocket Origin validation; room codes provide private invitations, not authenticated identity.
 
 ## Graphics
 
-`frontend/public/assets/player.png`, `boss.png` and `projectile.png` are original procedural sprites generated by `scripts/generate-assets.ps1`. Projectiles are tinted yellow or red in Pixi. Missing PNGs fall back to runtime vector graphics. To regenerate the supplied assets on Windows:
+`frontend/public/assets/player.png` and `projectile.png` are procedural sprites generated by `scripts/generate-assets.ps1`; missing PNGs fall back to runtime vector graphics. Timur uses the supplied `assets/timur/character_idle.svg` and `character_attack.svg` as cached Pixi textures. His tongue is drawn with `PIXI.Graphics`, preserving the reference curve, pink fill, dark outline and golden hit sparks in every direction. Waddle uses a foot pivot, ±5° sway, a 10-unit hop at reference scale and a 400 ms cycle at the default boss speed; its frequency follows movement speed and it eases out on stopping. The attack takes over during its warning and keeps the mouth stationary during the dangerous phases. No frame animation or extra animation library is used. The original HTML/SVG references remain in `timur/`. To regenerate the PNG assets on Windows:
 
 ```powershell
 .\scripts\generate-assets.ps1
@@ -191,4 +198,4 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for environment-independent contain
 - Performance reports describe one room on this machine, not a capacity guarantee for 64 simultaneously busy rooms. The 10,000-projectile stress case is synthetic and separate from the real eight-client shooting test.
 - Browser gameplay and 10,000-projectile rendering have been checked in embedded Chromium. Other browsers, real remote computers and impaired WAN connections have not been benchmarked here. The renderer stress run included an isolated 319 ms frame stall; see the performance report.
 - A keyboard and mouse are required; touch controls are outside the MVP.
-- Boss behavior intentionally uses the requested single-target straight-line attacks; there are no additional attack patterns or phases.
+- Timur currently has one attack: the directed tongue warning, lunge, short chase and harmless retraction described above.

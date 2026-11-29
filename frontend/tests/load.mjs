@@ -6,8 +6,8 @@ try {
   const host = await new Client().open(); clients.push(host); host.send({ type: 'create', name: 'Load 0' }); await host.wait(c => c.room);
   for (let i = 1; i < 8; i++) { const c = await new Client().open(); clients.push(c); c.send({ type: 'join', code: host.room.code, name: `Load ${i}` }); await c.wait(c => c.room); }
   await host.wait(c => c.room.players.length === 8);
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000000, playerDamage: 1, playerRate: 100, playerBulletSpeed: 100, bossHp: 10000000, bossDamage: 1, bossRate: 1000, bossSpeed: 0, bossBulletSpeed: 100 } });
-  await host.wait(c => c.room.settings.bossRate === 1000); host.send({ type: 'start' }); await host.wait(c => c.frame?.tick > 0);
+  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000000, playerDamage: 1, playerRate: 100, playerBulletSpeed: 100, bossHp: 10000000, bossSpeed: 0, tongueDamage: 1, tongueCooldown: 3 } });
+  await host.wait(c => c.room.settings.playerRate === 100); host.send({ type: 'start' }); await host.wait(c => c.frame?.tick > 0);
   const ticks = []; let maxProjectiles = 0, inputMessages = 0, maxTick = 0;
   timer = setInterval(() => {
     for (const c of clients) { const p = c.frame?.actors.find(p => p.id === c.id); if (p) { c.input(0, 0, p.x + (p.x - 960), p.y + (p.y - 540)); inputMessages++; } }
@@ -17,7 +17,7 @@ try {
   await new Promise(resolve => setTimeout(resolve, seconds * 1000)); clearInterval(timer);
   const duration = (performance.now() - begin) / 1000; ticks.sort((a, b) => a - b);
   const kbps = clients.map((c, i) => (c.bytes - startBytes[i]) / duration / 1024);
-  const report = { scenario: '8 real WebSocket clients, 100 shots/s each + 1000 boss shots/s', durationSeconds: duration, actualTickRate: (maxTick - startTick) / duration,
+  const report = { scenario: '8 real WebSocket clients, 100 shots/s each + Timur tongue', durationSeconds: duration, actualTickRate: (maxTick - startTick) / duration,
     snapshotRate: (host.frames - startFrames) / duration, actualProjectilesPerSecond: (host.spawned - startSpawned) / duration, peakProjectiles: maxProjectiles, meanTickMs: ticks.reduce((a, b) => a + b, 0) / ticks.length,
     p95TickMs: ticks[Math.floor(ticks.length * .95)], p99TickMs: ticks[Math.floor(ticks.length * .99)], maxTickMs: ticks.at(-1),
     perClientKiBps: kbps, aggregateKiBps: kbps.reduce((a, b) => a + b, 0), inputMessages, finalState: host.room.state };

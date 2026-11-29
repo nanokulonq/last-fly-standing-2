@@ -1,6 +1,6 @@
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
-  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number}>} */
+  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number}>} */
   const actors = [];
   /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number}>} */
   const shots = [];
@@ -9,8 +9,9 @@ export function decodeFrame(buffer) {
   const int = () => { const v = view.getInt32(offset, true); offset += 4; return v; };
   const float = () => { const v = view.getFloat32(offset, true); offset += 4; return v; };
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
+  const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
-  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int() });
+  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int() });
   const spawned = int();
   for (let i = 0; i < spawned; i++) {
     const id = int(), team = view.getUint8(offset++);
@@ -18,7 +19,7 @@ export function decodeFrame(buffer) {
   }
   const removed = int(); for (let i = 0; i < removed; i++) frame.removed.push(int());
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return frame;
+  return { ...frame, tongue };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

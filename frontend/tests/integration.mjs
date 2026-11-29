@@ -9,7 +9,7 @@ try {
   const b = await open(); b.send({ type: 'join', code, name: 'Guest Fly' }); await b.wait(c => c.room?.players.length === 2); await a.wait(c => c.room.players.length === 2);
   check(a.room.players.map(p => p.id).join() === b.room.players.map(p => p.id).join(), 'synchronized lobby roster');
   b.send({ type: 'start' }); await b.wait(c => c.messages.some(m => m.type === 'error')); check(b.room.state === 'LOBBY', 'guest cannot start');
-  const settings = { ...a.room.settings, bossHp: 1, playerDamage: 100, bossSpeed: 0, bossRate: 1, bossBulletSpeed: 1 };
+  const settings = { ...a.room.settings, bossHp: 1, playerDamage: 100, bossSpeed: 0 };
   a.send({ type: 'settings', settings }); await b.wait(c => c.room.settings.bossHp === 1); check(true, 'settings synchronized');
   for (let i = 2; i < 8; i++) { const c = await open(); c.send({ type: 'join', code, name: `Fly ${i}` }); await c.wait(c => c.room); }
   await a.wait(c => c.room.players.length === 8); check(true, 'eight-player room');
@@ -30,8 +30,8 @@ try {
   }
   a.send({ type: 'lobby' }); await b.wait(c => c.room.state === 'LOBBY'); check(true, 'back to lobby');
   await a.close(); await b.wait(c => c.room.host === c.id && c.room.players.length === 7); check(true, 'host migration after disconnect');
-  b.send({ type: 'settings', settings: { ...b.room.settings, playerHp: 1, bossHp: 10000, bossDamage: 100, bossRate: 1000, bossBulletSpeed: 3000 } });
-  await b.wait(c => c.room.settings.bossRate === 1000); b.send({ type: 'start' }); await b.wait(c => c.room.state === 'DEFEAT', 15000); check(true, 'all-dead defeat synchronized');
+  b.send({ type: 'settings', settings: { ...b.room.settings, playerHp: 1, bossHp: 10000, tongueDamage: 100, tongueCooldown: 0, bossSpeed: 0 } });
+  await b.wait(c => c.room.settings.tongueDamage === 100); b.send({ type: 'start' }); await b.wait(c => c.room.state === 'DEFEAT', 25000); check(true, 'all-dead defeat synchronized');
   await Promise.all(clients.map(c => c.close()));
   const deleted = await open(); deleted.send({ type: 'join', code, name: 'Returning' }); await deleted.wait(c => c.messages.some(m => /not found/.test(m.message ?? ''))); check(true, 'empty room deleted');
   console.log(`Integration: ${assertions} assertions passed.`);

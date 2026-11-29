@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Frog tongue attack</title><style>body{font:16px system-ui;max-width:700px;margin:40px auto;padding:16px;background:#fafafa;color:#222}button{padding:10px 24px;border:1px solid #aaa;border-radius:20px;cursor:pointer;background:white}</style>
+<svg viewBox="0 0 340 190" width="100%">
+<ellipse cx="70" cy="170" rx="35" ry="6" fill="#8883"/><ellipse cx="284" cy="170" rx="25" ry="6" fill="#8883"/>
+<g id="attacker">
+<path d="M47 111L45 158 63 160 71 125 79 160 96 160 94 111" fill="#38363a" stroke="#18181a" stroke-width="2.5"/>
+<path d="M45 155Q29 164 40 170L64 169 65 157M80 157L80 169 104 170Q113 165 96 155" fill="#55515a" stroke="#222" stroke-width="2.5"/>
+<path d="M48 72Q24 78 28 111L40 120 44 131 96 131 101 120 110 112Q115 80 91 72Z" fill="#72794a" stroke="#292c20" stroke-width="3"/>
+<path d="M72 77V130M43 87L39 112 49 116M97 87L102 112 92 116" fill="none" stroke="#42492f" stroke-width="3"/>
+<ellipse cx="70" cy="46" rx="30" ry="36" fill="#efb184" stroke="#33271e" stroke-width="3"/>
+<path d="M41 38Q30 8 61 8L53 3Q100 -4 102 37L89 20 74 26 81 15 52 28Z" fill="#4a372c" stroke="#261e19" stroke-width="3"/>
+<path d="M42 35Q55 29 66 36L64 48Q50 53 43 46ZM75 36Q88 29 98 35L96 46Q84 52 77 48ZM66 38H75" fill="#fff" stroke="#232124" stroke-width="3.5"/>
+<circle cx="56" cy="40" r="4" fill="#49382a"/><circle cx="86" cy="40" r="4" fill="#49382a"/>
+<path d="M52 65Q70 79 89 65Q84 85 70 84Q57 81 52 65" fill="#4e392c"/>
+<path d="M57 58Q69 51 84 58" fill="none" stroke="#59402e" stroke-width="4" stroke-linecap="round"/>
+<path id="closed" d="M59 62Q71 67 83 61" fill="none" stroke="#763d34" stroke-width="2.5"/>
+<ellipse id="mouth" cx="71" cy="63" rx="12" ry="10" fill="#491f26" opacity="0"/>
+</g>
+<g id="enemy"><path d="M260 151Q247 105 273 96Q294 85 308 110L314 151Q287 171 260 151" fill="#86b85b" stroke="#395631" stroke-width="3"/><ellipse cx="276" cy="116" rx="9" ry="11" fill="white"/><ellipse cx="297" cy="116" rx="9" ry="11" fill="white"/><circle cx="273" cy="117" r="4"/><circle cx="294" cy="117" r="4"/><path d="M279 141Q287 130 298 140" fill="none" stroke="#354d29" stroke-width="3"/></g>
+<path id="tongueOutline" d="M72 63L72 63" fill="none" stroke="#8c344c" stroke-width="15" stroke-linecap="round" opacity="0"/>
+<path id="tongue" d="M72 63L72 63" fill="none" stroke="#f17e9f" stroke-width="10" stroke-linecap="round" opacity="0"/>
+<path id="spark" d="M247 111L237 99M247 126L231 126M252 101L249 88" stroke="#e9ac32" stroke-width="3" stroke-linecap="round" opacity="0"/>
+</svg><div style="display:flex;justify-content:space-between;align-items:center"><span id="phase">Ожидание</span><button id="attack">Атаковать</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let running=false;
+$('attack').onclick=()=>{
+if(running)return;running=true;
+const start=performance.now();
+function frame(now){
+const t=now-start;
+let p=0,open=false,hit=false,phase='Ожидание';
+if(t<140){open=true;phase='Открывает рот'}
+else if(t<300){open=true;p=(t-140)/160;phase='Выстрел языком'}
+else if(t<400){open=true;p=1;hit=true;phase='Попадание'}
+else if(t<650){open=true;p=1-(t-400)/250;phase='Возвращает язык'}
+else if(t<760){open=true;phase='Закрывает рот'}
+const x=72+192*p,y=63+64*p;
+const path=`M72 63 Q${72+96*p} ${63+12*p} ${x} ${y}`;
+for(const id of ['tongue','tongueOutline']){$(id).setAttribute('d',path);$(id).setAttribute('opacity',p>0?1:0)}
+$('mouth').setAttribute('opacity',open?1:0);$('closed').setAttribute('opacity',open?0:1);
+$('spark').setAttribute('opacity',hit?1:0);$('enemy').setAttribute('transform',hit?'translate(6 0)':'');
+$('attacker').setAttribute('transform',t<140?`rotate(${-4*Math.sin(t/140*Math.PI)} 70 160)`:'');
+$('phase').textContent=phase;
+if(t<800)requestAnimationFrame(frame);else running=false;
+}
+requestAnimationFrame(frame);
+};
+</script></html>

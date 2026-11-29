@@ -1,0 +1,117 @@
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import type { Tongue } from './store';
+
+// SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
+// quadratic control point in sync with Engine's authoritative tongue geometry.
+const SCALE = 1.2, MOUTH_X = 1.2, MOUTH_Y = -26.4;
+const WARNING = 1, EXTENDING = 2, CHASING = 3, RETRACTING = 4;
+
+export class Timur extends Container {
+  readonly impacts = new Graphics();
+  private readonly shadow = new Graphics().ellipse(0, 102, 42, 7.2).fill({ color: 0x888888, alpha: .2 });
+  private readonly body = new Container();
+  private readonly sprite: Sprite;
+  private readonly tongue = new Graphics();
+  private readonly marker = new Graphics();
+  private readonly targetLabel = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: 20, fontWeight: 'bold', fill: 0xff5a62, stroke: { color: 0x171d19, width: 4 } } });
+  private gait = 0;
+  private gaitWeight = 0;
+  private speed = 0;
+  private lastX = 960;
+  private lastY = 540;
+  private epoch = -1;
+
+  constructor(private readonly idle: Texture, private readonly attack: Texture) {
+    super();
+    this.eventMode = 'none';
+    this.impacts.eventMode = 'none';
+    this.sprite = new Sprite(idle); this.sprite.anchor.set(.5);
+    this.sprite.width = 100 * SCALE; this.sprite.height = 180 * SCALE;
+    this.body.pivot.set(0, 90); this.body.position.set(0, 90);
+    this.body.addChild(this.sprite); this.targetLabel.anchor.set(.5);
+    this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
+  }
+
+  update(x: number, y: number, dt: number, epoch: number, hp: number, playing: boolean,
+    current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
+    targetName: string, targetPosition?: { x: number; y: number }) {
+    if (epoch !== this.epoch) {
+      this.epoch = epoch; this.lastX = x; this.lastY = y;
+      this.gait = this.gaitWeight = this.speed = 0;
+    }
+    const delay = (1 - alpha) * .05;
+    const transition = previous.phase !== current.phase || previous.attackId !== current.attackId;
+    const displayed = transition && current.time < delay ? previous : current;
+    const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
+    const attacking = playing && displayed.phase !== 0;
+    const velocity = !attacking && playing && dt > 0 ? Math.hypot(x - this.lastX, y - this.lastY) / dt : 0;
+    this.lastX = x; this.lastY = y;
+    this.speed += (velocity - this.speed) * (1 - Math.exp(-dt / .08));
+    this.gait += this.speed / 100 * (Math.PI * 2 / .4) * dt;
+    this.gaitWeight += ((velocity > 1 ? 1 : 0) - this.gaitWeight) * (1 - Math.exp(-dt / .08));
+    if (this.gaitWeight < .001) this.gaitWeight = 0;
+    const preparing = displayed.phase === WARNING && age >= .46;
+    const lean = preparing ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(current.strikeX - x || 1) : 0;
+    // Waddle eases out during the warning; the lunge has a stable mouth origin.
+    if (displayed.phase >= EXTENDING) this.gaitWeight = 0;
+    this.body.rotation = (-5 * Math.cos(this.gait) * this.gaitWeight + lean) * Math.PI / 180;
+    this.body.position.y = 90 - 5 * SCALE * (1 - Math.cos(this.gait)) * this.gaitWeight;
+    const open = attacking && (preparing || displayed.phase >= EXTENDING)
+      || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
+    this.sprite.texture = open ? this.attack : this.idle;
+    this.position.set(x, y); this.alpha = hp > 0 ? 1 : .3;
+    this.tongue.clear(); this.marker.clear(); this.targetLabel.visible = false;
+    this.impacts.clear();
+    if (!playing) return;
+
+    if (displayed.phase === WARNING) {
+      // Follow the displayed fly until the server supplies the locked strike point.
+      const locked = age >= .42;
+      const mx = (locked ? current.strikeX : targetPosition?.x ?? current.strikeX) - x;
+      const my = (locked ? current.strikeY : targetPosition?.y ?? current.strikeY) - y;
+      const color = locked ? 0xff354a : 0xff806d;
+      const opacity = locked ? 1 : .35 + .65 * (.5 + .5 * Math.cos(age * Math.PI * 16));
+      this.marker.circle(mx, my, 36).fill({ color, alpha: .13 * opacity }).stroke({ color, width: 3, alpha: opacity });
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        this.marker.moveTo(mx + dx * 28, my + dy * 28).lineTo(mx + dx * 46, my + dy * 46).stroke({ color, width: 3, alpha: opacity, cap: 'round' });
+      }
+      this.targetLabel.visible = true; this.targetLabel.text = targetName; this.targetLabel.style.fill = color; this.targetLabel.alpha = opacity;
+      const half = this.targetLabel.width / 2 + 6;
+      this.targetLabel.position.set(Math.max(half - x, Math.min(1920 - half - x, mx)), my + (my + y < 95 ? 76 : -82));
+    }
+    if (displayed.phase >= EXTENDING && displayed.phase <= RETRACTING) {
+      const sameAttack = previous.attackId === current.attackId && previous.phase >= EXTENDING && previous.phase <= RETRACTING;
+      let tx = (sameAttack ? previous.tipX + (current.tipX - previous.tipX) * alpha : current.tipX) - x;
+      let ty = (sameAttack ? previous.tipY + (current.tipY - previous.tipY) * alpha : current.tipY) - y;
+      // Reconstruct the short linear phases from their server clock so a 20 Hz
+      // snapshot does not turn a fast lunge into a jump on its first frame.
+      if (displayed.phase === EXTENDING) {
+        const t = Math.min(1, age / extendDuration);
+        tx = MOUTH_X + (current.strikeX - x - MOUTH_X) * t;
+        ty = MOUTH_Y + (current.strikeY - y - MOUTH_Y) * t;
+      } else if (displayed.phase === RETRACTING) {
+        const sample = current.phase === RETRACTING ? current : previous;
+        const remaining = Math.max(.001, 1 - sample.time / .25);
+        const t = Math.max(0, 1 - age / .25) / remaining;
+        tx = MOUTH_X + (sample.tipX - x - MOUTH_X) * t;
+        ty = MOUTH_Y + (sample.tipY - y - MOUTH_Y) * t;
+      }
+      const dx = tx - MOUTH_X, dy = ty - MOUTH_Y;
+      const cx = MOUTH_X + .46875 * dx + .09375 * dy;
+      const cy = MOUTH_Y + .46875 * dy - .09375 * dx;
+      this.tongue.moveTo(MOUTH_X, MOUTH_Y).quadraticCurveTo(cx, cy, tx, ty).stroke({ color: 0x8c344c, width: 15 * SCALE, cap: 'round', join: 'round' });
+      this.tongue.moveTo(MOUTH_X, MOUTH_Y).quadraticCurveTo(cx, cy, tx, ty).stroke({ color: 0xf17e9f, width: 10 * SCALE, cap: 'round', join: 'round' });
+    }
+  }
+
+  impact(x: number, y: number, angle: number, age: number) {
+    if (age < 0 || age >= .1) return;
+    const alpha = 1 - age / .1;
+    // The three golden impact rays from the HTML reference, rotated with the hit.
+    for (const [sx, sy, ex, ey] of [[-17, -16, -27, -28], [-17, -1, -33, -1], [-12, -26, -15, -39]]) {
+      const rotate = (px: number, py: number) => ({ x: x + (px * Math.cos(angle) - py * Math.sin(angle)) * SCALE, y: y + (px * Math.sin(angle) + py * Math.cos(angle)) * SCALE });
+      const a = rotate(sx, sy), b = rotate(ex, ey);
+      this.impacts.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: 0xe9ac32, width: 3 * SCALE, cap: 'round', alpha });
+    }
+  }
+}

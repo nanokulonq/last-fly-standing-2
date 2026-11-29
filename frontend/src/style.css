@@ -121,3 +121,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   .match .debug-overlay { top: 100px; }
   .match .spectating { bottom: 76px; }
 }
+
+/* Timur keeps the supplied portrait proportions in the menu artwork. */
+.encounter-art .hero-timur{width:160px;height:288px;object-fit:contain;left:38%;top:16%;transform:rotate(4deg)}
