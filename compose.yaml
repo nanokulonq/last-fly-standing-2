@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-8090}:8090"
+      - "${BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-80}:8090"
     environment:
       PORT: "8090"
       JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError}"

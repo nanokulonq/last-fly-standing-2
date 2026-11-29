@@ -148,20 +148,20 @@ A Docker Compose deployment is provided for a Linux host. The host needs Git, Do
 Clone the repository once, check out the deployment branch and configure its upstream. From the checkout:
 
 ```sh
-cp .env.example .env
-# Optionally edit .env: APP_PORT, BIND_ADDRESS, MEMORY_LIMIT, JAVA_TOOL_OPTIONS.
-bash build.sh
+./build.sh
 ```
 
-Open `http://PUBLIC_HOST:8090/` (or the `APP_PORT` from `.env`) and allow that TCP port in the host's firewall/security group. Share room links created using the public address or domain, rather than `localhost`.
+The script creates `.env` from `.env.example` on first use. Open `http://PUBLIC_HOST/` and allow TCP port 80 in the host's firewall/security group. To use another port, change `APP_PORT` in `.env` and run the script again. Share room links created using the public address or domain, rather than `localhost`. If a proxy or another service already owns port 80, choose an unused `APP_PORT`.
 
 For every subsequent deployment, run the same command from any directory:
 
 ```sh
-bash /path/to/last-fly-standing/build.sh
+/path/to/last-fly-standing/build.sh
 ```
 
-The script changes into its own checkout, **first runs `git pull --ff-only`**, checks Docker/Compose configuration, builds the new image with fresh base images, runs the client and server unit tests during the image build, and recreates the game container. It waits up to 120 seconds for the container's HTTP health check before reporting success. A failed pull, configuration check, test or build stops deployment before the running container is replaced. A diverged branch must be resolved manually; the script does not reset, stash or overwrite local changes. A failed health check exits with an error; there is no automatic rollback after container replacement.
+The script changes into its own checkout, **first runs `git pull --ff-only`**, creates `.env` if needed, checks Docker/Compose configuration, builds the new image with fresh base images, runs the client and server unit tests during the image build, and recreates the game container. npm and Gradle download caches persist between builds on the host. It waits up to 120 seconds for both `/api/health` and the game homepage to pass the container health check, then prints the playable address. Set `PUBLIC_HOST=your-domain.example` when invoking the script if its detected interface IP is not the public address.
+
+A failed pull, configuration check, test or build stops deployment before the running container is replaced. A diverged branch must be resolved manually; the script does not reset, stash or overwrite local changes. If a replacement fails its health check, the script attempts to restore the previous running image, retaining the `last-fly-standing:rollback` tag. Deployment still exits with an error so the failure is visible. This restores the application image, not in-memory rooms or earlier Compose configuration.
 
 The container runs as a non-root user, restarts automatically unless explicitly stopped, and rotates its logs. There are no databases or persistent volumes. **Replacing the container disconnects players and deletes all in-memory rooms**, so deploy between matches. The default runtime memory limit is 1 GiB; the image build can require more memory.
 
@@ -171,7 +171,7 @@ docker compose logs --follow --tail 100 game
 docker compose down
 ```
 
-For an existing HTTPS reverse proxy on the same host, set `BIND_ADDRESS=127.0.0.1` in `.env` and proxy to `127.0.0.1:8090` (or your `APP_PORT`). Preserve the public `Host` header and forward WebSocket Upgrade requests. Use one container/replica because rooms live in process memory.
+For an existing HTTPS reverse proxy on the same host, set `BIND_ADDRESS=127.0.0.1` and `APP_PORT=8090` in `.env`, then proxy to `127.0.0.1:8090`. Preserve the public `Host` header and forward WebSocket Upgrade requests. Use one container/replica because rooms live in process memory.
 
 To build and launch without Compose:
 
