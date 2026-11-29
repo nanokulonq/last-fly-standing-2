@@ -22,7 +22,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   footer{line-height:1.6;padding:15px 0}
 }
 
-/* Matches fill the viewport; the complete world keeps its 16:9 aspect ratio. */
+/* Fit the complete world to both viewport axes without letterboxing or cropping. */
 .app--match {
   max-width: none;
   width: 100%;
@@ -35,18 +35,18 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .match {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: block;
   padding: 0;
   overflow: hidden;
   isolation: isolate;
   background: #0b100c;
 }
 .match .arena-frame {
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
-  width: min(100vw, calc(100dvh * 16 / 9));
-  height: min(100dvh, calc(100vw * 9 / 16));
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
   max-width: none;
   max-height: none;
   border: 0;
@@ -61,16 +61,13 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   text-shadow: 0 1px 5px #000b;
 }
 .match .match-top {
-  top: 0;
+  top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 28px;
-  width: min(100%, 1100px);
-  padding: 20px 24px 30px;
-  background: linear-gradient(#0b100cd9, #0b100c00);
+  display: block;
+  width: min(calc(100% - 48px), 900px);
+  padding: 0;
+  background: none;
 }
 .boss-status { min-width: 0; }
 .boss-heading {
@@ -88,7 +85,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 }
 .boss-health-value small { color: #b59a89; font-size: 12px; }
 .match .boss-bar { height: 10px; box-shadow: 0 1px 6px #0008; }
-.match .match-timer { font-variant-numeric: tabular-nums; }
 .match .match-bottom {
   right: 0;
   bottom: 0;
@@ -111,11 +107,9 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   margin: 0;
 }
 @media (max-width: 700px), (max-height: 500px) {
-  .match .match-top { padding: 12px 14px 22px; gap: 16px; }
+  .match .match-top { top: 12px; width: calc(100% - 28px); }
   .match .boss-label strong { font-size: 12px; }
   .match .boss-heading { margin-bottom: 6px; }
-  .match .match-timer strong { font-size: 18px; }
-  .match .match-timer > span { font-size: 12px; }
   .match .match-bottom { padding: 22px 12px 8px; gap: 10px; }
   .match .your-hp { gap: 8px; }
   .match .your-hp strong { font-size: 16px; }

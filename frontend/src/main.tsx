@@ -76,16 +76,15 @@ function Match() {
         <div className="match-top">
           <section className="boss-status" aria-label="Boss health">
             <div className="boss-heading">
-              <div className="boss-label"><span className="red-dot"/><strong>THE FLY KING</strong></div>
+              <div className="boss-label"><strong>THE FLY KING</strong></div>
               <strong className="boss-health-value">
-                {Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()} HP</small>
+                {Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()}</small>
               </strong>
             </div>
             <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={room.settings.bossHp} aria-valuenow={world.bossHp}>
               <i style={{ width: `${world.bossHp / room.settings.bossHp * 100}%` }}/>
             </div>
           </section>
-          <div className="match-timer"><span>MATCH TIME</span><strong>{time}</strong></div>
         </div>
 
         {me?.hp === 0 && !ended && <div className="spectating">Your wings are resting. Spectating your squad.</div>}
