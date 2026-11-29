@@ -141,7 +141,7 @@ For the renderer stress test, run Vite and open `http://localhost:5173/tests/ren
 
 ## Deployment
 
-Build the client, then the JAR, and run the JAR on a server with Java 25. Serve it behind an HTTPS reverse proxy that forwards WebSocket Upgrade requests and preserves the original `Host` header. Both browser assets and `/ws` should use the same public origin. Use a WebSocket idle timeout greater than the two-second heartbeat. `PORT` selects the listening port; `GET /api/health` reports readiness.
+The Docker deployment includes Caddy for HTTPS, automatic certificate issuance/renewal, HTTP-to-HTTPS redirects and WebSocket proxying. The game is reachable only through Caddy; its internal port 8090 is not published on the host. Caddy preserves the public Host header so the game's WebSocket Origin validation continues to work.
 
 A Docker Compose deployment is provided for a Linux host. The host needs Git, Docker Engine with the Compose v2 plugin (including `up --wait` and `--wait-timeout` support), access to the repository, and permission to run Docker. Java, Node.js and Gradle are installed inside the build images, so they are not required on the host.
 
@@ -151,7 +151,9 @@ Clone the repository once, check out the deployment branch and configure its ups
 ./build.sh
 ```
 
-The script creates `.env` from `.env.example` on first use. Open `http://PUBLIC_HOST/` and allow TCP port 80 in the host's firewall/security group. To use another port, change `APP_PORT` in `.env` and run the script again. Share room links created using the public address or domain, rather than `localhost`. If a proxy or another service already owns port 80, choose an unused `APP_PORT`.
+The script creates `.env` from `.env.example` on first use and sets `PUBLIC_HOST` to the host's first IPv4 address if it is empty. Open `https://PUBLIC_HOST/`. Allow inbound TCP ports 80 and 443, and optionally UDP 443 for HTTP/3. Both TCP ports must be free and reachable for certificate issuance. Share room links created using this HTTPS address.
+
+If the host is behind NAT, set `PUBLIC_HOST` in `.env` to the actual public IPv4 address before deployment. To use a domain instead, point its DNS record to the host, set `PUBLIC_HOST=your-domain.example`, and rerun the script. This deployment requests a publicly trusted Let's Encrypt certificate using the [shortlived ACME profile](https://letsencrypt.org/docs/profiles/), which also supports public IP addresses. Caddy renews it automatically; no browser certificate bypass or custom trust store is required. Private IP addresses and localhost cannot use this public certificate configuration.
 
 For every subsequent deployment, run the same command from any directory:
 
@@ -159,19 +161,20 @@ For every subsequent deployment, run the same command from any directory:
 /path/to/last-fly-standing/build.sh
 ```
 
-The script changes into its own checkout, **first runs `git pull --ff-only`**, creates `.env` if needed, checks Docker/Compose configuration, builds the new image with fresh base images, runs the client and server unit tests during the image build, and recreates the game container. npm and Gradle download caches persist between builds on the host. It waits up to 120 seconds for both `/api/health` and the game homepage to pass the container health check, then prints the playable address. Set `PUBLIC_HOST=your-domain.example` when invoking the script if its detected interface IP is not the public address.
+The script changes into its own checkout, **first runs `git pull --ff-only`**, creates `.env` if needed, validates Docker/Compose and Caddy configuration, builds the new game image, runs the client and server unit tests during the image build, and starts both containers. npm and Gradle download caches persist between builds on the host. It waits for healthy containers, reloads Caddy's configuration, then checks `/api/health` and the homepage over the public HTTPS address with normal certificate verification. Certificate issuance is retried for up to three minutes before the deployment is considered failed. Success prints the playable HTTPS URL.
 
 A failed pull, configuration check, test or build stops deployment before the running container is replaced. A diverged branch must be resolved manually; the script does not reset, stash or overwrite local changes. If a replacement fails its health check, the script attempts to restore the previous running image, retaining the `last-fly-standing:rollback` tag. Deployment still exits with an error so the failure is visible. This restores the application image, not in-memory rooms or earlier Compose configuration.
 
-The container runs as a non-root user, restarts automatically unless explicitly stopped, and rotates its logs. There are no databases or persistent volumes. **Replacing the container disconnects players and deletes all in-memory rooms**, so deploy between matches. The default runtime memory limit is 1 GiB; the image build can require more memory.
+The game container runs as a non-root user. Both services restart automatically unless explicitly stopped and rotate their logs. Caddy's `caddy_data` and `caddy_config` Docker volumes persist its certificate keys and account/configuration state. Keep these volumes across deployments; do not use `docker compose down --volumes` for a routine update. There is no game database or persistent room storage. **Replacing the game container disconnects players and deletes all in-memory rooms**, so deploy between matches. The game runtime memory limit is 1 GiB and Caddy's is 256 MiB; image builds can require more memory.
 
 ```sh
 docker compose ps
 docker compose logs --follow --tail 100 game
+docker compose logs --follow --tail 100 caddy
 docker compose down
 ```
 
-For an existing HTTPS reverse proxy on the same host, set `BIND_ADDRESS=127.0.0.1` and `APP_PORT=8090` in `.env`, then proxy to `127.0.0.1:8090`. Preserve the public `Host` header and forward WebSocket Upgrade requests. Use one container/replica because rooms live in process memory.
+The Caddy configuration lives in `deploy/caddy/Caddyfile`. Its directory is mounted into the container so subsequent Git updates become visible to `caddy reload`. Use one game container/replica because rooms live in process memory.
 
 To build and launch without Compose:
 
@@ -180,7 +183,6 @@ docker build -t last-fly-standing .
 docker run --rm -p 8090:8090 last-fly-standing
 ```
 
-Compose configuration and shell syntax were checked before further local verification was stopped at the user's request. The deployment workflow, Docker image build and container startup have not been executed locally. The earlier local Java/Node build and runnable JAR have been tested.
 
 ## Known limits
 
