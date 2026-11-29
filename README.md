@@ -72,7 +72,7 @@ The server binds to `0.0.0.0`. If Windows Firewall prompts, allow Java for your 
 | Hold left mouse button | Shoot continuously |
 | F3 | Toggle diagnostics |
 
-The complete 1920 × 1080 world is visible at all window sizes. Players start 400 units from the boss, with full health. Movement is normalized diagonally and constrained to the arena. Focus loss immediately sends neutral input; the server also clears input after 500 ms without updates.
+During a match, the game uses the entire browser viewport with the page header and footer hidden. Boss health, player health, the timer and controls overlay the arena; non-interactive HUD elements let aiming and shooting pass through to the canvas. The complete 1920 × 1080 world remains visible at every window size without stretching or cropping, with letterboxing when the viewport is not 16:9. Returning to the lobby restores the normal page layout. Players start 400 units from the boss, with full health. Movement is normalized diagonally and constrained to the arena. Focus loss immediately sends neutral input; the server also clears input after 500 ms without updates.
 
 Yellow shots hurt the boss; red shots hurt players. There is no friendly fire, projectile collision, or contact damage. Dead players spectate. The boss pursues a living target, shoots at it, and switches targets every three seconds by default. It immediately replaces a dead or disconnected target.
 

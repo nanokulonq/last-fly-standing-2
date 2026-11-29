@@ -68,17 +68,84 @@ function Match() {
   const me = world.actors.find(p => p.id === id), alive = world.actors.filter(p => p.hp > 0).length;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const time = `${Math.floor(world.elapsed / 60).toString().padStart(2, '0')}:${Math.floor(world.elapsed % 60).toString().padStart(2, '0')}`;
-  return <main className="match"><div className="match-top"><div className="boss-label"><span className="red-dot"/><strong>THE FLY KING</strong><small>Boss</small></div><div className="boss-hp"><div className="hp-label"><span>HEALTH</span><strong>{Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()}</small></strong></div><div className="boss-bar"><i style={{ width: `${world.bossHp / room.settings.bossHp * 100}%` }}/></div></div><div className="match-timer"><span>MATCH TIME</span><strong>{time}</strong></div></div>
-    <div className="arena-frame"><Arena/>{me?.hp === 0 && !ended && <div className="spectating">Your wings are resting. Spectating your squad.</div>}{debug && <div className="debug-overlay">FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>Ping {ping} ms · Server 60 Hz<br/>Tick {world.tickMs.toFixed(3)} ms<br/>Player shots {world.playerBullets}<br/>Boss shots {world.bossBullets}<br/>Total {world.playerBullets + world.bossBullets} / 10,000<br/>In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>Out {(metrics.outRate / 1024).toFixed(1)} KiB/s</div>}
-      {ended && <div className="results-backdrop"><section className="results panel"><span className="eyebrow">{room.state === 'VICTORY' ? 'THE SWARM PREVAILS' : 'A MOMENT OF SILENCE'}</span><h1>{room.state === 'VICTORY' ? 'Victory.' : 'Defeat.'}</h1><p>{room.state === 'VICTORY' ? 'Small wings. A very big win.' : 'The king keeps his crown. One more flight?'} · {time}</p><details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details><div className="result-actions"><button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button><button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Fly again <span>↻</span></button></div>{room.host !== id && <small>Waiting for the host to choose the next flight.</small>}</section></div>}
-    </div><div className="match-bottom"><div className="your-hp"><span className="tiny-icon player">✦</span><div><span>YOUR HEALTH</span><strong>{Math.ceil(me?.hp ?? room.settings.playerHp)} <small>/ {room.settings.playerHp} HP</small></strong></div><div className="own-bar"><i style={{ width: `${(me?.hp ?? room.settings.playerHp) / room.settings.playerHp * 100}%` }}/></div></div><span className="alive-count">{alive} / {room.players.length} airborne</span><Controls compact/><button className="text-button" onClick={() => useGame.setState({ debug: !debug })}>F3</button></div></main>;
+  return (
+    <main className="match">
+      <div className="arena-frame">
+        <Arena/>
+
+        <div className="match-top">
+          <section className="boss-status" aria-label="Boss health">
+            <div className="boss-heading">
+              <div className="boss-label"><span className="red-dot"/><strong>THE FLY KING</strong></div>
+              <strong className="boss-health-value">
+                {Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()} HP</small>
+              </strong>
+            </div>
+            <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={room.settings.bossHp} aria-valuenow={world.bossHp}>
+              <i style={{ width: `${world.bossHp / room.settings.bossHp * 100}%` }}/>
+            </div>
+          </section>
+          <div className="match-timer"><span>MATCH TIME</span><strong>{time}</strong></div>
+        </div>
+
+        {me?.hp === 0 && !ended && <div className="spectating">Your wings are resting. Spectating your squad.</div>}
+        {debug && (
+          <div className="debug-overlay">
+            FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
+            Ping {ping} ms · Server 60 Hz<br/>
+            Tick {world.tickMs.toFixed(3)} ms<br/>
+            Player shots {world.playerBullets}<br/>
+            Boss shots {world.bossBullets}<br/>
+            Total {world.playerBullets + world.bossBullets} / 10,000<br/>
+            In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
+            Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
+          </div>
+        )}
+
+        <div className="match-bottom">
+          <div className="your-hp">
+            <span className="tiny-icon player">✦</span>
+            <div>
+              <span>YOUR HEALTH</span>
+              <strong>{Math.ceil(me?.hp ?? room.settings.playerHp)} <small>/ {room.settings.playerHp} HP</small></strong>
+            </div>
+            <div className="own-bar"><i style={{ width: `${(me?.hp ?? room.settings.playerHp) / room.settings.playerHp * 100}%` }}/></div>
+          </div>
+          <span className="alive-count">{alive} / {room.players.length} airborne</span>
+          <Controls compact/>
+          <div className="match-actions">
+            <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>
+            <button className="text-button" onClick={() => disconnect()}>Leave room</button>
+          </div>
+        </div>
+
+        {ended && (
+          <div className="results-backdrop">
+            <section className="results panel">
+              <span className="eyebrow">{room.state === 'VICTORY' ? 'THE SWARM PREVAILS' : 'A MOMENT OF SILENCE'}</span>
+              <h1>{room.state === 'VICTORY' ? 'Victory.' : 'Defeat.'}</h1>
+              <p>{room.state === 'VICTORY' ? 'Small wings. A very big win.' : 'The king keeps his crown. One more flight?'} · {time}</p>
+              <details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details>
+              <div className="result-actions">
+                <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>
+                <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Fly again <span>↻</span></button>
+              </div>
+              {room.host !== id && <small>Waiting for the host to choose the next flight.</small>}
+              <button className="text-button result-leave" onClick={() => disconnect()}>Leave room</button>
+            </section>
+          </div>
+        )}
+      </div>
+    </main>
+  );
 }
 function App() {
   const { room, error, connected, ping } = useGame();
-  return <div className="app"><header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right"><span className="edition">CO-OP BULLET HELL</span><span className="connection"><i className={connected ? 'online' : ''}/>{connected ? `${ping} ms · Connected` : 'Ready for takeoff'}</span>{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>
+  const inMatch = room !== null && room.state !== 'LOBBY';
+  return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right"><span className="edition">CO-OP BULLET HELL</span><span className="connection"><i className={connected ? 'online' : ''}/>{connected ? `${ping} ms · Connected` : 'Ready for takeoff'}</span>{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
     {error && <div className="error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby/> : <Match/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>Connection lost</h2><p>{error || 'Your connection to the room has closed.'}</p><button className="primary" onClick={() => disconnect()}>Back to start</button></section></div>}
-    <footer><span>LAST FLY STANDING <b> / </b> THE ODDS ARE SMALL. SO ARE YOU.</span><span>Built for the swarm. <i>✦</i></span></footer></div>;
+    {!inMatch && <footer><span>LAST FLY STANDING <b> / </b> THE ODDS ARE SMALL. SO ARE YOU.</span><span>Built for the swarm. <i>✦</i></span></footer>}</div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
