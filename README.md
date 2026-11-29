@@ -184,6 +184,7 @@ docker run --rm -p 8090:8090 last-fly-standing
 ```
 
 
+
 ## Known limits
 
 - Rooms are in-memory and disappear on server restart. There is no mid-match reconnect, session recovery, persistence, or cross-server room routing.

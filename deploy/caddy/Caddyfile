@@ -1,16 +1,16 @@
 {
-    # IP-address clients may omit SNI; select the public certificate explicitly.
-    default_sni {$PUBLIC_HOST}
+	# IP-address clients may omit SNI; select the public certificate explicitly.
+	default_sni {$PUBLIC_HOST}
 }
 
 {$PUBLIC_HOST} {
-    tls {
-        issuer acme {
-            dir https://acme-v02.api.letsencrypt.org/directory
-            profile shortlived
-        }
-    }
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
 
-    encode zstd gzip
-    reverse_proxy game:8090
+	encode zstd gzip
+	reverse_proxy game:8090
 }

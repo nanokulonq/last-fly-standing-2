@@ -86,5 +86,4 @@ Raw output: [benchmark-renderer.json](benchmark-renderer.json).
 - The simulation and transport performance budgets passed. The renderer's average and P99 passed the 60 FPS budget, with the maximum-frame exception described above.
 - Maximum intensity was measured for one room. Multiple simultaneously saturated rooms were not benchmarked.
 - Real LAN clients on different computers, Firefox/Safari, latency/loss shaping, mobile devices and long-duration heap behavior have not been measured here.
-- The Docker recipe is provided but has not been executed in this environment.
 - Results depend on hardware, power settings, foreground/background scheduling, browser graphics acceleration and other running applications.
