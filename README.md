@@ -141,9 +141,9 @@ For the renderer stress test, run Vite and open `http://localhost:5173/tests/ren
 
 ## Deployment
 
-The Docker deployment includes Caddy for HTTPS, automatic certificate issuance/renewal, HTTP-to-HTTPS redirects and WebSocket proxying. The game is reachable only through Caddy; its internal port 8090 is not published on the host. Caddy preserves the public Host header so the game's WebSocket Origin validation continues to work.
+The Docker deployment includes Caddy for HTTPS, automatic certificate issuance/renewal, HTTP-to-HTTPS redirects and WebSocket proxying. The game is reachable only through Caddy; its internal port 8090 is not published publicly. Caddy preserves the public Host header so the game's WebSocket Origin validation continues to work.
 
-A Docker Compose deployment is provided for a Linux host. The host needs Git, Docker Engine with the Compose v2 plugin (including `up --wait` and `--wait-timeout` support), access to the repository, and permission to run Docker. Java, Node.js and Gradle are installed inside the build images, so they are not required on the host.
+A Docker Compose deployment requires Git, Docker Engine with the Compose plugin (including `up --wait` and `--wait-timeout` support), access to the repository, and permission to run Docker. Java, Node.js and Gradle are installed inside the build images.
 
 Clone the repository once, check out the deployment branch and configure its upstream. From the checkout:
 
@@ -151,9 +151,9 @@ Clone the repository once, check out the deployment branch and configure its ups
 ./build.sh
 ```
 
-The script creates `.env` from `.env.example` on first use and sets `PUBLIC_HOST` to the host's first IPv4 address if it is empty. Open `https://PUBLIC_HOST/`. Allow inbound TCP ports 80 and 443, and optionally UDP 443 for HTTP/3. Both TCP ports must be free and reachable for certificate issuance. Share room links created using this HTTPS address.
+The script creates `.env` from `.env.example` on first use and detects an IPv4 address for `PUBLIC_HOST` if it is empty. Set the actual public hostname or address in the ignored `.env` file when automatic detection is unsuitable. Allow inbound TCP ports 80 and 443, and optionally UDP 443 for HTTP/3. Both TCP ports must be free and reachable for certificate issuance. Share room links created using the configured HTTPS address.
 
-If the host is behind NAT, set `PUBLIC_HOST` in `.env` to the actual public IPv4 address before deployment. To use a domain instead, point its DNS record to the host, set `PUBLIC_HOST=your-domain.example`, and rerun the script. This deployment requests a publicly trusted Let's Encrypt certificate using the [shortlived ACME profile](https://letsencrypt.org/docs/profiles/), which also supports public IP addresses. Caddy renews it automatically; no browser certificate bypass or custom trust store is required. Private IP addresses and localhost cannot use this public certificate configuration.
+To use a domain, configure its DNS, set `PUBLIC_HOST=your-domain.example`, and rerun the script. This deployment requests a publicly trusted Let's Encrypt certificate using the [shortlived ACME profile](https://letsencrypt.org/docs/profiles/), which also supports public IP addresses. Caddy renews it automatically; no browser certificate bypass or custom trust store is required. Private IP addresses and localhost cannot use this public certificate configuration.
 
 For every subsequent deployment, run the same command from any directory:
 
@@ -161,7 +161,7 @@ For every subsequent deployment, run the same command from any directory:
 /path/to/last-fly-standing/build.sh
 ```
 
-The script changes into its own checkout, **first runs `git pull --ff-only`**, creates `.env` if needed, validates Docker/Compose and Caddy configuration, builds the new game image, runs the client and server unit tests during the image build, and starts both containers. npm and Gradle download caches persist between builds on the host. It waits for healthy containers, reloads Caddy's configuration, then checks `/api/health` and the homepage over the public HTTPS address with normal certificate verification. Certificate issuance is retried for up to three minutes before the deployment is considered failed. Success prints the playable HTTPS URL.
+The script changes into its own checkout, **first runs `git pull --ff-only`**, creates `.env` if needed, validates Docker/Compose and Caddy configuration, builds the new game image, runs the client and server unit tests during the image build, and starts both containers. npm and Gradle download caches persist between builds. It waits for healthy containers, reloads Caddy's configuration, then checks `/api/health` and the homepage over the configured HTTPS address with normal certificate verification. Certificate issuance is retried for up to three minutes before the deployment is considered failed. Success prints the playable HTTPS URL.
 
 A failed pull, configuration check, test or build stops deployment before the running container is replaced. A diverged branch must be resolved manually; the script does not reset, stash or overwrite local changes. If a replacement fails its health check, the script attempts to restore the previous running image, retaining the `last-fly-standing:rollback` tag. Deployment still exits with an error so the failure is visible. This restores the application image, not in-memory rooms or earlier Compose configuration.
 
@@ -183,7 +183,7 @@ docker build -t last-fly-standing .
 docker run --rm -p 8090:8090 last-fly-standing
 ```
 
-
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for environment-independent container instructions. Keep real addresses, access details and operational reports out of project documentation.
 
 ## Known limits
 
