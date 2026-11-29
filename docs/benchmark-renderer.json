@@ -1,0 +1,14 @@
+{
+  "scenario": "Production Pixi Arena, 10,000 moving sprites and 8 actors, synthetic client state",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "arenaCssWidth": 1067,
+  "renderResolution": "1920x1080",
+  "durationSeconds": 20,
+  "measuredFrames": 2756,
+  "meanFps": 137.75867239828088,
+  "meanFrameMs": 7.259071117561664,
+  "p95FrameMs": 7.099999999998545,
+  "p99FrameMs": 13.899999999999636,
+  "maxFrameMs": 319.2999999999993,
+  "projectileCount": 10000
+}

@@ -1,0 +1,25 @@
+{
+  "scenario": "8 real WebSocket clients, 100 shots/s each + 1000 boss shots/s",
+  "durationSeconds": 30.013840599999998,
+  "actualTickRate": 59.87237767898321,
+  "snapshotRate": 19.99077718830825,
+  "actualProjectilesPerSecond": 1798.3703158602102,
+  "peakProjectiles": 5836,
+  "meanTickMs": 0.38601349051113176,
+  "p95TickMs": 0.6068000197410583,
+  "p99TickMs": 0.6924999952316284,
+  "maxTickMs": 0.8902000188827515,
+  "perClientKiBps": [
+    55.018887686103064,
+    55.018887686103064,
+    55.018887686103064,
+    55.018887686103064,
+    55.06762822032846,
+    55.06762822032846,
+    55.06762822032846,
+    55.06762822032846
+  ],
+  "aggregateKiBps": 440.3460636257261,
+  "inputMessages": 5456,
+  "finalState": "PLAYING"
+}

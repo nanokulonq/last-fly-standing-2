@@ -1,0 +1,191 @@
+# Last Fly Standing
+
+A playable cooperative, top-down browser bullet hell for 1–8 players. Create a private room, share its invite link, and fight the Fly King together. No accounts, database, external game service, or paid assets are required.
+
+## Quick start on Windows
+
+Requirements: **Java JDK 25**, **Node.js 22.12+ or 24 LTS**, and internet access for the first dependency download. Gradle 9.2.1 is provided through the checked-in wrapper.
+
+```powershell
+# Optional: download a project-local Temurin JDK 25 if you do not have one.
+.\setup.ps1
+
+# Install dependencies, build the client and server, then launch the game.
+.\start.ps1
+```
+
+Open **http://localhost:8090/**. Enter a 2–20 character nickname and create a room. Share the invite link with other tabs or browsers. The host can change the settings and click **Take flight** to start alone or with friends.
+
+This workspace already contains a local JDK and a built JAR, so the fastest launch here is:
+
+```powershell
+.\start.ps1 -SkipBuild
+```
+
+Use `Ctrl+C` to stop the server. To change its port, run ` .\start.ps1 -Port 9000`. Build again without `-SkipBuild` after source changes.
+
+If your PowerShell policy blocks scripts, invoke them with `powershell -ExecutionPolicy Bypass -File .\start.ps1`; this applies only to that process. Alternatively, run the manual commands below.
+
+## Manual build / macOS / Linux
+
+Set `JAVA_HOME` to a JDK 25 and use Node.js 22.12+ or 24 LTS.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+chmod +x gradlew
+./gradlew :backend:test :backend:bootJar
+java -jar backend/build/libs/backend.jar
+```
+
+On Windows, use `gradlew.bat` instead of `./gradlew`. The JAR serves both the built React application and the WebSocket endpoint on port 8090. Set `PORT` to override the port. Always build the client before building the JAR.
+
+## Development
+
+Run these in two terminals:
+
+```powershell
+# Terminal 1: Java 25 must be on PATH / JAVA_HOME.
+.\gradlew.bat --gradle-user-home .tools/gradle-home :backend:bootRun
+
+# Terminal 2
+npm --prefix frontend run dev
+```
+
+Open http://localhost:5173/. Vite proxies `/ws` and `/api` to the backend. To change the development target, set `BACKEND_URL` in `frontend/.env.local` (for example `BACKEND_URL=http://localhost:9000`). The browser always connects to its current origin; there is no baked-in production server address. Frontend dependencies are pinned by `frontend/package-lock.json`.
+
+## Play on a local network
+
+1. Run ` .\start.ps1` on the host computer.
+2. Find its LAN IPv4 address with `ipconfig`, for example `192.168.0.101`.
+3. Other computers open `http://192.168.0.101:8090/` in their browser.
+4. Create the room using that LAN address, then share the generated invite link. A `localhost` link points to the recipient's own computer.
+
+The server binds to `0.0.0.0`. If Windows Firewall prompts, allow Java for your private network. All players must be able to reach the same port. Clipboard access can be restricted on non-HTTPS LAN pages; the invite field is selectable for manual copying.
+
+## Controls and match lifecycle
+
+| Input | Action |
+| --- | --- |
+| W / A / S / D | Move (arrow keys also work) |
+| Mouse | Aim |
+| Hold left mouse button | Shoot continuously |
+| F3 | Toggle diagnostics |
+
+The complete 1920 × 1080 world is visible at all window sizes. Players start 400 units from the boss, with full health. Movement is normalized diagonally and constrained to the arena. Focus loss immediately sends neutral input; the server also clears input after 500 ms without updates.
+
+Yellow shots hurt the boss; red shots hurt players. There is no friendly fire, projectile collision, or contact damage. Dead players spectate. The boss pursues a living target, shoots at it, and switches targets every three seconds by default. It immediately replaces a dead or disconnected target.
+
+The room transitions through `LOBBY → PLAYING → VICTORY / DEFEAT`. Only the host can edit settings, start, restart, or return to the lobby. Settings are locked while playing. Results include the settings in an expandable panel. **Fly again** resets the match in the same room; **Back to lobby** allows the squad to regroup. If the host disconnects, the next connected player becomes host. Empty rooms are deleted. Refreshing a page disconnects that player; reconnecting is allowed only while the room is in the lobby.
+
+## Settings
+
+Every player uses the same player settings. Changes are applied when a numeric field loses focus or Enter is pressed, and validated again on the server.
+
+| Parameter | Player default | Boss default | Allowed player / boss range |
+| --- | ---: | ---: | --- |
+| Max HP | 100 | 5000 | 1–1,000,000 / 1–10,000,000 |
+| Projectile damage | 10 | 10 | 1–100,000 / 1–100,000 |
+| Shots per second | 10 | 5 | 1–100 / 1–1000 |
+| Movement units per second | 300 | 100 | 1–1000 / 0–500 |
+| Projectile units per second | 700 | 350 | 1–3000 / 1–3000 |
+| Target switch seconds | — | 3 | — / 0.1–60 |
+
+## Architecture and synchronization
+
+`backend/src/main/java/game/Engine.java` contains the deterministic-step combat simulation and room rules. `GameServer.java` owns connections, rooms, commands and broadcasts. The single simulation thread owns all mutable game state; Netty threads enqueue bounded commands. The loop uses a monotonic-clock accumulator, a 60 Hz fixed timestep, and bounded catch-up. Overload slows simulated time instead of permitting an unbounded catch-up spiral.
+
+The client uses React for menus/HUD, Zustand for shared UI state, PixiJS v8/WebGL for the arena, and native WebSocket. Actors are sent at 20 Hz and remote players interpolate across snapshots. The local fly predicts movement immediately, then smoothly corrects toward authoritative positions with a bounded latency estimate. Prediction never determines hits or damage.
+
+Lobby/control messages are JSON. Combat frames are little-endian binary deltas: actor snapshots, projectile creation records and removed IDs. A projectile record contains ID, team, position, velocity and baseline tick. Clients extrapolate its position between frames, capped during stalls. TCP/WebSocket ordering preserves the deltas; reconnecting mid-match is deliberately unsupported. Every restart has a new epoch; old input and frames are rejected. Input sequences remain monotonic on the client across restarts.
+
+Projectile objects and Pixi sprites are pooled. Removal is swap-and-pop. Swept segment/circle collision prevents fast shots from tunneling through targets. At most eight players makes a direct projectile/target collision loop simpler than a spatial index. Match end clears projectiles and pending deltas. Sprite pools, subscriptions, timers, listeners and WebGL contexts are released when leaving the arena; shared PNG assets remain cached for later matches.
+
+Load protection includes 10,000 active projectiles per room, a 12-second projectile lifetime, 64 rooms, 128 connections, an 8192-command queue, 150 inbound messages/second/connection, 4096-byte application messages, a 32-frame outbound queue, 15-second join timeout and 20-second inactivity timeout. Slow clients are disconnected instead of buffering indefinitely. The game uses same-host WebSocket Origin validation; room codes provide private invitations, not authenticated identity.
+
+## Graphics
+
+`frontend/public/assets/player.png`, `boss.png` and `projectile.png` are original procedural sprites generated by `scripts/generate-assets.ps1`. Projectiles are tinted yellow or red in Pixi. Missing PNGs fall back to runtime vector graphics. To regenerate the supplied assets on Windows:
+
+```powershell
+.\scripts\generate-assets.ps1
+```
+
+The interface uses locally drawn SVG artwork and CSS. Optional Google Fonts fall back to system fonts when unavailable; gameplay works without that request.
+
+## Automated tests
+
+```powershell
+.\gradlew.bat :backend:test
+npm --prefix frontend test
+
+# Requires the running server at http://localhost:8090.
+npm --prefix frontend run test:integration
+```
+
+The suite covers nickname/capacity rules, host migration and permissions, spawn layout, settings bounds, normalized movement, input timeout, stale epochs/sequences, arena bounds, swept collision, team damage, death, target selection, victory/defeat, lifetime/cap, 100 restarts with projectile reuse, binary decoding and input normalization. Real WebSocket integration tests cover eight players, invite errors, locked settings, authoritative movement, three shared victories, restart cleanup, host migration, defeat and room deletion. Set `GAME_URL` to test another server.
+
+## Performance tests
+
+```powershell
+# Pure simulation, 10,000 active projectiles, including binary encoding.
+.\gradlew.bat :backend:benchmark
+
+# Eight real WebSocket connections; server must already be running.
+npm --prefix frontend run test:load
+```
+
+`LOAD_SECONDS` changes the network test duration (default 30 seconds). The benchmark fails if P99 simulation time exceeds the 16.667 ms budget. The network test additionally requires at least 58 ticks/second and a match that remains active. Measured results, methodology and limitations are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md), with raw reports alongside it.
+
+For the renderer stress test, run Vite and open `http://localhost:5173/tests/render.html` in the foreground. It mounts the production Arena with eight actors and 10,000 moving projectiles, warms up for five seconds, then reports 20 seconds of animation-frame measurements. This development-only harness is excluded from the production build.
+
+## Deployment
+
+Build the client, then the JAR, and run the JAR on a server with Java 25. Serve it behind an HTTPS reverse proxy that forwards WebSocket Upgrade requests and preserves the original `Host` header. Both browser assets and `/ws` should use the same public origin. Use a WebSocket idle timeout greater than the two-second heartbeat. `PORT` selects the listening port; `GET /api/health` reports readiness.
+
+A Docker Compose deployment is provided for a Linux host. The host needs Git, Docker Engine with the Compose v2 plugin (including `up --wait` and `--wait-timeout` support), access to the repository, and permission to run Docker. Java, Node.js and Gradle are installed inside the build images, so they are not required on the host.
+
+Clone the repository once, check out the deployment branch and configure its upstream. From the checkout:
+
+```sh
+cp .env.example .env
+# Optionally edit .env: APP_PORT, BIND_ADDRESS, MEMORY_LIMIT, JAVA_TOOL_OPTIONS.
+bash build.sh
+```
+
+Open `http://PUBLIC_HOST:8090/` (or the `APP_PORT` from `.env`) and allow that TCP port in the host's firewall/security group. Share room links created using the public address or domain, rather than `localhost`.
+
+For every subsequent deployment, run the same command from any directory:
+
+```sh
+bash /path/to/last-fly-standing/build.sh
+```
+
+The script changes into its own checkout, **first runs `git pull --ff-only`**, checks Docker/Compose configuration, builds the new image with fresh base images, runs the client and server unit tests during the image build, and recreates the game container. It waits up to 120 seconds for the container's HTTP health check before reporting success. A failed pull, configuration check, test or build stops deployment before the running container is replaced. A diverged branch must be resolved manually; the script does not reset, stash or overwrite local changes. A failed health check exits with an error; there is no automatic rollback after container replacement.
+
+The container runs as a non-root user, restarts automatically unless explicitly stopped, and rotates its logs. There are no databases or persistent volumes. **Replacing the container disconnects players and deletes all in-memory rooms**, so deploy between matches. The default runtime memory limit is 1 GiB; the image build can require more memory.
+
+```sh
+docker compose ps
+docker compose logs --follow --tail 100 game
+docker compose down
+```
+
+For an existing HTTPS reverse proxy on the same host, set `BIND_ADDRESS=127.0.0.1` in `.env` and proxy to `127.0.0.1:8090` (or your `APP_PORT`). Preserve the public `Host` header and forward WebSocket Upgrade requests. Use one container/replica because rooms live in process memory.
+
+To build and launch without Compose:
+
+```sh
+docker build -t last-fly-standing .
+docker run --rm -p 8090:8090 last-fly-standing
+```
+
+Compose configuration and shell syntax were checked before further local verification was stopped at the user's request. The deployment workflow, Docker image build and container startup have not been executed locally. The earlier local Java/Node build and runnable JAR have been tested.
+
+## Known limits
+
+- Rooms are in-memory and disappear on server restart. There is no mid-match reconnect, session recovery, persistence, or cross-server room routing.
+- Performance reports describe one room on this machine, not a capacity guarantee for 64 simultaneously busy rooms. The 10,000-projectile stress case is synthetic and separate from the real eight-client shooting test.
+- Browser gameplay and 10,000-projectile rendering have been checked in embedded Chromium. Other browsers, real remote computers and impaired WAN connections have not been benchmarked here. The renderer stress run included an isolated 319 ms frame stall; see the performance report.
+- A keyboard and mouse are required; touch controls are outside the MVP.
+- Boss behavior intentionally uses the requested single-target straight-line attacks; there are no additional attack patterns or phases.

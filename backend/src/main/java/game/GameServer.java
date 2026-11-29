@@ -1,0 +1,149 @@
+package game;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.reactive.handler.SimpleUrlHandlerMapping;
+import org.springframework.web.reactive.socket.*;
+import org.springframework.web.reactive.socket.server.support.WebSocketHandlerAdapter;
+import org.springframework.web.reactive.function.server.*;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+
+import java.net.URI;
+import java.security.SecureRandom;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Configuration
+public class GameServer implements WebSocketHandler {
+    final ObjectMapper json = new ObjectMapper();
+    final Map<String, Room> rooms = new HashMap<>();
+    final Map<Integer, Peer> peers = new HashMap<>();
+    final ArrayBlockingQueue<Runnable> commands = new ArrayBlockingQueue<>(8192);
+    final AtomicInteger ids = new AtomicInteger();
+    final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "game-loop"));
+    final SecureRandom random = new SecureRandom();
+    long lastTick = System.nanoTime(); double accumulator;
+    static final class Room { String code; Engine engine = new Engine(); Map<Integer, Peer> peers = new LinkedHashMap<>(); }
+    static final class Peer {
+        int id, messages; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
+        Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
+        volatile boolean closed;
+        void send(Object value) {
+            if (!closed && output.tryEmitNext(value).isFailure()) { closed = true; output.tryEmitError(new IllegalStateException("Slow connection.")); }
+        }
+    }
+    public GameServer() { loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS); }
+    @Bean SimpleUrlHandlerMapping socketMapping() { return new SimpleUrlHandlerMapping(Map.of("/ws", this), -1); }
+    @Bean WebSocketHandlerAdapter socketAdapter() { return new WebSocketHandlerAdapter(); }
+    @Bean RouterFunction<ServerResponse> health() {
+        return RouterFunctions.route(RequestPredicates.GET("/api/health"), req -> ServerResponse.ok().bodyValue(Map.of("status", "ok", "tickRate", 60)));
+    }
+    @Override public Mono<Void> handle(WebSocketSession session) {
+        String origin = session.getHandshakeInfo().getHeaders().getOrigin();
+        try {
+            if (origin == null || !Objects.equals(URI.create(origin).getHost(), session.getHandshakeInfo().getUri().getHost()))
+                return session.close(CloseStatus.POLICY_VIOLATION);
+        } catch (Exception e) { return session.close(CloseStatus.POLICY_VIOLATION); }
+        Peer peer = new Peer(); peer.id = ids.incrementAndGet();
+        if (!commands.offer(() -> {
+            if (peers.size() >= 128) { peer.closed = true; peer.output.tryEmitComplete(); }
+            else peers.put(peer.id, peer);
+        })) return session.close(CloseStatus.SERVICE_OVERLOAD);
+        Mono<Void> receive = session.receive().doOnNext(message -> {
+            long now = System.nanoTime();
+            if (now - peer.window >= 1_000_000_000L) { peer.window = now; peer.messages = 0; }
+            if (++peer.messages > 150 || message.getPayload().readableByteCount() > 4096) { peer.closed = true; peer.output.tryEmitComplete(); return; }
+            String text = message.getPayloadAsText();
+            if (!commands.offer(() -> command(peer, text))) { peer.closed = true; peer.output.tryEmitComplete(); }
+        }).then();
+        Mono<Void> send = session.send(peer.output.asFlux().map(value -> value instanceof byte[] bytes
+                ? session.binaryMessage(factory -> factory.wrap(bytes)) : session.textMessage((String)value)));
+        return Mono.firstWithSignal(receive, send).doFinally(signal -> peer.closed = true);
+    }
+    void command(Peer p, String text) {
+        if (p.closed) return;
+        try {
+            p.lastSeen = System.nanoTime();
+            JsonNode m = json.readTree(text); String type = m.path("type").asText();
+            if (type.equals("ping")) { p.send(json.writeValueAsString(Map.of("type", "pong", "time", m.path("time").asDouble()))); return; }
+            if (type.equals("create") || type.equals("join")) {
+                if (p.room != null) throw new IllegalArgumentException("Already connected to a room.");
+                Room room;
+                if (type.equals("create")) {
+                    if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
+                    room = new Room();
+                    do { room.code = code(); } while (rooms.containsKey(room.code));
+                } else {
+                    room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
+                    if (room == null) throw new IllegalArgumentException("Room not found. Check your invite link.");
+                }
+                room.engine.join(p.id, m.path("name").asText());
+                rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
+                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id)));
+                broadcast(room); return;
+            }
+            if (p.room == null) throw new IllegalArgumentException("Create or join a room first.");
+            Engine e = p.room.engine;
+            switch (type) {
+                case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
+                    m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean());
+                case "settings" -> { e.configure(p.id, json.treeToValue(m.path("settings"), Settings.class)); broadcast(p.room); }
+                case "start" -> { e.start(p.id); broadcast(p.room); }
+                case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
+                default -> throw new IllegalArgumentException("Unknown message type.");
+            }
+        } catch (Exception ex) {
+            String message = ex instanceof IllegalArgumentException ? ex.getMessage() : "Invalid message or settings.";
+            try { p.send(json.writeValueAsString(Map.of("type", "error", "message", message))); } catch (Exception ignored) { p.closed = true; }
+        }
+    }
+    void pulse() {
+        try {
+            long now = System.nanoTime(); accumulator += Math.min(.1, (now - lastTick) / 1e9); lastTick = now;
+            for (int i = 0; i < 2048; i++) { Runnable cmd = commands.poll(); if (cmd == null) break; cmd.run(); }
+            for (Peer p : new ArrayList<>(peers.values())) {
+                if (now - p.lastSeen > 20_000_000_000L || (p.room == null && now - p.connected > 15_000_000_000L)) p.closed = true;
+                if (p.closed) disconnect(p);
+            }
+            int steps = 0;
+            while (accumulator >= Engine.DT && steps++ < 5) {
+                for (Room room : rooms.values()) {
+                    Engine e = room.engine; if (e.state != Engine.State.PLAYING) continue;
+                    Engine.State before = e.state; long begin = System.nanoTime(); e.step();
+                    e.tickMs = (System.nanoTime() - begin) / 1e6;
+                    if (e.tick % 3 == 0 || before != e.state) { byte[] frame = e.frame(); room.peers.values().forEach(p -> p.send(frame)); }
+                    if (before != e.state) broadcast(room);
+                }
+                accumulator -= Engine.DT;
+            }
+            if (accumulator > .1) accumulator = 0;
+        } catch (Exception e) { System.err.println("Game loop failure: " + e); }
+    }
+    void broadcast(Room r) {
+        try {
+            Engine e = r.engine;
+            String message = json.writeValueAsString(Map.of("type", "room", "code", r.code, "host", e.host,
+                    "state", e.state.name(), "epoch", e.epoch, "settings", e.settings,
+                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name)).toList()));
+            r.peers.values().forEach(p -> p.send(message));
+        } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+    void disconnect(Peer p) {
+        peers.remove(p.id); p.output.tryEmitComplete();
+        if (p.room != null) {
+            Room room = p.room; room.peers.remove(p.id); room.engine.leave(p.id); p.room = null;
+            if (room.peers.isEmpty()) rooms.remove(room.code); else broadcast(room);
+        }
+    }
+    String code() {
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; StringBuilder result = new StringBuilder();
+        for (int i = 0; i < 6; i++) result.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        return result.toString();
+    }
+    @PreDestroy public void shutdown() { loop.shutdownNow(); }
+}

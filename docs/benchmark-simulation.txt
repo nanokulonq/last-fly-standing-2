@@ -1,0 +1,16 @@
+Java: 25.0.5.1
+OS: Windows 10 amd64
+Processors: 12
+Players: 8
+Configured fire: 8 x 100 + boss 1000 shots/s
+Scenario: sustained 10,000 projectiles (backfilled), 60 Hz, 20 Hz binary encoding
+Measured simulated duration: 120 s after 20 s warmup
+Peak projectiles: 10000
+Mean tick including encoding: 0.358 ms
+P95: 0.500 ms
+P99: 0.626 ms
+Max: 1.203 ms
+Ticks over 16.667 ms: 0
+Per-client payload: 28.4 KiB/s
+Aggregate 8 clients: 227.6 KiB/s
+Projectile objects before / after 100 full-cap restarts: 19861 / 19861

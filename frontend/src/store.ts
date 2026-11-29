@@ -1,0 +1,68 @@
+import { create } from 'zustand';
+import { decodeFrame } from './protocol.mjs';
+
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossDamage: number; bossRate: number; bossSpeed: number; bossBulletSpeed: number; switchInterval: number };
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; settings: Settings; players: { id: number; name: string }[] };
+export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number };
+export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number };
+export const world = { epoch: 0, tick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0 };
+export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
+type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; ping: number; revision: number; debug: boolean };
+export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, ping: 0, revision: 0, debug: false }));
+let socket: WebSocket | null = null;
+let heartbeat: ReturnType<typeof setInterval> | undefined;
+export function send(message: object) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const text = JSON.stringify(message); socket.send(text); metrics.outgoing += new TextEncoder().encode(text).length;
+}
+export function connect(name: string, code?: string) {
+  if (useGame.getState().connecting || useGame.getState().connected) return;
+  useGame.setState({ connecting: true, error: '' });
+  const url = new URL('/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code });
+    heartbeat = setInterval(() => {
+      send({ type: 'ping', time: performance.now() }); metrics.inRate = metrics.incoming / 2; metrics.outRate = metrics.outgoing / 2;
+      metrics.incoming = metrics.outgoing = 0;
+    }, 2000);
+  };
+  ws.onmessage = event => {
+    if (event.data instanceof ArrayBuffer) {
+      metrics.incoming += event.data.byteLength;
+      const frame = decodeFrame(event.data);
+      if (frame.epoch !== useGame.getState().room?.epoch) return;
+      world.previous = world.actors;
+      world.previousBossX = world.bossX; world.previousBossY = world.bossY; world.previousBossAngle = world.bossAngle;
+      Object.assign(world, { ...frame, received: performance.now() });
+      for (const shot of frame.spawned) world.shots.set(shot.id, shot);
+      for (const id of frame.removed) world.shots.delete(id);
+      useGame.setState(s => ({ revision: s.revision + 1 })); return;
+    }
+    metrics.incoming += new TextEncoder().encode(event.data).length;
+    const message = JSON.parse(event.data);
+    if (message.type === 'welcome') useGame.setState({ id: message.id });
+    if (message.type === 'error') { useGame.setState({ error: message.message }); if (!useGame.getState().room) disconnect(false); }
+    if (message.type === 'pong') useGame.setState({ ping: Math.round(performance.now() - message.time) });
+    if (message.type === 'room') {
+      if (world.epoch !== message.epoch || message.state === 'LOBBY') {
+        world.shots.clear(); world.actors = []; world.previous = []; world.tick = 0; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
+        world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
+      }
+      if (message.state !== 'PLAYING') world.shots.clear();
+      useGame.setState({ room: message });
+      history.replaceState(null, '', `/?room=${message.code}`);
+    }
+  };
+  ws.onerror = () => useGame.setState({ error: 'Could not reach the server. Check your connection and try again.' });
+  ws.onclose = () => {
+    if (socket !== ws) return;
+    clearInterval(heartbeat); socket = null;
+    useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Rejoin from the lobby to play again.' : s.error || 'Connection closed. Please try again.' }));
+  };
+}
+export function disconnect(reset = true) {
+  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear();
+  useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
+  if (reset) history.replaceState(null, '', '/');
+}

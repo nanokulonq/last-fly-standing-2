@@ -1,0 +1,91 @@
+package game;
+
+import org.junit.jupiter.api.Test;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Random;
+import static org.junit.jupiter.api.Assertions.*;
+
+class EngineTest {
+    Engine engine(int count) { Engine e = new Engine(new Random(42)); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
+    @Test void roomCapacityAndNicknameValidation() {
+        Engine e = engine(8); assertThrows(IllegalArgumentException.class, () -> e.join(9, "Extra"));
+        assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x"));
+        assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, " "));
+        assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x".repeat(21)));
+    }
+    @Test void hostTransfersAndPermissionsApply() {
+        Engine e = engine(3); assertEquals(1, e.host); assertThrows(IllegalArgumentException.class, () -> e.start(2));
+        assertThrows(IllegalArgumentException.class, () -> e.configure(2, Settings.defaults())); e.leave(1); assertEquals(2, e.host); e.start(2);
+    }
+    @Test void spawnDistributionAndFullHealth() {
+        Engine e = engine(8); e.start(1); assertEquals(960, e.bossX); assertEquals(540, e.bossY);
+        for (Engine.Player p : e.players.values()) { assertEquals(400, Math.hypot(p.x - 960, p.y - 540), .0001); assertEquals(100, p.hp); }
+        assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
+    }
+    @Test void settingsAreBoundedAndLocked() {
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 10, 5, 100, 350, 3));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 10, 1001, 100, 350, 3));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 10, 5, 100, 350, 3));
+        Engine e = engine(1); e.start(1); assertThrows(IllegalArgumentException.class, () -> e.configure(1, Settings.defaults()));
+        assertThrows(IllegalArgumentException.class, () -> e.lobby(1)); assertThrows(IllegalArgumentException.class, () -> e.start(1));
+    }
+    @Test void diagonalMovementHasNormalizedSpeed() {
+        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); double x = p.x, y = p.y;
+        e.input(1, e.epoch, 1, 1, -1, 960, 540, false); e.step(); assertEquals(5, Math.hypot(p.x - x, p.y - y), 1e-6);
+    }
+    @Test void boundaryAndInputTimeout() {
+        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); p.x = 1900;
+        e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(1900, p.x);
+        p.inputAt = 0; e.step(); assertFalse(p.fire); assertEquals(0, p.dx);
+    }
+    @Test void staleEpochAndOldSequencesAreIgnored() {
+        Engine e = engine(1); e.start(1); e.input(1, e.epoch - 1, 1, 1, 0, 960, 540, true); assertFalse(e.players.get(1).fire);
+        e.input(1, e.epoch, 2, 1, 0, 960, 540, true); e.input(1, e.epoch, 1, -1, 0, 960, 540, false); assertEquals(1, e.players.get(1).dx);
+    }
+    @Test void sweptCollisionDoesNotTunnel() {
+        assertTrue(Engine.intersects(0, 0, 1000, 0, 500, 0, 20)); assertFalse(Engine.intersects(0, 0, 1000, 0, 500, 50, 20));
+        assertTrue(Engine.intersects(10, 10, 10, 10, 10, 10, 1));
+    }
+    @Test void playerProjectileDamagesOnlyBossAndDisappears() {
+        Engine e = engine(1); e.start(1); e.bossCooldown = 100;
+        e.spawn(0, 850, 540, 0, 12000, 10, 0); e.step(); assertEquals(4990, e.bossHp); assertEquals(100, e.players.get(1).hp); assertTrue(e.bullets.isEmpty());
+    }
+    @Test void bossProjectileDamagesPlayerAndDeadPlayersCannotAct() {
+        Engine e = engine(2); e.start(1); Engine.Player p = e.players.get(1); e.bossCooldown = 100;
+        e.spawn(1, p.x - 40, p.y, 0, 3000, 100, 0); e.step(); assertEquals(0, p.hp); assertEquals(5000, e.bossHp);
+        double x = p.x; e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(x, p.x); assertTrue(e.bullets.isEmpty());
+    }
+    @Test void targetSwitchesAndTracksDisconnect() {
+        Engine e = engine(3); e.start(1); e.step(); int old = e.target; e.switchAt = 0; e.step(); assertNotEquals(old, e.target);
+        int removed = e.target; e.leave(removed); e.step(); assertNotEquals(removed, e.target);
+        e.players.get(e.target).hp = 0; e.step(); assertTrue(e.players.get(e.target).hp > 0);
+    }
+    @Test void victoryAndRestartClearAllResources() {
+        Engine e = engine(2); e.start(1); int epoch = e.epoch;
+        for (int i = 0; i < 100; i++) {
+            e.spawn(0, e.bossX, e.bossY, 0, 0, 10, 0); e.bossHp = 1; e.step(); assertEquals(Engine.State.VICTORY, e.state);
+            assertTrue(e.bullets.isEmpty()); e.frame(); e.start(1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
+        }
+        assertTrue(e.allocatedBullets <= 2, "Repeated matches reuse pooled projectiles");
+    }
+    @Test void defeatWhenAllDeadOrDisconnected() {
+        Engine e = engine(1); e.start(1); e.players.get(1).hp = 0; e.step(); assertEquals(Engine.State.DEFEAT, e.state);
+        e.start(1); e.leave(1); assertEquals(Engine.State.DEFEAT, e.state); assertEquals(0, e.host);
+    }
+    @Test void lifetimeBoundsAndCap() {
+        Engine e = engine(1); e.start(1);
+        for (int i = 0; i < 10010; i++) e.spawn(0, 100, 100, 0, 0, 0, 0);
+        assertEquals(10000, e.bullets.size()); e.frame(); e.bossCooldown = 100;
+        for (int i = 0; i < 725; i++) { e.step(); if (i % 3 == 0) e.frame(); }
+        assertTrue(e.bullets.isEmpty());
+        e.spawn(0, 1910, 100, 0, 3000, 1, 0); e.step(); assertTrue(e.bullets.isEmpty());
+    }
+    @Test void binaryFramesContainActorAndSpawnDeltas() {
+        Engine e = engine(1); e.start(1); e.spawn(0, 50, 50, 0, 700, 10, 0);
+        byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
+        b.position(48); assertEquals(1, b.getInt()); b.position(72); assertEquals(1, b.getInt());
+        assertEquals(105, frame.length); assertEquals(80, e.frame().length);
+    }
+}

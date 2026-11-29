@@ -1,0 +1,37 @@
+package game;
+
+import java.util.*;
+import java.nio.file.*;
+
+/** Reproducible unpaced simulation benchmark; real transport is measured separately. */
+public class Benchmark {
+    public static void main(String[] args) throws Exception {
+        Engine e = new Engine(new Random(42)); for (int i = 1; i <= 8; i++) e.join(i, "Bot " + i);
+        e.settings = new Settings(1_000_000, 1, 100, 300, 100, 10_000_000, 1, 1000, 0, 100, 3); e.start(1);
+        // Exercise the full 10k cap, collision loops and delta serialization throughout the run.
+        for (int i = 0; i < Engine.CAP; i++) e.spawn(i % 2, 100 + i % 1700, 100 + i % 800, i * .7, 1, 0, 0);
+        int warmup = 1200, measured = 7200, peak = 0; long bytes = 0; double[] durations = new double[measured];
+        for (int i = -warmup; i < measured; i++) {
+            for (Engine.Player p : e.players.values()) e.input(p.id, e.epoch, i + warmup + 1, 0, 0, p.x, p.y + 100, true);
+            while (e.bullets.size() < Engine.CAP) e.spawn(i % 2 == 0 ? 1 : 0, 100, 100, i * .17, 1, 0, 0);
+            long start = System.nanoTime(); e.step(); byte[] frame = i % 3 == 0 ? e.frame() : null;
+            double ms = (System.nanoTime() - start) / 1e6;
+            if (i >= 0) { durations[i] = ms; if (frame != null) bytes += frame.length; peak = Math.max(peak, e.bullets.size()); }
+        }
+        Arrays.sort(durations); double total = Arrays.stream(durations).sum();
+        int allocatedBefore = e.allocatedBullets;
+        for (int round = 0; round < 100; round++) {
+            e.state = Engine.State.VICTORY; e.start(1);
+            for (int i = 0; i < Engine.CAP; i++) e.spawn(0, 100, 100, 0, 1, 0, 0);
+            e.frame();
+        }
+        int allocatedAfter = e.allocatedBullets;
+        String report = String.format(Locale.ROOT,
+            "Java: %s%nOS: %s %s%nProcessors: %d%nPlayers: 8%nConfigured fire: 8 x 100 + boss 1000 shots/s%nScenario: sustained 10,000 projectiles (backfilled), 60 Hz, 20 Hz binary encoding%nMeasured simulated duration: 120 s after 20 s warmup%nPeak projectiles: %d%nMean tick including encoding: %.3f ms%nP95: %.3f ms%nP99: %.3f ms%nMax: %.3f ms%nTicks over 16.667 ms: %d%nPer-client payload: %.1f KiB/s%nAggregate 8 clients: %.1f KiB/s%nProjectile objects before / after 100 full-cap restarts: %d / %d%n",
+            System.getProperty("java.version"), System.getProperty("os.name"), System.getProperty("os.arch"), Runtime.getRuntime().availableProcessors(), peak,
+            total / measured, durations[(int)(measured * .95)], durations[(int)(measured * .99)], durations[measured - 1], Arrays.stream(durations).filter(d -> d > 1000.0 / 60).count(), bytes / 120.0 / 1024, bytes / 120.0 / 1024 * 8, allocatedBefore, allocatedAfter);
+        System.out.println(report); Path output = Path.of("../docs/benchmark-simulation.txt"); Files.createDirectories(output.getParent()); Files.writeString(output, report);
+        if (durations[(int)(measured * .99)] > 1000.0 / 60) throw new AssertionError("P99 exceeds the tick budget");
+        if (allocatedAfter != allocatedBefore) throw new AssertionError("Restarts allocated additional projectile objects");
+    }
+}
