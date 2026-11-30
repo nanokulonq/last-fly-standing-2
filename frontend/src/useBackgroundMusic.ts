@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { createMusicPlayer } from './music.mjs';
+import type { Room } from './store';
 
 const tracks = Object.values(import.meta.glob<string>([
   '../../music/**/*.[mM][pP]3',
@@ -11,7 +12,7 @@ const tracks = Object.values(import.meta.glob<string>([
   '../../music/**/*.{[mM]4[aA],[aA][aA][cC]}',
 ], { eager: true, query: '?url&no-inline', import: 'default' }));
 
-export function useBackgroundMusic(active: boolean, volume: number) {
+export function useBackgroundMusic(state: Room['state'] | undefined, volume: number) {
   const player = useRef<ReturnType<typeof createMusicPlayer>>(undefined);
   useEffect(() => {
     if (tracks.length === 0) return;
@@ -23,5 +24,8 @@ export function useBackgroundMusic(active: boolean, volume: number) {
     };
   }, []);
   useEffect(() => { player.current?.setVolume(volume / 100); }, [volume]);
-  useEffect(() => { player.current?.setActive(active); }, [active]);
+  useEffect(() => {
+    player.current?.setActive(state === 'PLAYING');
+    if (state === 'DEFEAT') player.current?.rewind();
+  }, [state]);
 }

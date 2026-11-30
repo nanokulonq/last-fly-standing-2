@@ -95,6 +95,8 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .match .your-hp strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 .match-actions { display: flex; align-items: center; gap: 18px; }
 .match-actions button { pointer-events: auto; padding: 10px 8px; }
+.lobby-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.result-music { margin-top: 16px; text-align: left; display: flex; justify-content: center; }
 .music-volume {
   display: inline-grid;
   grid-template-columns: 1fr auto;

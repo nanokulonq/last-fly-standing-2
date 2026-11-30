@@ -95,7 +95,11 @@ export function createMusicPlayer(audio, tracks, activationTarget) {
     audio.load();
   }
 
+  function rewind() {
+    if (current !== undefined) audio.currentTime = 0;
+  }
+
   audio.addEventListener('ended', startNext);
   audio.addEventListener('error', skipTrack);
-  return { setActive, setVolume: volume => { audio.volume = volume; }, dispose };
+  return { setActive, setVolume: volume => { audio.volume = volume; }, rewind, dispose };
 }

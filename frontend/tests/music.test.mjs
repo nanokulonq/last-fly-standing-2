@@ -5,6 +5,7 @@ import { createMusicPlayer } from '../src/music.mjs';
 class TestAudio extends EventTarget {
   src = '';
   volume = 1;
+  currentTime = 0;
   paused = true;
   ended = false;
   played = [];
@@ -85,6 +86,26 @@ test('volume changes leave playback in place and a later round resumes the playl
   assert.equal(audio.played.length, 2);
   music.setActive(true);
   assert.notEqual(audio.src, first);
+  music.dispose();
+});
+
+test('rewinding a paused track keeps it queued to play from the beginning', () => {
+  const audio = new TestAudio(), page = new EventTarget();
+  const music = createMusicPlayer(audio, ['a.mp3', 'b.mp3'], page);
+  music.setActive(true);
+  const track = audio.src;
+  audio.currentTime = 12;
+
+  music.setActive(false);
+  music.rewind();
+  assert.equal(audio.paused, true);
+  assert.deepEqual(audio.played, [track]);
+
+  music.setActive(true);
+  assert.equal(audio.currentTime, 0);
+  assert.deepEqual(audio.played, [track, track]);
+  audio.dispatchEvent(new Event('ended'));
+  assert.notEqual(audio.src, track);
   music.dispose();
 });
 

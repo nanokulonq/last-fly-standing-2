@@ -82,8 +82,8 @@ function Lobby(music: MusicVolumeProps) {
     try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
-  return <main className="lobby"><div className="page-heading"><h1>Lobby</h1></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section"><MusicVolume {...music}/>{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+  return <main className="lobby"><div className="page-heading lobby-heading"><h1>Lobby</h1><MusicVolume {...music}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
@@ -151,6 +151,7 @@ function Match(music: MusicVolumeProps) {
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>
                 <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Play again <span>↻</span></button>
               </div>
+              <div className="result-music"><MusicVolume {...music}/></div>
               {room.host !== id && <small>Waiting for the host</small>}
               <button className="text-button result-leave" onClick={() => disconnect()}>Leave room</button>
             </section>
@@ -163,7 +164,7 @@ function Match(music: MusicVolumeProps) {
 function App() {
   const { room, error, connected, ping } = useGame();
   const [volume, onVolumeChange] = useState(5);
-  useBackgroundMusic(connected && room?.state === 'PLAYING', volume);
+  useBackgroundMusic(connected ? room?.state : undefined, volume);
   const music = { volume, onVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
