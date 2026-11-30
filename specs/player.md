@@ -10,6 +10,8 @@ Timur's [tongue pull and kick](encounters.md#timurs-kick) temporarily override o
 
 Only living current-round actors may act. Reject stale epochs/sequences and non-finite input. Focus loss sends neutral input immediately; the server also clears movement/fire/pending dash after 500 ms without updates. Late joiners have membership but no active combat participation; see [multiplayer](multiplayer.md).
 
+[Kirill's stun and coconut pull](kirill.md) temporarily override movement. Use authoritative actor positions while either effect locks local movement prediction. Keep local movement prediction outside [Kirill's solid body](kirill.md#body-contact).
+
 ## Dash and stamina
 
 - A fresh Shift press locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.

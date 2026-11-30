@@ -22,14 +22,14 @@ Different effects combine. Timed effects refresh rather than stack; round flags 
 
 - **Coffee:** refill stamina; double regeneration for 12 seconds. Compose with class regeneration.
 - **Ghost Fly:** block all damage for eight seconds. Each owner weapon volley, including its companion shots, spends 0.25 seconds. Protection and remaining duration remain authoritative.
-- **Slow Time:** refresh a team-wide random five-to-seven-second effect. Halve hostile projectile/arrow/gate flight and independently scale both bosses' movement/attacks. Player motion and gate rotation stay unchanged. Multiply class slow; do not modify hazard birth velocities. Send sparse velocity corrections when the effect starts/ends.
-- **Decoy:** leave a fly copy at the collector's position for six seconds. On expiry clear enemy projectiles, arrow shafts and turnstile bars within radius 220, preserving friendly shots.
-- **Nuke:** select the nearest vulnerable boss, track it during a 0.75-second fall and deal the configured percentage of maximum HP. Pending bombs are bound to that selected boss/encounter phase and cannot cross phases or bypass protections. Route damage through normal encounter transitions; do not skip intro/absorption or final victory checks. At most 16 pending/presented bombs exist.
+- **Slow Time:** refresh a team-wide random five-to-seven-second effect. Halve hostile flight, including [Kirill's hazards](kirill.md#final-phase), and independently scale boss-local time. Player motion and gate rotation stay unchanged. Multiply class slow and preserve hazard birth velocities. Send sparse velocity corrections when the effect starts/ends.
+- **Decoy:** leave a fly copy at the collector's position for six seconds. On expiry clear enemy projectiles, arrow shafts, turnstile bars, reflected questions and keyboards within radius 220.
+- **Nuke:** select the nearest vulnerable boss, track it during a 0.75-second fall and deal the configured percentage of maximum HP. A bomb is bound to the selected boss and the current Timur/Bruno phase or Kirill life. Route damage through normal protections and encounter transitions. At most 16 pending/presented bombs exist.
 - **Revival:** choose one random connected dead combatant and revive at the collector with one full heart (2 HP, capped by maximum), full stamina, fresh class/item transient state and one second immunity. Waiting spectators are ineligible.
 
 ## Decoy targeting
 
-New directed boss attacks prefer the nearest active decoy over a real fly. A negative owner ID identifies a decoy to both simulation and presentation; positive IDs identify members. Existing attacks keep their target. On target expiry/loss apply the boss-specific cancel/retain rule in [encounters](encounters.md), without retargeting mid-attack.
+Timur and Bruno prefer the nearest active decoy when choosing a target for a new attack. A negative owner ID identifies a decoy to both simulation and presentation. Positive IDs identify members. Existing attacks keep their target and follow the boss-specific rule on target expiry or loss. [Kirill](kirill.md) chooses among living flies.
 
 ## Shared contracts
 

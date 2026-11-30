@@ -35,6 +35,6 @@ Actual icy projectile damage adds up to ten Frost stacks independently per boss.
 
 ## Independent boss time
 
-Frost, mist, Deep Freeze and team Slow Time multiply for each boss independently. A remainder accumulator advances whole boss steps to preserve fixed-step attack sweeps while slowing their clocks. Keep moving-player collision checks on partially slowed skipped steps; complete freeze disables dangerous contact. Class slowing does not slow arrows or gates. Team flight scaling belongs to [items](items.md).
+Frost, mist, Deep Freeze and team Slow Time multiply for each boss independently. A remainder accumulator advances whole boss steps to preserve fixed-step attacks while slowing their clocks. Tongue, kick, beam and active book attacks keep moving-player collision checks on partially slowed skipped steps. Full freeze pauses those attacks. Arena hazard flight follows [items](items.md). [Kirill's phase cycle and body contact](kirill.md) run independently of boss-local time.
 
 The finale's Frost reset belongs to [encounters](encounters.md#encounter-sequence). Cosmetic ice charge/flight and cached effects follow [rendering](rendering.md#energy-and-ice); they never determine damage or speed.

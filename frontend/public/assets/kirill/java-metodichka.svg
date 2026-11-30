@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<g stroke="#30323d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M47 22 H207 Q220 22 220 36 V211 Q220 223 207 226 L53 239 Q30 239 30 217 V46 Q30 22 47 22Z" fill="#d5d9e3"/>
+<path d="M46 205 L215 193 V213 L49 230 Q34 230 34 218 Q34 208 46 205Z" fill="#fff" stroke-width="4"/>
+<path d="M49 10 H207 Q220 10 220 23 V196 Q220 205 208 206 L49 219 Q30 220 30 202 V32 Q30 10 49 10Z" fill="#fff"/>
+<path d="M49 10 H59 V218 L49 219 Q30 220 30 202 V32 Q30 10 49 10Z" fill="#e2e5ed" stroke-width="4"/>
+</g>
+<path d="M65 193 L208 183 V195 L65 207Z" fill="#eef0f5"/>
+<g fill="#30323d" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold"><text x="139" y="95" font-size="42">Java</text><text x="139" y="122" font-size="19">методичка</text></g>
+</svg>

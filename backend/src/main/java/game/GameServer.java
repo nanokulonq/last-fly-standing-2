@@ -97,6 +97,7 @@ public class GameServer implements WebSocketHandler {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
                 case "settings" -> { e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room); }
+                case "encounter" -> { e.selectEncounter(p.id, m.path("encounter").asText()); broadcast(p.room); }
                 case "class" -> { e.selectClass(p.id, m.path("class").asText()); broadcast(p.room); }
                 case "skill" -> {
                     Engine.State before = e.state;
@@ -117,10 +118,21 @@ public class GameServer implements WebSocketHandler {
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
         if (node instanceof ObjectNode settings) {
-            if (!settings.has("bossKickDistance")) settings.put("bossKickDistance", previous.bossKickDistance());
-            if (!settings.has("turnstileInterval")) settings.put("turnstileInterval", previous.turnstileInterval());
-            if (!settings.has("turnstileSpeed")) settings.put("turnstileSpeed", previous.turnstileSpeed());
-            if (!settings.has("turnstileDamage")) settings.put("turnstileDamage", previous.turnstileDamage());
+            JsonNode kirillPatch = settings.get("kirill");
+            ObjectNode next = kirillPatch != null && settings.size() == 1 ? json.valueToTree(previous) : settings;
+            if (!next.has("bossKickDistance")) next.put("bossKickDistance", previous.bossKickDistance());
+            if (!next.has("turnstileInterval")) next.put("turnstileInterval", previous.turnstileInterval());
+            if (!next.has("turnstileSpeed")) next.put("turnstileSpeed", previous.turnstileSpeed());
+            if (!next.has("turnstileDamage")) next.put("turnstileDamage", previous.turnstileDamage());
+            ObjectNode kirill = json.valueToTree(previous.kirill());
+            if (kirillPatch != null) {
+                if (!(kirillPatch instanceof ObjectNode updates)
+                        || updates.properties().stream().anyMatch(field -> !field.getValue().isNumber()))
+                    throw new IllegalArgumentException("Kirill settings must be numbers.");
+                kirill.setAll(updates);
+            }
+            next.set("kirill", kirill);
+            node = next;
         }
         return json.treeToValue(node, Settings.class);
     }
@@ -150,7 +162,7 @@ public class GameServer implements WebSocketHandler {
         try {
             Engine e = r.engine;
             String message = json.writeValueAsString(Map.of("type", "room", "code", r.code, "host", e.host,
-                    "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings,
+                    "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.name(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }

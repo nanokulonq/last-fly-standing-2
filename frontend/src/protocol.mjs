@@ -1,8 +1,12 @@
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
+export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
+export const KirillFlight = Object.freeze({ question: 0, ricochet: 1, keyboard: 2, coconut: 3, cracking: 4 });
+export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2, laser: 3 });
 export const BRUNO_Y = 190;
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
-export const isCutscene = (bruno, fight) => isBrunoCutscene(bruno) || fight === FightPhase.absorption;
+export const isCutscene = (bruno, fight, kirill = -1) =>
+  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
@@ -10,6 +14,42 @@ export const idlePickups = () => ({ slowUntil: 0,
   drops: /** @type {Array<{id:number,kind:number,x:number,y:number,until:number}>} */ ([]),
   buffs: /** @type {Array<{id:number,flags:number,coffeeUntil:number,ghostUntil:number,decoyUntil:number,decoyX:number,decoyY:number,rewindTick:number,trailCount:number,lastKind:number,lastTick:number,trail:number[]}>} */ ([]),
   nukes: /** @type {Array<{id:number,boss:number,x:number,y:number,land:number}>} */ ([]) });
+
+function readKirill(int, float, actors) {
+  const phase = int(), started = int(), embarrassedUntil = int(), bookTick = int(), bookAngle = float();
+  if (phase < 0 || phase > KirillPhase.final || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick > 1500
+    || !Number.isFinite(bookAngle) || int() !== actors.length) throw new Error('Invalid Kirill state');
+  /** @type {Map<number, {stunnedUntil:number,pullUntil:number,laserReady:number}>} */
+  const statuses = new Map();
+  for (const _ of actors) {
+    const id = int(), stunnedUntil = int(), pullUntil = int(), laserReady = int();
+    if (statuses.has(id) || !actors.some(actor => actor.id === id) || Math.min(stunnedUntil, pullUntil, laserReady) < 0)
+      throw new Error('Invalid Kirill actor');
+    statuses.set(id, { stunnedUntil, pullUntil, laserReady });
+  }
+  const count = int(), updates = int(), flights = [], ids = new Set();
+  if (count < 0 || count > 64 || updates < 0 || updates > count) throw new Error('Invalid Kirill flight count');
+  for (let i = 0; i < updates; i++) {
+    const f = { id: int(), kind: int(), variant: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), until: int() };
+    if (f.id <= 0 || ids.has(f.id) || f.kind < 0 || f.kind > KirillFlight.cracking || f.variant < 0 || f.tick < 0 || f.until < 0
+      || f.kind >= KirillFlight.coconut && (f.variant < 1 || f.variant > 5)
+      || ![f.x, f.y, f.vx, f.vy].every(Number.isFinite)) throw new Error('Invalid Kirill flight');
+    ids.add(f.id);
+    flights.push(f);
+  }
+  const removals = int(), removed = [];
+  if (removals < 0 || removals > 2048) throw new Error('Invalid Kirill removal count');
+  for (let i = 0; i < removals; i++) removed.push(int());
+  const effectCount = int(), effects = [];
+  if (effectCount < 0 || effectCount > 128) throw new Error('Invalid Kirill effect count');
+  for (let i = 0; i < effectCount; i++) {
+    const effect = { kind: int(), tick: int(), x: float(), y: float(), endX: float(), endY: float() };
+    if (effect.kind < 0 || effect.kind > KirillEffect.laser || effect.tick < 0
+      || ![effect.x, effect.y, effect.endX, effect.endY].every(Number.isFinite)) throw new Error('Invalid Kirill effect');
+    effects.push(effect);
+  }
+  return { phase, started, embarrassedUntil, bookTick, bookAngle, statuses, count, flights, removed, effects };
+}
 
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
@@ -23,6 +63,7 @@ export function decodeFrame(buffer) {
   const removedIds = [];
   const int = () => { const v = view.getInt32(offset, true); offset += 4; return v; };
   const float = () => { const v = view.getFloat32(offset, true); offset += 4; return v; };
+  const hasSection = magic => offset + 4 <= buffer.byteLength && view.getInt32(offset, true) === magic;
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
@@ -67,7 +108,10 @@ export function decodeFrame(buffer) {
   };
   const frost = { timur: frostState(), bruno: frostState() };
   for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 2) throw new Error('Invalid projectile class'); }
-  for (const hit of impacts) { hit.kind = int(); if (hit.kind < 0 || hit.kind > 2) throw new Error('Invalid impact class'); }
+  for (const hit of impacts) {
+    hit.kind = int();
+    if (hit.kind < 0 || hit.kind > 2 || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact class or boss');
+  }
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
   /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,scale:number}>} */
   const turnstiles = [];
@@ -82,8 +126,8 @@ export function decodeFrame(buffer) {
   const kickLeft = int();
   if (kickLeft !== 0 && kickLeft !== 1) throw new Error('Invalid kick side');
   const pickups = idlePickups();
-  if (offset < buffer.byteLength) {
-    if (buffer.byteLength-offset < 20 || int() !== 0x50555031) throw new Error('Invalid frame length or pickup section');
+  if (hasSection(0x50555031)) {
+    int();
     pickups.slowUntil = int();
     const drops = int(); if (drops < 0 || drops > 48) throw new Error('Invalid pickup count');
     for (let n=0;n<drops;n++) {
@@ -103,12 +147,18 @@ export function decodeFrame(buffer) {
     const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
     for (let n=0;n<nukes;n++) {
       const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
-      if (bomb.boss < 0 || bomb.boss > 1 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      if (bomb.boss < 0 || bomb.boss > 2 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
   }
+  let kirill = null;
+  if (hasSection(0x4b495231)) {
+    int();
+    kirill = readKirill(int, float, actors);
+  }
+  if (!kirill && pickups.nukes.some(nuke => nuke.boss === 2)) throw new Error('Invalid nuke');
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
@@ -120,4 +170,28 @@ export function dashDirection(input, x, y, aimX, aimY, angle = 0) {
   if (!Math.hypot(dx, dy)) { dx = aimX - x; dy = aimY - y; }
   const length = Math.hypot(dx, dy);
   return length ? { dx: dx / length, dy: dy / length } : { dx: Math.cos(angle), dy: Math.sin(angle) };
+}
+
+// Presentation-only sweep against Kirill's ellipse with the fly radius included.
+export function clipKirillMovement(x, y, nx, ny, bossX, bossY, radiusX, radiusY) {
+  const rx = radiusX + 20, ry = radiusY + 20;
+  const sx = (x - bossX) / rx, sy = (y - bossY) / ry;
+  const endX = (nx - bossX) / rx, endY = (ny - bossY) / ry;
+  const dx = endX - sx, dy = endY - sy;
+  const c = sx * sx + sy * sy - 1;
+  let entry = 0;
+  if (c > 0) {
+    const a = dx * dx + dy * dy, b = sx * dx + sy * dy, discriminant = b * b - a * c;
+    if (a === 0 || b >= 0 || discriminant < 0) return null;
+    entry = (-b - Math.sqrt(discriminant)) / a;
+    if (entry > 1) return null;
+  }
+  let cx = sx + dx * entry, cy = sy + dy * entry;
+  if (cx === 0 && cy === 0) cx = 1;
+  const length = Math.hypot(cx, cy);
+  cx /= length;
+  cy /= length;
+  const push = Math.max(0, 1 + .01 / Math.min(rx, ry) - cx * endX - cy * endY);
+  return { x: Math.max(20, Math.min(1900, bossX + (endX + cx * push) * rx)),
+    y: Math.max(20, Math.min(1060, bossY + (endY + cy * push) * ry)) };
 }

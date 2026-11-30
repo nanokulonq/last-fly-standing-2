@@ -167,6 +167,41 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .boss-status--bruno .boss-label, .boss-status--bruno .boss-health-value { color: #a5eaff; }
 .boss-status--bruno .boss-bar { background: #20343c; }
 .boss-status--bruno .boss-bar i { background: #54c9ed; }
+.boss-status--kirill .boss-label { flex-wrap: wrap; }
+.boss-status--kirill .boss-bar { background: #19352d; }
+.boss-status--kirill .boss-bar i { background: #78d7b0; }
+.boss-status--kirill .boss-label, .boss-status--kirill .boss-health-value { color: #b9f2d9; }
+.boss-phase { color: #c1d3b2; font-size: clamp(10px, 1.4vw, 13px); white-space: normal; }
+
+.encounter-picker { margin: 0 26px 18px; }
+.encounter-picker h2 { font-size: 16px; margin-bottom: 10px; }
+.encounter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.encounter-option {
+  display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; padding: 8px 10px;
+  color: #e5eddf; background: #172017; border: 1px solid #384536; border-radius: 7px;
+}
+.encounter-option[aria-pressed=true] { background: #263427; border-color: #aacd82; }
+.encounter-option:hover:enabled { border-color: #c8ed83; }
+.encounter-option:disabled { opacity: 1; cursor: default; }
+.encounter-option img { width: 32px; height: 44px; object-fit: contain; flex: none; }
+.encounter-option strong, .encounter-option small { display: block; }
+.encounter-option strong { font-size: 13px; }
+.encounter-option small { color: #a6b49e; font-size: 11px; margin-top: 3px; }
+.kirill-settings { margin: 0 26px 18px; border: 1px solid var(--line); border-radius: 7px; }
+.kirill-settings > summary { padding: 12px 14px; color: #c1d3b2; font-size: 14px; cursor: pointer; }
+.kirill-settings .settings-grid { padding: 0 14px 12px; }
+.results .kirill-settings { margin: 12px 0; }
+@media (max-width: 700px) {
+  .kirill-settings { margin-inline: 14px; }
+  .kirill-settings .settings-grid { grid-template-columns: 1fr; }
+  .kirill-settings .setting { flex-direction: row; align-items: center; }
+  .kirill-settings .number-wrap { width: auto; }
+}
+@media (max-width: 700px) { .encounter-picker { margin-inline: 14px; } }
+@media (max-width: 380px) {
+  .encounter-option { align-items: flex-start; gap: 5px; padding: 7px; }
+  .encounter-option img { width: 21px; height: 34px; }
+}
 .bruno-cutscene {
   position: absolute;
   inset: 0;
@@ -231,6 +266,11 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .skill-button:disabled img { filter: saturate(.5) brightness(.65); }
 .skill-button.active { border-color: #d8f597; box-shadow: 0 0 12px #abd66c80; }
 .skill-button.active img { filter: none; }
+.skill-bar--kirill { border-bottom-color: #76d8b4; }
+@media (max-width: 410px) {
+  .skill-bar--kirill .skill-slot { width: 39px; height: 39px; }
+  .match .match-bottom:has(.skill-bar--kirill) .player-vitals { width: min(107px, 31vw); }
+}
 .skill-key { position: absolute; top: -5px; left: -5px; font-size: 11px; font-weight: 800; background: #111a12; color: #e0e8d1; border: 1px solid #6a7753; border-radius: 3px; padding: 1px 5px; line-height: 17px; }
 .skill-cooldown { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px #000; }
 .skill-active-time { position: absolute; bottom: -3px; right: -3px; padding: 1px 5px; font-size: 11px; border-radius: 3px; background: #253b1b; color: #d5ffad; border: 1px solid #709451; }
