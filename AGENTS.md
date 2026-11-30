@@ -114,6 +114,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 
 ## Recent changes
 
+- Updated author and committer metadata throughout local commit history. Verified all nine rewritten commits retain their original file trees, dates, messages and parent relationships; Git connectivity checks passed. A local recovery bundle preserves the previous history. No application code changed or application tests were run.
+
 - Removed promotional copy from entry, lobby, results and metadata; retained game information and controls. Darkened the arena to brown with matching grid, boundary and HUD fade. Frontend tests (3), frontend build and embedded JAR build passed. Browser checks covered entry, lobby, the brown arena, defeat results, lobby return and room exit without console errors.
 
 - Accelerated Timur's default lunge to 0.06 s and chase to 1.8× fly speed; exposed both settings with server bounds and synchronized lunge rendering. Frontend tests (3), backend tests (29), integration assertions (36) and both builds passed. Browser checks covered defaults, edited speeds, invalid input and the faster attack against a moving fly without console errors.
