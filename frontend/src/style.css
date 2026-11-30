@@ -191,3 +191,9 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 /* Player health uses the same heart units in the HUD and above actors. */
 .player-health{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.health-hearts{display:inline-flex;align-items:center;gap:3px}.health-heart{display:block;width:28px;height:28px;flex:none;filter:drop-shadow(0 1px 2px #160e0a)}.match .player-health .health-value{color:#f7d8d7;font-size:20px;font-variant-numeric:tabular-nums}
 @media(max-width:700px),(max-height:500px){.health-heart{width:23px;height:23px}.health-hearts{gap:1px}.match .player-health .health-value{font-size:15px}.match .match-bottom{flex-wrap:wrap;row-gap:5px}}
+.player-vitals { display: grid; gap: 7px; width: clamp(145px, 22vw, 220px); }
+.stamina-status { color: #83e6a0; font-size: 11px; }
+.stamina-status > span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.stamina-status strong { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.stamina-bar { height: 7px; overflow: hidden; border-radius: 4px; background: #153821; box-shadow: 0 1px 5px #0008; }
+.stamina-bar i { display: block; height: 100%; background: #48d779; border-radius: inherit; transition: width .05s linear; }

@@ -1,4 +1,4 @@
-import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BrunoPhase, BRUNO_Y, isBrunoActive } from './protocol.mjs';
 import type { BrunoState } from './store';
 
@@ -12,6 +12,7 @@ export function brunoTexture() {
 export class Bruno extends Container {
   private readonly beams = new Graphics();
   private readonly sprite: Sprite;
+  private readonly lockLabel = new Text({ text: 'LOCKED', style: { fontFamily: 'system-ui', fontSize: 17, fontWeight: 'bold', fill: WARNING_RED, stroke: { color: 0x160e0a, width: 4 } } });
 
   constructor(texture: Texture) {
     super();
@@ -19,23 +20,31 @@ export class Bruno extends Container {
     this.sprite = new Sprite(texture);
     this.sprite.anchor.set(.5);
     this.sprite.width = this.sprite.height = SIZE;
-    this.addChild(this.sprite, this.beams);
+    this.lockLabel.anchor.set(.5);
+    this.addChild(this.sprite, this.beams, this.lockLabel);
     this.visible = false;
   }
 
   update(current: BrunoState, previous: BrunoState, alpha: number, target?: { x: number; y: number }, flashing = false) {
     this.visible = isBrunoActive(current.phase);
     this.beams.clear();
+    this.lockLabel.visible = false;
     if (!this.visible) return;
     const x = isBrunoActive(previous.phase) ? previous.x + (current.x - previous.x) * alpha : current.x;
     this.sprite.position.set(x, BRUNO_Y);
     this.sprite.tint = flashing ? 0xafdcff : 0xffffff;
     if (current.phase === BrunoPhase.warning) {
-      const opacity = .45 + .5 * Math.pow(Math.sin(current.time * Math.PI * 6), 2);
+      const opacity = current.locked ? 1 : .45 + .5 * Math.pow(Math.sin(current.time * Math.PI * 6), 2);
       for (const eye of [x - EYE_X, x + EYE_X])
         this.beams.circle(eye, EYE_Y, 13).fill({ color: WARNING_RED, alpha: opacity * .45 });
-      if (target) {
-        this.beams.circle(target.x, target.y, 35).stroke({ color: WARNING_RED, width: 3, alpha: opacity });
+      const mx = current.locked ? current.strikeX : target?.x ?? current.strikeX;
+      const my = current.locked ? current.strikeY : target?.y ?? current.strikeY;
+      this.beams.circle(mx, my, 35).fill({ color: WARNING_RED, alpha: opacity * .1 }).stroke({ color: WARNING_RED, width: current.locked ? 4 : 3, alpha: opacity });
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]])
+        this.beams.moveTo(mx + dx * 26, my + dy * 26).lineTo(mx + dx * 45, my + dy * 45).stroke({ color: WARNING_RED, width: 3, alpha: opacity });
+      if (current.locked) {
+        this.lockLabel.visible = true;
+        this.lockLabel.position.set(mx, my < 135 ? my + 56 : my - 105);
       }
     } else if (current.phase === BrunoPhase.firing) {
       const blend = previous.phase === current.phase ? alpha : 1;

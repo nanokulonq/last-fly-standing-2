@@ -12,7 +12,7 @@ try {
   check(host.room.settings.tongueDamage === 1 && host.room.settings.tongueCooldown === 3, 'tongue defaults reach both clients');
   check(host.room.settings.playerHp === 10 && host.room.settings.playerDamage === 1 && host.room.settings.playerRate === 2
     && host.room.settings.playerSpeed === 400 && host.room.settings.playerBulletSpeed === 500 && host.room.settings.bossHp === 150
-    && host.room.settings.bossSpeed === 150 && host.room.settings.tongueExtendDuration === .1 && host.room.settings.tongueChaseSpeed === 600,
+    && host.room.settings.bossSpeed === 150 && host.room.settings.tongueExtendDuration === .1 && host.room.settings.tongueChaseSpeed === 480,
     'new room balance and absolute tongue speed reach both clients');
   host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210, rainStartInterval: 10, rainEndInterval: 10 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .2 && c.room.settings.tongueChaseSpeed === 210);

@@ -21,6 +21,10 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'playerRate', label: 'Attack speed', unit: '/ sec', min: 1, max: 100 },
   { key: 'playerSpeed', label: 'Movement speed', unit: 'u / sec', min: 1, max: 1000 },
   { key: 'playerBulletSpeed', label: 'Projectile speed', unit: 'u / sec', min: 1, max: 3000 },
+  { key: 'playerStamina', label: 'Max stamina', unit: 'SP', min: 1, max: 1000000 },
+  { key: 'playerDashCost', label: 'Dash cost', unit: 'SP', min: 0, max: 1000000 },
+  { key: 'playerStaminaRegen', label: 'Stamina regeneration', unit: 'SP / sec', min: 0, max: 100000, step: .1 },
+  { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
   { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000 },
@@ -59,7 +63,7 @@ function GameSettings() {
   </section>)}</div>;
 }
 function Controls() {
-  return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>F3</kbd> Diagnostics</span></div>;
+  return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>Shift</kbd> Dash</span><span><kbd>F3</kbd> Diagnostics</span></div>;
 }
 function Entry() {
   const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
@@ -164,8 +168,14 @@ function Match(music: MusicVolumeProps) {
 
         {!ended && (
           <div className="match-bottom">
-            {!waiting && <div className="your-hp">
-              <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
+            {!waiting && <div className="player-vitals">
+              <div className="your-hp"><HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/></div>
+              <div className="stamina-status">
+                <span>Stamina <strong>{Math.floor(me?.stamina ?? room.settings.playerStamina)} / {room.settings.playerStamina}</strong></span>
+                <div className="stamina-bar" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={room.settings.playerStamina} aria-valuenow={me?.stamina ?? room.settings.playerStamina}>
+                  <i style={{ width: `${Math.max(0, Math.min(1, (me?.stamina ?? room.settings.playerStamina) / room.settings.playerStamina)) * 100}%` }}/>
+                </div>
+              </div>
             </div>}
             <MusicVolume {...music} sliderOnly/>
           </div>

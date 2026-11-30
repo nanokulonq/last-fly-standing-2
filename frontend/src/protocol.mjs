@@ -5,7 +5,7 @@ export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= B
 
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
-  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number}>} */
+  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number}>} */
   const actors = [];
   /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number,owner:number,born:number}>} */
   const shots = [];
@@ -18,7 +18,7 @@ export function decodeFrame(buffer) {
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
-  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int() });
+  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float() });
   const spawned = int();
   for (let i = 0; i < spawned; i++) {
     const id = int(), team = view.getUint8(offset++);
@@ -40,7 +40,7 @@ export function decodeFrame(buffer) {
   const arrowRemovals = int(), removedArrows = [];
   if (arrowRemovals < 0 || arrowRemovals > 2048) throw new Error('Invalid arrow removal count');
   for (let i = 0; i < arrowRemovals; i++) removedArrows.push(int());
-  const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float() };
+  const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
   const motionTick = int();
   if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.complete) throw new Error('Invalid Bruno phase');
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
@@ -50,4 +50,10 @@ export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
   let dy = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
   const length = Math.max(1, Math.hypot(dx, dy)); return { dx: dx / length, dy: dy / length };
+}
+export function dashDirection(input, x, y, aimX, aimY, angle = 0) {
+  let dx = input.dx, dy = input.dy;
+  if (!Math.hypot(dx, dy)) { dx = aimX - x; dy = aimY - y; }
+  const length = Math.hypot(dx, dy);
+  return length ? { dx: dx / length, dy: dy / length } : { dx: Math.cos(angle), dy: Math.sin(angle) };
 }

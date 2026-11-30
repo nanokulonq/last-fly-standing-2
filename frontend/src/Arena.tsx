@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, isBrunoActive, isBrunoCutscene, movement } from './protocol.mjs';
+import { BrunoPhase, BRUNO_Y, isBrunoActive, isBrunoCutscene, movement, dashDirection } from './protocol.mjs';
 import { arrowState, combatEvents, metrics, send, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
@@ -16,6 +16,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
+    let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined;
     const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth }>();
     const shots = new Map<number, { sprite: Sprite; team: number }>(); const unused: Sprite[][] = [[], []];
     let vfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
@@ -23,10 +24,21 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (!controlledRoom()) return;
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
+      const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+      if (shift && e.repeat) return;
+      const pressed = shift && !e.repeat && !keys.has('ShiftLeft') && !keys.has('ShiftRight');
       keys.add(e.code);
+      if (pressed) {
+        const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
+        const motion = world.motionTick + (now - world.received) * .06;
+        if (room && player && player.stamina >= room.settings.playerDashCost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
+          predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
+        }
+        transmit();
+      }
     };
-    const keyup = (e: KeyboardEvent) => keys.delete(e.code);
+    const keyup = (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') transmit(); };
     const aim = (e: PointerEvent) => {
       const rect = app.canvas.getBoundingClientRect(); aimX = Math.max(0, Math.min(1920, (e.clientX - rect.left) / rect.width * 1920)); aimY = Math.max(0, Math.min(1080, (e.clientY - rect.top) / rect.height * 1080));
     };
@@ -46,7 +58,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     }
     function transmit() {
       const room = controlledRoom(); if (!room) return;
-      send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire });
+      send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire, dash: keys.has('ShiftLeft') || keys.has('ShiftRight') });
     }
     const interval = setInterval(transmit, 1000 / 30);
     async function initialize() {
@@ -78,7 +90,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
         const { room, id, ping } = useGame.getState(); if (!room) return;
         if (localEpoch !== room.epoch) {
-          localEpoch = room.epoch; lastTick = -1;
+          localEpoch = room.epoch; lastTick = -1; predictedDash = undefined; keys.clear(); fire = false;
           for (const { sprite, team } of shots.values()) { sprite.visible = false; unused[team].push(sprite); } shots.clear();
           effects.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
           rain.reset();
@@ -90,7 +102,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const brunoPhase = world.bruno.phase, cinematic = isBrunoCutscene(brunoPhase), gemActive = isBrunoActive(brunoPhase);
         if (cinematic !== frozen) {
           frozen = cinematic;
-          if (frozen) { keys.clear(); fire = false; }
+          if (frozen) { keys.clear(); fire = false; predictedDash = undefined; }
           lastTick = -1;
         }
         const input = movement(keys);
@@ -106,16 +118,25 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           const old = world.previous.find(p => p.id === player.id) ?? player;
           let x = old.x + (player.x - old.x) * alpha, y = old.y + (player.y - old.y) * alpha;
           if (player.id === id && !cinematic) {
+            if (predictedDash && player.seq >= predictedDash.seq) predictedDash = undefined;
+            const motion = world.motionTick + Math.min(.15, (now - world.received) / 1000) * 60;
+            const dash = predictedDash && now < predictedDash.until ? predictedDash
+              : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
+            const vx = dash ? dash.dx * room.settings.playerDashSpeed : input.dx * room.settings.playerSpeed;
+            const vy = dash ? dash.dy * room.settings.playerDashSpeed : input.dy * room.settings.playerSpeed;
             if (lastTick !== world.tick) {
-              const tx = player.x + input.dx * room.settings.playerSpeed * Math.min(.1, ping / 2000), ty = player.y + input.dy * room.settings.playerSpeed * Math.min(.1, ping / 2000);
+              const tx = player.x + vx * Math.min(.1, ping / 2000), ty = player.y + vy * Math.min(.1, ping / 2000);
               if (lastTick < 0 || Math.hypot(tx - localX, ty - localY) > 120) { localX = tx; localY = ty; }
               else { localX += (tx - localX) * .35; localY += (ty - localY) * .35; }
               lastTick = world.tick;
             }
-            if (living && player.hp > 0) { localX += input.dx * room.settings.playerSpeed * dt; localY += input.dy * room.settings.playerSpeed * dt; }
+            if (living && player.hp > 0) { localX += vx * dt; localY += vy * dt; }
             localX = Math.max(20, Math.min(1900, localX)); localY = Math.max(20, Math.min(1060, localY)); x = localX; y = localY;
           }
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
+          const protectedNow = living && player.hp > 0 && world.motionTick < player.invulnerableUntil;
+          entity.visual.alpha = protectedNow ? .55 + .25 * Math.sin(now / 45) ** 2 : 1;
+          entity.visual.body.tint = protectedNow ? 0x80ffae : 0xffffff;
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const recoil = living && player.hp > 0 ? effects.recoilFor(player.id) : 0;
           entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, effects.options.recoilDistance, effects.options.recoilDegrees);
@@ -181,5 +202,5 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       if (initialized) app.destroy(true, { children: true, texture: false });
     };
   }, []);
-  return <div className="arena-canvas" ref={host} aria-label={spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot.'}/>;
+  return <div className="arena-canvas" ref={host} aria-label={spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press Shift to dash.'}/>;
 }

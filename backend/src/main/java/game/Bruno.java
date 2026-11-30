@@ -5,7 +5,7 @@ import java.nio.ByteBuffer;
 /** Holds the encounter phase, gem hitbox and swept twin-eye attack. */
 final class Bruno {
     enum Phase { DORMANT, INTRO, APPROACH, WARNING, FIRING, COOLDOWN, OUTRO, COMPLETE }
-    static final int FRAME_BYTES = 28;
+    static final int FRAME_BYTES = 40;
     static final double Y = 190;
     // Eye centres and silhouette from the supplied 512 x 512 SVG displayed at 180 x 180.
     static final double EYE_Y = Y - 43 * 180.0 / 512, EYE_X = 68 * 180.0 / 512;
@@ -17,13 +17,15 @@ final class Bruno {
 
     Phase phase = Phase.DORMANT;
     int started, target;
-    double x, hp, leftAngle, rightAngle;
+    double x, hp, leftAngle, rightAngle, strikeX, strikeY;
+    boolean strikeLocked;
     private double side;
 
     void reset(Settings settings) {
         phase = Phase.DORMANT; started = target = 0;
         x = CENTER; hp = settings.brunoHp(); side = LEFT;
         leftAngle = rightAngle = Math.PI / 2;
+        strikeX = CENTER; strikeY = 540; strikeLocked = false;
     }
 
     boolean cinematic() { return phase == Phase.INTRO || phase == Phase.OUTRO; }
@@ -49,28 +51,44 @@ final class Bruno {
             case APPROACH -> {
                 move(CENTER);
                 if (x == CENTER) {
+                    target = 0;
                     double nearest = Double.POSITIVE_INFINITY;
                     for (Engine.Player p : e.players.values()) if (p.alive()) {
                         double distance = Math.hypot(p.x - x, p.y - Y);
                         if (distance < nearest) { nearest = distance; target = p.id; }
                     }
+                    Engine.Player tracked = e.players.get(target);
+                    if (tracked != null) { strikeX = tracked.x; strikeY = tracked.y; }
+                    strikeLocked = false;
                     enter(Phase.WARNING, e.tick);
                 }
             }
             case WARNING -> {
+                if (!strikeLocked) {
+                    Engine.Player tracked = e.players.get(target);
+                    if (tracked != null && tracked.alive()) {
+                        // Sample the exact 0.42 s lock point inside the crossing fixed step.
+                        double t = Engine.clamp((Engine.LOCK_AT - (age - 1) * Engine.DT) / Engine.DT, 0, 1);
+                        strikeX = tracked.beforeX + (tracked.x - tracked.beforeX) * t;
+                        strikeY = tracked.beforeY + (tracked.y - tracked.beforeY) * t;
+                    }
+                    if (age * Engine.DT >= Engine.LOCK_AT || tracked == null || !tracked.alive()) strikeLocked = true;
+                }
                 if (age >= WARNING) {
-                    leftAngle = rightAngle = Math.PI / 2;
+                    leftAngle = Math.atan2(strikeY - EYE_Y, strikeX - (x - EYE_X));
+                    rightAngle = Math.atan2(strikeY - EYE_Y, strikeX - (x + EYE_X));
                     for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
                     enter(Phase.FIRING, e.tick);
+                    // The first contact uses only the locked rays, without sweeping from the old angles.
+                    fire(e, false);
                 }
             }
             case FIRING -> {
-                fire(e);
                 if (age >= FIRING) {
                     target = 0;
                     side = side == LEFT ? RIGHT : LEFT;
                     enter(Phase.COOLDOWN, e.tick);
-                }
+                } else fire(e, true);
             }
             case COOLDOWN -> {
                 patrol(age);
@@ -95,16 +113,16 @@ final class Bruno {
         x = side == RIGHT ? LEFT + fromEdge : RIGHT - fromEdge;
     }
 
-    private void fire(Engine e) {
+    private void fire(Engine e, boolean tracking) {
         double oldLeft = leftAngle, oldRight = rightAngle;
         Engine.Player tracked = e.players.get(target);
         double travel = e.settings.brunoLaserSpeed() * Engine.DT;
-        if (tracked != null && tracked.alive()) {
+        if (tracking && tracked != null && tracked.alive()) {
             leftAngle = turn(leftAngle, x - EYE_X, tracked, travel);
             rightAngle = turn(rightAngle, x + EYE_X, tracked, travel);
         }
         for (Engine.Player p : e.players.values()) {
-            if (!p.alive() || e.tick < p.nextLaserHitTick) continue;
+            if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
                 p.hp = Math.max(0, p.hp - 1);
                 p.nextLaserHitTick = e.tick + DAMAGE_INTERVAL;
@@ -160,6 +178,7 @@ final class Bruno {
 
     void frame(ByteBuffer b, int tick) {
         b.putInt(phase.ordinal()).putFloat((float)((tick - started) * Engine.DT)).putFloat((float)x)
-                .putFloat((float)hp).putInt(target).putFloat((float)leftAngle).putFloat((float)rightAngle);
+                .putFloat((float)hp).putInt(target).putFloat((float)leftAngle).putFloat((float)rightAngle)
+                .putFloat((float)strikeX).putFloat((float)strikeY).putInt(strikeLocked ? 1 : 0);
     }
 }
