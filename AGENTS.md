@@ -11,7 +11,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 ## Product and scope
 
 - Cooperative top-down browser bullet hell for 1–8 players: **Last Fly Standing**.
-- Players are flies fighting one boss in a shared 1920 × 1080 logical world.
+- Players are flies fighting Timur and his summoned second phase, Bruno, in a shared 1920 × 1080 logical world.
 - Private rooms have six-character invite codes. Nicknames contain 2–20 characters.
 - No accounts, database, Redis, microservices, STOMP, SockJS or general-purpose physics engine.
 - Prefer simple, performant changes within the existing stack; add mechanics only when requested.
@@ -23,6 +23,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Frontend: TypeScript, React **19**, PixiJS **8**, Zustand, Vite, CSS and native WebSocket.
 - `backend/src/main/java/game/Application.java`: application entry point.
 - `backend/src/main/java/game/Engine.java`: room rules and authoritative fixed-step simulation.
+- `backend/src/main/java/game/Bruno.java`: second-phase state machine, swept gem hitbox and twin lasers.
 - `backend/src/main/java/game/ArrowRain.java`: independent background arrow spawning, swept collisions, mouth capture, swallowing and pooled deltas.
 - `backend/src/main/java/game/Settings.java`: defaults and server-side settings validation.
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
@@ -34,6 +35,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `frontend/src/ArrowRain.ts`: cached flypaper texture, pooled straight sprites and fixed-topology bending meshes.
 - `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
 - `frontend/src/Timur.ts`, `timurCostume.mjs`: cached SVG poses, HP-based costume selection, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
+- `frontend/src/Bruno.ts`: cached `bruno_blue_gem.svg`, warning marker and twin beams rendered to the arena bounds. Timur's writing props live in `Timur.ts`.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
 - `frontend/src/style.css`: menus and match layout. Later scoped rules override earlier compact base styles; review the full cascade when editing selectors.
@@ -49,7 +51,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Matches fill **the entire browser content area**, both width and height. Hide the normal page header/footer during play and results.
 - **No black bars, letterboxing, cropping or fixed 16:9 CSS constraint.** Scale the complete logical world independently to the available width and height.
 - Map mouse coordinates through the canvas's actual bounding rectangle back to the logical world; aiming must stay aligned after resizing.
-- The boss HUD contains **only its name, numeric current/maximum HP and health bar**. No timer, status dot, panel, top-area background or extra decoration.
+- The boss HUD contains **only the current boss's name, numeric current/maximum HP and health bar**. Show Timur during `bruno_intro`, Bruno from spawn through `bruno_outro`, then Timur again. Keep both requested Russian lines in their cutscene subtitles.
 - Float HUD elements over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable.
 - Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
 - Player health in the HUD and above flies uses 2 HP per heart (1 HP is half a heart), at most five hearts including empty slots. When configured maximum HP exceeds 10, always show one heart and current/maximum HP instead, even if current HP later drops below 10. Keep fractional HP truthful, health labels accessible and boss health unchanged. Keep the tongue warning's target label above the name/heart rows, or below the target near the top boundary. Reuse the Pixi atlas across remounts; only update clipped sprite UVs/text when HP/max HP changes, and destroy owned crop textures without destroying the shared source.
@@ -74,17 +76,20 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Timur only attacks with his tongue. Choose the nearest living connected fly to the mouth; keep that target throughout the attack. Warning lasts 0.6 s and follows the fly until its strike point locks for the final 0.18 s. Extend in 0.1 s by default (host-configurable 0.05–2 s), chase for 0.65 s at 600 u/s by default (host-configurable 1–5000 u/s, independent of player speed), retract harmlessly in 0.25 s. Fixed-step phase transitions are quantized to 60 Hz.
 - Timur pursues the nearest fly during cooldown and stands still throughout the attack. The configured cooldown starts at the beginning of every round and after each full retraction. A lost/dead target cancels into retraction without transferring the attack. Tongue damage defaults to 1 HP, cooldown to 3 s; both have server-validated settings. Each fly can take damage once per attack from the swept curved shaft or tip. Contact causes no damage.
 - No friendly fire or projectile/projectile collisions. Dead players cannot act and remain spectators. Swept segment/circle collision prevents tunneling.
-- Background flypaper rain runs throughout PLAYING independently of the tongue. Spawn fully offscreen on a compatible random edge in one of eight directions, with a safe approach corridor near living flies. Default start/final interval is .42/.16 s, speed 450/900, ramp 120 s, damage 1. All six settings are server-validated; final interval must be no greater than start, final speed no lower. Use cubic ease-out and ±10% jitter capped at final intensity. Each arrow retains its birth speed and direction until boss contact, pierces players and damages each fly once. Sweep the whole shaft against moving players.
+- Background flypaper rain runs outside cutscenes independently of the tongue and lasers. Spawn fully offscreen on a compatible random edge in one of eight directions, with a safe approach corridor near living flies. Default start/final interval is .42/.16 s, speed 450/900, ramp 120 s, damage 1. All six settings are server-validated; final interval must be no greater than start, final speed no lower. Use cubic ease-out and ±10% jitter capped at final intensity. Each arrow retains its birth speed and direction until boss contact, pierces players and damages each fly once. Sweep the whole shaft against moving players.
 - Any shaft/tail contact with Timur's upright body rectangle captures the arrow. Its head curves toward the mouth at unchanged speed, then the entire tail is swallowed; predict contact .28 s ahead to open the mouth, and retain the open pose through swallowing. Tongue behavior continues independently. Arrows do not hurt Timur; no defense mechanic yet. Free arrows remain until their entire tail exits the arena.
+- The first hit that lowers Timur to 50% HP or less starts Bruno once per round. Keep Timur's remaining HP. If an opening hit would kill him, leave up to 1 HP (at most half his configured maximum). The intro and outro each run for 180 ticks and pause movement, firing, damage, projectile flight and the rain ramp. Timur raises a pen and a certificate during the intro and writes while Bruno is active. During Bruno's active phases Timur stays still, stops using his tongue and shatters player shots on contact. His existing tongue cooldown restarts when he returns.
+- Bruno has 150 HP by default (range 1–10,000,000). He moves only along the top lane, enters from the side nearest Timur, and glides to the opposite side during cooldown. His body is passable. He reaches center, warns the nearest living fly for 0.6 s, fires from both eyes for 3 s and cools down for 5 s. Each beam starts downward and turns toward the locked fly at 600 u/s by default (range 1–5000), continuing in its last direction if that fly is lost. Sweep both beams against every living fly. First contact can damage immediately, with a shared 0.5 s per-fly interval between hits from either beam. Bruno's defeat starts the outro, after which Timur is vulnerable again.
 - Preserve bounds, player-projectile expiry and the shared 10,000-active-projectile cap. Rain also caps at 128 active arrows. Players can shoot at most 100 shots/s. Timur does not fire aimed projectiles; synthetic stress fixtures may still inject both projectile teams.
 
 ## Networking, performance and cleanup
 
 - One simulation thread owns mutable room/game state; Netty handlers enqueue bounded commands.
 - Simulation: 60 Hz. Actor/projectile-delta broadcasts: 20 Hz. Client inputs: approximately 30 Hz.
-- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A count prefixes 24-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick); these survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
+- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A count prefixes 28-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick, boss ID). Timur's deflections carry zero damage. Impacts survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
 - Non-lobby joins receive a one-time binary snapshot after welcome and room JSON. It uses the same layout and carries all active projectiles/arrows without consuming their pending deltas or replaying prior impact/charge effects. Periodic broadcasts retain the sparse delta path. Reset client state when entering a room, even when its epoch matches the previous room.
 - The appended rain section has mouth-open-until tick, swallowed tick, active count, update count, 96-byte arrow upserts (ID, mode, tick, speed, original vx/vy, nine x/y nodes), then removed-ID count/IDs. Straight arrows are upserted once; only captured arrows repeat at 20 Hz. Retain one previous client sample, extrapolate straight flight and interpolate captured nodes. Clear all rain state on epoch/end/lobby/disconnect; recycle retired server arrows only after encoding.
+- The last 32 bytes carry Bruno's phase, phase time, X, HP, target, two beam angles and the motion tick. The network tick advances during cutscenes. Use the paused motion tick for shot and arrow flight baselines and rain mouth timing. Use the network tick for impact ages and shot-birth events. The same scene state reaches live spectators in the join snapshot. Reset Bruno on epoch/end/lobby/disconnect.
 - Render north-facing flypaper at 80 × 120 logical units including margins (about 52 visible width). Share one SVG texture; pool up to 128 views, each with a straight sprite and 18-vertex bending mesh. Reuse vertex buffers/UVs/indices, never allocate/tessellate per frame. Destroy owned mesh buffers on arena teardown while retaining the texture cache. Keep fly visuals separate from collision centers.
 - Client combat-event queues are capped at 2,048 events per kind, drained once per render and cleared on epoch/lobby/disconnect. They preserve hits even when a projectile spawns and disappears between rendered frames. Boundary/lifetime removal must not generate a boss impact.
 - When changing frame layout, update `Engine.frame()`, `protocol.mjs`, client types and protocol tests together.
@@ -128,6 +133,7 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 `frontend/tests/fly.html` verifies the production three-sprite fly, 240 × 240 body and 120 × 150 wing textures, 40.8 × 51 logical wing size, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Keep explicit SVG width and height equal to the `viewBox` dimensions so Pixi rasterizes the same sizes across browsers. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
 `frontend/tests/rain.html` checks continuous bends, straight/curved representation switching, 128-view saturation/reuse and texture-preserving remounts. Rain mechanics tests cover safe eight-direction births, ramp/jitter, moving-player sweeps, piercing, tail capture/exit, swallowing, sparse deltas and 100 pooled restarts; the rain WebSocket suite checks two-client synchronization and lifecycle cleanup.
 `frontend/tests/health.html` compares production HUD/Pixi hearts for full, half, odd maximum, zero and numeric health; it checks 100 remounts, crop texture cleanup and atlas reuse. Health display tests cover the five-heart cap and the maximum-HP-based numeric threshold.
+Bruno's mechanics tests cover both pause boundaries, hit timing and swept beam crossings. `frontend/tests/bruno-integration.mjs` exercises synchronized phases, configurable stats, frozen inputs, late joins, health handoff and restart.
 
 ## Working preferences and Git
 
@@ -139,6 +145,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Added Bruno as Timur's second phase with two timed cutscenes, writing props, a dedicated health bar and configurable twin-eye lasers. All 53 backend tests, 21 frontend tests, five WebSocket suites and both production builds passed. Chrome verified the full fight through victory and restart, frozen controls, both subtitles, the pen and certificate, visible beams and aiming after resize.
 
 - Added four HP-based costume dirt levels for Timur, each with matching 400 × 720 closed- and open-mouth SVGs. All 20 frontend tests, four WebSocket suites, the client build and the embedded JAR build passed. Chrome verified the four thresholds through live shots, the open mouth during a tongue attack, the rain mouth flag, the late-join snapshot and a clean restart.
 

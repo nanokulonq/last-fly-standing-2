@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="topFacet" x1="256" y1="58" x2="256" y2="162" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#BDF7FF"/>
+      <stop offset="1" stop-color="#73DBF7"/>
+    </linearGradient>
+    <linearGradient id="mainFace" x1="130" y1="175" x2="382" y2="364" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#32C8FF"/>
+      <stop offset="1" stop-color="#149AF2"/>
+    </linearGradient>
+    <linearGradient id="leftSide" x1="89" y1="156" x2="169" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#65E4FF"/>
+      <stop offset="1" stop-color="#0EA9F0"/>
+    </linearGradient>
+    <linearGradient id="rightSide" x1="423" y1="156" x2="343" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#18CFFF"/>
+      <stop offset="1" stop-color="#0C97F0"/>
+    </linearGradient>
+    <linearGradient id="bottomFacet" x1="256" y1="330" x2="256" y2="414" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1579F5"/>
+      <stop offset="1" stop-color="#105DE3"/>
+    </linearGradient>
+    <linearGradient id="mouthFill" x1="256" y1="274" x2="256" y2="335" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0D1633"/>
+      <stop offset="1" stop-color="#050A18"/>
+    </linearGradient>
+    <linearGradient id="tongueFill" x1="256" y1="297" x2="256" y2="339" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB7D1"/>
+      <stop offset="1" stop-color="#F58FB0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer gem silhouette -->
+  <path d="M141 108H371L455 256L371 404H141L57 256L141 108Z" fill="#0A2349"/>
+
+  <!-- Main facets -->
+  <path d="M155 122H357L428 256L357 390H155L84 256L155 122Z" fill="url(#mainFace)"/>
+  <path d="M155 122H357L332 168H180L155 122Z" fill="url(#topFacet)"/>
+  <path d="M155 122L180 168L84 256Z" fill="url(#leftSide)"/>
+  <path d="M357 122L332 168L428 256Z" fill="url(#rightSide)"/>
+  <path d="M84 256L155 390L207 338L180 168Z" fill="#1786F4" opacity="0.95"/>
+  <path d="M428 256L357 390L305 338L332 168Z" fill="#1FB4F6" opacity="0.95"/>
+  <path d="M155 390H357L332 338H180L155 390Z" fill="url(#bottomFacet)"/>
+  <path d="M180 168H332L428 256L332 338H180L84 256L180 168Z" fill="url(#mainFace)" opacity="0.78"/>
+  <path d="M180 168L256 256L332 168" stroke="#6FE4FF" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M180 338L256 256L332 338" stroke="#0D7DE9" stroke-opacity="0.55" stroke-width="2"/>
+
+  <!-- Rim highlights -->
+  <path d="M160 126H352" stroke="#E8FCFF" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+  <path d="M113 201L155 126" stroke="#D8FCFF" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+  <path d="M399 201L357 126" stroke="#A5F2FF" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <path d="M160 386H352" stroke="#89BBFF" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Shine -->
+  <ellipse cx="208" cy="155" rx="37" ry="16" transform="rotate(-18 208 155)" fill="#FFFFFF" opacity="0.65"/>
+  <ellipse cx="245" cy="160" rx="14" ry="8" transform="rotate(-18 245 160)" fill="#FFFFFF" opacity="0.6"/>
+
+  <!-- Face -->
+  <ellipse cx="188" cy="213" rx="18" ry="24" fill="#04162F"/>
+  <ellipse cx="324" cy="213" rx="18" ry="24" fill="#04162F"/>
+  <ellipse cx="193" cy="203" rx="7" ry="9" fill="#FFFFFF"/>
+  <ellipse cx="329" cy="203" rx="7" ry="9" fill="#FFFFFF"/>
+
+  <path d="M249 238L236 257" stroke="#071327" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M249 238L262 257" stroke="#071327" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path d="M208 273C214 321 247 338 286 336C321 334 351 311 357 273" fill="url(#mouthFill)" stroke="#071327" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M235 304C248 317 270 320 289 316C282 335 266 347 248 347C230 347 217 336 211 322C221 321 229 314 235 304Z" fill="url(#tongueFill)"/>
+
+  <ellipse cx="164" cy="240" rx="16" ry="10" fill="#FFCCF1" opacity="0.55"/>
+  <ellipse cx="348" cy="240" rx="16" ry="10" fill="#FFCCF1" opacity="0.55"/>
+</svg>

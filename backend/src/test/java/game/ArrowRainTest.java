@@ -12,7 +12,7 @@ class ArrowRainTest {
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 100; p.y = p.beforeY = 1000; }
         return e;
     }
-    void step(ArrowRain r, Engine e) { e.tick++; e.elapsed = e.tick * Engine.DT; r.step(e, e.bossX, e.bossY); }
+    void step(ArrowRain r, Engine e) { e.tick++; e.motionTick++; e.elapsed = e.tick * Engine.DT; r.step(e, e.bossX, e.bossY); }
     Settings settings(double start, double end, double slow, double fast, double duration, double damage) {
         return new Settings(100,10,10,300,700,5000,100,1,3,.06,540,start,end,slow,fast,duration,damage);
     }

@@ -1,0 +1,157 @@
+package game;
+
+import java.nio.ByteBuffer;
+
+/** Holds the encounter phase, gem hitbox and swept twin-eye attack. */
+final class Bruno {
+    enum Phase { DORMANT, INTRO, APPROACH, WARNING, FIRING, COOLDOWN, OUTRO, COMPLETE }
+    static final int FRAME_BYTES = 28;
+    static final double Y = 190;
+    // Eye centres and silhouette from the supplied 512 x 512 SVG displayed at 180 x 180.
+    static final double EYE_Y = Y - 43 * 180.0 / 512, EYE_X = 68 * 180.0 / 512;
+    private static final double HALF_HEIGHT = 148 * 180.0 / 512, HALF_WIDTH = 199 * 180.0 / 512;
+    private static final double SLOPE = 84.0 / 148;
+    private static final double CENTER = 960, LEFT = 160, RIGHT = 1760, SPEED = 300;
+    private static final double HIT_RADIUS = 26; // 20-unit fly body plus a 6-unit beam radius.
+    private static final int CUTSCENE = 180, WARNING = 36, FIRING = 180, COOLDOWN = 300, DAMAGE_INTERVAL = 30;
+
+    Phase phase = Phase.DORMANT;
+    int started, target;
+    double x, hp, leftAngle, rightAngle;
+    private double side;
+
+    void reset(Settings settings) {
+        phase = Phase.DORMANT; started = target = 0;
+        x = CENTER; hp = settings.brunoHp(); side = LEFT;
+        leftAngle = rightAngle = Math.PI / 2;
+    }
+
+    boolean cinematic() { return phase == Phase.INTRO || phase == Phase.OUTRO; }
+    boolean active() { return phase.ordinal() >= Phase.APPROACH.ordinal() && phase.ordinal() <= Phase.COOLDOWN.ordinal(); }
+
+    void intro(Engine e) {
+        side = e.bossX <= CENTER ? LEFT : RIGHT;
+        x = side;
+        enter(Phase.INTRO, e.tick);
+    }
+
+    void outro(Engine e) { enter(Phase.OUTRO, e.tick); }
+
+    void advanceCutscene(Engine e) {
+        if (e.tick - started < CUTSCENE) return;
+        if (phase == Phase.INTRO) enter(Phase.APPROACH, e.tick);
+        else enter(Phase.COMPLETE, e.tick);
+    }
+
+    void step(Engine e) {
+        int age = e.tick - started;
+        switch (phase) {
+            case APPROACH -> {
+                move(CENTER);
+                if (x == CENTER) {
+                    double nearest = Double.POSITIVE_INFINITY;
+                    for (Engine.Player p : e.players.values()) if (p.alive()) {
+                        double distance = Math.hypot(p.x - x, p.y - Y);
+                        if (distance < nearest) { nearest = distance; target = p.id; }
+                    }
+                    enter(Phase.WARNING, e.tick);
+                }
+            }
+            case WARNING -> {
+                if (age >= WARNING) {
+                    leftAngle = rightAngle = Math.PI / 2;
+                    for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
+                    enter(Phase.FIRING, e.tick);
+                }
+            }
+            case FIRING -> {
+                fire(e);
+                if (age >= FIRING) {
+                    target = 0;
+                    side = side == LEFT ? RIGHT : LEFT;
+                    enter(Phase.COOLDOWN, e.tick);
+                }
+            }
+            case COOLDOWN -> {
+                move(side);
+                if (age >= COOLDOWN) enter(Phase.APPROACH, e.tick);
+            }
+            default -> { }
+        }
+    }
+
+    private void enter(Phase next, int tick) { phase = next; started = tick; }
+
+    private void move(double destination) {
+        double step = SPEED * Engine.DT;
+        x += Engine.clamp(destination - x, -step, step);
+    }
+
+    private void fire(Engine e) {
+        double oldLeft = leftAngle, oldRight = rightAngle;
+        Engine.Player tracked = e.players.get(target);
+        double travel = e.settings.brunoLaserSpeed() * Engine.DT;
+        if (tracked != null && tracked.alive()) {
+            leftAngle = turn(leftAngle, x - EYE_X, tracked, travel);
+            rightAngle = turn(rightAngle, x + EYE_X, tracked, travel);
+        }
+        for (Engine.Player p : e.players.values()) {
+            if (!p.alive() || e.tick < p.nextLaserHitTick) continue;
+            if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
+                p.hp = Math.max(0, p.hp - 1);
+                p.nextLaserHitTick = e.tick + DAMAGE_INTERVAL;
+            }
+        }
+    }
+
+    private static double turn(double angle, double eyeX, Engine.Player p, double travel) {
+        double dx = p.x - eyeX, dy = p.y - EYE_Y;
+        double delta = Math.atan2(dy, dx) - angle;
+        double limit = travel / Math.max(120, Math.hypot(dx, dy));
+        return angle + Engine.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -limit, limit);
+    }
+
+    static boolean sweptBeam(double eyeX, double oldAngle, double angle, Engine.Player p) {
+        double dx = p.x - p.beforeX, dy = p.y - p.beforeY, rotation = angle - oldAngle;
+        double ox = p.beforeX - eyeX, oy = p.beforeY - EYE_Y;
+        double reach = Math.max(Math.hypot(ox, oy), Math.hypot(ox + dx, oy + dy));
+        // Bound the relative travel between samples and inflate by half that gap to cover grazing crossings.
+        double travel = Math.hypot(dx, dy) + reach * Math.abs(rotation);
+        int steps = Math.max(1, (int)Math.ceil(travel / 4));
+        double radius = HIT_RADIUS + travel / (2 * steps);
+        for (int s = 0; s <= steps; s++) {
+            double t = (double)s / steps, a = oldAngle + rotation * t;
+            double rx = ox + dx * t, ry = oy + dy * t;
+            double ux = Math.cos(a), uy = Math.sin(a);
+            double endX = Math.abs(((ux < 0 ? 0 : 1920) - eyeX) / ux);
+            double endY = Math.abs(((uy < 0 ? 0 : 1080) - EYE_Y) / uy);
+            double along = Engine.clamp(rx * ux + ry * uy, 0, Math.min(endX, endY));
+            if (Math.hypot(rx - along * ux, ry - along * uy) <= radius) return true;
+        }
+        return false;
+    }
+
+    /** Entry fraction for a projectile sweeping against the horizontally moving hexagon. */
+    double entry(double sx, double sy, double nx, double ny, double oldX) {
+        double ax = sx - oldX, ay = sy - Y, bx = nx - x, by = ny - Y;
+        double low = 0, high = 1;
+        for (int axis = -1; axis <= 1; axis++) {
+            double a = axis == 0 ? ay : ax + axis * SLOPE * ay;
+            double b = axis == 0 ? by : bx + axis * SLOPE * by;
+            double bound = axis == 0 ? HALF_HEIGHT : HALF_WIDTH;
+            if (a == b) {
+                if (Math.abs(a) > bound) return Double.POSITIVE_INFINITY;
+                continue;
+            }
+            double first = (-bound - a) / (b - a), last = (bound - a) / (b - a);
+            low = Math.max(low, Math.min(first, last)); high = Math.min(high, Math.max(first, last));
+            if (low > high) return Double.POSITIVE_INFINITY;
+        }
+        return low;
+    }
+
+    void frame(ByteBuffer b, int tick) {
+        b.putInt(phase.ordinal()).putFloat((float)((tick - started) * Engine.DT)).putFloat((float)x)
+                .putFloat((float)hp).putInt(target).putFloat((float)leftAngle).putFloat((float)rightAngle);
+    }
+}

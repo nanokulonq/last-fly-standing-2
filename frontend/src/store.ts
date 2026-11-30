@@ -1,20 +1,23 @@
 import { create } from 'zustand';
-import { decodeFrame } from './protocol.mjs';
+import { BrunoPhase, decodeFrame } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; players: { id: number; name: string; inRound: boolean }[] };
 export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
 export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number; owner: number; born: number };
-export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number };
+export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number; boss: number };
+export type BrunoState = ReturnType<typeof decodeFrame>['bruno'];
+const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: 960, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2 });
 export type Arrow = { id: number; mode: number; tick: number; speed: number; vx: number; vy: number; points: number[]; previous?: Arrow };
 export const arrowState = new Map<number, Arrow>();
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[] };
-export const world = { epoch: 0, tick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0 };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno() };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearRain() { arrowState.clear(); world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = 0; }
+function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); }
 type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; ping: number; revision: number; debug: boolean };
 export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, ping: 0, revision: 0, debug: false }));
 let socket: WebSocket | null = null;
@@ -47,6 +50,7 @@ export function connect(name: string, code?: string) {
       if (expectsSnapshot) { snapshotTick = frame.tick; expectsSnapshot = false; }
       world.previous = firstFrame ? frame.actors : world.actors;
       world.previousTongue = firstFrame ? frame.tongue : world.tongue;
+      world.previousBruno = firstFrame ? frame.bruno : world.bruno;
       world.previousBossX = firstFrame ? frame.bossX : world.bossX;
       world.previousBossY = firstFrame ? frame.bossY : world.bossY;
       world.previousBossAngle = firstFrame ? frame.bossAngle : world.bossAngle;
@@ -83,9 +87,9 @@ export function connect(name: string, code?: string) {
         world.shots.clear(); clearRain(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
-        world.tongue = idleTongue(); world.previousTongue = idleTongue();
+        world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
-      if (message.state !== 'PLAYING') { world.shots.clear(); clearRain(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
+      if (message.state !== 'PLAYING') { world.shots.clear(); clearRain(); clearBruno(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }
@@ -93,12 +97,12 @@ export function connect(name: string, code?: string) {
   ws.onerror = () => useGame.setState({ error: 'Could not reach the server. Check your connection and try again.' });
   ws.onclose = () => {
     if (socket !== ws) return;
-    clearInterval(heartbeat); socket = null; clearRain();
+    clearInterval(heartbeat); socket = null; clearRain(); clearBruno();
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
-  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearRain();
+  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearRain(); clearBruno();
   combatEvents.shots.length = combatEvents.impacts.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });

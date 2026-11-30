@@ -52,7 +52,7 @@ final class ArrowRain {
         arrows.add(a); return a;
     }
     private void spawnRandom(Engine e) {
-        double speed = speed(e.elapsed, e.settings);
+        double speed = speed(e.motionTick * Engine.DT, e.settings);
         for (int attempt = 0; attempt < 16; attempt++) {
             double angle = random.nextInt(8) * Math.PI / 4, dx = Math.cos(angle), dy = Math.sin(angle);
             double x, y;
@@ -67,17 +67,17 @@ final class ArrowRain {
     }
     void step(Engine e, double oldBossX, double oldBossY) {
         nextSpawn -= Engine.DT;
-        if (nextSpawn <= 0) { spawnRandom(e); nextSpawn += interval(e.elapsed, e.settings); }
+        if (nextSpawn <= 0) { spawnRandom(e); nextSpawn += interval(e.motionTick * Engine.DT, e.settings); }
         double mx = e.bossX + Engine.MOUTH_X, my = e.bossY + Engine.MOUTH_Y;
         for (int index = arrows.size() - 1; index >= 0; index--) {
             Arrow a = arrows.get(index);
             System.arraycopy(a.x, 0, a.oldX, 0, NODES); System.arraycopy(a.y, 0, a.oldY, 0, NODES);
             // Anticipate the complete shaft, including its tail, before contact.
-            if (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28)) mouthOpenUntil = Math.max(mouthOpenUntil, e.tick + 18);
+            if (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28)) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
             double distance = a.speed * Engine.DT;
             if (a.mode == 0) {
                 for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT; a.y[n] += a.vy * Engine.DT; }
-                if (sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.tick + 18; }
+                if (sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
             } else {
                 if (a.mode == 1) {
                     double dx = mx - a.x[0], dy = my - a.y[0], length = Math.hypot(dx, dy);
@@ -97,7 +97,7 @@ final class ArrowRain {
             }
             damage(e, a);
             if (a.mode == 2 && Math.hypot(a.x[NODES - 1] - mx, a.y[NODES - 1] - my) < .01) {
-                swallowedTick = e.tick; mouthOpenUntil = e.tick + 13; remove(index);
+                swallowedTick = e.motionTick; mouthOpenUntil = e.motionTick + 13; remove(index);
             } else if (a.mode == 0) {
                 if (segmentRect(a.x[0], a.y[0], a.x[NODES - 1], a.y[NODES - 1], -RADIUS, -RADIUS, 1920 + RADIUS, 1080 + RADIUS)) a.entered = true;
                 else if (a.entered) remove(index);

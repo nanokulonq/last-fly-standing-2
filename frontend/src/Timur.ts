@@ -25,6 +25,15 @@ export class Timur extends Container {
   private readonly body = new Container();
   private readonly sprite: Sprite;
   private readonly energyFlash = new Sprite(energyTextures().timurFlash.texture);
+  private readonly pen = new Graphics()
+    .circle(0, 0, 7).fill(0xefb184).stroke({ color: 0x33271e, width: 2 })
+    .roundRect(-4, -24, 8, 37, 2).fill(0x3d74a3).stroke({ color: 0x182e43, width: 2 })
+    .poly([-3, 13, 0, 19, 3, 13]).fill(0xf5db95);
+  private readonly certificate = new Graphics()
+    .roundRect(-18, -16, 36, 31, 3).fill(0xffe9b9).stroke({ color: 0x93663e, width: 2 })
+    .rect(-13, -11, 26, 21).stroke({ color: 0xbf9d62, width: 1 })
+    .moveTo(-9, -5).lineTo(9, -5).moveTo(-9, 0).lineTo(6, 0).stroke({ color: 0x986b42, width: 1.4 })
+    .circle(7, 7, 4).fill(0xb75241).circle(17, 8, 6).fill(0xefb184).stroke({ color: 0x33271e, width: 2 });
   private readonly tongue = new Graphics();
   private readonly marker = new Graphics();
   private readonly targetLabel = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: 20, fontWeight: 'bold', fill: 0xff5a62, stroke: { color: 0x171d19, width: 4 } } });
@@ -43,8 +52,20 @@ export class Timur extends Container {
     this.sprite.width = 100 * SCALE; this.sprite.height = 180 * SCALE;
     this.body.pivot.set(0, 90); this.body.position.set(0, 90);
     this.energyFlash.anchor.set(.5); this.energyFlash.scale.set(SCALE); this.energyFlash.visible = false;
-    this.body.addChild(this.sprite, this.energyFlash); this.targetLabel.anchor.set(.5);
+    this.pen.visible = this.certificate.visible = false;
+    this.body.addChild(this.sprite, this.energyFlash, this.certificate, this.pen); this.targetLabel.anchor.set(.5);
     this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
+  }
+
+  write(progress: number, time: number) {
+    this.pen.visible = this.certificate.visible = progress > 0;
+    if (progress <= 0) return;
+    const lift = 1 - (1 - progress) ** 2;
+    const stroke = Math.sin(time * 19) * lift;
+    this.pen.position.set(-40 + 31 * lift + 2 * stroke, 40 - 19 * lift + stroke);
+    this.pen.rotation = -.65 - .15 * stroke;
+    this.certificate.position.set(41 - 28 * lift, 41 - 16 * lift);
+    this.certificate.rotation = .18;
   }
 
   update(x: number, y: number, dt: number, epoch: number, hp: number, maxHp: number, playing: boolean,
