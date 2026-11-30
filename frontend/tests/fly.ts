@@ -21,6 +21,10 @@ document.getElementById('verify')!.onclick = async () => {
   const checks: Record<string, boolean> = {};
   checks.threeSprites = fly.children.length === 3 && fly.children.every(s => s instanceof Sprite);
   checks.sharedWingTexture = fly.leftWing.texture === fly.rightWing.texture;
+  checks.svgTextureDimensions = textures.body.width === 240 && textures.body.height === 240
+    && textures.wing.width === 120 && textures.wing.height === 150;
+  checks.wingSpriteDimensions = [fly.leftWing, fly.rightWing].every(wing =>
+    Math.abs(wing.width - 40.8) < 1e-9 && Math.abs(wing.height - 51) < 1e-9);
   checks.hingeAnchors = [fly.leftWing, fly.rightWing].every(w => Math.abs(w.anchor.x - .9) < 1e-9 && Math.abs(w.anchor.y - .08) < 1e-9);
   let mirrorError = 0;
   for (let frame = 0; frame < 120; frame++) {
