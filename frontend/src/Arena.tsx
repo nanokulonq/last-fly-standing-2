@@ -32,12 +32,12 @@ export function Arena() {
     }
     const interval = setInterval(transmit, 1000 / 30);
     async function initialize() {
-      await app.init({ width: 1920, height: 1080, background: '#171d19', antialias: true, preference: 'webgl', resolution: 1 });
+      await app.init({ width: 1920, height: 1080, background: '#160e0a', antialias: true, preference: 'webgl', resolution: 1 });
       initialized = true; if (disposed) { app.destroy(true, { children: true, texture: false }); return; }
       host.current!.appendChild(app.canvas);
       const grid = new Graphics();
-      for (let x = 0; x <= 1920; x += 120) for (let y = 0; y <= 1080; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x8b9e89, alpha: .15 });
-      grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x64745b, width: 2, alpha: .35 }); app.stage.addChild(grid);
+      for (let x = 0; x <= 1920; x += 120) for (let y = 0; y <= 1080; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x9e8068, alpha: .12 });
+      grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
       function flyTexture(): Texture {

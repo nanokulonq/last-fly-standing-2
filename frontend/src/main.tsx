@@ -44,11 +44,10 @@ function Entry() {
   const [name, setName] = useState(localStorage.getItem('fly-name') ?? '');
   const connecting = useGame(s => s.connecting);
   function enter(e: React.FormEvent) { e.preventDefault(); if (name.trim().length < 2 || name.trim().length > 20) return; localStorage.setItem('fly-name', name.trim()); connect(name.trim(), code); }
-  return <main className="entry"><section className="entry-content"><div className="eyebrow"><span/> REAL-TIME CO-OP BULLET HELL</div><h1>Small wings.<br/>Big <em>problem.</em></h1><p className="intro">One very angry boss. Up to eight very brave flies.<br/>Get your squad together. Try to stay airborne.</p>
-    <form onSubmit={enter} className="entry-form"><label htmlFor="nickname">WHAT SHOULD WE CALL YOU?</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder="Your fly name" minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div><button className="primary large" disabled={connecting || name.trim().length < 2}>{connecting ? 'Connecting…' : code ? `Join room ${code}` : 'Create a room'}<span>＋</span></button></form>
-    <div className="entry-note"><span className="lock">▣</span> Private rooms. No account. Just wings.</div>
-  </section><section className="encounter-art" aria-label="A squad of flies faces Timur"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><div className="boss-tag"><span className="red-dot"/> THE PROBLEM</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt="Timur"/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }<div className="you-tag">YOU, PROBABLY.</div><span className="arena-caption">1920 × 1080 · ONE SHARED ARENA</span></section>
-    <div className="entry-bottom"><div><strong>Better together.</strong><span>1–8 players · Play solo or invite your friends</span></div><Controls/></div>
+  return <main className="entry"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
+    <form onSubmit={enter} className="entry-form"><label htmlFor="nickname">NICKNAME</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder="Your nickname" minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div><button className="primary large" disabled={connecting || name.trim().length < 2}>{connecting ? 'Connecting…' : code ? `Join room ${code}` : 'Create a room'}<span>＋</span></button></form>
+  </section><section className="encounter-art" aria-label="A squad of flies faces Timur"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt="Timur"/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }</section>
+    <div className="entry-bottom"><span>1–8 players</span><Controls/></div>
   </main>;
 }
 function Lobby() {
@@ -59,8 +58,8 @@ function Lobby() {
     try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
-  return <main className="lobby"><div className="page-heading"><div className="eyebrow">THE CALM BEFORE THE SWARM</div><h1>Gather your squad<span>.</span></h1><p>Invite a few friends. Fine-tune the chaos. Take flight.</p></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>The flight crew</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Waiting for a fly…'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><div><h2>Set the stakes</h2><p>Same rules for every fly. Make it your kind of chaos.</p></div><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section"><div><strong>{host ? 'All wings accounted for?' : 'Waiting for the host'}</strong><p>{host ? 'You can take on the boss solo, too.' : 'The host will start the match when everyone is ready.'}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Take flight <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+  return <main className="lobby"><div className="page-heading"><h1>Lobby</h1></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function Match() {
   const { room, id, revision, debug, ping } = useGame(); void revision;
@@ -87,7 +86,7 @@ function Match() {
           </section>
         </div>
 
-        {me?.hp === 0 && !ended && <div className="spectating">Your wings are resting. Spectating your squad.</div>}
+        {me?.hp === 0 && !ended && <div className="spectating">Spectating</div>}
         {debug && (
           <div className="debug-overlay">
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
@@ -111,7 +110,7 @@ function Match() {
             </div>
             <div className="own-bar"><i style={{ width: `${(me?.hp ?? room.settings.playerHp) / room.settings.playerHp * 100}%` }}/></div>
           </div>
-          <span className="alive-count">{alive} / {room.players.length} airborne</span>
+          <span className="alive-count">{alive} / {room.players.length} alive</span>
           <Controls compact/>
           <div className="match-actions">
             <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>
@@ -122,15 +121,14 @@ function Match() {
         {ended && (
           <div className="results-backdrop">
             <section className="results panel">
-              <span className="eyebrow">{room.state === 'VICTORY' ? 'THE SWARM PREVAILS' : 'A MOMENT OF SILENCE'}</span>
-              <h1>{room.state === 'VICTORY' ? 'Victory.' : 'Defeat.'}</h1>
-              <p>{room.state === 'VICTORY' ? 'Small wings. A very big win.' : 'Timur wins this round. One more flight?'} · {time}</p>
+              <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
+              <p>Duration: {time}</p>
               <details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>
-                <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Fly again <span>↻</span></button>
+                <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Play again <span>↻</span></button>
               </div>
-              {room.host !== id && <small>Waiting for the host to choose the next flight.</small>}
+              {room.host !== id && <small>Waiting for the host</small>}
               <button className="text-button result-leave" onClick={() => disconnect()}>Leave room</button>
             </section>
           </div>
@@ -142,10 +140,10 @@ function Match() {
 function App() {
   const { room, error, connected, ping } = useGame();
   const inMatch = room !== null && room.state !== 'LOBBY';
-  return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right"><span className="edition">CO-OP BULLET HELL</span><span className="connection"><i className={connected ? 'online' : ''}/>{connected ? `${ping} ms · Connected` : 'Ready for takeoff'}</span>{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
+  return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
     {error && <div className="error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby/> : <Match/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>Connection lost</h2><p>{error || 'Your connection to the room has closed.'}</p><button className="primary" onClick={() => disconnect()}>Back to start</button></section></div>}
-    {!inMatch && <footer><span>LAST FLY STANDING <b> / </b> THE ODDS ARE SMALL. SO ARE YOU.</span><span>Built for the swarm. <i>✦</i></span></footer>}</div>;
+    </div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

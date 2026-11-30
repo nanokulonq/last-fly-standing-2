@@ -47,6 +47,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Float HUD elements over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable.
 - Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
+- Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Preserve dark UI, readable cartoon graphics, bright yellow player shots and Timur's pink tongue with its dark outline and golden impact sparks.
 
 ## Rules and server authority
@@ -112,6 +113,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Removed promotional copy from entry, lobby, results and metadata; retained game information and controls. Darkened the arena to brown with matching grid, boundary and HUD fade. Frontend tests (3), frontend build and embedded JAR build passed. Browser checks covered entry, lobby, the brown arena, defeat results, lobby return and room exit without console errors.
 
 - Accelerated Timur's default lunge to 0.06 s and chase to 1.8× fly speed; exposed both settings with server bounds and synchronized lunge rendering. Frontend tests (3), backend tests (29), integration assertions (36) and both builds passed. Browser checks covered defaults, edited speeds, invalid input and the faster attack against a moving fly without console errors.
 
