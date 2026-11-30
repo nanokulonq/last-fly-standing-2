@@ -56,6 +56,9 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - The bottom match HUD contains the local player's HP, a green stamina bar with current/maximum values, and an unlabeled music volume slider with an accessible name. Spectator status sits below the boss HUD. The F3 keyboard shortcut toggles the diagnostics overlay. Match duration can appear on results.
 - Player health in the HUD and above flies uses 2 HP per heart (1 HP is half a heart), at most five hearts including empty slots. When configured maximum HP exceeds 10, always show one heart and current/maximum HP instead, even if current HP later drops below 10. Keep fractional HP truthful, health labels accessible and boss health unchanged. Keep the tongue warning's target label above the name/heart rows, or below the target near the top boundary. Reuse the Pixi atlas across remounts; only update clipped sprite UVs/text when HP/max HP changes, and destroy owned crop textures without destroying the shared source.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available in the lobby and on results, including for non-host players.
+- Settings headings in the lobby and on results use small icons based on the menu fly, Timur's portrait, Bruno's gem and the flypaper artwork.
+- Occupied lobby player slots use the menu fly icon on the existing colored backgrounds. Empty slots show a plus.
+- The header pairs the game title with the angled fly emblem in `frontend/public/assets/last-fly-mark.svg`.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Background music plays in shuffled cycles only during a connected active match. Pause in menus and on results. Keep the playlist between rounds, rewinding the current track on defeat and preserving its position on victory. Retry on interaction if the browser blocks playback. The per-tab volume defaults to 5% and can be set to 0–100% at the top of the lobby, on results or in the arena. Skip unreadable files and stay silent when `music/` contains no tracks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
@@ -149,6 +152,13 @@ Bruno's mechanics tests cover both pause boundaries, hit timing and swept beam c
 
 ## Recent changes
 
+- Removed the Spectating notice for eliminated players during a live match. All 21 frontend tests and both production builds passed. Chrome verified zero HP and the live arena after elimination, the late-join notice and the transition to defeat results.
+
+- Replaced the header star with an original angled fly emblem. All 21 frontend tests and both production builds passed. Chrome verified the emblem on the entry screen and in the lobby at 320 px and 1280 px, and confirmed that the header link returns to entry.
+
+- Replaced lobby player stars with the shared fly icon. All 21 frontend tests and both production builds passed. Chrome verified host and guest icons, empty slots and the guest leaving at desktop and narrow widths.
+
+- Replaced the four settings symbols with artwork for the fly, Timur, Bruno and flypaper. All 21 frontend tests and both production builds passed. Chrome verified the icons in the lobby and expanded results settings at 1280 px and 375 px.
 - Changed Bruno's warning to track for 0.42 s and lock the sampled fly position for 0.18 s, with a solid red crosshair and LOCKED label. Both eyes fire directly at that point before tracking; opening damage never sweeps from the former downward direction. Added synchronized warning coordinates/lock state to snapshots. Default laser tracking is now 300 u/s and tongue chase 480 u/s. All 68 backend tests, 22 frontend tests, six WebSocket suites and both production builds passed. Browser checks confirmed the defaults, LOCKED marker and immediate diagonal beams without console errors.
 
 - Added authoritative Shift dashing (0.5 s movement plus 0.5 s extra immunity), green stamina HUD, locked aim/movement direction, cosmetic prediction and four host settings (defaults: 200 capacity, 50 cost, 10/s regeneration, 800 u/s dash). All 65 backend tests, 22 frontend tests, six WebSocket suites and both production builds passed. Browser checks verified both Shift keys, aim/WASD directions, held-key rejection, exhaustion, custom settings, regeneration and the green protection effect without console errors.

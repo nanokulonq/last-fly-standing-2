@@ -8,6 +8,13 @@ import { BrunoPhase, isBrunoActive, isBrunoCutscene } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
 
+const settingsGroups = [
+  { group: 'player', label: 'Your squad', icon: <FlyArt/> },
+  { group: 'boss', label: 'Timur', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
+  { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
+  { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
+];
+
 const fields: { key: keyof Settings; label: string; unit: string; min: number; max: number; step?: number }[] = [
   { key: 'playerHp', label: 'Max health', unit: 'HP', min: 1, max: 1000000 },
   { key: 'playerDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000 },
@@ -48,8 +55,8 @@ function GameSettings() {
     }
     if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
-  return <div className="settings-grid">{['player', 'boss', 'bruno', 'rain'].map((group, i) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{['Your squad', 'Timur', 'Bruno', 'Arrow rain'][i]}</div>
+  return <div className="settings-grid">{settingsGroups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
+    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{label}</div>
     {fields.filter(f => group === 'boss' ? f.key.startsWith('boss') || f.key.startsWith('tongue') : f.key.startsWith(group)).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
@@ -91,7 +98,18 @@ function Lobby(music: MusicVolumeProps) {
     try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
-  return <main className="lobby"><div className="page-heading lobby-heading"><h1>Lobby</h1><MusicVolume {...music}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
+  return <main className="lobby"><div className="page-heading lobby-heading"><h1>Lobby</h1><MusicVolume {...music}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div>
+    <div className="players-list">
+      {Array.from({ length: 8 }, (_, i) => {
+        const player = room.players[i];
+        return <div className={`player-row${player ? '' : ' empty'}`} key={player?.id ?? `empty-${i}`}>
+          <div className={`player-avatar color-${i}`} aria-hidden="true">{player ? <FlyArt/> : '＋'}</div>
+          <span>{player ? <>{player.name}{player.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>
+          {player?.id === room.host && <b className="host-badge">HOST</b>}
+        </div>;
+      })}
+    </div>
+    <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
       <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function Match(music: MusicVolumeProps) {
@@ -123,7 +141,7 @@ function Match(music: MusicVolumeProps) {
               <i style={{ width: `${bossHp / maxBossHp * 100}%` }}/>
             </div>
           </section>
-          {!ended && (waiting || me?.hp === 0) && <div className="spectating" role="status">{waiting ? 'Spectating · You’ll play next round' : 'Spectating'}</div>}
+          {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next round</div>}
         </div>
 
         {inCutscene && <div className={`bruno-cutscene${world.bossY < 330 ? ' bruno-cutscene--lower' : ''}`}
@@ -189,7 +207,13 @@ function App() {
   useBackgroundMusic(connected ? room?.state : undefined, volume);
   const music = { volume, onVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
-  return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
+  return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header>
+    <a className="brand" href="/" aria-label="Last Fly Standing">
+      <img className="brand-mark" src="/assets/last-fly-mark.svg" alt=""/>
+      <span>LAST FLY<span>STANDING</span></span>
+    </a>
+    <div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div>
+  </header>}
     {error && <div className="error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...music}/> : <Match {...music}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>Connection lost</h2><p>{error || 'Your connection to the room has closed.'}</p><button className="primary" onClick={() => disconnect()}>Back to start</button></section></div>}
