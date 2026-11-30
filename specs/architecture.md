@@ -18,6 +18,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
 | Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
+| Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
 | Kits, companion fire, Frost, boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
 | Hazard ownership and sparse deltas | [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java) |
@@ -32,7 +33,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 
 `Settings.java` owns configurable defaults, allowed ranges, finite-value checks and HP/damage rounding. UI fields/types mirror it but do not establish authority. Every player uses the same player settings. Validate coupled fields: final rain cannot be slower/less frequent than its start, and upgrade minimum interval cannot exceed maximum. Preserve absolute `tongueChaseSpeed` rather than the obsolete speed multiplier.
 
-When changing settings, inspect constructors, JSON deserialization, UI field bounds/types, test clients and dependent mechanics. `GameServer.readSettings` preserves previous turnstile settings and kick distance when those fields are omitted; do not assume omitted fields generically inherit previous values. Gameplay-specific sampling rules belong to the relevant specification.
+When changing settings, inspect constructors, JSON deserialization, UI field bounds/types, test clients and dependent mechanics. `GameServer.readSettings` preserves omitted turnstile fields and kick distance. It also merges edits to the nested [Kirill settings](../backend/src/main/java/game/KirillSettings.java). See [networking](networking.md#transport-and-control-messages) for the Kirill-only update. Gameplay-specific sampling rules belong to the relevant specification.
 
 ## Resource bounds
 

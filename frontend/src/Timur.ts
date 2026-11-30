@@ -3,6 +3,7 @@ import type { Tongue } from './store';
 import { energyTextures } from './EnergyTextures';
 import { timurDirtLevel } from './timurCostume.mjs';
 import { timurKickPose } from './timurKick.mjs';
+import { BossGait } from './BossGait';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
@@ -54,11 +55,7 @@ export class Timur extends Container {
   private readonly tongue = new Graphics();
   private readonly marker = new Graphics();
   private readonly targetLabel = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: 20, fontWeight: 'bold', fill: 0xff5a62, stroke: { color: 0x171d19, width: 4 } } });
-  private gait = 0;
-  private gaitWeight = 0;
-  private speed = 0;
-  private lastX = 960;
-  private lastY = 540;
+  private readonly gait = new BossGait();
   private epoch = -1;
 
   constructor(private readonly costumes: Awaited<ReturnType<typeof timurTextures>>) {
@@ -99,8 +96,8 @@ export class Timur extends Container {
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
     targetName: string, targetPosition?: { x: number; y: number }, eating = false, kickTime = -1, kickLeft = false) {
     if (epoch !== this.epoch) {
-      this.epoch = epoch; this.lastX = x; this.lastY = y;
-      this.gait = this.gaitWeight = this.speed = 0;
+      this.epoch = epoch;
+      this.gait.reset();
     }
     const delay = (1 - alpha) * .05;
     const transition = previous.phase !== current.phase || previous.attackId !== current.attackId;
@@ -108,18 +105,12 @@ export class Timur extends Container {
     const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
     const attacking = playing && displayed.phase !== 0;
     const kick = timurKickPose(playing ? kickTime : -1, kickLeft);
-    const velocity = !attacking && playing && dt > 0 ? Math.hypot(x - this.lastX, y - this.lastY) / dt : 0;
-    this.lastX = x; this.lastY = y;
-    this.speed += (velocity - this.speed) * (1 - Math.exp(-dt / .08));
-    this.gait += this.speed / 100 * (Math.PI * 2 / .4) * dt;
-    this.gaitWeight += ((velocity > 1 ? 1 : 0) - this.gaitWeight) * (1 - Math.exp(-dt / .08));
-    if (this.gaitWeight < .001) this.gaitWeight = 0;
     const preparing = displayed.phase === WARNING && age >= .46;
     const lean = preparing ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(current.strikeX - x || 1) : 0;
     // Waddle eases out during the warning; the lunge has a stable mouth origin.
-    if (displayed.phase >= EXTENDING || eating || kick.active) this.gaitWeight = 0;
-    this.body.rotation = (-5 * Math.cos(this.gait) * this.gaitWeight + lean) * Math.PI / 180;
-    this.body.position.y = 90 - 5 * SCALE * (1 - Math.cos(this.gait)) * this.gaitWeight;
+    this.gait.update(x, y, dt, playing && !attacking, displayed.phase >= EXTENDING || eating || kick.active);
+    this.body.rotation = this.gait.rotation + lean * Math.PI / 180;
+    this.body.position.y = 90 - this.gait.lift * SCALE;
     const open = eating || attacking && (preparing || displayed.phase >= EXTENDING)
       || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
     const costume = this.costumes[timurDirtLevel(hp, maxHp)];

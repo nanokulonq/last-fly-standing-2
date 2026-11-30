@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import type { KirillSettings } from './KirillSettings';
 import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; bossKickDistance: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number; pickupHeartInterval: number; pickupUpgradeMinInterval: number; pickupUpgradeMaxInterval: number; pickupNukePercent: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; bossKickDistance: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number; pickupHeartInterval: number; pickupUpgradeMinInterval: number; pickupUpgradeMaxInterval: number; pickupNukePercent: number; kirill?: KirillSettings };
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO';
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
+export type Encounter = 'TIMUR' | 'KIRILL';
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
@@ -16,13 +18,24 @@ export const arrowState = new Map<number, Arrow>();
 type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];
 export type Turnstile = TurnstileSample & { previous?: TurnstileSample };
 export const turnstileState = new Map<number, Turnstile>();
+type KirillFrame = NonNullable<ReturnType<typeof decodeFrame>['kirill']>;
+export type KirillState = Omit<KirillFrame, 'flights' | 'removed' | 'effects'>;
+export type KirillFlightSample = KirillFrame['flights'][number];
+export type KirillEffectSample = KirillFrame['effects'][number];
+export const kirillFlights = new Map<number, KirillFlightSample>();
+export const kirillEffects: KirillEffectSample[] = [];
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0 };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
-function clearHazards() { world.kickTime = -1; world.kickLeft = false; world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear(); world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0; }
-function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; world.kickTime = -1; world.kickLeft = false; }
+function clearHazards() {
+  world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
+  world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0;
+  world.kickTime = -1; world.kickLeft = false;
+  world.kirill = null; kirillFlights.clear(); kirillEffects.length = 0;
+}
+function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; }
 function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); world.frost = { timur: idleFrost(), bruno: idleFrost() }; }
 function clearClasses() {
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
@@ -41,7 +54,7 @@ export function connect(name: string, code?: string) {
   useGame.setState({ connecting: true, error: '' });
   const url = new URL('/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
-  let expectsSnapshot = false, snapshotTick = -1;
+  let expectsSnapshot = false, snapshotTick = -1, snapshotMotionTick = -1;
   ws.onopen = () => {
     useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code });
     heartbeat = setInterval(() => {
@@ -57,14 +70,14 @@ export function connect(name: string, code?: string) {
       if (frame.epoch !== useGame.getState().room?.epoch) return;
       if (frame.tick <= world.tick) return;
       const firstFrame = world.tick < 0;
-      if (expectsSnapshot) { snapshotTick = frame.tick; expectsSnapshot = false; }
+      if (expectsSnapshot) { snapshotTick = frame.tick; snapshotMotionTick = frame.motionTick; expectsSnapshot = false; }
       world.previous = firstFrame ? frame.actors : world.actors;
       world.previousTongue = firstFrame ? frame.tongue : world.tongue;
       world.previousBruno = firstFrame ? frame.bruno : world.bruno;
       world.previousBossX = firstFrame ? frame.bossX : world.bossX;
       world.previousBossY = firstFrame ? frame.bossY : world.bossY;
       world.previousBossAngle = firstFrame ? frame.bossAngle : world.bossAngle;
-      const { arrows, removedArrows, turnstiles, removedTurnstiles, ...snapshot } = frame;
+      const { arrows, removedArrows, turnstiles, removedTurnstiles, kirill, ...snapshot } = frame;
       Object.assign(world, { ...snapshot, received: performance.now() });
       for (const update of arrows) {
         const old = arrowState.get(update.id);
@@ -79,6 +92,13 @@ export function connect(name: string, code?: string) {
         turnstileState.set(update.id, { ...update, previous: old });
       }
       for (const id of removedTurnstiles) turnstileState.delete(id);
+      if (kirill) {
+        const { flights, removed, effects, ...state } = kirill;
+        world.kirill = state;
+        for (const flight of flights) kirillFlights.set(flight.id, flight);
+        for (const id of removed) kirillFlights.delete(id);
+        for (const effect of effects) if (effect.tick > snapshotMotionTick && kirillEffects.length < 128) kirillEffects.push(effect);
+      }
       if (frame.state !== 1) clearHazards();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);
@@ -101,7 +121,7 @@ export function connect(name: string, code?: string) {
     if (message.type === 'room') {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
-        snapshotTick = -1;
+        snapshotTick = snapshotMotionTick = -1;
         world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;

@@ -21,7 +21,7 @@ final class Pickups {
         }
     }
     static final class Nuke {
-        int id, land; boolean applied; Engine.HitBoss boss; Engine.Phase phase; double x, y;
+        int id, land; boolean applied, kirillFinal; Engine.HitBoss boss; Engine.Phase phase; double x, y;
     }
     final ArrayList<Drop> drops = new ArrayList<>();
     final ArrayList<Nuke> nukes = new ArrayList<>();
@@ -79,6 +79,7 @@ final class Pickups {
                 e.clearEnemyProjectiles(b.decoy.x, b.decoy.y, 220);
                 e.rain.clearNear(b.decoy.x, b.decoy.y, 220);
                 e.turnstiles.clearNear(b.decoy.x, b.decoy.y, 220);
+                e.kirill.hazards.clearNear(b.decoy.x, b.decoy.y, 220);
             }
         }
         for (Iterator<Drop> it = drops.iterator(); it.hasNext();) {
@@ -96,7 +97,8 @@ final class Pickups {
             if (e.motionTick < n.land) continue;
             n.applied = true;
             // A blast belongs to the boss selected when collected, never to a new encounter phase.
-            if (!e.cinematic() && n.phase == e.phase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() : e.timurFighting()))
+            boolean samePhase = n.boss == Engine.HitBoss.KIRILL ? n.kirillFinal == (e.kirill.phase == Kirill.Phase.FINAL) : n.phase == e.phase;
+            if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() : e.primaryVulnerable()))
                 e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.settings.brunoHp() : e.settings.bossHp()) * e.settings.pickupNukePercent()/100,
                         -n.id, n.x,n.y,0,0);
             if (e.cinematic()) break;
@@ -124,6 +126,7 @@ final class Pickups {
                     ally.buff.reset(); ally.kit.reset(); ally.hp = Engine.round(Math.min(2,e.settings.playerHp()));
                     ally.x = ally.beforeX = p.x; ally.y = ally.beforeY = p.y;
                     ally.dx = ally.dy = 0; ally.fire = ally.dashHeld = ally.dashRequested = false;
+                    ally.stunnedUntil = ally.pullUntil = 0;
                     ally.dashUntil = 0; ally.invulnerableUntil = now + 60; ally.stamina = e.settings.playerStamina(); ally.cooldown = 0;
                     Engine.clearDisplacement(ally);
                 }
@@ -131,8 +134,9 @@ final class Pickups {
             case NUKE -> {
                 if (nukes.size() >= 16) break;
                 Nuke n = new Nuke(); n.id = ++nextId; n.phase = e.phase;
-                boolean gem = e.bruno.active() && (!e.timurFighting() || Math.hypot(p.x-e.bruno.x,p.y-Bruno.Y) < Math.hypot(p.x-e.bossX,p.y-e.bossY));
-                n.boss = gem ? Engine.HitBoss.BRUNO : Engine.HitBoss.TIMUR;
+                boolean gem = e.bruno.active() && (!e.primaryVulnerable() || Math.hypot(p.x-e.bruno.x,p.y-Bruno.Y) < Math.hypot(p.x-e.bossX,p.y-e.bossY));
+                n.boss = gem ? Engine.HitBoss.BRUNO : e.primaryBoss();
+                n.kirillFinal = e.kirill.phase == Kirill.Phase.FINAL;
                 n.x = n.boss == Engine.HitBoss.BRUNO ? e.bruno.x : e.bossX; n.y = n.boss == Engine.HitBoss.BRUNO ? Bruno.Y : e.bossY;
                 n.land = now + 45; nukes.add(n);
             }
@@ -152,7 +156,12 @@ final class Pickups {
         }
         b.trailCount = 6; b.rewindTick = e.motionTick;
         p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(e.settings.playerHp(), b.hp[index]));
+        if (e.kirillRound() && Kirill.separateFromBody(e, p, e.bossX, e.bossY)) {
+            p.beforeX = p.x;
+            p.beforeY = p.y;
+        }
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
+        p.stunnedUntil = p.pullUntil = 0;
         Engine.clearDisplacement(p);
         b.history = b.cursor = 0;
         return true;

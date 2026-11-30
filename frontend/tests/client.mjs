@@ -30,7 +30,7 @@ export class Client {
     this.send({ type: 'input', epoch: this.room.epoch, seq: ++this.seq, dx, dy, x, y, fire });
   }
   shootBoss(preferBruno = false) {
-    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase)) return;
+    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase)) return;
     const { bruno, bossHp, bossX, bossY, actors, tick, fightPhase } = this.frame;
     if (!isBrunoActive(bruno.phase) || fightPhase === FightPhase.final && bossHp > 0 && !preferBruno) { this.input(0, 0, bossX, bossY); return; }
     const fly = actors.find(actor => actor.id === this.id);

@@ -11,6 +11,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Combat](combat.md) | Weapons, authoritative hits, damage, protection and collision ordering. |
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |
 | [Encounters](encounters.md) | Timur/Bruno state machines, vulnerability, cutscenes and finale. |
+| [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions and coconuts. |
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
@@ -20,6 +21,6 @@ These documents describe the current agreed behavior and architectural contracts
 | [Rendering](rendering.md) | Artwork contracts, rigs, VFX, interpolation and resource cleanup. |
 | [Verification](verification.md) | Selecting automated/browser checks and interpreting performance evidence. |
 
-There are no separate waves, card-draft progression or temporary-weapon systems in the current game. Implemented round upgrades belong to [items](items.md); encounter intensity belongs to [hazards](hazards.md). Do not infer additional mechanics from a suggested documentation structure.
+The current game has no separate waves or card-draft progression. Round upgrades belong to [items](items.md). Arena intensity belongs to [hazards](hazards.md) and the selected encounter.
 
 Setup belongs to the [root README](../README.md); operational instructions belong to [deployment](../docs/DEPLOYMENT.md). [Ability art prompts](../docs/SKILL_ART.md) are asset provenance. [Performance results](../docs/PERFORMANCE.md) and adjacent raw measurements are historical evidence, not specifications or proof of current verification.

@@ -26,13 +26,15 @@ Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../fro
 
 ## Bosses
 
-[Timur.ts](../frontend/src/Timur.ts) caches SVG Idle/Attack poses and draws the curved pink tongue with dark outline and golden sparks. Original references remain in [timur](../timur). Waddle uses a foot pivot, ±5° sway, ten-unit hop at reference scale and a 400 ms cycle at 100 movement units/s; frequency follows movement speed and eases out when stopped. Warning transitions into attack without moving the mouth during dangerous phases. Writing props and revival mouth animation compose with the encounter.
+[Timur.ts](../frontend/src/Timur.ts) caches SVG Idle/Attack poses and draws the curved pink tongue with dark outline and golden sparks. Original references remain in [timur](../timur). Timur and Kirill share the [waddle](../frontend/src/BossGait.ts) with a foot pivot, ±5° sway, a ten-unit hop at reference scale and a 400 ms cycle at 100 movement units/s. Frequency follows displayed movement speed and the pose eases to rest when stopped. Timur's warning transitions into attack without moving the mouth during dangerous phases. Writing props and revival mouth animation compose with the encounter.
 
 The kick uses cached upper-body/left-leg/right-leg texture views of those same costumes, split under the jacket and between the legs. Rotate the leg selected by the [server at contact](encounters.md#timurs-kick) at its hip through a fixed backswing, 62° strike and smooth return over the 0.52-second curve in [timurKick.mjs](../frontend/src/timurKick.mjs), mirroring the leg rotation and torso lean for a left kick. Keep that selected leg until the animation ends, without tracking a fly's changing position. A slight upper-body lean is allowed only with an idle tongue and a closed non-speaking mouth, keeping attack origins aligned. Use the authoritative Timur-local kick clock, including for late spectators and boss slowing; cutscenes/death/lifecycle resets clear the pose. Share the original sources and crop views across arena remounts.
 
 [timurCostume.mjs](../frontend/src/timurCostume.mjs) selects clean plus four dirt levels at inclusive 80/60/40/20% configured maximum HP, using authoritative HP. Cache both matching closed/open 400 × 720 poses per level; swap the existing sprite texture, including during swallowing. Each round starts clean; late spectators render the boss after the first combat snapshot.
 
 [Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Keep warnings and beam geometry aligned to the authoritative [encounter](encounters.md).
+
+[Kirill.ts](../frontend/src/Kirill.ts) loads [Kirill's SVGs](../frontend/public/assets/kirill) only when the selected encounter needs them. The supplied idle and embarrassed poses share a mirrored book arm. The visual rig waddles during pursuit in preparation and in the final phase, and holds its footing during book swings, the interview and the transformation. The rig animates windup, strike and recovery from the authoritative swing step and room timings. Use configured radii for the stationary book markers, body outline and coconut rings. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
 
 ## Health
 
@@ -43,6 +45,8 @@ Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text 
 [ArrowRain.ts](../frontend/src/ArrowRain.ts) shares a north-facing [flypaper texture](../frontend/public/assets/flypaper.svg). Render at 80 × 120 logical units including margins, about 52 visible width. Pool one straight sprite and an 18-vertex bending mesh per view; update existing buffers from nine centerline nodes with fixed UVs/indices, without per-frame allocation/tessellation. Switch representations continuously; release owned mesh buffers on teardown while retaining texture cache.
 
 [Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Settings use the separate [tripod artwork](../frontend/public/assets/turnstile.svg). Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
+
+Kirill's flight views reuse rotating question labels and sprites, with question text and palette tint drawn from the shared flight seed. Reuse intact/cracked coconut textures and align warning rings to burst radii. Layer coconut result labels over the arena. Pool view objects and release them on arena teardown while retaining the shared SVG textures.
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 

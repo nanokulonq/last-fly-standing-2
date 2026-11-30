@@ -35,7 +35,7 @@ final class Turnstiles {
     }
 
     Gate spawn(Engine e, double x, double y, double vx, double vy, double angle) {
-        if (size() >= CAP || size() + e.rain.arrows.size() + e.bullets.size() >= Engine.CAP) return null;
+        if (size() >= CAP || e.projectileCount() >= Engine.CAP) return null;
         Gate g = pool.pollFirst();
         if (g == null) g = new Gate();
         g.id = ++nextId; g.hits = 0; g.announced = false;

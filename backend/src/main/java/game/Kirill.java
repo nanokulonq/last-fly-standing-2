@@ -1,0 +1,203 @@
+package game;
+
+import java.nio.ByteBuffer;
+import java.util.HashSet;
+import java.util.Set;
+
+import static game.KirillSettings.ticks;
+
+/** Kirill's phase clock is independent of the clock for movement and book attacks. */
+final class Kirill {
+    enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL }
+
+    static final int MAGIC = 0x4b495232;
+    private static final double BOOK_DAMAGE = 2, BODY_DAMAGE = 1, BODY_CLEARANCE = .01;
+
+    final KirillHazards hazards = new KirillHazards();
+    Phase phase = Phase.PREPARATION;
+    private final Set<Integer> bookHits = new HashSet<>();
+    int started, embarrassedUntil, bookTick, bookCooldown, chaseTarget;
+    double bookAngle;
+
+    void reset() {
+        phase = Phase.PREPARATION;
+        started = embarrassedUntil = 0;
+        resetBook();
+        bookAngle = 0;
+        hazards.reset();
+    }
+
+    void step(Engine e, double oldX, double oldY) {
+        KirillSettings settings = e.settings.kirill();
+        double duration = phase == Phase.PREPARATION ? settings.preparationDuration() : settings.interviewDuration();
+        if (phase != Phase.FINAL && e.tick - started >= ticks(duration)) {
+            started = e.tick;
+            if (phase == Phase.PREPARATION) {
+                phase = Phase.INTERVIEW;
+                resetBook();
+                e.bossHp = Math.min(e.settings.bossHp(), Engine.round(e.bossHp * 1.2));
+            } else {
+                phase = Phase.PREPARATION;
+                hazards.throwKeyboard(e, target(e, true));
+            }
+        }
+        if (phase == Phase.PREPARATION) {
+            int windup = ticks(settings.bookWindup()), impactEnd = windup + ticks(settings.bookImpactDuration());
+            boolean advanced = e.classes.advance(e, false);
+            if (advanced) bookAttack(e, settings, impactEnd + ticks(settings.bookRecovery()));
+            if (bookTick > windup && bookTick <= impactEnd && (advanced || e.classes.scale(e, false) > 0)) strike(e, settings);
+        } else if (phase == Phase.FINAL && e.classes.advance(e, false)) {
+            chase(e, target(e, false), settings.finalChaseRadius(), settings);
+        }
+        bodyContact(e, oldX, oldY, settings);
+        hazards.step(e, this, oldX, oldY);
+    }
+
+    private void resetBook() {
+        bookTick = bookCooldown = chaseTarget = 0;
+        bookHits.clear();
+    }
+
+    private void bookAttack(Engine e, KirillSettings settings, int swingSteps) {
+        if (bookTick > 0) {
+            if (++bookTick > swingSteps) {
+                bookTick = 0;
+                bookCooldown = ticks(settings.bookCooldown());
+            }
+            return;
+        }
+        if (bookCooldown > 0) bookCooldown--;
+        Engine.Player victim = e.players.get(chaseTarget);
+        if (victim == null || !victim.alive() || victim.stunned(e.motionTick)) {
+            chaseTarget = 0;
+            victim = target(e, false);
+        }
+        if (victim == null) return;
+        chase(e, victim, Math.max(0, settings.bookTriggerRadius() - 13), settings);
+        if (bookCooldown == 0 && distance(e, victim) <= settings.bookTriggerRadius()) {
+            chaseTarget = 0;
+            bookTick = 1;
+            bookHits.clear();
+            bookAngle = e.bossAngle;
+        }
+    }
+
+    private void strike(Engine e, KirillSettings settings) {
+        double reachX = e.bossX + Math.cos(bookAngle) * settings.bookSwingOffset();
+        double reachY = e.bossY + Math.sin(bookAngle) * settings.bookSwingOffset();
+        boolean hit = false;
+        for (Engine.Player victim : e.players.values()) {
+            if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
+            if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
+                    && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.bossX, e.bossY, settings.bookCloseRadius())) continue;
+            bookHits.add(victim.id);
+            if (!Classes.hurt(e, victim, BOOK_DAMAGE)) continue;
+            hit = true;
+            if (victim.alive()) {
+                victim.stunnedUntil = e.motionTick + ticks(settings.stunDuration());
+                victim.dashRequested = false;
+            }
+        }
+        if (!hit) return;
+        Engine.Player next = target(e, false, bookHits);
+        chaseTarget = next == null ? 0 : next.id;
+        if (next != null) e.bossAngle = Math.atan2(next.y - e.bossY, next.x - e.bossX);
+    }
+
+    private static void chase(Engine e, Engine.Player victim, double gap, KirillSettings settings) {
+        if (victim == null) return;
+        double dx = victim.x - e.bossX, dy = victim.y - e.bossY, distance = Math.hypot(dx, dy);
+        if (distance == 0) return;
+        e.bossAngle = Math.atan2(dy, dx);
+        double move = Math.min(e.settings.bossSpeed() * Engine.DT, Math.max(0, distance - gap));
+        // Leave enough room to separate a fly on every side of the ellipse.
+        double marginX = settings.bodyRadiusX() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
+        double marginY = settings.bodyRadiusY() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
+        e.bossX = Engine.clamp(e.bossX + dx / distance * move, marginX, 1920 - marginX);
+        e.bossY = Engine.clamp(e.bossY + dy / distance * move, marginY, 1080 - marginY);
+    }
+
+    static Engine.Player target(Engine e, boolean farthest) {
+        return target(e, farthest, Set.of());
+    }
+
+    private static Engine.Player target(Engine e, boolean farthest, Set<Integer> excluded) {
+        Engine.Player best = null;
+        double distance = farthest ? -1 : Double.POSITIVE_INFINITY;
+        for (Engine.Player p : e.players.values()) {
+            if (!p.alive() || excluded.contains(p.id) || !farthest && p.stunned(e.motionTick)) continue;
+            double candidate = distance(e, p);
+            if (farthest ? candidate > distance : candidate < distance) {
+                distance = candidate;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private static double distance(Engine e, Engine.Player p) { return Math.hypot(p.x - e.bossX, p.y - e.bossY); }
+
+    void transform(Engine e) {
+        phase = Phase.TRANSFORMATION;
+        started = e.tick;
+        embarrassedUntil = 0;
+        resetBook();
+        hazards.clear();
+    }
+
+    void advanceCutscene(Engine e) {
+        if (e.tick - started < ticks(e.settings.kirill().transformationDuration())) return;
+        phase = Phase.FINAL;
+        started = e.tick;
+        e.bossHp = e.settings.bossHp();
+        e.classes.timur.reset();
+        hazards.beginFinal(e.motionTick);
+    }
+
+    static double entry(KirillSettings settings, double x, double y, double nx, double ny, double oldBossX, double oldBossY,
+                        double bossX, double bossY, double padding) {
+        double rx = settings.bodyRadiusX() + padding, ry = settings.bodyRadiusY() + padding;
+        return Engine.ellipseEntry((x - oldBossX) / rx, (y - oldBossY) / ry, (nx - bossX) / rx, (ny - bossY) / ry);
+    }
+
+    private static void bodyContact(Engine e, double oldX, double oldY, KirillSettings settings) {
+        for (Engine.Player p : e.players.values()) {
+            if (!p.alive() || !separateFromBody(e, p, oldX, oldY)) continue;
+            if (e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
+            p.nextKirillContactTick = e.motionTick + ticks(settings.bodyContactInterval());
+            Classes.hurt(e, p, BODY_DAMAGE);
+        }
+    }
+
+    static boolean separateFromBody(Engine e, Engine.Player p, double oldX, double oldY) {
+        double rx = e.settings.kirill().bodyRadiusX() + Engine.PLAYER_RADIUS;
+        double ry = e.settings.kirill().bodyRadiusY() + Engine.PLAYER_RADIUS;
+        double sx = (p.beforeX - oldX) / rx, sy = (p.beforeY - oldY) / ry;
+        double nx = (p.x - e.bossX) / rx, ny = (p.y - e.bossY) / ry;
+        double t = Engine.ellipseEntry(sx, sy, nx, ny);
+        if (!Double.isFinite(t)) return false;
+        double cx = sx + (nx - sx) * t, cy = sy + (ny - sy) * t;
+        // A new position exactly at the center has no surface normal.
+        if (cx == 0 && cy == 0) cx = 1;
+        double length = Math.hypot(cx, cy);
+        cx /= length;
+        cy /= length;
+        double push = Math.max(0, 1 + BODY_CLEARANCE / Math.min(rx, ry) - cx * nx - cy * ny);
+        p.x = Engine.clamp(e.bossX + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, 1920 - Engine.PLAYER_RADIUS);
+        p.y = Engine.clamp(e.bossY + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, 1080 - Engine.PLAYER_RADIUS);
+        return true;
+    }
+
+    int frameBytes(int actors, boolean snapshot, double scale) {
+        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale);
+    }
+
+    void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
+        out.putInt(MAGIC).putInt(phase.ordinal()).putInt(started).putInt(embarrassedUntil)
+                .putInt(bookTick).putFloat((float) bookAngle).putInt(actors);
+        for (Engine.Player p : e.players.values()) if (p.inRound) {
+            out.putInt(p.id).putInt(p.stunnedUntil).putInt(p.pullUntil);
+        }
+        hazards.frame(e, out, snapshot, scale);
+    }
+}

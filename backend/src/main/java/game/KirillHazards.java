@@ -1,0 +1,295 @@
+package game;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Random;
+
+import static game.KirillSettings.ticks;
+
+/** Bounded hazard simulation with sparse flight corrections and one-shot effects. */
+final class KirillHazards {
+    enum Kind { QUESTION, RICOCHET, KEYBOARD, COCONUT, CRACKING }
+    enum EffectKind { BAN, MOCK, MOTIVATION }
+
+    static final int CAP = 64;
+    private static final int STEER_INTERVAL = 12;
+    private static final double QUESTION_SPEED = 365, QUESTION_MARGIN = 165, RICOCHET_MULTIPLIER = 3;
+    private static final double KEYBOARD_SPEED = 880, COCONUT_SPEED = 520;
+    private static final double BAN_DAMAGE = 4, MOTIVATION_HEAL = .08;
+
+    static final class Flight {
+        int id, variant, until;
+        double x, y, vx, vy, oldY, stopY;
+        Kind kind;
+        boolean dirty, mock;
+
+        boolean coconut() { return kind == Kind.COCONUT || kind == Kind.CRACKING; }
+    }
+
+    private record Effect(EffectKind kind, int tick, double x, double y) { }
+
+    final ArrayList<Flight> flights = new ArrayList<>(CAP);
+    private final ArrayDeque<Flight> pool = new ArrayDeque<>(CAP);
+    private final ArrayList<Integer> removed = new ArrayList<>();
+    private final ArrayList<Effect> effects = new ArrayList<>();
+    private final Random random = new Random();
+    private int nextId, nextQuestion, nextCoconut;
+    private double encodedScale = 1;
+
+    int size() { return flights.size(); }
+
+    void reset() {
+        clear();
+        removed.clear();
+        nextId = 0;
+        nextQuestion = nextCoconut = 1;
+        encodedScale = 1;
+    }
+
+    void clear() {
+        for (int i = flights.size() - 1; i >= 0; i--) remove(i);
+        effects.clear();
+    }
+
+    void beginFinal(int now) { nextQuestion = nextCoconut = now + 1; }
+
+    private Flight spawn(Engine e, Kind kind, double x, double y) {
+        if (size() >= CAP || e.projectileCount() >= Engine.CAP) return null;
+        Flight f = pool.pollFirst();
+        if (f == null) f = new Flight();
+        f.id = ++nextId;
+        f.kind = kind;
+        f.variant = f.until = 0;
+        f.x = x;
+        f.y = f.oldY = y;
+        f.vx = f.vy = 0;
+        f.dirty = true;
+        flights.add(f);
+        return f;
+    }
+
+    private void remove(int index) {
+        Flight f = flights.get(index);
+        removed.add(f.id);
+        pool.addLast(f);
+        flights.set(index, flights.getLast());
+        flights.removeLast();
+    }
+
+    private void spawnQuestion(Engine e) {
+        int edge = random.nextInt(4);
+        double x = switch (edge) {
+            case 0 -> -QUESTION_MARGIN;
+            case 1 -> 1920 + QUESTION_MARGIN;
+            default -> random.nextDouble(85, 1835);
+        };
+        double y = switch (edge) {
+            case 2 -> -QUESTION_MARGIN;
+            case 3 -> 1080 + QUESTION_MARGIN;
+            default -> random.nextDouble(85, 995);
+        };
+        Flight f = spawn(e, Kind.QUESTION, x, y);
+        if (f == null) return;
+        f.variant = random.nextInt(Integer.MAX_VALUE);
+        f.until = e.motionTick + ticks(e.settings.kirill().questionLifetime());
+        aim(f, e.bossX, e.bossY, QUESTION_SPEED);
+    }
+
+    private static void aim(Flight f, double x, double y, double speed) {
+        double angle = Math.atan2(y - f.y, x - f.x);
+        f.vx = Math.cos(angle) * speed;
+        f.vy = Math.sin(angle) * speed;
+        f.dirty = true;
+    }
+
+    Flight spawnCoconut(Engine e, double x, double stopY) {
+        Flight f = spawn(e, Kind.COCONUT, x, -e.settings.kirill().coconutRadius());
+        if (f == null) return null;
+        f.stopY = stopY;
+        f.vy = COCONUT_SPEED;
+        f.variant = random.nextInt(3, 6);
+        f.mock = random.nextBoolean();
+        return f;
+    }
+
+    void throwKeyboard(Engine e, Engine.Player target) {
+        double angle = target == null ? e.bossAngle : Math.atan2(target.y - e.bossY, target.x - e.bossX);
+        double dx = Math.cos(angle), dy = Math.sin(angle);
+        Flight f = spawn(e, Kind.KEYBOARD, e.bossX + dx * 52, e.bossY + dy * 52);
+        if (f == null) return;
+        f.vx = dx * KEYBOARD_SPEED;
+        f.vy = dy * KEYBOARD_SPEED;
+    }
+
+    void step(Engine e, Kirill boss, double oldBossX, double oldBossY) {
+        KirillSettings settings = e.settings.kirill();
+        if (e.motionTick >= nextQuestion) {
+            spawnQuestion(e);
+            nextQuestion = e.motionTick + ticks(settings.questionInterval());
+        }
+        if (boss.phase == Kirill.Phase.FINAL && e.motionTick >= nextCoconut) {
+            double margin = Math.max(72, settings.coconutRadius());
+            spawnCoconut(e, random.nextDouble(margin, 1920 - margin), random.nextDouble(160, Math.min(992, 1080 - margin)));
+            nextCoconut = e.motionTick + ticks(settings.coconutInterval());
+        }
+        double dt = Engine.DT * e.pickups.timeScale(e);
+        for (int i = flights.size() - 1; i >= 0; i--) {
+            Flight f = flights.get(i);
+            switch (f.kind) {
+                case QUESTION -> { if (question(e, boss, f, oldBossX, oldBossY, dt, settings)) remove(i); }
+                case RICOCHET, KEYBOARD -> { if (hostile(e, f, dt, settings)) remove(i); }
+                case COCONUT -> { if (fall(e, f, oldBossX, oldBossY, dt, settings)) remove(i); }
+                case CRACKING -> { if (e.motionTick >= f.until) burst(e, i, f.mock); }
+            }
+        }
+    }
+
+    private static boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
+        if (e.motionTick >= f.until) return true;
+        double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
+        double hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.bossX, e.bossY, settings.questionBossPadding());
+        if (Double.isFinite(hit)) {
+            boss.embarrassedUntil = e.motionTick + ticks(settings.embarrassmentDuration());
+            if (boss.phase != Kirill.Phase.INTERVIEW) return true;
+            f.x += (nx - f.x) * hit;
+            f.y += (ny - f.y) * hit;
+            f.vx *= -RICOCHET_MULTIPLIER;
+            f.vy *= -RICOCHET_MULTIPLIER;
+            f.kind = Kind.RICOCHET;
+            f.dirty = true;
+            return false;
+        }
+        f.x = nx;
+        f.y = ny;
+        if ((e.motionTick + f.id) % STEER_INTERVAL == 0) {
+            double dx = e.bossX - nx, dy = e.bossY - ny;
+            double angle = Math.atan2(dy, dx) - Math.atan2(f.vy, f.vx);
+            if (Math.cos(angle) < .9998) aim(f, e.bossX, e.bossY, QUESTION_SPEED);
+        }
+        return false;
+    }
+
+    private static boolean hostile(Engine e, Flight f, double dt, KirillSettings settings) {
+        boolean keyboard = f.kind == Kind.KEYBOARD;
+        double radius = keyboard ? settings.keyboardHitRadius() : settings.questionHitRadius();
+        double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
+        Engine.Player hit = null;
+        double first = Double.POSITIVE_INFINITY;
+        for (Engine.Player p : e.players.values()) {
+            if (!e.vulnerable(p)) continue;
+            double t = circleEntry(f.x, f.y, nx, ny, p.beforeX, p.beforeY, p.x, p.y, radius);
+            if (t < first) { first = t; hit = p; }
+        }
+        if (hit != null) {
+            Classes.hurt(e, hit, keyboard ? 2 : 1, hit.x - f.vx, hit.y - f.vy);
+            return true;
+        }
+        f.x = nx;
+        f.y = ny;
+        return nx < -QUESTION_MARGIN || nx > 1920 + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > 1080 + QUESTION_MARGIN;
+    }
+
+    private boolean fall(Engine e, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
+        f.oldY = f.y;
+        double ny = Math.min(f.y + f.vy * dt, f.stopY);
+        double hit = Kirill.entry(settings, f.x, f.y, f.x, ny, oldX, oldY, e.bossX, e.bossY, settings.coconutRadius());
+        if (Double.isFinite(hit)) {
+            e.bossHp = Math.min(e.settings.bossHp(), Engine.round(e.bossHp + e.settings.bossHp() * MOTIVATION_HEAL));
+            effect(EffectKind.MOTIVATION, e.motionTick, e.bossX, e.bossY - 72);
+            return true;
+        }
+        f.y = ny;
+        if (ny == f.stopY) {
+            f.kind = Kind.CRACKING;
+            f.vy = 0;
+            f.until = e.motionTick + ticks(settings.coconutCrackDuration());
+            f.dirty = true;
+        }
+        return false;
+    }
+
+    private void burst(Engine e, int index, boolean mock) {
+        Flight f = flights.get(index);
+        double x = f.x, y = Math.max(20, f.y);
+        remove(index);
+        effect(mock ? EffectKind.MOCK : EffectKind.BAN, e.motionTick, x, y);
+        KirillSettings settings = e.settings.kirill();
+        double radius = mock ? settings.coconutPullRadius() : settings.coconutBlastRadius();
+        for (Engine.Player p : e.players.values()) {
+            if (!p.alive() || Math.hypot(p.x - x, p.y - y) > radius) continue;
+            if (mock) {
+                p.pullX = x;
+                p.pullY = y;
+                p.pullUntil = e.motionTick + ticks(settings.coconutPullDuration()) + 1;
+                p.dashRequested = false;
+            } else if (e.vulnerable(p)) Classes.hurt(e, p, BAN_DAMAGE, x, y);
+        }
+        throwKeyboard(e, Kirill.target(e, false));
+    }
+
+    boolean hitCoconut(Engine e, double x, double y, double nx, double ny, double first) {
+        double radius = e.settings.kirill().coconutRadius();
+        int hit = -1;
+        for (int i = 0; i < flights.size(); i++) {
+            Flight f = flights.get(i);
+            if (!f.coconut()) continue;
+            double t = circleEntry(x, y, nx, ny, f.x, f.oldY, f.x, f.y, radius);
+            if (t < first) { first = t; hit = i; }
+        }
+        if (hit < 0) return false;
+        Flight f = flights.get(hit);
+        if (--f.variant == 0) burst(e, hit, false);
+        else f.dirty = true;
+        return true;
+    }
+
+    private static double circleEntry(double x, double y, double nx, double ny, double cx, double cy,
+                                      double ncx, double ncy, double radius) {
+        return Engine.ellipseEntry((x - cx) / radius, (y - cy) / radius, (nx - ncx) / radius, (ny - ncy) / radius);
+    }
+
+    void clearNear(double x, double y, double radius) {
+        for (int i = flights.size() - 1; i >= 0; i--) {
+            Flight f = flights.get(i);
+            if ((f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD) && Math.hypot(f.x - x, f.y - y) <= radius) remove(i);
+        }
+    }
+
+    private void effect(EffectKind kind, int tick, double x, double y) {
+        if (effects.size() < 128) effects.add(new Effect(kind, tick, x, y));
+    }
+
+    private int updates(boolean full) {
+        if (full) return size();
+        int count = 0;
+        for (Flight f : flights) if (f.dirty) count++;
+        return count;
+    }
+
+    int frameBytes(boolean snapshot, double scale) {
+        return 16 + updates(snapshot || scale != encodedScale) * 36 + (snapshot ? 0 : removed.size() * 4 + effects.size() * 16);
+    }
+
+    void frame(Engine e, ByteBuffer out, boolean snapshot, double scale) {
+        boolean full = snapshot || scale != encodedScale;
+        out.putInt(size()).putInt(updates(full));
+        for (Flight f : flights) if (full || f.dirty) {
+            out.putInt(f.id).putInt(f.kind.ordinal()).putInt(f.variant).putInt(e.motionTick)
+                    .putFloat((float) f.x).putFloat((float) f.y).putFloat((float) (f.vx * scale)).putFloat((float) (f.vy * scale))
+                    .putInt(f.until);
+            if (!snapshot) f.dirty = false;
+        }
+        out.putInt(snapshot ? 0 : removed.size());
+        if (!snapshot) for (int id : removed) out.putInt(id);
+        out.putInt(snapshot ? 0 : effects.size());
+        if (!snapshot) {
+            for (Effect event : effects) {
+                out.putInt(event.kind.ordinal()).putInt(event.tick).putFloat((float) event.x).putFloat((float) event.y);
+            }
+            removed.clear();
+            effects.clear();
+            encodedScale = scale;
+        }
+    }
+}

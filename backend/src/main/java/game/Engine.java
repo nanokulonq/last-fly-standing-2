@@ -9,10 +9,12 @@ public final class Engine {
     public static final double DT = 1.0 / 60;
     public static final int CAP = 10_000;
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
+    static final double PLAYER_RADIUS = 20;
     static final int DISPLACE_TICKS = 15;
     static final int KICK_FRAME_BYTES = 8;
     static final double KICK_RADIUS = 90, KICK_COOLDOWN = 1;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
+    enum Encounter { TIMUR, KIRILL }
     enum Phase { OPENING, TURNSTILES, ABSORPTION, REVIVAL, FINAL }
     private static final int ABSORPTION_TICKS = 240, REVIVAL_TICKS = 180;
     public enum TonguePhase { IDLE, WARNING, EXTENDING, CHASING, RETRACTING }
@@ -27,6 +29,8 @@ public final class Engine {
         double beforeX, beforeY;
         public double stamina, dashX, dashY;
         public int dashUntil, invulnerableUntil;
+        int stunnedUntil, pullUntil, nextKirillContactTick;
+        double pullX, pullY;
         public int forcedUntil;
         public double forcedVx, forcedVy;
         boolean dashHeld, dashRequested;
@@ -35,12 +39,14 @@ public final class Engine {
         public Player(int id, String name) { this(id,name,true); }
         Player(int id, String name, boolean combatant) { this.id = id; this.name = name; this.buff = combatant ? new Pickups.Buff() : null; }
         boolean alive() { return inRound && hp > 0; }
+        boolean stunned(int now) { return now < stunnedUntil; }
+        boolean pulled(int now) { return now < pullUntil; }
     }
     public static final class Bullet {
         int id, team, born, owner, kind; double x, y, vx, vy, damage, age, travelled, edgeDistance;
         boolean acceleration;
     }
-    enum HitBoss { TIMUR, BRUNO }
+    enum HitBoss { TIMUR, BRUNO, KIRILL }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
     private final ArrayList<Impact> impacts = new ArrayList<>();
     static final int PLAYER_HIT_HEADER_BYTES = 8, PLAYER_HIT_LIMIT = 256;
@@ -57,6 +63,7 @@ public final class Engine {
     final ArrowRain rain = new ArrowRain();
     final Turnstiles turnstiles = new Turnstiles();
     final Bruno bruno = new Bruno();
+    final Kirill kirill = new Kirill();
     final Classes classes = new Classes();
     final Pickups pickups = new Pickups();
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
@@ -65,6 +72,7 @@ public final class Engine {
     private final ArrayList<Bullet> retired = new ArrayList<>();
     public Settings settings = Settings.defaults();
     public State state = State.LOBBY;
+    Encounter encounter = Encounter.TIMUR;
     Phase phase = Phase.OPENING;
     int phaseStarted;
     public int host, epoch, tick, target, nextBullet;
@@ -100,6 +108,12 @@ public final class Engine {
         if (state == State.PLAYING) throw new IllegalArgumentException("Settings are locked during a match.");
         settings = s;
     }
+    void selectEncounter(int id, String name) {
+        authorize(id);
+        if (state != State.LOBBY) throw new IllegalArgumentException("Choose an encounter in the lobby.");
+        try { encounter = Encounter.valueOf(name); }
+        catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Unknown encounter."); }
+    }
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
@@ -129,16 +143,29 @@ public final class Engine {
     private void clearBullets() {
         pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear();
     }
-    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); }
-    void finish(State result) { state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); }
-    boolean cinematic() { return bruno.cinematic() || phase == Phase.ABSORPTION || phase == Phase.REVIVAL; }
-    boolean timurFighting() { return bossHp > 0 && (phase == Phase.FINAL || !bruno.active()); }
+    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); }
+    private void resetKirill() {
+        kirill.reset();
+        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0;
+    }
+    void finish(State result) {
+        state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
+    }
+    boolean kirillRound() { return encounter == Encounter.KIRILL; }
+    HitBoss primaryBoss() { return kirillRound() ? HitBoss.KIRILL : HitBoss.TIMUR; }
+    boolean cinematic() {
+        return kirillRound() ? kirill.phase == Kirill.Phase.TRANSFORMATION
+                : bruno.cinematic() || phase == Phase.ABSORPTION || phase == Phase.REVIVAL;
+    }
+    boolean primaryVulnerable() { return bossHp > 0 && (kirillRound() || phase == Phase.FINAL || !bruno.active()); }
     double tongueCooldown() { return phase == Phase.TURNSTILES ? .5 : settings.tongueCooldown(); }
 
     private void enter(Phase next) { phase = next; phaseStarted = tick; }
 
     private void advanceCutscene() {
-        if (bruno.cinematic()) {
+        if (kirillRound()) {
+            kirill.advanceCutscene(this);
+        } else if (bruno.cinematic()) {
             boolean outro = bruno.phase == Bruno.Phase.OUTRO;
             bruno.advanceCutscene(this);
             if (outro && !bruno.cinematic()) {
@@ -162,7 +189,12 @@ public final class Engine {
         }
     }
     public void selectClass(int id, String kind) { classes.select(this, id, kind); }
-    public void skill(int id, int inputEpoch, String slot, double x, double y) { classes.cast(this, id, inputEpoch, slot, x, y); }
+    public void skill(int id, int inputEpoch, String slot, double x, double y) {
+        Player p = players.get(id);
+        if (p == null || !p.alive() || p.stunned(motionTick) || state != State.PLAYING || cinematic()
+                || inputEpoch != epoch || !Double.isFinite(x + y)) return;
+        classes.cast(this, p, slot, x, y);
+    }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire) {
         input(id, inputEpoch, seq, dx, dy, ax, ay, fire, false);
     }
@@ -172,7 +204,8 @@ public final class Engine {
         if (!Double.isFinite(dx + dy + ax + ay)) return;
         p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, 0, 1920); p.aimY = clamp(ay, 0, 1080);
         p.fire = fire; p.sequence = seq; p.inputAt = System.nanoTime();
-        if (dash && !p.dashHeld && !p.dashRequested && motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
+        if (dash && !p.dashHeld && !p.dashRequested && !p.stunned(motionTick) && !p.pulled(motionTick)
+                && motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
             double mx = p.dx, my = p.dy, length = Math.hypot(mx, my);
             if (length == 0) { mx = p.aimX - p.x; my = p.aimY - p.y; length = Math.hypot(mx, my); }
             if (length == 0) { mx = Math.cos(p.angle); my = Math.sin(p.angle); length = 1; }
@@ -194,9 +227,10 @@ public final class Engine {
             p.beforeX = p.x; p.beforeY = p.y;
             if (now - p.inputAt > 500_000_000L) { p.dx = p.dy = 0; p.fire = false; p.dashRequested = false; }
             p.stamina = Math.min(settings.playerStamina(), p.stamina + settings.playerStaminaRegen() * Classes.regen(this, p) * (motionTick < p.buff.coffeeUntil ? 2 : 1) * DT);
+            boolean stunned = p.stunned(motionTick), pulled = p.pulled(motionTick);
             if (p.dashRequested) {
                 p.dashRequested = false;
-                if (motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
+                if (!stunned && !pulled && motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
                     p.stamina -= Classes.dashCost(this, p);
                     Classes.dash(this, p);
                     p.dashUntil = motionTick + DASH_TICKS;
@@ -204,16 +238,24 @@ public final class Engine {
                     clearDisplacement(p);
                 }
             }
-            double length = Math.max(1, Math.hypot(p.dx, p.dy));
-            boolean dashing = motionTick < p.dashUntil;
-            double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
-            double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
-            if (motionTick < p.forcedUntil) { vx = p.forcedVx; vy = p.forcedVy; }
-            p.x = clamp(p.x + vx * DT, 20, 1900);
-            p.y = clamp(p.y + vy * DT, 20, 1060);
+            if (pulled) {
+                int remaining = p.pullUntil - motionTick;
+                p.x += (p.pullX - p.x) / remaining;
+                p.y += (p.pullY - p.y) / remaining;
+            } else if (motionTick < p.forcedUntil) {
+                p.x = clamp(p.x + p.forcedVx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
+                p.y = clamp(p.y + p.forcedVy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
+            } else if (!stunned) {
+                double length = Math.max(1, Math.hypot(p.dx, p.dy));
+                boolean dashing = motionTick < p.dashUntil;
+                double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
+                double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
+                p.x = clamp(p.x + vx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
+                p.y = clamp(p.y + vy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
+            }
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.cooldown -= DT;
-            if (p.fire) {
+            if (p.fire && !stunned) {
                 while (p.cooldown <= 0) { classes.shoot(this, p); p.cooldown += 1 / Classes.rate(this, p); }
             } else p.cooldown = Math.max(0, p.cooldown);
         }
@@ -222,22 +264,26 @@ public final class Engine {
         checkVictory();
         if (state != State.PLAYING || cinematic()) return;
         double oldBossX = bossX, oldBossY = bossY, oldBrunoX = bruno.x;
-        if (timurFighting()) {
-            if (classes.advance(this, false)) {
-                kickCooldown = Math.max(0, kickCooldown - DT);
-                stepTimur();
-                kick(oldBossX, oldBossY);
-            } else if (classes.scale(this, false) > 0) {
-                if (tonguePhase == TonguePhase.EXTENDING || tonguePhase == TonguePhase.CHASING) damageTongue(tipX, tipY);
-                kick(bossX, bossY);
+        if (kirillRound()) {
+            kirill.step(this, oldBossX, oldBossY);
+        } else {
+            if (primaryVulnerable()) {
+                if (classes.advance(this, false)) {
+                    kickCooldown = Math.max(0, kickCooldown - DT);
+                    stepTimur();
+                    kick(oldBossX, oldBossY);
+                } else if (classes.scale(this, false) > 0) {
+                    if (tonguePhase == TonguePhase.EXTENDING || tonguePhase == TonguePhase.CHASING) damageTongue(tipX, tipY);
+                    kick(bossX, bossY);
+                }
             }
+            if (bruno.active()) {
+                if (classes.advance(this, true)) bruno.step(this);
+                else if (classes.scale(this, true) > 0) bruno.stationaryContact(this);
+            }
+            if (phase == Phase.TURNSTILES) turnstiles.step(this);
+            else rain.step(this, oldBossX, oldBossY);
         }
-        if (bruno.active()) {
-            if (classes.advance(this, true)) bruno.step(this);
-            else if (classes.scale(this, true) > 0) bruno.stationaryContact(this);
-        }
-        if (phase == Phase.TURNSTILES) turnstiles.step(this);
-        else rain.step(this, oldBossX, oldBossY);
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i); double scale = b.team == 0 ? 1 : pickups.timeScale(this);
             double nx = b.x + b.vx * DT * scale, ny = b.y + b.vy * DT * scale; boolean hit = false;
@@ -247,7 +293,7 @@ public final class Engine {
                     Classes.hurt(this, p, b.damage, p.x - b.vx, p.y - b.vy); hit = true; break;
                 }
             }
-            // The outro and absorption discard all shots, including the triggering shot.
+            // These cutscenes discard all shots, including the triggering shot.
             if (cinematic() && bruno.phase != Bruno.Phase.INTRO) break;
             b.travelled += Math.hypot(nx-b.x,ny-b.y); b.x = nx; b.y = ny; b.age += DT * scale;
             if (hit || nx < 0 || nx > 1920 || ny < 0 || ny > 1080 || b.age >= 12) {
@@ -262,19 +308,27 @@ public final class Engine {
     }
 
     void checkVictory() {
-        if (phase == Phase.FINAL && bossHp <= 0 && bruno.hp <= 0) finish(State.VICTORY);
+        if (bossHp > 0) return;
+        boolean won = kirillRound() ? kirill.phase == Kirill.Phase.FINAL : phase == Phase.FINAL && bruno.hp <= 0;
+        if (won) finish(State.VICTORY);
     }
 
     private boolean hitBoss(Bullet shot, double nx, double ny, double oldBossX, double oldBossY, double oldBrunoX) {
-        // Swept ellipse fits Timur's upright SVG silhouette, including his head.
-        double timur = bossHp > 0 ? ellipseEntry((shot.x - oldBossX) / 53, (shot.y - oldBossY) / 105,
-                (nx - bossX) / 53, (ny - bossY) / 105) : Double.POSITIVE_INFINITY;
-        boolean active = bruno.active();
-        double gem = active ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX) : Double.POSITIVE_INFINITY;
-        double entry = Math.min(timur, gem);
+        double entry = Double.POSITIVE_INFINITY;
+        HitBoss boss = primaryBoss();
+        if (kirillRound()) {
+            if (bossHp <= 0) return false;
+            entry = Kirill.entry(settings.kirill(), shot.x, shot.y, nx, ny, oldBossX, oldBossY, bossX, bossY, 0);
+            if (kirill.phase == Kirill.Phase.FINAL && kirill.hazards.hitCoconut(this, shot.x, shot.y, nx, ny, entry)) return true;
+        } else {
+            // The ellipse fits Timur's upright SVG silhouette, including his head.
+            if (bossHp > 0) entry = ellipseEntry((shot.x - oldBossX) / 53, (shot.y - oldBossY) / 105,
+                    (nx - bossX) / 53, (ny - bossY) / 105);
+            double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX) : Double.POSITIVE_INFINITY;
+            if (gem < entry) { entry = gem; boss = HitBoss.BRUNO; }
+        }
         if (!Double.isFinite(entry)) return false;
 
-        HitBoss boss = gem < timur ? HitBoss.BRUNO : HitBoss.TIMUR;
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
         double damage = damageBoss(boss, shot.damage * growth, shot.id, shot.x + (nx - shot.x) * entry,
                 shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.kind);
@@ -291,8 +345,15 @@ public final class Engine {
                 if (phase == Phase.FINAL) bruno.defeat(this);
                 else { bruno.outro(this); beginCutscene(true); }
             }
-        } else if (!timurFighting()) {
+        } else if (!primaryVulnerable()) {
             damage = 0;
+        } else if (boss == HitBoss.KIRILL) {
+            damage = Math.min(bossHp, round(amount));
+            bossHp = round(bossHp - damage);
+            if (bossHp <= 0 && kirill.phase != Kirill.Phase.FINAL) {
+                kirill.transform(this);
+                beginCutscene(true);
+            }
         } else {
             boolean canSummon = bruno.phase == Bruno.Phase.DORMANT;
             double threshold = settings.bossHp() / 2;
@@ -466,8 +527,9 @@ public final class Engine {
     void spawnOwned(Player p, double x, double y, double damage) {
         spawn(0, x, y, p.angle, settings.playerBulletSpeed(), damage, 25, p.id);
     }
+    int projectileCount() { return bullets.size() + rain.arrows.size() + turnstiles.size() + kirill.hazards.size(); }
     private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, int owner) {
-        if (bullets.size() + rain.arrows.size() + turnstiles.size() >= CAP) return;
+        if (projectileCount() >= CAP) return;
         Bullet b = pool.pollFirst(); if (b == null) { b = new Bullet(); allocatedBullets++; }
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = owner; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
@@ -496,8 +558,9 @@ public final class Engine {
     byte[] snapshotFrame() { return encodeFrame(true); }
 
     private byte[] encodeFrame(boolean snapshot) {
+        double flightScale = pickups.timeScale(this);
         List<Bullet> projectiles = snapshot ? bullets : spawned;
-        if (!snapshot && encodedBulletScale != pickups.timeScale(this)) {
+        if (!snapshot && encodedBulletScale != flightScale) {
             projectiles = new ArrayList<>(spawned);
             for (Bullet shot : bullets) if (shot.team != 0 && !spawned.contains(shot)) projectiles.add(shot);
         }
@@ -510,7 +573,8 @@ public final class Engine {
                 + removedIds.size() * 4 + hits.size() * 28 + rain.frameBytes(snapshot)
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES
-                + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24).order(ByteOrder.LITTLE_ENDIAN);
+                + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
+                + (kirillRound() ? kirill.frameBytes(actorCount, snapshot, flightScale) : 0)).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
         int playerBullets = 0;
@@ -528,7 +592,7 @@ public final class Engine {
         }
         b.putInt(projectiles.size());
         for (Bullet shot : projectiles) {
-            double scale = shot.team == 0 ? 1 : pickups.timeScale(this);
+            double scale = shot.team == 0 ? 1 : flightScale;
             b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)(shot.vx*scale)).putFloat((float)(shot.vy*scale)).putInt(motionTick).putInt(shot.owner).putInt(shot.born);
         }
         b.putInt(removedIds.size()); for (int id : removedIds) b.putInt(id);
@@ -548,10 +612,11 @@ public final class Engine {
         for (PlayerHit hit : hurts) b.putInt(hit.player).putFloat((float)hit.x).putFloat((float)hit.y)
                 .putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
         pickups.frame(this, b);
-        if (!snapshot) encodedBulletScale = pickups.timeScale(this);
+        if (kirillRound()) kirill.frame(this, b, actorCount, snapshot, flightScale);
+        if (!snapshot) encodedBulletScale = flightScale;
         return b.array();
     }
-    private static double ellipseEntry(double x, double y, double nx, double ny) {
+    static double ellipseEntry(double x, double y, double nx, double ny) {
         double dx = nx - x, dy = ny - y;
         double a = dx * dx + dy * dy, c = x * x + y * y - 1;
         if (c <= 0) return 0;
