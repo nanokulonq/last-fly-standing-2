@@ -92,6 +92,7 @@ java -jar backend/build/libs/backend.jar
 ```
 
 Build the frontend **before** the JAR: `processResources` embeds `frontend/dist`. Windows uses `gradlew.bat`; `start.ps1` builds/starts the app, `start.ps1 -SkipBuild` uses an existing JAR, and `setup.ps1` can prepare the JDK.
+The launcher captures Java's version stdout/stderr through `ProcessStartInfo` and checks its exit code; do not use PowerShell's `2>&1` pipeline for this probe, because Windows PowerShell 5.1 can treat Java's successful stderr output as a terminating error.
 
 Development uses two processes: `./gradlew :backend:bootRun` and `npm --prefix frontend run dev`. Backend local port: 8090. Vite local port: 5173, proxying `/ws` and `/api`. `BACKEND_URL` configures the development proxy. Browser sockets always use the current origin with `ws` or `wss` matching its protocol.
 
@@ -118,6 +119,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Fixed the Java version probe in the Windows launcher to tolerate successful stderr output while retaining Java 25 and exit-code validation. Verified `start.ps1 -SkipBuild` under Windows PowerShell 5.1, healthy API/homepage responses and the browser entry page. No game code changed; application test suites and rebuilds were not repeated for this launcher fix.
 
 - Ported the supplied energy-shot shapes/colors into reusable player Pixi VFX with a cached atlas, bounded pools, cosmetic charge/recoil, flight orientation, ring/shards/damage numbers and composable Timur hit reactions. Added authoritative surface-impact deltas and owner/birth metadata. Frontend tests (6), backend tests (32), WebSocket integration suites and production builds passed. Browser checks covered reference timeline frames, 100 saturated pool cycles with no allocation growth, shared-atlas remount survival, moving-player shots, tongue coexistence, victory, restart and exit without console errors. A separate 20 s synthetic renderer run with 10,000 projectiles measured 143.9 FPS and 7.1 ms P99; this is not a combined network/render benchmark.
 
