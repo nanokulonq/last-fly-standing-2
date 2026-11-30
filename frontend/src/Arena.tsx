@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { movement } from './protocol.mjs';
 import { arrowState, combatEvents, metrics, send, useGame, world } from './store';
-import { Timur } from './Timur';
+import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
@@ -56,16 +56,15 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const [fly, timurIdle, timurAttack, arrows] = await Promise.all([
+      const [fly, timur, arrows] = await Promise.all([
         flyTextures(),
-        Assets.load<Texture>('/assets/timur/character_idle.svg'),
-        Assets.load<Texture>('/assets/timur/character_attack.svg'),
+        timurTextures(),
         arrowTextures(),
       ]);
       if (disposed) return;
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
       const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
-      const boss = new Timur(timurIdle, timurAttack); app.stage.addChild(boss);
+      const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
@@ -121,7 +120,9 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           effects.hit(hit, age, bossX, bossY); bossHitAt = Math.max(bossHitAt, now - age * 1000);
         }
         combatEvents.shots.length = combatEvents.impacts.length = 0;
-        boss.update(bossX, bossY, dt, room.epoch, world.bossHp, living, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
+        // Late joins know the room's maximum HP before they receive the boss's current HP.
+        boss.visible = world.tick >= 0;
+        boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, living, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
           room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
           living && world.mouthOpenUntil >= 0 && world.mouthOpenUntil >= world.tick);
         boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);

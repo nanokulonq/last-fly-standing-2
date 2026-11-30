@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 -5 100 180" width="400" height="720"><g id="attacker">
+<path d="M47 111L45 158 63 160 71 125 79 160 96 160 94 111" fill="#38363a" stroke="#18181a" stroke-width="2.5"/>
+<g id="pants-dirt">
+<path fill="#604c3a" d="M52 138Q55 135 58 138Q61 140 58 143Q56 145 52 143Q50 142 52 138Z"/>
+</g>
+<path d="M45 155Q29 164 40 170L64 169 65 157M80 157L80 169 104 170Q113 165 96 155" fill="#55515a" stroke="#222" stroke-width="2.5"/>
+<path d="M48 72Q24 78 28 111L40 120 44 131 96 131 101 120 110 112Q115 80 91 72Z" fill="#72794a" stroke="#292c20" stroke-width="3"/>
+<g id="jacket-dirt">
+<path fill="#614c32" d="M52 112C54 109 57 109 59 111C61 113 64 112 64 115C64 118 61 119 58 118C55 117 51 118 51 115C51 114 52 113 52 112Z"/>
+<path fill="#886840" d="M53 113Q56 110 59 112L58 113Q55 112 53 115Z"/>
+<path fill="#6d5333" d="M62 105Q64 103 66 105Q67 108 64 108Q62 108 62 105ZM96 92Q98 89 101 91Q104 93 102 95Q100 97 97 95Z"/>
+<path fill="#654b30" d="M85 103C87 99 92 101 93 104C95 107 91 109 92 112C94 115 99 113 99 117C99 120 96 119 95 122C94 126 90 128 86 126C83 125 84 122 80 121C77 120 77 117 79 115C82 113 83 111 83 108Q83 105 85 103Z"/>
+<path fill="#8c693e" d="M85 106Q86 102 90 104Q92 106 89 108Q87 109 86 112Q83 112 85 106ZM88 122Q91 123 95 120Q94 124 90 125Q87 125 88 122Z"/>
+<path fill="#745333" d="M32 100Q35 97 37 99Q39 101 37 105Q37 108 34 107Q31 106 32 100ZM41 106Q44 104 46 106Q47 109 44 110Q41 110 41 106Z"/>
+</g>
+<path d="M72 77V130M43 87L39 112 49 116M97 87L102 112 92 116" fill="none" stroke="#42492f" stroke-width="3"/>
+<ellipse cx="70" cy="46" rx="30" ry="36" fill="#efb184" stroke="#33271e" stroke-width="3"/>
+<path d="M41 38Q30 8 61 8L53 3Q100 -4 102 37L89 20 74 26 81 15 52 28Z" fill="#4a372c" stroke="#261e19" stroke-width="3"/>
+<path d="M42 35Q55 29 66 36L64 48Q50 53 43 46ZM75 36Q88 29 98 35L96 46Q84 52 77 48ZM66 38H75" fill="#fff" stroke="#232124" stroke-width="3.5"/>
+<circle cx="56" cy="40" r="4" fill="#49382a"/><circle cx="86" cy="40" r="4" fill="#49382a"/>
+<path d="M52 65Q70 79 89 65Q84 85 70 84Q57 81 52 65" fill="#4e392c"/>
+<path d="M57 58Q69 51 84 58" fill="none" stroke="#59402e" stroke-width="4" stroke-linecap="round"/>
+<path id="closed" d="M59 62Q71 67 83 61" fill="none" stroke="#763d34" stroke-width="2.5"/>
+<ellipse id="mouth" cx="71" cy="63" rx="12" ry="10" fill="#491f26" opacity="0"/>
+</g></svg>
