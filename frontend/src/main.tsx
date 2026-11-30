@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
+import { MatchResults } from './MatchResults';
 import { BossCombatOptions } from './BossCombatSettings';
 import { KirillOptions } from './KirillSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
@@ -252,8 +253,9 @@ function Match(music: MusicVolumeProps) {
           <div className="results-backdrop">
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
-              <p>Wave reached: <strong>{room.wave}</strong> · Waves cleared: {Math.max(0, room.wave - 1)}</p>
+              <p>Waves reached: <strong>{room.wave}</strong></p>
               <p>Duration: {time}</p>
+              {room.state === 'DEFEAT' && <MatchResults results={room.matchResults} localId={id}/>}
               {room.state === 'DEFEAT' && <ClassPicker/>}
               <details><summary>Game settings {room.host === id && '· Edit for next match'}</summary><GameSettings/></details>
               <div className="result-actions">

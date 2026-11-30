@@ -9,7 +9,17 @@ Owns match states, wave boundaries and shared pause/reset semantics. Implementat
 - Defeating an encounter clears its wave and automatically starts the next wave. [Waves](waves.md) owns boss ordering, counters and recovery.
 - `DEFEAT` occurs when no living connected match participant remains, including after a disconnect. Waiting members do not keep a match alive. If the last fly and boss die in the same step, defeat takes priority.
 - Endless matches have no final victory. The `VICTORY` ordinal remains reserved for wire compatibility.
-- Results retain the authoritative outcome, reached wave and total elapsed duration. The host may start a new match or return to `LOBBY`. Waiting members enter combat at the next match start.
+- Results retain the authoritative outcome, reached wave, total elapsed duration and [match statistics](#match-statistics). The host may start a new match or return to `LOBBY`. Waiting members enter combat at the next match start.
+
+## Match statistics
+
+[MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java) owns in-memory counters on the simulation thread. Capture the starting participants' IDs and names once, keeping at most eight entries for that room's current match. Waiting spectators never enter this roster. Departed participants remain in the statistics, including credit for their already-fired shots or collected bombs; rejoining creates a new waiting identity under [multiplayer](multiplayer.md).
+
+Damage sums actual rounded boss HP loss across every wave, boss and life. Attribute player and companion projectiles, Cryo bursts and pickup nukes to their immutable owner ID. Ignore protected/zero-damage hits and overkill beyond remaining HP. Do not count damage to hazards.
+
+Survival time sums fixed simulation steps begun while the connected participant is alive. Include cutscenes, the lethal step and all waves; exclude time dead or disconnected. Pickup revival and wave recovery resume the same counter. There is no extra time increment for the wave-initialization step.
+
+Freeze results at match end, exposing the same totals to every room member, including waiting spectators and members joining during results. Preserve them through class/settings edits and membership changes. Lobby entry and a new match clear results; a new match builds a fresh roster. No history or external persistence is retained. [UI](ui.md#match-and-results) owns rankings and presentation; [networking](networking.md#transport-and-control-messages) owns delivery.
 
 ## Initialization and boundaries
 

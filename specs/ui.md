@@ -29,7 +29,7 @@ HUD floats over the arena and shows the authoritative current wave above boss he
 
 The bottom HUD shows local HP, green authoritative stamina, centered ability icons with cooldown/active timers and tooltips, and an unlabeled accessible music slider. Keep controls inside narrow viewports. Waiting-member spectator status sits below the boss HUD. Class descriptions are available in lobby and after defeat.
 
-Results show authoritative outcome/duration, reached wave, number of completed waves and expandable settings. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
+Results show authoritative outcome/duration, **Waves reached** and expandable settings. After match defeat, every member sees two complete participant rankings: **Top damage** and **Top survival time**, using the server's frozen [match statistics](game-loop.md#match-statistics). Rank each metric descending, share competition ranks for equal totals and order ties by player ID. Show damage to one decimal and survival time as minutes:seconds.tenths, highlighting the local player. Departed players retain their recorded names; waiting spectators are not ranked. Rankings remain visible until lobby entry, restart or leaving the room, and never appear at a wave transition. Tables sit side by side on wide screens and stack on narrow screens inside the scrollable results panel. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
 
 ## Health display
 

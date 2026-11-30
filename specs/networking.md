@@ -10,6 +10,8 @@ Client JSON commands are `create`, `join`, `settings`, `class`, `start`, `lobby`
 
 Room settings include complete `kirill`, `damage` and `scaling` objects plus independent base `kirillHp`. A settings command may send a partial top-level object or numeric patches to those nested objects. Omitted fields inherit their current values; invalid/unknown fields reject the update atomically. Editable settings remain base values, while the maximum-HP room fields reflect [wave scaling](waves.md#hp-and-damage-scaling). The binary book swing step uses the active round's timings from room JSON.
 
+Room JSON also carries `matchResults`: an empty array in lobby/play, or at most eight frozen records `{id, name, damage, survivalSeconds}` after match end. These use ordinary JSON numbers; damage has one-decimal HP precision and survival time is in simulation seconds. Records follow the starting roster order and are independent of current `players` membership. They are included in every results broadcast and results join, with no binary-layout change. Counting and reset semantics belong to [match statistics](game-loop.md#match-statistics).
+
 ## Combat frame layout
 
 Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinates/times/HP use 32-bit floats unless stated otherwise. Sections appear in this order; record sizes are compatibility contracts, not configurable balance values.

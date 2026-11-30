@@ -64,6 +64,7 @@ public final class Engine {
     final Kirill kirill = new Kirill();
     final Classes classes = new Classes();
     final Pickups pickups = new Pickups();
+    final MatchStatistics statistics = new MatchStatistics();
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
     private final ArrayList<Bullet> spawned = new ArrayList<>();
     private final ArrayList<Integer> removed = new ArrayList<>();
@@ -128,6 +129,7 @@ public final class Engine {
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
+        statistics.clear();
         for (Player p : players.values()) p.inRound = false;
         clearBullets(); impacts.clear(); playerHits.clear(); rain.reset(settings); resetTongue(); bruno.reset(settings); classes.reset(this); pickups.reset(this); state = State.LOBBY;
         resetEncounter(); waveCleared = false;
@@ -136,6 +138,7 @@ public final class Engine {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
         waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
+        statistics.start(players.values());
         for (Player p : players.values()) p.inRound = true;
         beginWave();
     }
@@ -169,6 +172,7 @@ public final class Engine {
         for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0;
     }
     void finish(State result) {
+        statistics.finish();
         waveCleared = false; encounter.clear(this);
         state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
     }
@@ -214,6 +218,7 @@ public final class Engine {
             return;
         }
         tick++; elapsed = (completedTicks + tick) * DT;
+        statistics.step(players.values());
         if (cinematic()) { encounter.advanceCutscene(this); return; }
         motionTick++;
         pickups.remember(this);
@@ -302,13 +307,17 @@ public final class Engine {
 
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
         double damage = damageBoss(boss, shot.damage * growth, shot.id, shot.x + (nx - shot.x) * entry,
-                shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.kind);
+                shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.kind, shot.owner);
         classes.hit(this, shot, boss, damage);
         return true;
     }
 
     double damageBoss(HitBoss boss, double amount, int id, double x, double y, double angle, int kind) {
+        return damageBoss(boss, amount, id, x, y, angle, kind, 0);
+    }
+    double damageBoss(HitBoss boss, double amount, int id, double x, double y, double angle, int kind, int owner) {
         double damage = encounter.damage(this, boss, amount);
+        if (state == State.PLAYING) statistics.damage(owner, round(damage));
         impacts.add(new Impact(id, x, y, angle, round(damage), tick, boss, kind));
         return round(damage);
     }

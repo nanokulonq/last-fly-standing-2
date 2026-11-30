@@ -13,6 +13,7 @@ try {
   await host.wait(c => c.room.players.length === 2);
   guest.send({ type: 'start' }); await guest.wait(c => c.messages.some(m => /host/.test(m.message ?? '')));
   assert.equal(guest.room.state, 'LOBBY');
+  assert.deepEqual(host.room.matchResults, []);
   host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000, bossHp: 1, kirillHp: 1, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);
@@ -47,6 +48,7 @@ try {
     await guest.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     await observer.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     assert.equal(host.room.state, 'PLAYING'); assert.equal(host.room.epoch, oldEpoch + 1);
+    assert.deepEqual(host.room.matchResults, []);
     assert.equal(host.frame.tick, 0); assert.ok(Math.abs(host.frame.bossHp - host.room.bossMaxHp) < 1e-5); assert.equal(host.room.bossMaxHp, [1.1, 1.2, 1.3, 1.5][wave - 1]); assert.equal(host.room.settings.bossHp, 1); assert.equal(host.room.settings.kirillHp, 1); assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
     assert.ok(host.frame.actors.every(a => a.hp === 1000));
     assert.equal(host.frame.actors.length, 2); assert.equal(member(observer, observer).inRound, false);
@@ -59,14 +61,21 @@ try {
   await Promise.all([host.close(), guest.close(), ...extraPeers.map(c => c.close())]);
   await observer.wait(c => c.room.state === 'DEFEAT' && c.room.host === c.id);
   assert.equal(observer.room.wave, 5); assert.ok(observer.room.elapsed >= previousElapsed);
+  const matchResults = observer.room.matchResults;
+  assert.deepEqual(matchResults.map(p => p.id), [host.id, guest.id]);
+  assert.ok(matchResults[0].damage > 0); assert.equal(matchResults[1].damage, 0);
+  assert.ok(matchResults.every(p => p.survivalSeconds > 0 && p.survivalSeconds <= observer.room.elapsed));
   const results = await open(); results.send({ type: 'join', code, name: 'Results guest' }); await results.wait(c => c.frame);
   assert.equal(results.room.wave, 5); assert.equal(results.frame.state, 3); assert.equal(results.frame.actors.length, 0);
+  assert.deepEqual(results.room.matchResults, matchResults);
   observer.send({ type: 'start' }); await results.wait(c => c.frame?.epoch === c.room.epoch && c.room.state === 'PLAYING');
   assert.equal(results.room.wave, 1); assert.ok(results.frame.elapsed < .1);
+  assert.deepEqual(results.room.matchResults, []);
   assert.ok(member(results, results).inRound); assert.equal(results.frame.actors.length, 2);
   const waitingHost = await open(); waitingHost.send({ type: 'join', code, name: 'Next host' }); await waitingHost.wait(c => c.frame);
   await Promise.all([observer.close(), results.close()]); await waitingHost.wait(c => c.room.state === 'DEFEAT' && c.room.host === c.id);
   waitingHost.send({ type: 'lobby' }); await waitingHost.wait(c => c.room.state === 'LOBBY');
+  assert.deepEqual(waitingHost.room.matchResults, []);
   waitingHost.send({ type: 'start' }); await waitingHost.wait(c => c.room.state === 'PLAYING' && c.frame?.epoch === c.room.epoch);
   assert.equal(waitingHost.room.wave, 1); assert.ok(member(waitingHost, waitingHost).inRound);
   await waitingHost.close();

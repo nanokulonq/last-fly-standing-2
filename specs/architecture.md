@@ -17,6 +17,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
 | Encounter registry, rules and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); extension contract in [waves](waves.md#adding-a-boss) |
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
+| In-memory current-match results | [MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java); counting and lifecycle in [game loop](game-loop.md#match-statistics) |
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
 | Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
 | Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |

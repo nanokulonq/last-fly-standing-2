@@ -14,7 +14,7 @@ There are no accounts or authenticated identities. Codes provide invitations, no
 
 - In the lobby, join the roster and participate at the next match start.
 - During play, reserve a place and watch the live arena as a waiting spectator. The member has no current-round actor participation, input, targeting, collection/revival eligibility or effect on the living-player count.
-- During results, receive the authoritative outcome, reached wave and elapsed duration.
+- During results, receive the authoritative outcome, reached wave, elapsed duration and frozen [match statistics](game-loop.md#match-statistics).
 - The next match start includes all connected members at full configured health/stamina. Waiting members may hold the CRYO reservation and may inherit host.
 
 Welcome, room state and the one-time binary snapshot must arrive in order; the snapshot is non-consuming for established peers. Joining during absorption must show the current gate pull, bosses and phase without replaying prior effects. Detailed synchronization belongs to [networking](networking.md#join-and-delta-lifecycle).

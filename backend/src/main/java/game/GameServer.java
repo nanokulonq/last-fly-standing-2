@@ -162,6 +162,7 @@ public class GameServer implements WebSocketHandler {
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
             info.put("wave", e.wave);
+            info.put("matchResults", e.statistics.results());
             info.put("bossMaxHp", e.bossMaxHp());
             info.put("brunoMaxHp", e.brunoMaxHp());
             String message = json.writeValueAsString(info);

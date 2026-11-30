@@ -105,7 +105,7 @@ final class Classes {
                 k.eReady = now + 1500; k.eUntil = now + 300;
                 e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
                         Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * .01 * stacks),
-                        -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal());
+                        -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal(), p.id);
                 e.checkWaveClear();
             }
         }

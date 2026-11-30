@@ -21,7 +21,7 @@ final class Pickups {
         }
     }
     static final class Nuke {
-        int id, land; boolean applied, kirillFinal; Engine.HitBoss boss; Engine.Phase phase; double x, y;
+        int id, owner, land; boolean applied, kirillFinal; Engine.HitBoss boss; Engine.Phase phase; double x, y;
     }
     final ArrayList<Drop> drops = new ArrayList<>();
     final ArrayList<Nuke> nukes = new ArrayList<>();
@@ -105,7 +105,7 @@ final class Pickups {
             boolean samePhase = n.boss == Engine.HitBoss.KIRILL ? n.kirillFinal == (e.kirill.phase == Kirill.Phase.FINAL) : n.phase == e.phase;
             if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() : e.primaryVulnerable()))
                 e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.pickupNukePercent()/100,
-                        -n.id, n.x,n.y,0,0);
+                        -n.id, n.x,n.y,0,0,n.owner);
             if (e.cinematic()) break;
         }
         nukes.removeIf(n -> e.motionTick >= n.land + 60);
@@ -138,7 +138,7 @@ final class Pickups {
             }
             case NUKE -> {
                 if (nukes.size() >= 16) break;
-                Nuke n = new Nuke(); n.id = ++nextId; n.phase = e.phase;
+                Nuke n = new Nuke(); n.id = ++nextId; n.owner = p.id; n.phase = e.phase;
                 boolean gem = e.bruno.active() && (!e.primaryVulnerable() || Math.hypot(p.x-e.bruno.x,p.y-Bruno.Y) < Math.hypot(p.x-e.bossX,p.y-e.bossY));
                 n.boss = gem ? Engine.HitBoss.BRUNO : e.primaryBoss();
                 n.kirillFinal = e.kirill.phase == Kirill.Phase.FINAL;
