@@ -74,7 +74,7 @@ public final class Engine {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
         clearBullets(); impacts.clear(); epoch++; tick = 0; nextBullet = 0; elapsed = 0; target = 0;
-        bossX = 960; bossY = 540; bossHp = settings.bossHp(); bossCooldown = 0; bossAngle = 0;
+        bossX = 960; bossY = 540; bossHp = settings.bossHp(); bossCooldown = settings.tongueCooldown(); bossAngle = 0;
         resetTongue(); rain.reset(settings); attackId = 0;
         int i = 0;
         for (Player p : players.values()) {

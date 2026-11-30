@@ -90,7 +90,7 @@ Cyan player shots hurt Timur. His targeted attack is a curved tongue, while flyp
 
 Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.1 seconds by default, follows the chosen fly for 0.65 seconds at 600 units per second by default, independently of player movement speed, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
 
-After full retraction, the cooldown begins and Timur can move toward the nearest fly again. A closer fly does not steal the target during an attack.
+Timur pursues the nearest fly during the tongue cooldown. The cooldown runs at the start of every round and again after each full retraction. Timur keeps the same target during an attack.
 
 Background arrows enter from outside a random compatible edge, in one of eight compass directions, without targeting players. Birth lanes avoid nearby living flies and their immediate approach corridor. Each arrow flies straight at its own constant speed, pierces players and deals damage only once to each fly. Swept shaft collision accounts for the arrow's full length and player movement. The default stream ramps from a 0.42-second interval and speed 450 to a 0.16-second interval and speed 900 over 120 seconds, using cubic ease-out and ±10% jitter capped at the configured final intensity. Existing arrows keep their birth speed.
 
