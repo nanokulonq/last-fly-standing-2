@@ -6,7 +6,7 @@ import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
-import { Turnstiles } from './Turnstiles';
+import { Turnstiles, turnstileTexture } from './Turnstiles';
 import { PlayerHealth } from './PlayerHealth';
 import { Bruno, brunoTexture } from './Bruno';
 import { ClassVfx, BossFrostVfx } from './ClassVfx';
@@ -81,17 +81,18 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const [fly, timur, arrows, gem] = await Promise.all([
+      const [fly, timur, arrows, gem, gateTexture] = await Promise.all([
         flyTextures(),
         timurTextures(),
         arrowTextures(),
         brunoTexture(),
+        turnstileTexture(),
       ]);
       if (disposed) return;
       const mistLayer = new Container(); app.stage.addChild(mistLayer);
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
       const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
-      const turnstiles = gates = new Turnstiles(); app.stage.addChild(turnstiles.layer);
+      const turnstiles = gates = new Turnstiles(gateTexture); app.stage.addChild(turnstiles.layer);
       const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const bruno = new Bruno(gem); app.stage.addChild(bruno);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
@@ -190,7 +191,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         // Late joins know the room's maximum HP before they receive the boss's current HP.
         boss.visible = world.tick >= 0 && (!finale || world.bossHp > 0);
         const phaseTime = world.bruno.time + extrapolate;
-        const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;
+        const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving
+          || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;
         const mouthOpen = absorbing || (speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick);
         const timurFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
         boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, timurFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,

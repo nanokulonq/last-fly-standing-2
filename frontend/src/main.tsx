@@ -153,9 +153,8 @@ function Cutscene() {
   } else if (bruno.phase === BrunoPhase.reviving) {
     scene = 'bruno_revival'; line = 'НАКОНЕЦ-ТО ПРО МЕНЯ НЕ ЗАБЫЛИ';
   } else return null;
-  const brunoSpeaking = bruno.phase === BrunoPhase.reviving;
-  return <div className={`bruno-cutscene${brunoSpeaking || bossY < 330 ? ' bruno-cutscene--lower' : ''}`} data-scene={scene}>
-    <p role="status"><small className="cutscene-speaker">{brunoSpeaking ? 'Bruno' : 'Timur'}</small><span lang="ru">{line}</span></p>
+  return <div className={`bruno-cutscene${scene === 'bruno_revival' || bossY < 330 ? ' bruno-cutscene--lower' : ''}`} data-scene={scene}>
+    <p role="status"><small className="cutscene-speaker">Timur</small><span lang="ru">{line}</span></p>
   </div>;
 }
 
