@@ -29,6 +29,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
 - `frontend/src/Fly.ts`, `flyMotion.mjs`: shared SVG fly textures, three-sprite flight rig and reference motion timing.
+- `frontend/src/HealthHearts.tsx`, `PlayerHealth.ts`, `healthDisplay.mjs`: shared heart-based health rules, HUD SVGs and cached Pixi heart atlas.
 - `frontend/src/ArrowRain.ts`: cached flypaper texture, pooled straight sprites and fixed-topology bending meshes.
 - `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
 - `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
@@ -50,6 +51,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - The boss HUD contains **only its name, numeric current/maximum HP and health bar**. No timer, status dot, panel, top-area background or extra decoration.
 - Float HUD elements over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable.
 - Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
+- Player health in the HUD and above flies uses 2 HP per heart (1 HP is half a heart), at most five hearts including empty slots. When configured maximum HP exceeds 10, always show one heart and current/maximum HP instead, even if current HP later drops below 10. Keep fractional HP truthful, health labels accessible and boss health unchanged. Keep the tongue warning's target label above the name/heart rows, or below the target near the top boundary. Reuse the Pixi atlas across remounts; only update clipped sprite UVs/text when HP/max HP changes, and destroy owned crop textures without destroying the shared source.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
@@ -64,8 +66,9 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Lock settings during play. Every player shares one player settings record. Validate values on the server, independently of UI bounds.
 - Reject missing/full rooms and active-match joins. Transfer the host role on disconnect; delete empty rooms.
 - Start with full HP, a centered boss and players distributed on a radius-400 circle. Restart preserves the room/players while resetting combat completely.
+- New-room defaults: player HP 10, damage 1, fire rate 2/s, movement 400 u/s, projectile speed 500 u/s; boss HP 150, movement 150 u/s, tongue damage 1, cooldown 3 s, lunge .1 s and chase 600 u/s. `tongueChaseSpeed` is absolute (server/UI bounds 1–5000 u/s), independent of player speed; do not restore the former multiplier field.
 - WASD moves, mouse aims, holding left click fires, F3 toggles diagnostics. Normalize diagonal movement, clear input on focus loss and retain the server's stale-input timeout.
-- Timur only attacks with his tongue. Choose the nearest living connected fly to the mouth; keep that target throughout the attack. Warning lasts 0.6 s and follows the fly until its strike point locks for the final 0.18 s. Extend in 0.06 s by default (host-configurable 0.05–2 s), chase for 0.65 s at 1.8× player speed by default (host-configurable 0.1–5×), retract harmlessly in 0.25 s. Fixed-step phase transitions are quantized to 60 Hz.
+- Timur only attacks with his tongue. Choose the nearest living connected fly to the mouth; keep that target throughout the attack. Warning lasts 0.6 s and follows the fly until its strike point locks for the final 0.18 s. Extend in 0.1 s by default (host-configurable 0.05–2 s), chase for 0.65 s at 600 u/s by default (host-configurable 1–5000 u/s, independent of player speed), retract harmlessly in 0.25 s. Fixed-step phase transitions are quantized to 60 Hz.
 - Timur stands still throughout the attack, then pursues the nearest fly during cooldown. Cooldown starts only after full retraction. A lost/dead target cancels into retraction without transferring the attack. Tongue damage defaults to 1 HP, cooldown to 3 s; both have server-validated settings. Each fly can take damage once per attack from the swept curved shaft or tip. Contact causes no damage.
 - No friendly fire or projectile/projectile collisions. Dead players cannot act and remain spectators. Swept segment/circle collision prevents tunneling.
 - Background flypaper rain runs throughout PLAYING independently of the tongue. Spawn fully offscreen on a compatible random edge in one of eight directions, with a safe approach corridor near living flies. Default start/final interval is .42/.16 s, speed 450/900, ramp 120 s, damage 1. All six settings are server-validated; final interval must be no greater than start, final speed no lower. Use cubic ease-out and ±10% jitter capped at final intensity. Each arrow retains its birth speed and direction until boss contact, pierces players and damages each fly once. Sweep the whole shaft against moving players.
@@ -119,6 +122,7 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 `frontend/tests/energy.html` is a development-only reference-timing scrubber and pool saturation/reuse check. Integration tests include two-client energy ownership, synchronized impacts, actual/lethal damage and epoch cleanup.
 `frontend/tests/fly.html` verifies the production three-sprite fly, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
 `frontend/tests/rain.html` checks continuous bends, straight/curved representation switching, 128-view saturation/reuse and texture-preserving remounts. Rain mechanics tests cover safe eight-direction births, ramp/jitter, moving-player sweeps, piercing, tail capture/exit, swallowing, sparse deltas and 100 pooled restarts; the rain WebSocket suite checks two-client synchronization and lifecycle cleanup.
+`frontend/tests/health.html` compares production HUD/Pixi hearts for full, half, odd maximum, zero and numeric health; it checks 100 remounts, crop texture cleanup and atlas reuse. Health display tests cover the five-heart cap and the maximum-HP-based numeric threshold.
 
 ## Working preferences and Git
 
@@ -130,6 +134,10 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Updated new-room player/boss defaults and replaced the relative tongue chase multiplier with absolute `tongueChaseSpeed` (600 u/s, validated 1–5000). Updated room UI/types, mechanics/network fixtures and documentation. Default-balance and player-speed-independence checks passed with all 45 backend tests, 13 frontend tests and WebSocket integration suites. Client/JAR builds passed; browser checks confirmed every new-room value, u/sec chase units, default five-heart health, movement, firing and tongue coexistence without console errors.
+
+- Replaced player health bars/numbers with matching HUD and overhead hearts: half a heart per HP, at most five slots, or one heart plus current/maximum HP when maximum exceeds 10. Added shared heart rules, a cached Pixi atlas and health-change-only visual updates. Frontend tests (13), client build and embedded JAR build passed. Browser checks covered full/half/empty hearts, odd maximum HP, numeric mode, damage updates, victory/lobby remounts, warning-label spacing and 100 atlas-preserving indicator remounts without console errors. No backend code changed.
 
 - Added configurable background flypaper rain with safe offscreen births, cubic ramp/jitter, swept piercing damage, tail-triggered mouth capture, curved swallowing and early mouth opening. Added bounded server/client pools, cached SVG rendering and sparse arrow deltas. Backend tests (43), frontend tests (10), builds and all WebSocket suites passed. Browser checks confirmed settings validation, gameplay/tongue coexistence, continuous textured bends and 100 saturated renderer cycles without allocation growth or console errors. The final embedded JAR passed browser victory, restart, lobby return and arena remount checks without console errors. No new combined network/render performance benchmark was run.
 

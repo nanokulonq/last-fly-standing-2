@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { decodeFrame } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseMultiplier: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; settings: Settings; players: { id: number; name: string }[] };
 export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };

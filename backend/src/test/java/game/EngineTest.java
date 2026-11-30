@@ -6,7 +6,16 @@ import java.nio.ByteOrder;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
-    Engine engine(int count) { Engine e = new Engine(); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
+    Engine engine(int count) { Engine e = new Engine(); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
+    @Test void roomDefaultsUseTheRequestedBalance() {
+        Engine e = new Engine(); Settings s = e.settings;
+        assertEquals(10,s.playerHp()); assertEquals(1,s.playerDamage()); assertEquals(2,s.playerRate());
+        assertEquals(400,s.playerSpeed()); assertEquals(500,s.playerBulletSpeed());
+        assertEquals(150,s.bossHp()); assertEquals(150,s.bossSpeed());
+        assertEquals(1,s.tongueDamage()); assertEquals(3,s.tongueCooldown());
+        assertEquals(.1,s.tongueExtendDuration()); assertEquals(600,s.tongueChaseSpeed());
+        e.join(1,"Fly"); e.start(1); assertEquals(10,e.players.get(1).hp); assertEquals(150,e.bossHp);
+    }
     @Test void roomCapacityAndNicknameValidation() {
         Engine e = engine(8); assertThrows(IllegalArgumentException.class, () -> e.join(9, "Extra"));
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x"));
@@ -23,9 +32,9 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
     }
     @Test void settingsAreBoundedAndLocked() {
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 100, 1, 3, .06, 1.8));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 100, 1, 61, .06, 1.8));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 100, 1, 3, .06, 1.8));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 100, 1, 3, .06, 540));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 100, 1, 61, .06, 540));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 100, 1, 3, .06, 540));
         Engine e = engine(1); e.start(1); assertThrows(IllegalArgumentException.class, () -> e.configure(1, Settings.defaults()));
         assertThrows(IllegalArgumentException.class, () -> e.lobby(1)); assertThrows(IllegalArgumentException.class, () -> e.start(1));
     }

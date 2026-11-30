@@ -4,7 +4,7 @@ import { Arena } from '../src/Arena';
 import { metrics, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
-const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, bossSpeed: 100, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseMultiplier: 1.8, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1 };
+const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, bossSpeed: 100, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1 };
 const players = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Benchmark ${i + 1}` }));
 const room: Room = { code: 'RENDER', host: 1, state: 'PLAYING', epoch: 1, settings, players };
 useGame.setState({ id: 1, room }); world.epoch = 1; world.bossHp = 5000;

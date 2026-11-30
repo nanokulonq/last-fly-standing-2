@@ -6,6 +6,7 @@ import { Timur } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
+import { PlayerHealth } from './PlayerHealth';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena() {
@@ -14,7 +15,7 @@ export function Arena() {
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
-    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: Graphics }>();
+    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth }>();
     const shots = new Map<number, { sprite: Sprite; team: number }>(); const unused: Sprite[][] = [[], []];
     let vfx: CombatVfx | undefined, bossHitAt = -Infinity;
     const reset = () => { keys.clear(); fire = false; transmit(); };
@@ -84,8 +85,8 @@ export function Arena() {
           let entity = actors.get(player.id);
           if (!entity) {
             const body = new Container(), visual = new Fly(fly); body.addChild(visual);
-            const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -62;
-            const health = new Graphics(); body.addChild(name, health); actorLayer.addChild(body); entity = { body, visual, name, health }; actors.set(player.id, entity);
+            const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
+            const health = new PlayerHealth(); health.y = -63; body.addChild(name, health); actorLayer.addChild(body); entity = { body, visual, name, health }; actors.set(player.id, entity);
           }
           const old = world.previous.find(p => p.id === player.id) ?? player;
           let x = old.x + (player.x - old.x) * alpha, y = old.y + (player.y - old.y) * alpha;
@@ -103,7 +104,7 @@ export function Arena() {
           const angle = player.id === id ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const recoil = living && player.hp > 0 ? effects.recoilFor(player.id) : 0;
           entity.visual.update(dt, angle, living && player.hp > 0, recoil, effects.options.recoilDistance, effects.options.recoilDegrees);
-          entity.health.clear().roundRect(-27, -47, 54, 5, 2).fill(0x34432d).roundRect(-27, -47, 54 * player.hp / room.settings.playerHp, 5, 2).fill(colors[room.players.findIndex(p => p.id === player.id) % 8]);
+          entity.health.update(player.hp, room.settings.playerHp);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.body.destroy({ children: true }); actors.delete(key); }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);

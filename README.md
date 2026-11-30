@@ -76,9 +76,11 @@ The server binds to `0.0.0.0`. If Windows Firewall prompts, allow Java for your 
 
 During a match, the arena fills the entire browser viewport with the page header and footer hidden. The 1920 × 1080 world scales independently to the window's width and height, without black bars or cropping; mouse aiming maps through the same canvas dimensions. The boss HUD consists only of its name, numerical health and health bar, floating over the arena without a panel, background or match timer. Player health and controls also overlay the arena; non-interactive HUD elements let aiming and shooting pass through to the canvas. Match duration is shown on the results screen. Returning to the lobby restores the normal page layout. Players start 400 units from the boss, with full health. Movement is normalized diagonally and constrained to the arena. Focus loss immediately sends neutral input; the server also clears input after 500 ms without updates.
 
+Player health uses the same hearts in the HUD and above each fly. One HP fills half a heart, with up to five hearts including empty slots. A configured maximum above 10 HP switches to one heart and current/maximum numbers, such as `12/14 HP`; this mode remains active when current health drops below 10. Heart sprites share one cached atlas and update only when health changes. Boss health retains its numeric value and bar.
+
 Cyan player shots hurt Timur. His targeted attack is a curved tongue, while flypaper arrows cross the arena throughout the fight. There is no friendly fire, projectile collision, or contact damage. Dead players spectate.
 
-Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.06 seconds by default, follows the chosen fly for 0.65 seconds at 1.8 times player movement speed by default, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
+Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.1 seconds by default, follows the chosen fly for 0.65 seconds at 600 units per second by default, independently of player movement speed, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
 
 After full retraction, the cooldown begins and Timur can move toward the nearest fly again. A closer fly does not steal the target during an attack.
 
@@ -94,15 +96,15 @@ Every player uses the same player settings. Changes are applied when a numeric f
 
 | Parameter | Player default | Boss default | Allowed player / boss range |
 | --- | ---: | ---: | --- |
-| Max HP | 100 | 5000 | 1–1,000,000 / 1–10,000,000 |
-| Projectile damage | 10 | — | 1–100,000 / — |
-| Shots per second | 10 | — | 1–100 / — |
-| Movement units per second | 300 | 100 | 1–1000 / 0–500 |
-| Projectile units per second | 700 | — | 1–3000 / — |
+| Max HP | 10 | 150 | 1–1,000,000 / 1–10,000,000 |
+| Projectile damage | 1 | — | 1–100,000 / — |
+| Shots per second | 2 | — | 1–100 / — |
+| Movement units per second | 400 | 150 | 1–1000 / 0–500 |
+| Projectile units per second | 500 | — | 1–3000 / — |
 | Tongue damage (HP) | — | 1 | — / 1–100,000 |
 | Tongue cooldown seconds | — | 3 | — / 0–60 |
-| Tongue lunge duration seconds (lower is faster) | — | 0.06 | — / 0.05–2 |
-| Tongue chase speed multiplier (relative to fly speed) | — | 1.8 | — / 0.1–5 |
+| Tongue lunge duration seconds (lower is faster) | — | 0.1 | — / 0.05–2 |
+| Tongue chase units per second (independent of player speed) | — | 600 | — / 1–5000 |
 
 | Arrow rain parameter | Default | Allowed range |
 | --- | ---: | --- |
@@ -135,7 +137,7 @@ Rain uses the supplied north-facing `assets/flypaper.svg`, cached across arena r
 
 Players use the supplied `assets/fly/fly_body.svg` and `fly_wing.svg`, loaded once and retained across arena remounts. Each fly is a container with exactly three sprites: the body and two mirrored wings pivoting at the reference attachment points. Flight preserves the reference's six wing cycles per second and sinusoidal bob. The fly faces mouse aim immediately, independently of WASD movement; remote flies use their authoritative aim angle. The visual body is about 82 logical units tall, without changing the player's authoritative collision radius. Bob, recoil and tongue-hit kick affect only the visual container; energy charges follow that visual offset. No fly geometry is redrawn per frame. `frontend/tests/fly.html` is a development-only animation, hinge, VFX and shared-texture verification harness.
 
-`frontend/public/assets/projectile.png` and the legacy `player.png` are procedural sprites generated by `scripts/generate-assets.ps1`; the projectile PNG retains its runtime fallback. Timur uses the supplied `assets/timur/character_idle.svg` and `character_attack.svg` as cached Pixi textures. His tongue is drawn with `PIXI.Graphics`, preserving the reference curve, pink fill, dark outline and golden hit sparks in every direction. Waddle uses a foot pivot, ±5° sway, a 10-unit hop at reference scale and a 400 ms cycle at the default boss speed; its frequency follows movement speed and it eases out on stopping. The attack takes over during its warning and keeps the mouth stationary during the dangerous phases. No frame animation or extra animation library is used. The original Timur HTML/SVG references remain in `timur/`. To regenerate the PNG assets on Windows:
+`frontend/public/assets/projectile.png` and the legacy `player.png` are procedural sprites generated by `scripts/generate-assets.ps1`; the projectile PNG retains its runtime fallback. Timur uses the supplied `assets/timur/character_idle.svg` and `character_attack.svg` as cached Pixi textures. His tongue is drawn with `PIXI.Graphics`, preserving the reference curve, pink fill, dark outline and golden hit sparks in every direction. Waddle uses a foot pivot, ±5° sway, a 10-unit hop at reference scale and a 400 ms cycle at 100 movement units per second; its frequency follows movement speed and it eases out on stopping. The attack takes over during its warning and keeps the mouth stationary during the dangerous phases. No frame animation or extra animation library is used. The original Timur HTML/SVG references remain in `timur/`. To regenerate the PNG assets on Windows:
 
 ```powershell
 .\scripts\generate-assets.ps1

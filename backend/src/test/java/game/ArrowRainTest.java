@@ -7,14 +7,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ArrowRainTest {
     Engine arena(int count) {
-        Engine e = new Engine(); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
+        Engine e = new Engine(); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1); e.rain.nextSpawn = 1e9; e.bossCooldown = 1e9;
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 100; p.y = p.beforeY = 1000; }
         return e;
     }
     void step(ArrowRain r, Engine e) { e.tick++; e.elapsed = e.tick * Engine.DT; r.step(e, e.bossX, e.bossY); }
     Settings settings(double start, double end, double slow, double fast, double duration, double damage) {
-        return new Settings(100,10,10,300,700,5000,100,1,3,.06,1.8,start,end,slow,fast,duration,damage);
+        return new Settings(100,10,10,300,700,5000,100,1,3,.06,540,start,end,slow,fast,duration,damage);
     }
     @Test void settingsRejectNonFiniteReversedAndUnboundedRain() {
         for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, 0, 11})

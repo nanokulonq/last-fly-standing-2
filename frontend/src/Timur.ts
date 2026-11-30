@@ -81,7 +81,7 @@ export class Timur extends Container {
       }
       this.targetLabel.visible = true; this.targetLabel.text = targetName; this.targetLabel.style.fill = color; this.targetLabel.alpha = opacity;
       const half = this.targetLabel.width / 2 + 6;
-      this.targetLabel.position.set(Math.max(half - x, Math.min(1920 - half - x, mx)), my + (my + y < 95 ? 76 : -82));
+      this.targetLabel.position.set(Math.max(half - x, Math.min(1920 - half - x, mx)), my + (my + y < 125 ? 76 : -110));
     }
     if (displayed.phase >= EXTENDING && displayed.phase <= RETRACTING) {
       const sameAttack = previous.attackId === current.attackId && previous.phase >= EXTENDING && previous.phase <= RETRACTING;

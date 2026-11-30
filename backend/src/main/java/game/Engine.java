@@ -206,7 +206,7 @@ public final class Engine {
             }
             case CHASING -> {
                 double dx = victim.x - tipX, dy = victim.y - tipY, distance = Math.hypot(dx, dy);
-                double move = Math.min(distance, settings.playerSpeed() * settings.tongueChaseMultiplier() * DT);
+                double move = Math.min(distance, settings.tongueChaseSpeed() * DT);
                 if (distance > 0) { tipX += dx / distance * move; tipY += dy / distance * move; }
                 damageTongue(oldX, oldY);
                 if (age + 1e-9 >= CHASE || victim.hp <= 0) retract();

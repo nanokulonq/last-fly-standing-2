@@ -7,7 +7,7 @@ import java.nio.file.*;
 public class Benchmark {
     public static void main(String[] args) throws Exception {
         Engine e = new Engine(); for (int i = 1; i <= 8; i++) e.join(i, "Bot " + i);
-        e.settings = new Settings(1_000_000, 1, 100, 300, 100, 10_000_000, 0, 1, 3, .06, 1.8); e.start(1);
+        e.settings = new Settings(1_000_000, 1, 100, 300, 100, 10_000_000, 0, 1, 3, .06, 540); e.start(1);
         // Exercise the full 10k cap, collision loops and delta serialization throughout the run.
         for (int i = 0; i < Engine.CAP; i++) e.spawn(i % 2, 100 + i % 1700, 100 + i % 800, i * .7, 1, 0, 0);
         int warmup = 1200, measured = 7200, peak = 0; long bytes = 0; double[] durations = new double[measured];

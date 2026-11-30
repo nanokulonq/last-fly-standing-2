@@ -10,12 +10,16 @@ try {
   runner.send({ type: 'join', name: 'Dodging Fly', code: host.room.code });
   await host.wait(c => c.room.players.length === 2); await runner.wait(c => c.room);
   check(host.room.settings.tongueDamage === 1 && host.room.settings.tongueCooldown === 3, 'tongue defaults reach both clients');
-  host.send({ type: 'settings', settings: { ...host.room.settings, tongueExtendDuration: .2, tongueChaseMultiplier: .7 } });
-  await runner.wait(c => c.room.settings.tongueExtendDuration === .2 && c.room.settings.tongueChaseMultiplier === .7);
-  check(true, 'custom lunge duration and chase multiplier synchronize');
-  host.send({ type: 'settings', settings: { ...runner.room.settings, tongueExtendDuration: .06, tongueChaseMultiplier: 1.8 } });
-  await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseMultiplier === 1.8);
-  check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseMultiplier === 1.8, 'fast tongue settings reach the guest');
+  check(host.room.settings.playerHp === 10 && host.room.settings.playerDamage === 1 && host.room.settings.playerRate === 2
+    && host.room.settings.playerSpeed === 400 && host.room.settings.playerBulletSpeed === 500 && host.room.settings.bossHp === 150
+    && host.room.settings.bossSpeed === 150 && host.room.settings.tongueExtendDuration === .1 && host.room.settings.tongueChaseSpeed === 600,
+    'new room balance and absolute tongue speed reach both clients');
+  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210 } });
+  await runner.wait(c => c.room.settings.tongueExtendDuration === .2 && c.room.settings.tongueChaseSpeed === 210);
+  check(true, 'custom lunge duration and absolute chase speed synchronize');
+  host.send({ type: 'settings', settings: { ...runner.room.settings, tongueExtendDuration: .06, tongueChaseSpeed: 540 } });
+  await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseSpeed === 540);
+  check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
   host.send({ type: 'start' });
   await runner.wait(c => c.frame?.tongue.phase === 1);
   await host.wait(c => c.frame?.tongue.phase === 1);
@@ -36,7 +40,7 @@ try {
   await runner.wait(c => c.frame.tongue.phase === 3 && c.frame.tick > before.tick);
   const after = runner.frame;
   const distance = Math.hypot(after.tongue.tipX - before.tongue.tipX, after.tongue.tipY - before.tongue.tipY);
-  check(distance > 0 && distance <= host.room.settings.playerSpeed * host.room.settings.tongueChaseMultiplier * (after.tick - before.tick) / 60 + .01, 'network tip moves at the limited chase speed');
+  check(distance > 0 && distance <= host.room.settings.tongueChaseSpeed * (after.tick - before.tick) / 60 + .01, 'network tip moves at the absolute chase speed');
   check(after.tongue.target === runner.id, 'a closer stationary fly cannot steal the active target');
   await runner.wait(c => c.frame.tongue.phase === 4);
   check(runner.frame.bossX === start.x && runner.frame.bossY === start.y, 'Timur also stands still while retracting');

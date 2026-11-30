@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TimurTest {
     Engine arena(int count) {
         Engine e = new Engine();
+        e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540);
         for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1);
         e.rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
@@ -19,33 +20,33 @@ class TimurTest {
     }
     @Test void defaultsAndTongueBounds() {
         assertEquals(1, Settings.defaults().tongueDamage()); assertEquals(3, Settings.defaults().tongueCooldown());
-        assertEquals(.06, Settings.defaults().tongueExtendDuration()); assertEquals(1.8, Settings.defaults().tongueChaseMultiplier());
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 0, 3, .06, 1.8));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, -1, .06, 1.8));
-        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, Double.NaN, .06, 1.8));
+        assertEquals(.1, Settings.defaults().tongueExtendDuration()); assertEquals(600, Settings.defaults().tongueChaseSpeed());
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 0, 3, .06, 540));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, -1, .06, 540));
+        assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, Double.NaN, .06, 540));
     }
     @Test void speedSettingsRejectOutOfRangeAndNonFiniteValues() {
         for (double duration : new double[]{0, .049, 2.01, Double.NaN, Double.POSITIVE_INFINITY})
-            assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, duration, 1.8));
-        for (double speed : new double[]{0, .09, 5.01, Double.NaN, Double.POSITIVE_INFINITY})
+            assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, duration, 540));
+        for (double speed : new double[]{0, .99, 5000.01, Double.NaN, Double.POSITIVE_INFINITY})
             assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, .06, speed));
-        assertDoesNotThrow(() -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, .05, .1));
-        assertDoesNotThrow(() -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, 2, 5));
+        assertDoesNotThrow(() -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, .05, 1));
+        assertDoesNotThrow(() -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, 2, 5000));
     }
-    @Test void customDurationAndMultiplierDriveTheSimulation() {
+    @Test void customDurationAndAbsoluteChaseSpeedDriveTheSimulation() {
         Engine e = arena(1);
-        e.settings = new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, .2, .7);
+        e.settings = new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 3, .2, 210);
         until(e, Engine.TonguePhase.EXTENDING);
         double mouth = e.bossX + Engine.MOUTH_X;
         steps(e, 6); assertEquals(Engine.TonguePhase.EXTENDING, e.tonguePhase);
         assertEquals(mouth + (e.strikeX - mouth) / 2, e.tipX, 1e-8);
         steps(e, 6); assertEquals(Engine.TonguePhase.CHASING, e.tonguePhase);
         e.players.get(1).x += 200; double x = e.tipX, y = e.tipY; e.step();
-        assertEquals(300 * .7 * Engine.DT, Math.hypot(e.tipX - x, e.tipY - y), 1e-8);
+        assertEquals(210 * Engine.DT, Math.hypot(e.tipX - x, e.tipY - y), 1e-8);
     }
-    @Test void defaultLungeCompletesInFourSimulationSteps() {
-        Engine e = arena(1); until(e, Engine.TonguePhase.EXTENDING);
-        steps(e, 3); assertEquals(Engine.TonguePhase.EXTENDING, e.tonguePhase);
+    @Test void defaultLungeCompletesInSixSimulationSteps() {
+        Engine e = arena(1); e.settings = Settings.defaults(); until(e, Engine.TonguePhase.EXTENDING);
+        steps(e, 5); assertEquals(Engine.TonguePhase.EXTENDING, e.tonguePhase);
         e.step(); assertEquals(Engine.TonguePhase.CHASING, e.tonguePhase);
     }
     @Test void selectsNearestToMouthAndKeepsSelectedTarget() {
@@ -76,9 +77,18 @@ class TimurTest {
         Engine e = arena(1); double x = e.bossX, y = e.bossY;
         until(e, Engine.TonguePhase.CHASING); Engine.Player p = e.players.get(1);
         p.x += 200; double tx = e.tipX, ty = e.tipY; e.step();
-        assertEquals(e.settings.playerSpeed() * e.settings.tongueChaseMultiplier() * Engine.DT, Math.hypot(e.tipX - tx, e.tipY - ty), 1e-8);
+        assertEquals(e.settings.tongueChaseSpeed() * Engine.DT, Math.hypot(e.tipX - tx, e.tipY - ty), 1e-8);
         until(e, Engine.TonguePhase.IDLE); assertEquals(x, e.bossX); assertEquals(y, e.bossY);
         e.step(); assertTrue(e.bossX > x);
+    }
+    @Test void chaseSpeedIsIndependentOfPlayerMovementSpeed() {
+        for (double playerSpeed : new double[]{100,400,1000}) {
+            Engine e = arena(1);
+            e.settings = new Settings(100,10,10,playerSpeed,700,5000,100,1,3,.1,600);
+            until(e,Engine.TonguePhase.CHASING); e.players.get(1).x += 200;
+            double x = e.tipX, y = e.tipY; e.step();
+            assertEquals(600*Engine.DT,Math.hypot(e.tipX-x,e.tipY-y),1e-8);
+        }
     }
     @Test void retractionCannotDamageANewFly() {
         Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = 1850;
@@ -116,7 +126,7 @@ class TimurTest {
     }
     @Test void movingFlyCannotTunnelThroughTheExtendedShaft() {
         Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = 1850;
-        e.settings = new Settings(100, 10, 10, 1000, 700, 5000, 0, 1, 3, .06, 1.8);
+        e.settings = new Settings(100, 10, 10, 1000, 700, 5000, 0, 1, 3, .06, 540);
         until(e, Engine.TonguePhase.CHASING);
         // At u=.5, the horizontal tongue bends upward by .046875 of its length.
         p.x = (e.bossX + Engine.MOUTH_X + e.tipX) / 2;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
+import { HealthHearts } from './HealthHearts';
 import { FlyArt } from './Art';
 import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
@@ -16,7 +17,7 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000 },
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
-  { key: 'tongueChaseMultiplier', label: 'Chase speed', unit: '× fly', min: .1, max: 5, step: .1 },
+  { key: 'tongueChaseSpeed', label: 'Chase speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
@@ -114,12 +115,7 @@ function Match() {
 
         <div className="match-bottom">
           <div className="your-hp">
-            <span className="tiny-icon player">✦</span>
-            <div>
-              <span>YOUR HEALTH</span>
-              <strong>{Math.ceil(me?.hp ?? room.settings.playerHp)} <small>/ {room.settings.playerHp} HP</small></strong>
-            </div>
-            <div className="own-bar"><i style={{ width: `${(me?.hp ?? room.settings.playerHp) / room.settings.playerHp * 100}%` }}/></div>
+            <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
           </div>
           <span className="alive-count">{alive} / {room.players.length} alive</span>
           <Controls compact/>

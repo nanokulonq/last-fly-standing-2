@@ -127,3 +127,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 
 /* Rain settings share the existing two-column layout. */
 .settings-rain{grid-column:1/-1;border-top:1px solid var(--line);padding-top:20px}.settings-rain .section-label{color:#efb447}
+
+/* Player health uses the same heart units in the HUD and above actors. */
+.player-health{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.health-hearts{display:inline-flex;align-items:center;gap:3px}.health-heart{display:block;width:28px;height:28px;flex:none;filter:drop-shadow(0 1px 2px #160e0a)}.match .player-health .health-value{color:#f7d8d7;font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:700px),(max-height:500px){.health-heart{width:23px;height:23px}.health-hearts{gap:1px}.match .player-health .health-value{font-size:15px}.match .match-bottom{flex-wrap:wrap;row-gap:5px}}
