@@ -53,9 +53,9 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Map mouse coordinates through the canvas's actual bounding rectangle back to the logical world; aiming must stay aligned after resizing.
 - The boss HUD contains **only the current boss's name, numeric current/maximum HP and health bar**. Show Timur during `bruno_intro`, Bruno from spawn through `bruno_outro`, then Timur again. Keep both requested Russian lines in their cutscene subtitles.
 - Float HUD elements over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable.
-- Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
+- The bottom match HUD contains only the local player's HP and an unlabeled music volume slider with an accessible name. Spectator status sits below the boss HUD. The F3 keyboard shortcut toggles the diagnostics overlay. Match duration can appear on results.
 - Player health in the HUD and above flies uses 2 HP per heart (1 HP is half a heart), at most five hearts including empty slots. When configured maximum HP exceeds 10, always show one heart and current/maximum HP instead, even if current HP later drops below 10. Keep fractional HP truthful, health labels accessible and boss health unchanged. Keep the tongue warning's target label above the name/heart rows, or below the target near the top boundary. Reuse the Pixi atlas across remounts; only update clipped sprite UVs/text when HP/max HP changes, and destroy owned crop textures without destroying the shared source.
-- Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
+- Returning to the lobby restores the ordinary layout. Keep Leave room available in the lobby and on results, including for non-host players.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Background music plays in shuffled cycles only during a connected active match. Pause in menus and on results. Keep the playlist between rounds, rewinding the current track on defeat and preserving its position on victory. Retry on interaction if the browser blocks playback. The per-tab volume defaults to 5% and can be set to 0–100% at the top of the lobby, on results or in the arena. Skip unreadable files and stay silent when `music/` contains no tracks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
@@ -145,6 +145,8 @@ Bruno's mechanics tests cover both pause boundaries, hit timing and swept beam c
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Simplified the bottom match HUD to local HP and a music volume slider. Moved spectator status below the boss HUD and kept the F3 keyboard shortcut. All 21 frontend tests and both production builds passed. Chrome verified wide and narrow layouts, slider operation, canvas pointer pass-through, late spectating, results and room exit.
 
 - Changed Bruno's lasers and warning to red and removed the wait at either side of the arena during cooldown. All 53 backend tests, 21 frontend tests, the Bruno WebSocket suite and both production builds passed. Chrome verified the red beams, reversal at the right edge and the next warning at center.
 
