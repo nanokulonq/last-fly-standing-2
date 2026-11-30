@@ -253,3 +253,18 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .stamina-status strong { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .stamina-bar { height: 7px; overflow: hidden; border-radius: 4px; background: #153821; box-shadow: 0 1px 5px #0008; }
 .stamina-bar i { display: block; height: 100%; background: #48d779; border-radius: inherit; transition: width .05s linear; }
+/* Collectibles and compact active-effect HUD. */
+.pickup-guide { grid-column: 1 / -1; padding: 14px; border: 1px solid #514333; border-radius: 12px; font-size: 13px; color: #ccc1ad; }
+.pickup-guide summary { cursor: pointer; color: #eee0c6; font-weight: 700; }
+.pickup-guide > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; }
+.pickup-guide article { display: flex; gap: 10px; align-items: flex-start; }
+.pickup-guide article img { width: 45px; height: 45px; flex: 0 0 45px; }
+.pickup-guide p { margin: 7px 0; line-height: 1.5; }
+.pickup-status { position: absolute; top: 108px; right: 16px; width: min(360px,calc(100% - 32px)); pointer-events: none; z-index: 4; }
+.pickup-effects { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pickup-effect { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid #786346; border-radius: 9px; background: #211913dd; color: #f9e7be; font-size: 11px; pointer-events: none; }
+.pickup-effect img { width: 30px; height: 30px; }
+.pickup-tooltip { display: none; position: absolute; top: calc(100% + 7px); right: 0; width: min(260px,75vw); background: #211913f5; color: #eadcc9; border: 1px solid #786346; border-radius: 9px; padding: 12px; font-size: 12px; line-height: 1.5; z-index: 10; }
+.pickup-tooltip p { margin: 5px 0 0; }
+.pickup-effect:hover .pickup-tooltip,.pickup-effect:focus .pickup-tooltip { display: block; }
+@media(max-width:600px) { .pickup-status { top: 96px; right: 8px; width: calc(100% - 16px); } .pickup-effect { padding: 2px 5px; } .pickup-effect img { width: 24px; height: 24px; } }

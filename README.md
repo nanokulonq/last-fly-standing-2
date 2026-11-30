@@ -94,7 +94,23 @@ Each player chooses a class in the lobby or on the defeat screen before restarti
 | Broodmother | Start with one mini fly; gain one every 3 s without damage, up to three. Actual damage removes one. Companions copy the weapon at half damage. | On Target!: 6 s of a perpendicular aim formation and doubled companion damage. Cooldown 12 s. | Defensive Swarm: three charges per companion for up to 15 s. Companions stop firing and destroy nearby flypaper arrows, one charge each. Requires a companion. Cooldown 40 s. |
 | Cryofly | Icy hits add up to 10 Frost stacks per boss, slowing movement and attacks 3% each. Without hits, one stack melts each second. | Icy Mist: radius-155 cursor zone for 6 s, slowing touching bosses 50%. Cooldown 12 s. | Deep Freeze: consume the Frost stacks of the eligible boss closest to the cursor, dealing 1% maximum HP and slowing 10% per stack for 5 s. Ten stacks stop the boss and its attack completely. Requires Frost. Cooldown 25 s. |
 
-Class timers pause during cutscenes and reset each round. Frost, mist and freeze slow each boss independently. Arrows and turnstiles retain their speeds. Shields intercept flypaper. Modified fire rates retain the 100 shots/s limit per emitter. Deep Freeze targets the vulnerable boss with Frost closest to the cursor.
+Class timers pause during cutscenes and reset each round. Frost, mist and freeze slow each boss independently without changing arrows or turnstiles. Shields intercept flypaper. Modified fire rates retain the 100 shots/s limit per emitter. Deep Freeze targets the vulnerable boss with Frost closest to the cursor.
+
+Red hearts appear at random positions every **3 seconds**, healing **1 HP** when touched. A full-health fly leaves them for teammates. Hearts disappear after **5 seconds**. Upgrades appear every **7–15 seconds** at random positions and expire after 30 seconds. The host can configure the heart interval, minimum/maximum upgrade intervals (.25–600 s) and nuke damage (.1–100% maximum boss HP, default 20%). At most 48 drops remain on the map. Their timers pause in cutscenes. Arena drops show only their icons, without bubbles or text labels.
+
+| Upgrade | Effect |
+| --- | --- |
+| Acceleration | For the round, projectile damage grows with travelled distance, up to ×2 at the arena edge in its firing direction. |
+| Nuke | Falls on the nearest vulnerable boss after .75 s, dealing the configured percentage of maximum HP. Respects boss transitions and invulnerability. |
+| Slow Time | For a random 5–7 s, halve enemy projectile/arrow/turnstile flight and each boss's movement/attacks for the team. Player speed and gate rotation stay unchanged; multiplies Frost effects. |
+| Revival | Rare; only appears with a dead teammate. Revives one random connected fallen ally at the collector with one full heart (2 HP), full stamina and 1 s protection. Waiting spectators are ineligible. |
+| Coffee | Refill stamina immediately and double regeneration for 12 s. |
+| Ghost Fly | Ignore all damage for 8 s; flicker while protected. Each owner weapon volley, including companion shots, spends .25 s of the effect. |
+| Decoy | Leave a fly copy for 6 s. New directed boss attacks prefer it. On expiry, destroy enemy projectiles, arrow shafts and turnstile bars within 220 units. |
+| Last Chance | For the round, damage scales from ×1 at full health toward ×3 near zero. Glow red at one full heart (2 HP) or less. |
+| Rewind | Store one lethal-hit rescue: restore position/HP from 3 s ago, or the earliest available moment, with 1 s protection and a six-position trail. |
+
+Timed upgrades refresh when collected again; permanent round effects and the single Rewind charge do not stack. Different upgrades combine. All upgrades reset next round. Read **Hearts & upgrades** in the settings or focus active effect icons with Tab for details. The effect HUD lets aiming and shooting pass through.
 
 Cyan player shots hit the first boss in their path. Arena hazards vary with the phase. There is no friendly fire, projectile collision, or contact damage from boss bodies. Dead players spectate.
 
@@ -116,7 +132,7 @@ Timur and Bruno attack together in the final fight. Timur uses the normal config
 
 Background arrows enter from outside a random compatible edge, in one of eight compass directions, without targeting players. Birth lanes avoid nearby living flies and their immediate approach corridor. Each arrow flies straight at its own constant speed, pierces players and deals damage only once to each fly. Swept shaft collision accounts for the arrow's full length and player movement. The default stream ramps from a 0.42-second interval and speed 450 to a 0.16-second interval and speed 900 over 120 seconds, using cubic ease-out and ±10% jitter capped at the configured final intensity. Existing arrows keep their birth speed.
 
-When any part of an arrow touches Timur's upright body rectangle, its head curves toward his mouth at the same speed and its tail follows. Timur opens his mouth before predicted contact and holds it open while swallowing the entire tail. Arrows do not damage him. Uncaught arrows disappear only after their full tail leaves the arena. Match end, restart and lobby transitions clear the stream. A separate defense mechanic is not implemented.
+When any part of an arrow touches Timur's upright body rectangle, its head curves toward his mouth at the same speed and its tail follows. Timur opens his mouth before predicted contact and holds it open while swallowing the entire tail. Arrows do not damage him. Queen shields and decoy explosions can clear arrows; otherwise uncaught arrows disappear only after their full tail leaves the arena. Match end, restart and lobby transitions clear the stream.
 
 The room transitions through `LOBBY → PLAYING → VICTORY / DEFEAT`. Only the host can edit settings, start, restart, or return to the lobby. Settings are locked while playing. Results include the settings in an expandable panel. **Fly again** resets the match in the same room, and **Back to lobby** allows the squad to regroup. If the host disconnects, the next connected player becomes host. Empty rooms are deleted.
 

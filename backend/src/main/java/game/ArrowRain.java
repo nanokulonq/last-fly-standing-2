@@ -21,6 +21,7 @@ final class ArrowRain {
     private final ArrayList<Integer> removed = new ArrayList<>();
     private final RandomGenerator random;
     double nextSpawn;
+    double timeScale = 1, encodedScale = 1;
     int nextId, mouthOpenUntil = -1, swallowedTick = -100, allocated;
     ArrowRain() { this(new Random()); }
     ArrowRain(RandomGenerator random) { this.random = random; }
@@ -28,6 +29,7 @@ final class ArrowRain {
     void reset(Settings settings) {
         pool.addAll(arrows); pool.addAll(retired); arrows.clear(); retired.clear(); removed.clear();
         nextId = 0; nextSpawn = settings.rainStartInterval(); mouthOpenUntil = -1; swallowedTick = -100;
+        timeScale = encodedScale = 1;
     }
     void clear() {
         while (!arrows.isEmpty()) remove(arrows.size() - 1);
@@ -69,6 +71,7 @@ final class ArrowRain {
         }
     }
     void step(Engine e, double oldBossX, double oldBossY) {
+        timeScale = e.pickups.timeScale(e);
         boolean finalFight = e.phase == Engine.Phase.FINAL;
         boolean timurAlive = e.bossHp > 0;
         double elapsed = e.motionTick * Engine.DT;
@@ -83,9 +86,9 @@ final class ArrowRain {
             System.arraycopy(a.x, 0, a.oldX, 0, NODES); System.arraycopy(a.y, 0, a.oldY, 0, NODES);
             // Anticipate the complete shaft, including its tail, before contact.
             if (timurAlive && (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
-            double distance = a.speed * Engine.DT;
+            double distance = a.speed * Engine.DT * timeScale;
             if (a.mode == 0) {
-                for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT; a.y[n] += a.vy * Engine.DT; }
+                for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT * timeScale; a.y[n] += a.vy * Engine.DT * timeScale; }
                 if (timurAlive && sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
             } else {
                 if (a.mode == 1) {
@@ -182,7 +185,7 @@ final class ArrowRain {
         arrows.set(index, arrows.getLast()); arrows.removeLast();
     }
     private int updateCount(boolean snapshot) {
-        if (snapshot) return arrows.size();
+        if (snapshot || timeScale != encodedScale) return arrows.size();
         int count = 0; for (Arrow a : arrows) if (!a.announced || a.mode != 0) count++;
         return count;
     }
@@ -192,13 +195,20 @@ final class ArrowRain {
     void frame(ByteBuffer b, int tick, boolean snapshot) {
         b.putInt(mouthOpenUntil).putInt(swallowedTick).putInt(arrows.size());
         b.putInt(updateCount(snapshot));
-        for (Arrow a : arrows) if (snapshot || !a.announced || a.mode != 0) {
-            b.putInt(a.id).putInt(a.mode).putInt(tick).putFloat((float)a.speed).putFloat((float)a.vx).putFloat((float)a.vy);
+        for (Arrow a : arrows) if (snapshot || timeScale != encodedScale || !a.announced || a.mode != 0) {
+            b.putInt(a.id).putInt(a.mode).putInt(tick).putFloat((float)(a.speed*timeScale)).putFloat((float)(a.vx*timeScale)).putFloat((float)(a.vy*timeScale));
             for (int n = 0; n < NODES; n++) b.putFloat((float)a.x[n]).putFloat((float)a.y[n]);
             if (!snapshot) a.announced = true;
         }
         if (snapshot) { b.putInt(0); return; }
+        encodedScale = timeScale;
         b.putInt(removed.size()); for (int id : removed) b.putInt(id);
         removed.clear(); pool.addAll(retired); retired.clear();
+    }
+    void clearNear(double x, double y, double radius) {
+        for (int i=arrows.size()-1;i>=0;i--) {
+            Arrow a=arrows.get(i);
+            for (int n=1;n<NODES;n++) if (Engine.intersects(a.x[n-1],a.y[n-1],a.x[n],a.y[n],x,y,radius+RADIUS)) { remove(i); break; }
+        }
     }
 }

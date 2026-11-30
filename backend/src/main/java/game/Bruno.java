@@ -65,7 +65,8 @@ final class Bruno {
                         double distance = Math.hypot(p.x - x, p.y - Y);
                         if (distance < nearest) { nearest = distance; target = p.id; }
                     }
-                    Engine.Player tracked = e.players.get(target);
+                    int decoy = e.pickups.decoyTarget(e,x,Y); if (decoy != 0) target = decoy;
+                    Engine.Player tracked = e.pickups.target(e,target);
                     if (tracked != null) { strikeX = tracked.x; strikeY = tracked.y; }
                     strikeLocked = false;
                     enter(Phase.WARNING, e.tick);
@@ -73,7 +74,7 @@ final class Bruno {
             }
             case WARNING -> {
                 if (!strikeLocked) {
-                    Engine.Player tracked = e.players.get(target);
+                    Engine.Player tracked = e.pickups.target(e,target);
                     if (tracked != null && tracked.alive()) {
                         // Sample the exact 0.42 s lock point inside the crossing fixed step.
                         double t = Engine.clamp((Engine.LOCK_AT - (age - 1) * Engine.DT) / Engine.DT, 0, 1);
@@ -124,7 +125,7 @@ final class Bruno {
 
     private void fire(Engine e, boolean tracking) {
         double oldLeft = leftAngle, oldRight = rightAngle;
-        Engine.Player tracked = e.players.get(target);
+        Engine.Player tracked = e.pickups.target(e,target);
         double travel = e.settings.brunoLaserSpeed() * Engine.DT;
         if (tracking && tracked != null && tracked.alive()) {
             leftAngle = turn(leftAngle, x - EYE_X, tracked, travel);

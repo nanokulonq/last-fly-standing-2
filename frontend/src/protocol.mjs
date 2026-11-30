@@ -6,6 +6,10 @@ export const isCutscene = (bruno, fight) => isBrunoCutscene(bruno) || fight === 
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
+export const idlePickups = () => ({ slowUntil: 0,
+  drops: /** @type {Array<{id:number,kind:number,x:number,y:number,until:number}>} */ ([]),
+  buffs: /** @type {Array<{id:number,flags:number,coffeeUntil:number,ghostUntil:number,decoyUntil:number,decoyX:number,decoyY:number,rewindTick:number,trailCount:number,lastKind:number,lastTick:number,trail:number[]}>} */ ([]),
+  nukes: /** @type {Array<{id:number,boss:number,x:number,y:number,land:number}>} */ ([]) });
 
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
@@ -73,9 +77,34 @@ export function decodeFrame(buffer) {
   const turnstileRemovals = int(), removedTurnstiles = [];
   if (turnstileRemovals < 0 || turnstileRemovals > 2048) throw new Error('Invalid turnstile removal count');
   for (let i = 0; i < turnstileRemovals; i++) removedTurnstiles.push(int());
+  const pickups = idlePickups();
+  if (offset < buffer.byteLength) {
+    if (buffer.byteLength-offset < 20 || int() !== 0x50555031) throw new Error('Invalid frame length or pickup section');
+    pickups.slowUntil = int();
+    const drops = int(); if (drops < 0 || drops > 48) throw new Error('Invalid pickup count');
+    for (let n=0;n<drops;n++) {
+      const d = { id:int(),kind:int(),x:float(),y:float(),until:int() };
+      if (d.kind < 0 || d.kind > 9 || !Number.isFinite(d.x+d.y) || d.x < 0 || d.x > 1920 || d.y < 0 || d.y > 1080) throw new Error('Invalid pickup');
+      pickups.drops.push(d);
+    }
+    const buffs = int(), seenBuffs = new Set(); if (buffs < 0 || buffs > 8) throw new Error('Invalid pickup actors');
+    for (let n=0;n<buffs;n++) {
+      const b = { id:int(),flags:int(),coffeeUntil:int(),ghostUntil:int(),decoyUntil:int(),decoyX:float(),decoyY:float(),rewindTick:int(),trailCount:int(),lastKind:int(),lastTick:int(),trail:[] };
+      if (!actors.some(a=>a.id===b.id) || seenBuffs.has(b.id) || b.flags < 0 || b.flags > 7 || b.trailCount < 0 || b.trailCount > 6 || b.lastKind < 0 || b.lastKind > 9) throw new Error('Invalid pickup buff');
+      seenBuffs.add(b.id);
+      for (let p=0;p<12;p++) b.trail.push(float());
+      if (![b.decoyX,b.decoyY,...b.trail].every(Number.isFinite)) throw new Error('Invalid pickup position');
+      pickups.buffs.push(b);
+    }
+    const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
+    for (let n=0;n<nukes;n++) {
+      const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
+      if (bomb.boss < 0 || bomb.boss > 1 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      pickups.nukes.push(bomb);
+    }
+  }
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost,
-    fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, pickups };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

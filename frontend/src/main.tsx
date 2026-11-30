@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
+import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
 import { BrunoPhase, FightPhase, isBrunoActive } from './protocol.mjs';
@@ -15,9 +16,14 @@ const settingsGroups = [
   { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
   { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
   { group: 'turnstile', label: 'Turnstiles', icon: <img src="/assets/turnstile.svg" alt=""/> },
+  { group: 'pickup', label: 'Hearts & upgrades', icon: <img src="/assets/pickups/heart.svg" alt=""/> },
 ];
 
 const fields: { key: keyof Settings; label: string; unit: string; min: number; max: number; step?: number }[] = [
+  { key: 'pickupHeartInterval', label: 'Heart interval', unit: 'sec', min: .25, max: 600, step: .25 },
+  { key: 'pickupUpgradeMinInterval', label: 'Upgrade min interval', unit: 'sec', min: .25, max: 600, step: .25 },
+  { key: 'pickupUpgradeMaxInterval', label: 'Upgrade max interval', unit: 'sec', min: .25, max: 600, step: .25 },
+  { key: 'pickupNukePercent', label: 'Nuke damage', unit: '% max HP', min: .1, max: 100, step: .1 },
   { key: 'playerHp', label: 'Max health', unit: 'HP', min: 1, max: 1000000, step: .1 },
   { key: 'playerDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'playerRate', label: 'Attack speed', unit: '/ sec', min: 1, max: 100 },
@@ -55,6 +61,9 @@ function GameSettings() {
       useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); setDraft(room.settings); return;
     }
     const next = { ...room.settings, [key]: n };
+    if (next.pickupUpgradeMinInterval > next.pickupUpgradeMaxInterval) {
+      useGame.setState({ error: 'Upgrade minimum interval cannot exceed maximum interval.' }); setDraft(room.settings); return;
+    }
     if (next.rainEndInterval > next.rainStartInterval || next.rainEndSpeed < next.rainStartSpeed) {
       useGame.setState({ error: 'Rain final interval must not exceed start interval; final speed must be at least start speed.' }); setDraft(room.settings); return;
     }
@@ -65,7 +74,7 @@ function GameSettings() {
     {fields.filter(f => group === 'boss' ? f.key.startsWith('boss') || f.key.startsWith('tongue') : f.key.startsWith(group)).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
-  </section>)}</div>;
+  </section>)}<PickupGuide/></div>;
 }
 function Controls() {
   return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>Shift</kbd> Dash</span><span><kbd>F3</kbd> Diagnostics</span></div>;
@@ -181,6 +190,7 @@ function Match(music: MusicVolumeProps) {
         </div>
 
         {!ended && <Cutscene/>}
+        {!ended && <PickupStatus actor={me}/>}
 
         {debug && (
           <div className="debug-overlay">

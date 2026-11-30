@@ -25,11 +25,13 @@ final class Turnstiles {
     private final Random random = new Random();
     private int nextId;
     double nextSpawn;
+    private double timeScale = 1, encodedScale = 1;
 
     int size() { return gates.size(); }
 
     void reset() {
         pool.addAll(gates); gates.clear(); removed.clear(); nextId = 0; nextSpawn = Engine.DT;
+        timeScale = encodedScale = 1;
     }
 
     Gate spawn(Engine e, double x, double y, double vx, double vy, double angle) {
@@ -53,6 +55,7 @@ final class Turnstiles {
     }
 
     void step(Engine e) {
+        timeScale = e.pickups.timeScale(e);
         if ((nextSpawn -= Engine.DT) <= 1e-9) {
             spawnFromEdge(e);
             nextSpawn += e.settings.turnstileInterval();
@@ -60,11 +63,11 @@ final class Turnstiles {
         for (int i = gates.size() - 1; i >= 0; i--) {
             Gate g = gates.get(i);
             for (Engine.Player p : e.players.values()) {
-                if (!e.vulnerable(p) || alreadyHit(g, p.id) || !swept(g, p)) continue;
+                if (!e.vulnerable(p) || alreadyHit(g, p.id) || !swept(g, p, timeScale)) continue;
                 Classes.hurt(e, p, e.settings.turnstileDamage());
                 g.hitIds[g.hits++] = p.id;
             }
-            g.x += g.vx * Engine.DT; g.y += g.vy * Engine.DT; g.angle += SPIN * Engine.DT;
+            g.x += g.vx * Engine.DT * timeScale; g.y += g.vy * Engine.DT * timeScale; g.angle += SPIN * Engine.DT;
             if (g.x < -MARGIN || g.x > 1920 + MARGIN || g.y < -MARGIN || g.y > 1080 + MARGIN) remove(i);
         }
     }
@@ -74,9 +77,9 @@ final class Turnstiles {
         return false;
     }
 
-    private static boolean swept(Gate g, Engine.Player p) {
+    private static boolean swept(Gate g, Engine.Player p, double timeScale) {
         double x = p.beforeX - g.x, y = p.beforeY - g.y;
-        double dx = p.x - p.beforeX - g.vx * Engine.DT, dy = p.y - p.beforeY - g.vy * Engine.DT;
+        double dx = p.x - p.beforeX - g.vx * Engine.DT * timeScale, dy = p.y - p.beforeY - g.vy * Engine.DT * timeScale;
         double radius = FLY_RADIUS + BAR_RADIUS;
         if (!Engine.intersects(x, y, x + dx, y + dy, 0, 0, REACH + radius)) return false;
         double rotation = SPIN * Engine.DT, travel = Math.hypot(dx, dy) + REACH * rotation;
@@ -119,7 +122,7 @@ final class Turnstiles {
     }
 
     private int updates(boolean full) {
-        if (full) return size();
+        if (full || timeScale != encodedScale) return size();
         int count = 0;
         for (Gate g : gates) if (!g.announced) count++;
         return count;
@@ -130,15 +133,23 @@ final class Turnstiles {
     }
 
     void frame(Engine e, ByteBuffer b, boolean snapshot) {
-        boolean full = snapshot || e.phase == Engine.Phase.ABSORPTION;
+        boolean full = snapshot || e.phase == Engine.Phase.ABSORPTION || timeScale != encodedScale;
         b.putInt(e.phase.ordinal()).putFloat((float)((e.tick - e.phaseStarted) * Engine.DT));
         b.putInt(size()).putInt(updates(full));
         for (Gate g : gates) if (full || !g.announced) {
             b.putInt(g.id).putInt(e.motionTick).putFloat((float) g.x).putFloat((float) g.y)
-                    .putFloat((float) g.vx).putFloat((float) g.vy).putFloat((float) g.angle).putFloat((float) g.scale);
+                    .putFloat((float) (g.vx*timeScale)).putFloat((float) (g.vy*timeScale)).putFloat((float) g.angle).putFloat((float) g.scale);
             if (!snapshot) g.announced = true;
         }
         b.putInt(snapshot ? 0 : removed.size());
-        if (!snapshot) { for (int id : removed) b.putInt(id); removed.clear(); }
+        if (!snapshot) { for (int id : removed) b.putInt(id); removed.clear(); encodedScale = timeScale; }
+    }
+    void clearNear(double x, double y, double radius) {
+        for (int i=gates.size()-1;i>=0;i--) {
+            Gate g=gates.get(i); double dx=x-g.x, dy=y-g.y, cos=Math.cos(g.angle), sin=Math.sin(g.angle);
+            double localX=Math.abs(dx*cos+dy*sin), localY=dy*cos-dx*sin;
+            if (Engine.intersects(HALF_WIDTH,TOP,HALF_WIDTH,BOTTOM,localX,localY,radius+BAR_RADIUS)
+                    || Engine.intersects(0,TOP,HALF_WIDTH,TOP,localX,localY,radius+BAR_RADIUS)) remove(i);
+        }
     }
 }

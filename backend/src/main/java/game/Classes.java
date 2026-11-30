@@ -45,7 +45,7 @@ final class Classes {
     static double rate(Engine e, Engine.Player p) {
         return Math.min(100, e.settings.playerRate() * (p.kit.kind == Kind.ACE ? (1 + .08 * p.kit.stacks) * (overload(e, p) ? 3 : 1) : 1));
     }
-    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * (p.kit.kind == Kind.ACE ? 1 + .04 * p.kit.stacks : 1); }
+    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * (p.kit.kind == Kind.ACE ? 1 + .04 * p.kit.stacks : 1) * Pickups.damage(e,p); }
     static void dash(Engine e, Engine.Player p) { if (p.kit.kind == Kind.ACE) addInertia(e, p); }
     private static void addInertia(Engine e, Engine.Player p) { p.kit.stacks = Math.min(10, p.kit.stacks + 1); p.kit.stackUntil = e.motionTick + 90; }
     void step(Engine e) {
@@ -75,6 +75,7 @@ final class Classes {
     }
     static void hurt(Engine e, Engine.Player p, double amount) {
         double damage = Math.min(p.hp, Engine.round(amount));
+        if (Pickups.rewind(e,p,damage)) return;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + 180; }
         if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; }
@@ -125,10 +126,11 @@ final class Classes {
             double dy = Math.max(0, Math.abs(y-p.kit.mistY)-(gem ? 53 : 105));
             if (dx*dx+dy*dy <= MIST_RADIUS*MIST_RADIUS) { speed *= .5; break; }
         }
-        return speed;
+        return speed * e.pickups.timeScale(e);
     }
     void shoot(Engine e, Engine.Player p) {
         e.spawnOwned(p, p.x, p.y, damage(e, p));
+        if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick,p.buff.ghostUntil-15);
         if (p.kit.kind != Kind.QUEEN || p.kit.shield > 0) return;
         for (int i = 0; i < p.kit.brood; i++) {
             double x, y;

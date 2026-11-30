@@ -8,7 +8,22 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                        double rainEndSpeed, double rainRampDuration, double rainDamage,
                        double brunoHp, double brunoLaserSpeed,
                        double playerStamina, double playerDashCost, double playerStaminaRegen, double playerDashSpeed,
-                       double turnstileInterval, double turnstileSpeed, double turnstileDamage) {
+                       double turnstileInterval, double turnstileSpeed, double turnstileDamage,
+                       double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent) {
+    public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
+                    double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
+                    double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
+                    double rainStartInterval, double rainEndInterval, double rainStartSpeed,
+                    double rainEndSpeed, double rainRampDuration, double rainDamage,
+                    double brunoHp, double brunoLaserSpeed, double playerStamina, double playerDashCost,
+                    double playerStaminaRegen, double playerDashSpeed,
+                    double turnstileInterval, double turnstileSpeed, double turnstileDamage) {
+        this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
+                tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
+                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, brunoHp,
+                brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen, playerDashSpeed,
+                turnstileInterval, turnstileSpeed, turnstileDamage, 3, 7, 15, 20);
+    }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
                     double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
@@ -19,7 +34,7 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
         this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
                 tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
                 rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, brunoHp,
-                brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen, playerDashSpeed, .65, 450, 1);
+                brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen, playerDashSpeed, .65, 450, 1, 3, 7, 15, 20);
     }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
@@ -60,6 +75,10 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
         check(playerStamina, 1, 1_000_000); check(playerDashCost, 0, 1_000_000);
         check(playerStaminaRegen, 0, 100_000); check(playerDashSpeed, 1, 5000);
         check(turnstileInterval, .04, 10); check(turnstileSpeed, 50, 3000); check(turnstileDamage, 1, 100_000);
+        check(pickupHeartInterval, .25, 600); check(pickupUpgradeMinInterval, .25, 600);
+        check(pickupUpgradeMaxInterval, .25, 600); check(pickupNukePercent, .1, 100);
+        if (pickupUpgradeMinInterval > pickupUpgradeMaxInterval)
+            throw new IllegalArgumentException("Upgrade minimum interval cannot exceed maximum interval.");
         if (rainEndInterval > rainStartInterval || rainEndSpeed < rainStartSpeed)
             throw new IllegalArgumentException("Rain must become faster and more frequent: end interval cannot exceed start interval, and end speed cannot be lower than start speed.");
         playerHp = Engine.round(playerHp); bossHp = Engine.round(bossHp); brunoHp = Engine.round(brunoHp);

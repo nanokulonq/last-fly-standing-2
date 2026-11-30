@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { decodeFrame, idlePickups } from '../src/protocol.mjs';
+
+function fixture() {
+  const data=new ArrayBuffer(464),v=new DataView(data);let at=0;
+  const i=n=>{v.setInt32(at,n,true);at+=4;},f=n=>{v.setFloat32(at,n,true);at+=4;};
+  // Valid baseline with one actor and the class extension.
+  v.setInt32(76,1,true);v.setInt32(80,7,true);v.setInt32(204,0x434c5331,true);v.setInt32(208,1,true);v.setInt32(212,7,true);
+  at=312;i(0x50555031);i(420);i(1);i(11);i(4);f(400);f(600);i(1800);
+  i(1);i(7);i(7);i(720);i(480);i(360);f(300);f(400);i(120);i(6);i(9);i(125);
+  for(let n=0;n<12;n++) f(n*50);
+  i(1);i(12);i(1);f(960);f(190);i(165);
+  assert.equal(at,data.byteLength);return data;
+}
+test('pickup extension decodes all persistent buffs, drops, rewind trail and pending nuke',()=>{
+  const f=decodeFrame(fixture());assert.equal(f.pickups.slowUntil,420);
+  assert.deepEqual(f.pickups.drops,[{id:11,kind:4,x:400,y:600,until:1800}]);
+  assert.deepEqual(f.pickups.buffs,[{id:7,flags:7,coffeeUntil:720,ghostUntil:480,decoyUntil:360,decoyX:300,decoyY:400,rewindTick:120,trailCount:6,lastKind:9,lastTick:125,trail:Array.from({length:12},(_,n)=>n*50)}]);
+  assert.deepEqual(f.pickups.nukes,[{id:12,boss:1,x:960,y:190,land:165}]);
+});
+test('pickup extension rejects invalid lengths, counts, kinds, actor identity and non-finite positions',()=>{
+  for(const [offset,value] of [[292,0],[300,49],[308,10],[324,9],[328,8],[332,8],[360,7],[364,10],[420,17],[428,2]]) {
+    const data=fixture();new DataView(data).setInt32(offset+20,value,true);assert.throws(()=>decodeFrame(data),undefined,`offset ${offset}`);
+  }
+  const data=fixture();new DataView(data).setFloat32(332,NaN,true);assert.throws(()=>decodeFrame(data));
+  for(const length of [313,340,380,460,463]) assert.throws(()=>decodeFrame(fixture().slice(0,length)));
+  const extra=new Uint8Array(468);extra.set(new Uint8Array(fixture()));assert.throws(()=>decodeFrame(extra.buffer));
+});
+test('frames without active drops or buffs clear pickup presentation',()=>{
+  const data=fixture().slice(0,312);assert.deepEqual(decodeFrame(data).pickups,idlePickups());
+});
