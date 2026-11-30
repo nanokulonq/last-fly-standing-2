@@ -78,7 +78,7 @@ final class Classes {
         if (Pickups.rewind(e,p,damage)) return;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + 180; }
-        if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; }
+        if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; Engine.clearDisplacement(p); }
     }
     void cast(Engine e, int id, int epoch, String slot, double x, double y) {
         Engine.Player p = e.players.get(id);

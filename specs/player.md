@@ -6,6 +6,8 @@ Owns movement, input, dash, stamina, health and death. Implementation: [Engine.j
 
 The logical world is 1920 × 1080. The server normalizes diagonal input and clamps player centers inside its collision-radius margins. WASD/arrow keys move independently of mouse aim. Aim changes facing immediately on the local client; remote facing follows authoritative aim. Holding fire emits according to [combat](combat.md).
 
+Timur's [tongue pull and kick](encounters.md#timurs-kick) temporarily override ordinary movement with authoritative displacement; a successful dash breaks it.
+
 Only living current-round actors may act. Reject stale epochs/sequences and non-finite input. Focus loss sends neutral input immediately; the server also clears movement/fire/pending dash after 500 ms without updates. Late joiners have membership but no active combat participation; see [multiplayer](multiplayer.md).
 
 ## Dash and stamina

@@ -9,6 +9,7 @@ class TimurTest {
         e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540);
         for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1);
+        e.kickCooldown = 1e9; // Isolate tongue timing/damage from the separately tested kick.
         e.rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
         for (Engine.Player p : e.players.values()) { p.x = 1400 + p.id * 20; p.y = 514; }
         return e;

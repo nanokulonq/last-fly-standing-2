@@ -1,0 +1,169 @@
+package game;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TimurDisplacementTest {
+    Settings settings(double distance) {
+        Settings s = Settings.defaults();
+        return new Settings(100, s.playerDamage(), s.playerRate(), s.playerSpeed(), s.playerBulletSpeed(),
+                s.bossHp(), 0, s.tongueDamage(), s.tongueCooldown(), s.tongueExtendDuration(), s.tongueChaseSpeed(),
+                s.rainStartInterval(), s.rainEndInterval(), s.rainStartSpeed(), s.rainEndSpeed(), s.rainRampDuration(), s.rainDamage(),
+                s.brunoHp(), s.brunoLaserSpeed(), s.playerStamina(), s.playerDashCost(), s.playerStaminaRegen(), s.playerDashSpeed(),
+                s.turnstileInterval(), s.turnstileSpeed(), s.turnstileDamage(), s.pickupHeartInterval(),
+                s.pickupUpgradeMinInterval(), s.pickupUpgradeMaxInterval(), s.pickupNukePercent(), distance);
+    }
+    Engine arena(double distance) {
+        Engine e = new Engine(); e.settings = settings(distance); e.join(1, "Fly 1"); e.start(1);
+        e.rain.nextSpawn = e.bossCooldown = 1e9;
+        return e;
+    }
+    void steps(Engine e, int n) { for (int i = 0; i < n; i++) e.step(); }
+    void contact(Engine e) {
+        Engine.Player p = e.players.get(1); p.x = e.bossX + 80; p.y = e.bossY;
+    }
+    void tongue(Engine e) {
+        Engine.Player p = e.players.get(1); p.x = e.bossX + 300; p.y = e.bossY + Engine.MOUTH_Y;
+        e.target = p.id; e.tipX = p.x; e.tipY = p.y; e.tonguePhase = Engine.TonguePhase.CHASING;
+        e.tongueStarted = e.tick;
+    }
+    @Test void kickDistanceDefaultsBoundsAndNonFiniteValues() {
+        assertEquals(300, Settings.defaults().bossKickDistance());
+        for (double invalid : new double[]{-1, 1921, Double.NaN, Double.POSITIVE_INFINITY})
+            assertThrows(IllegalArgumentException.class, () -> settings(invalid));
+        assertDoesNotThrow(() -> settings(0)); assertDoesNotThrow(() -> settings(1920));
+    }
+    @Test void tonguePullReachesMouthDespiteOpposingMovementAndHitsOnlyOnce() {
+        Engine e = arena(0); Engine.Player p = e.players.get(1); tongue(e); e.step();
+        assertEquals(99, p.hp); assertTrue(p.forcedVx < 0);
+        e.input(1, e.epoch, 1, 1, 0, 1900, p.y, false);
+        steps(e, Engine.DISPLACE_TICKS);
+        assertEquals(e.bossX + Engine.MOUTH_X, p.x, 1e-8);
+        assertEquals(e.bossY + Engine.MOUTH_Y, p.y, 1e-8);
+        assertEquals(99, p.hp);
+    }
+    @Test void pulledFlyIsKickedAfterReachingTimur() {
+        Engine e = arena(500); Engine.Player p = e.players.get(1); e.bossY = 600; tongue(e); e.step();
+        steps(e, Engine.DISPLACE_TICKS);
+        double x = p.x, y = p.y; e.step();
+        assertTrue(p.forcedVy < 0); assertEquals(98, p.hp);
+        // The kick begins after the final pull sample, then moves for exactly 15 ticks.
+        steps(e, Engine.DISPLACE_TICKS);
+        assertEquals(500, Math.hypot(p.x - x, p.y - y), 1e-8);
+    }
+    @Test void closeKickMovesOutwardByConfiguredDistanceAndDealsOneDamage() {
+        for (double distance : new double[]{250, 500}) {
+            Engine e = arena(distance); Engine.Player p = e.players.get(1); contact(e);
+            double x = p.x; e.step(); steps(e, Engine.DISPLACE_TICKS);
+            assertEquals(x + distance, p.x, 1e-8); assertEquals(99, p.hp);
+            assertEquals(e.bossY, p.y, 1e-8);
+        }
+        Engine e = arena(500); e.players.get(1).x = e.bossX + Engine.KICK_RADIUS + 1; e.players.get(1).y = e.bossY;
+        e.step(); assertEquals(0, e.players.get(1).forcedUntil);
+    }
+    @Test void kickClampsToArenaAndExactOverlapStaysFinite() {
+        Engine e = arena(500); Engine.Player p = e.players.get(1);
+        e.bossX = 1800; contact(e); e.step(); steps(e, Engine.DISPLACE_TICKS);
+        assertEquals(1900, p.x);
+        e = arena(500); p = e.players.get(1); p.x = e.bossX; p.y = e.bossY;
+        e.step(); steps(e, Engine.DISPLACE_TICKS);
+        assertTrue(Double.isFinite(p.x + p.y)); assertEquals(500, Math.hypot(p.x-e.bossX, p.y-e.bossY), 1e-8);
+    }
+    @Test void inactiveTimurAndFullFreezeDisableKickButFinaleAndPartialSlowAllowIt() {
+        for (Bruno.Phase phase : new Bruno.Phase[]{Bruno.Phase.APPROACH, Bruno.Phase.WARNING, Bruno.Phase.COOLDOWN}) {
+            Engine e = arena(500); contact(e); e.bruno.phase = phase; e.step();
+            assertEquals(0, e.players.get(1).forcedUntil); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        }
+        Engine e = arena(500); contact(e); e.classes.timur.freezeUntil = 100; e.classes.timur.freezePower = 1;
+        e.step(); assertEquals(0, e.players.get(1).forcedUntil);
+        e.classes.timur.freezePower = .5; e.step(); assertTrue(e.players.get(1).forcedUntil > 0);
+        e = arena(500); contact(e); e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COOLDOWN;
+        e.step(); assertTrue(e.players.get(1).forcedUntil > 0);
+    }
+    @Test void protectionSpectatorsAndDeadFliesCannotBeKicked() {
+        Engine e = arena(500); contact(e); Engine.Player p = e.players.get(1);
+        p.invulnerableUntil = 3; e.step(); assertEquals(0, p.forcedUntil);
+        p.invulnerableUntil = 0; p.buff.ghostUntil = 3; e.step(); assertEquals(0, p.forcedUntil);
+        e.step(); assertTrue(p.forcedUntil > 0);
+        Engine.Player waiting = e.join(2, "Waiting"); waiting.x = e.bossX; waiting.y = e.bossY; waiting.hp = 100;
+        e.kickCooldown = 0; e.step(); assertEquals(0, waiting.forcedUntil);
+    }
+    @Test void freshDashBreaksForcedMovementAndCutsceneRestartClearIt() {
+        Engine e = arena(500); contact(e); Engine.Player p = e.players.get(1); e.step();
+        e.input(1, e.epoch, 1, 0, 1, p.x, 1000, false, true); e.step();
+        assertEquals(0, p.forcedUntil); assertTrue(p.y > e.bossY);
+        p.invulnerableUntil = p.dashUntil = 0; contact(e); e.kickCooldown = 0; e.step();
+        assertTrue(p.forcedUntil > 0);
+        e.damageBoss(Engine.HitBoss.TIMUR, 100, 0, e.bossX, e.bossY, 0, 0);
+        assertTrue(e.cinematic()); assertEquals(0, p.forcedUntil);
+        e.state = Engine.State.DEFEAT; e.start(1); assertEquals(0, p.forcedUntil); assertEquals(0, e.kickCooldown);
+    }
+    @Test void snapshotCarriesAuthoritativeForcedVelocityAndDeadline() {
+        Engine e = arena(500); contact(e); e.step(); Engine.Player p = e.players.get(1);
+        ByteBuffer frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(p.forcedUntil, frame.getInt(80 + 48));
+        assertEquals(p.forcedVx, frame.getFloat(80 + 52), 1e-5);
+        assertEquals(p.forcedVy, frame.getFloat(80 + 56), 1e-5);
+        assertEquals(0, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+    }
+    @Test void kickAnimationClockUsesBossTimeAndClearsOnCutscenes() {
+        Engine e = arena(300); contact(e);
+        ByteBuffer frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+        e.step(); steps(e, 3);
+        assertEquals(.95, e.kickCooldown, 1e-9);
+        e.classes.timur.freezeUntil = e.motionTick + 100; e.classes.timur.freezePower = 1;
+        steps(e, 10);
+        frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(.05, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES), 1e-6);
+        e.damageBoss(Engine.HitBoss.TIMUR, 100, 0, e.bossX, e.bossY, 0, 0);
+        assertTrue(e.cinematic());
+        frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        // The confirmed boss impact precedes the kick clock; pickups are still empty.
+        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+    }
+    @Test void kickSelectsAndLocksTheLegFromTheNearestKickedFly() {
+        for (boolean left : new boolean[]{true, false}) {
+            Engine e = arena(300); Engine.Player p = e.players.get(1);
+            p.x = e.bossX + (left ? -80 : 80); p.y = e.bossY; e.step();
+            assertEquals(left, e.kickLeft);
+            ByteBuffer frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+            assertEquals(left ? 1 : 0, frame.getInt(frame.limit() - 4));
+            p.x = e.bossX + (left ? 80 : -80); e.step();
+            assertEquals(left, e.kickLeft, "Crossing the boss must not change an ongoing animation");
+        }
+        Engine e = arena(300); Engine.Player p = e.players.get(1), other = e.join(2, "Other fly");
+        other.inRound = true; other.hp = 100;
+        p.x = e.bossX - 80; p.y = e.bossY; other.x = e.bossX + 40; other.y = e.bossY;
+        e.step(); assertFalse(e.kickLeft); assertTrue(p.forcedUntil > 0 && other.forcedUntil > 0);
+        e = arena(300); p = e.players.get(1); p.x = e.bossX; p.y = e.bossY + 50;
+        e.step(); assertFalse(e.kickLeft, "Exact vertical alignment consistently uses the right leg");
+    }
+    @Test void kickRespectsProtectionAndDamagesOnlyOnceBeforeItsCooldownExpires() {
+        Engine e = arena(300); Engine.Player p = e.players.get(1); contact(e);
+        p.invulnerableUntil = 2; e.step(); assertEquals(100, p.hp);
+        p.buff.ghostUntil = 3; e.step(); assertEquals(100, p.hp);
+        e.step(); assertEquals(99, p.hp);
+        // Keep the fly at the boss, even after its displacement expires.
+        for (int i = 0; i < 59; i++) { contact(e); e.step(); assertEquals(99, p.hp); }
+        contact(e); e.step(); assertEquals(98, p.hp);
+        e = arena(0); p = e.players.get(1); contact(e); e.step(); assertEquals(100, p.hp);
+    }
+    @Test void kickUsesSharedQueenDamageAndCanKillWithoutMovingADeadFly() {
+        Engine e = arena(300); Engine.Player p = e.players.get(1); contact(e);
+        p.kit.kind = Classes.Kind.QUEEN; p.kit.brood = 3; p.kit.shield = 9; p.kit.eUntil = 900;
+        e.step(); assertEquals(99, p.hp); assertEquals(2, p.kit.brood); assertEquals(9, p.kit.shield);
+        e = arena(300); p = e.players.get(1); contact(e); p.hp = 1;
+        e.step(); assertEquals(0, p.hp); assertEquals(0, p.forcedUntil); assertEquals(Engine.State.DEFEAT, e.state);
+    }
+    @Test void lethalKickTriggersRewindAndDoesNotOverwriteItsRestoredPosition() {
+        Engine e = arena(300); Engine.Player p = e.players.get(1);
+        p.x = 200; p.y = 200; e.step();
+        p.buff.flags |= Pickups.REWIND; p.hp = 1; contact(e); e.step();
+        assertEquals(100, p.hp); assertEquals(200, p.x); assertEquals(200, p.y);
+        assertEquals(0, p.buff.flags & Pickups.REWIND); assertFalse(e.vulnerable(p));
+        assertEquals(0, p.forcedUntil); assertEquals(Engine.State.PLAYING, e.state);
+    }
+}

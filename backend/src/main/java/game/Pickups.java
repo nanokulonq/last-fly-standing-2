@@ -125,6 +125,7 @@ final class Pickups {
                     ally.x = ally.beforeX = p.x; ally.y = ally.beforeY = p.y;
                     ally.dx = ally.dy = 0; ally.fire = ally.dashHeld = ally.dashRequested = false;
                     ally.dashUntil = 0; ally.invulnerableUntil = now + 60; ally.stamina = e.settings.playerStamina(); ally.cooldown = 0;
+                    Engine.clearDisplacement(ally);
                 }
             }
             case NUKE -> {
@@ -152,6 +153,7 @@ final class Pickups {
         b.trailCount = 6; b.rewindTick = e.motionTick;
         p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(e.settings.playerHp(), b.hp[index]));
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
+        Engine.clearDisplacement(p);
         b.history = b.cursor = 0;
         return true;
     }

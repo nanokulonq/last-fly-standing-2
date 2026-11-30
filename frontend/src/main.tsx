@@ -35,6 +35,7 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
+  { key: 'bossKickDistance', label: 'Kick distance', unit: 'u', min: 0, max: 1920 },
   { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },

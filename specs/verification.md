@@ -7,14 +7,14 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 | Area | Relevant checks |
 | --- | --- |
 | Room/lifecycle/input/combat | [EngineTest](../backend/src/test/java/game/EngineTest.java), [integration.mjs](../frontend/tests/integration.mjs), [protocol tests](../frontend/tests/protocol.test.mjs). Includes host permissions/migration, late joins, epochs, bounds, damage, cap/lifetime and pooled restart behavior. |
-| Tongue | [TimurTest](../backend/src/test/java/game/TimurTest.java), [timur-integration.mjs](../frontend/tests/timur-integration.mjs): timing, target lock/loss, moving-player sweeps, settings and coexistence. |
+| Timur attacks | [TimurTest](../backend/src/test/java/game/TimurTest.java), [TimurDisplacementTest](../backend/src/test/java/game/TimurDisplacementTest.java), [timur-integration.mjs](../frontend/tests/timur-integration.mjs): timing, target lock/loss, moving-player sweeps, pull/kick displacement, protection, phase eligibility, settings and coexistence. |
 | Dash | [DashTest](../backend/src/test/java/game/DashTest.java), [dash-integration.mjs](../frontend/tests/dash-integration.mjs): direction, exact movement/immunity boundaries, damage sources, stamina, held/stale presses, pauses and late snapshots. |
 | Energy | [energy tests](../frontend/tests/energy.test.mjs), [energy-integration.mjs](../frontend/tests/energy-integration.mjs): timing, ownership/birth, actual/lethal surface impacts, once-only events and epoch cleanup. |
 | Rain | [ArrowRainTest](../backend/src/test/java/game/ArrowRainTest.java), [rain-integration.mjs](../frontend/tests/rain-integration.mjs): safe births, ramp/jitter, shaft sweeps, piercing, tail capture/exit, swallowing and sparse pooled deltas. |
 | Bruno and finale | [BrunoTest](../backend/src/test/java/game/BrunoTest.java), [TurnstilesTest](../backend/src/test/java/game/TurnstilesTest.java), [bruno-integration.mjs](../frontend/tests/bruno-integration.mjs): opening laser aim/hits, phase boundaries, gate opening/sweeps, absorption with/without gates, late snapshots, both kill orders and restart. |
 | Classes | [ClassesTest](../backend/src/test/java/game/ClassesTest.java), [classes-integration.mjs](../frontend/tests/classes-integration.mjs): reservation, timing, growth/shields, partial/full slowing, rounding, departed-owner style, skill-ended victory and lifecycle. |
 | Pickups | [PickupsTest](../backend/src/test/java/game/PickupsTest.java), [pickups-integration.mjs](../frontend/tests/pickups-integration.mjs), [pickup tests](../frontend/tests/pickups.test.mjs): cadence/caps/expiry, collection/effects, revival, phase protections, slowing/clearing, settings and snapshots. |
-| Pure presentation rules | [fly](../frontend/tests/fly.test.mjs), [health](../frontend/tests/health.test.mjs), [costume](../frontend/tests/timur-costume.test.mjs) and [music](../frontend/tests/music.test.mjs) Node tests. |
+| Pure presentation rules | [fly](../frontend/tests/fly.test.mjs), [health](../frontend/tests/health.test.mjs), [costume](../frontend/tests/timur-costume.test.mjs), [kick motion](../frontend/tests/timur-kick.test.mjs) and [music](../frontend/tests/music.test.mjs) Node tests. |
 
 `npm --prefix frontend test` runs Node test files; `npm --prefix frontend run test:integration` runs the eight WebSocket suites listed in [package.json](../frontend/package.json). Integration/load require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`; focus with Gradle's `--tests` filter. Build frontend before embedded JAR verification.
 
@@ -25,6 +25,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 | Harness | Purpose |
 | --- | --- |
 | [energy.html](../frontend/tests/energy.html) | Reference-timing scrubber and VFX pool saturation/reuse. |
+| [timur-kick.html](../frontend/tests/timur-kick.html) | Production fixed-angle left/right kick poses, all dirt levels, concurrent tongue alignment and shared crop/source survival through remounts. |
 | [fly.html](../frontend/tests/fly.html) | Three sprites, intrinsic SVG/wing size, mirrored hinges, facing, VFX attachment and texture survival. |
 | [rain.html](../frontend/tests/rain.html) | Continuous bends, representation switching, saturated reuse and texture-preserving remounts. |
 | [health.html](../frontend/tests/health.html) | HUD/Pixi full, half, odd-maximum, empty, fractional/numeric health; crop cleanup and atlas reuse across remounts. |

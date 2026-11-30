@@ -156,10 +156,12 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
             const speed = room.settings.playerSpeed * (player.kit.kind === 0 && world.motionTick < player.kit.qUntil ? 1.6 : 1);
-            const vx = dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
-            const vy = dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
+            const forced = !predictedDash && motion < player.forcedUntil;
+            const vx = forced ? player.forcedVx : dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
+            const vy = forced ? player.forcedVy : dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
             if (lastTick !== world.tick) {
-              const tx = player.x + vx * Math.min(.1, ping / 2000), ty = player.y + vy * Math.min(.1, ping / 2000);
+              const lead = Math.min(.1, ping / 2000, forced ? Math.max(0, (player.forcedUntil - world.motionTick) / 60) : .1);
+              const tx = player.x + vx * lead, ty = player.y + vy * lead;
               if (lastTick < 0 || Math.hypot(tx - localX, ty - localY) > 120) { localX = tx; localY = ty; }
               else { localX += (tx - localX) * .35; localY += (ty - localY) * .35; }
               lastTick = world.tick;
@@ -210,7 +212,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const timurFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
         boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, timurFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
           world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
-          mouthOpen);
+          mouthOpen, world.kickTime < 0 ? -1 : world.kickTime + extrapolate * world.frost.timur.scale, world.kickLeft);
         boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
         const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;

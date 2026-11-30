@@ -117,6 +117,7 @@ public class GameServer implements WebSocketHandler {
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
         if (node instanceof ObjectNode settings) {
+            if (!settings.has("bossKickDistance")) settings.put("bossKickDistance", previous.bossKickDistance());
             if (!settings.has("turnstileInterval")) settings.put("turnstileInterval", previous.turnstileInterval());
             if (!settings.has("turnstileSpeed")) settings.put("turnstileSpeed", previous.turnstileSpeed());
             if (!settings.has("turnstileDamage")) settings.put("turnstileDamage", previous.turnstileDamage());
