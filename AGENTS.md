@@ -27,6 +27,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `backend/src/main/java/game/Settings.java`: defaults and server-side settings validation.
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
+- `frontend/src/useBackgroundMusic.ts`, `music.mjs`: app-wide playlist discovery and shuffled playback from the root `music/` folder.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
 - `frontend/src/Fly.ts`, `flyMotion.mjs`: shared SVG fly textures, three-sprite flight rig and reference motion timing.
 - `frontend/src/HealthHearts.tsx`, `PlayerHealth.ts`, `healthDisplay.mjs`: shared heart-based health rules, HUD SVGs and cached Pixi heart atlas.
@@ -54,6 +55,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Player health in the HUD and above flies uses 2 HP per heart (1 HP is half a heart), at most five hearts including empty slots. When configured maximum HP exceeds 10, always show one heart and current/maximum HP instead, even if current HP later drops below 10. Keep fractional HP truthful, health labels accessible and boss health unchanged. Keep the tongue warning's target label above the name/heart rows, or below the target near the top boundary. Reuse the Pixi atlas across remounts; only update clipped sprite UVs/text when HP/max HP changes, and destroy owned crop textures without destroying the shared source.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
+- Background music is local to each tab and starts on its first browser interaction. Use one audio element across game screens, play every available track in shuffled cycles, skip unreadable files and stay silent when `music/` contains no tracks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
 - Players use a Container with exactly three Sprites: supplied body and mirrored wings over the thorax. Keep reference wing hinges (108,12), body-space attachments (±13,−5), flap `.55 + sin(time * 6 * 2π) * .57`, bob `sin(time / .11) * 2.5` and immediate facing toward mouse aim. Body scale is .34 (about 82 logical units tall); WASD moves without steering the fly. Load SVG textures once across players/remounts; animate transforms only. Bob, recoil and tongue-hit kick move the visual child, never the actor center, labels or collision body; muzzle VFX follow that visual offset.
 - Player energy VFX retain the supplied reference paths, normal alpha blending, 170 ms charge (80 ms ramp), 140 ms recoil and 400 ms impact with ten radial shards and actual damage numbers. Charge is cosmetic and can overlap flight: do not delay authoritative firing or replace configured projectile velocity with the reference demo's 250 ms flight.
@@ -104,6 +106,7 @@ java -jar backend/build/libs/backend.jar
 ```
 
 Build the frontend **before** the JAR: `processResources` embeds `frontend/dist`. Windows uses `gradlew.bat`; `start.ps1` builds/starts the app, `start.ps1 -SkipBuild` uses an existing JAR, and `setup.ps1` can prepare the JDK.
+Client builds discover audio files in the root `music/` folder. Rebuild the client and its JAR or Docker image to include playlist changes in production.
 The launcher captures Java's version stdout/stderr through `ProcessStartInfo` and checks its exit code; do not use PowerShell's `2>&1` pipeline for this probe, because Windows PowerShell 5.1 can treat Java's successful stderr output as a terminating error.
 The launcher reuses frontend dependencies when SHA-256 hashes of both manifests match a successful-install stamp inside ignored `node_modules`, and npm's hidden lockfile plus the TypeScript/Vite commands exist. Otherwise it runs `npm ci` and writes the stamp only on success. Stop the project's Vite/dev server before a needed reinstall: Windows locks loaded native modules. Never terminate unrelated Node processes to fix this.
 
@@ -135,6 +138,10 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Applied the configured tongue cooldown before Timur's first warning in every round, including restarts. Timur pursues flies during the delay. All 49 backend tests, 16 frontend tests, four WebSocket suites and both production builds passed. The packaged browser game showed the first tongue damage about four seconds after starting with the default cooldown and delayed rain.
+
+- Added tab-local background music from `music/` with shuffled cycles, browser interaction to start, and silence for an empty playlist. All 16 frontend tests, 47 backend tests, 32 room integration assertions and both production builds passed. Chrome verified single-track looping across room transitions, multiple tracks in Vite, and silence in a production build without tracks.
 
 - Enabled invite joins during play and results with a shared eight-place limit. Waiting members see the live arena or the authoritative result and spawn at full HP on the next start. Added a one-time join snapshot and coverage for server input rejection, pending delta preservation, host transfer and both next-round paths. All 47 backend tests, 13 frontend tests, four WebSocket suites and both production builds passed. Chrome and Edge confirmed live spectating, results entry and activation in the next round.
 

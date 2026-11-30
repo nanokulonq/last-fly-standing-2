@@ -56,6 +56,12 @@ npm --prefix frontend run dev
 
 Open http://localhost:5173/. Vite proxies `/ws` and `/api` to the backend. To change the development target, set `BACKEND_URL` in `frontend/.env.local` (for example `BACKEND_URL=http://localhost:9000`). The browser always connects to its current origin; there is no baked-in production server address. Frontend dependencies are pinned by `frontend/package-lock.json`.
 
+## Background music
+
+Place audio files in the repository's `music/` folder. The game recognizes MP3, Ogg, Opus, WAV, WebM, FLAC, M4A and AAC files, including in subfolders. Each tab starts playback after its first click or key press and plays all supported tracks in a new random order each cycle. An empty folder keeps the game silent.
+
+Restart Vite after changing the playlist in development. Production builds include the tracks available at build time. Rebuild the client and JAR or Docker image to include playlist changes.
+
 ## Play on a local network
 
 1. Run ` .\start.ps1` on the host computer.

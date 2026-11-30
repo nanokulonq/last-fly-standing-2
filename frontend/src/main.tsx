@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { HealthHearts } from './HealthHearts';
 import { FlyArt } from './Art';
+import { useBackgroundMusic } from './useBackgroundMusic';
 import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
 
@@ -147,6 +148,7 @@ function Match() {
   );
 }
 function App() {
+  useBackgroundMusic();
   const { room, error, connected, ping } = useGame();
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
