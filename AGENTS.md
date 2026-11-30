@@ -27,13 +27,14 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
+- `frontend/src/Fly.ts`, `flyMotion.mjs`: shared SVG fly textures, three-sprite flight rig and reference motion timing.
 - `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
 - `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
 - `frontend/src/style.css`: menus and match layout. Later scoped rules override earlier compact base styles; review the full cascade when editing selectors.
 - `frontend/src/Art.tsx`: menu artwork.
-- `frontend/public/assets/`: `player.png`, `projectile.png` and `timur/character_idle.svg`, `timur/character_attack.svg`. Original user references remain in `timur/`.
+- `frontend/public/assets/`: `fly/fly_body.svg`, `fly/fly_wing.svg`, legacy `player.png`, `projectile.png` and `timur/character_idle.svg`, `timur/character_attack.svg`. Original Timur references remain in `timur/`.
 - `scripts/generate-assets.ps1`: procedural PNG generation; missing textures also have runtime fallbacks.
 - `backend/src/test/java/game/`: JUnit mechanics tests and simulation benchmark.
 - `frontend/tests/`: protocol/input tests, integration/load clients and development-only renderer harness.
@@ -50,6 +51,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
+- Players use a Container with exactly three Sprites: supplied body and mirrored wings over the thorax. Keep reference wing hinges (108,12), body-space attachments (±13,−5), flap `.55 + sin(time * 6 * 2π) * .57`, bob `sin(time / .11) * 2.5` and immediate facing toward mouse aim. Body scale is .34 (about 82 logical units tall); WASD moves without steering the fly. Load SVG textures once across players/remounts; animate transforms only. Bob, recoil and tongue-hit kick move the visual child, never the actor center, labels or collision body; muzzle VFX follow that visual offset.
 - Player energy VFX retain the supplied reference paths, normal alpha blending, 170 ms charge (80 ms ramp), 140 ms recoil and 400 ms impact with ten radial shards and actual damage numbers. Charge is cosmetic and can overlap flight: do not delay authoritative firing or replace configured projectile velocity with the reference demo's 250 ms flight.
 - Generate the energy atlas once and retain it across arena remounts. Animate pooled sprites only; expanding rings and damage glyphs are prebaked. Default caps are 96 impact bursts and 32 muzzle effects; coalesce overlapping muzzle charges per player and drop decoration on saturation. Energy hit shake/torso flash compose with Timur's current Idle/Waddle/Attack pose without moving the tongue origin or collision body.
 
@@ -109,6 +111,7 @@ npm --prefix frontend run test:load
 
 Integration/load checks require a running application. `GAME_URL` selects its address; `LOAD_SECONDS` sets load duration. `frontend/tests/render.html` exercises the production Arena with 10,000 moving projectiles and is excluded from the production build.
 `frontend/tests/energy.html` is a development-only reference-timing scrubber and pool saturation/reuse check. Integration tests include two-client energy ownership, synchronized impacts, actual/lethal damage and epoch cleanup.
+`frontend/tests/fly.html` verifies the production three-sprite fly, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
 
 ## Working preferences and Git
 
@@ -120,6 +123,10 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Restored the original mouse-facing control behavior for the SVG fly: local orientation follows the cursor immediately, remote orientation uses authoritative aim, and WASD only moves. Retained 6 Hz wings, bob and visual-only combat reactions. Nine frontend tests and client/JAR builds passed. Browser checks confirmed mouse-facing while moving in the opposite direction, turning while stationary, shooting and the animation/VFX/remount harness without console errors.
+
+- Replaced the in-game player PNG with the supplied body/wing SVGs and three-sprite procedural flight at 6 Hz. The fly faces mouse aim independently of WASD movement; energy recoil/charges and tongue-hit kicks compose on the visual container. Nine frontend tests, client/JAR builds and all WebSocket integration suites passed. Browser checks covered two-player movement/shooting, tongue coexistence, disconnect cleanup, mirrored wing hinges and 100 texture-preserving remounts. The built JAR also passed victory, restart, lobby return and arena remount checks without console errors.
 
 - Fixed repeated full Windows launches to reuse a completed frontend dependency install instead of deleting native modules on every build. Restored dependencies after a locked Rolldown failure; verified full installation/build/start and a second full launch with Vite holding the native binding, without replacing that file. Both production builds, six frontend tests, health checks and browser room/match/exit checks passed under Windows PowerShell 5.1. Game code did not change.
 

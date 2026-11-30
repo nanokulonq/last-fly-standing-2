@@ -75,7 +75,7 @@ export class CombatVfx {
     }
   }
 
-  update(dt: number, actors: ReadonlyMap<number, { body: Container }>) {
+  update(dt: number, actors: ReadonlyMap<number, { body: Container; visual?: Container }>) {
     const o = this.options;
     for (const [owner, r] of this.recoil) {
       r.age = Math.min(o.recoilDuration, r.age + dt);
@@ -91,7 +91,7 @@ export class CombatVfx {
         else this.recoil.set(m.owner, { age: m.age - o.chargeDuration });
         this.muzzles.release(i).root.visible = false; continue;
       }
-      m.root.position.set(actor.body.x + Math.cos(m.angle) * 35, actor.body.y + Math.sin(m.angle) * 35);
+      m.root.position.set(actor.body.x + (actor.visual?.x ?? 0) + Math.cos(m.angle) * 35, actor.body.y + (actor.visual?.y ?? 0) + Math.sin(m.angle) * 35);
       const charge = chargeAt(m.age, o.chargeDuration, o.chargeRamp);
       m.charge.alpha = charge; m.charge.scale.set((.35 + .65 * charge) * o.scale);
     }
