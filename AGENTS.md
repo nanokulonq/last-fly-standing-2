@@ -64,7 +64,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - The server alone determines positions, shots, hits, HP, deaths, settings and outcomes. Client prediction affects presentation only.
 - States: `LOBBY`, `PLAYING`, `VICTORY`, `DEFEAT`. Only the host can configure, start, restart or return the room to the lobby.
 - Lock settings during play. Every player shares one player settings record. Validate values on the server, independently of UI bounds.
-- Reject missing/full rooms and active-match joins. Transfer the host role on disconnect; delete empty rooms.
+- Reject missing/full rooms. Late joins reserve one of eight places. During play they spectate without a combat actor, inputs, targeting or impact on the surviving-player count. During results they see the authoritative outcome and duration. The next start includes all connected members. Transfer the host role on disconnect, including to waiting members, and delete empty rooms.
 - Start with full HP, a centered boss and players distributed on a radius-400 circle. Restart preserves the room/players while resetting combat completely.
 - New-room defaults: player HP 10, damage 1, fire rate 2/s, movement 400 u/s, projectile speed 500 u/s; boss HP 150, movement 150 u/s, tongue damage 1, cooldown 3 s, lunge .1 s and chase 600 u/s. `tongueChaseSpeed` is absolute (server/UI bounds 1–5000 u/s), independent of player speed; do not restore the former multiplier field.
 - WASD moves, mouse aims, holding left click fires, F3 toggles diagnostics. Normalize diagonal movement, clear input on focus loss and retain the server's stale-input timeout.
@@ -80,6 +80,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - One simulation thread owns mutable room/game state; Netty handlers enqueue bounded commands.
 - Simulation: 60 Hz. Actor/projectile-delta broadcasts: 20 Hz. Client inputs: approximately 30 Hz.
 - Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A count prefixes 24-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick); these survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
+- Non-lobby joins receive a one-time binary snapshot after welcome and room JSON. It uses the same layout and carries all active projectiles/arrows without consuming their pending deltas or replaying prior impact/charge effects. Periodic broadcasts retain the sparse delta path. Reset client state when entering a room, even when its epoch matches the previous room.
 - The appended rain section has mouth-open-until tick, swallowed tick, active count, update count, 96-byte arrow upserts (ID, mode, tick, speed, original vx/vy, nine x/y nodes), then removed-ID count/IDs. Straight arrows are upserted once; only captured arrows repeat at 20 Hz. Retain one previous client sample, extrapolate straight flight and interpolate captured nodes. Clear all rain state on epoch/end/lobby/disconnect; recycle retired server arrows only after encoding.
 - Render north-facing flypaper at 80 × 120 logical units including margins (about 52 visible width). Share one SVG texture; pool up to 128 views, each with a straight sprite and 18-vertex bending mesh. Reuse vertex buffers/UVs/indices, never allocate/tessellate per frame. Destroy owned mesh buffers on arena teardown while retaining the texture cache. Keep fly visuals separate from collision centers.
 - Client combat-event queues are capped at 2,048 events per kind, drained once per render and cleared on epoch/lobby/disconnect. They preserve hits even when a projectile spawns and disappears between rendered frames. Boundary/lifetime removal must not generate a boss impact.
@@ -134,6 +135,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Enabled invite joins during play and results with a shared eight-place limit. Waiting members see the live arena or the authoritative result and spawn at full HP on the next start. Added a one-time join snapshot and coverage for server input rejection, pending delta preservation, host transfer and both next-round paths. All 47 backend tests, 13 frontend tests, four WebSocket suites and both production builds passed. Chrome and Edge confirmed live spectating, results entry and activation in the next round.
 
 - Fixed oversized fly wings in Firefox by declaring intrinsic dimensions on both fly SVGs. The Pixi harness reproduced the wing-size mismatch before the fix and passed in Firefox and Chrome afterwards. All 13 frontend tests and both production builds passed. The packaged game passed room creation, match rendering, firing and room exit checks in both browsers.
 

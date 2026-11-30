@@ -60,7 +60,7 @@ final class ArrowRain {
                 x = dx > 0 ? -64 : 1984; y = random.nextDouble(60, 1020);
             } else { x = random.nextDouble(60, 1860); y = dy > 0 ? -64 : 1144; }
             boolean safe = true;
-            for (Engine.Player p : e.players.values()) if (p.hp > 0 && Engine.intersects(x, y,
+            for (Engine.Player p : e.players.values()) if (p.alive() && Engine.intersects(x, y,
                     x + dx * (speed * .35 + 64), y + dy * (speed * .35 + 64), p.x, p.y, 20 + RADIUS + 40)) { safe = false; break; }
             if (safe) { spawn(e, x, y, angle, speed); return; }
         }
@@ -105,7 +105,7 @@ final class ArrowRain {
         }
     }
     private static void damage(Engine e, Arrow a) {
-        for (Engine.Player p : e.players.values()) if (p.hp > 0) {
+        for (Engine.Player p : e.players.values()) if (p.alive()) {
             boolean already = false;
             for (int h = 0; h < a.hits; h++) if (a.hitIds[h] == p.id) { already = true; break; }
             if (already) continue;
@@ -157,19 +157,23 @@ final class ArrowRain {
         Arrow a = arrows.get(index); removed.add(a.id); retired.add(a);
         arrows.set(index, arrows.getLast()); arrows.removeLast();
     }
-    int frameBytes() {
+    private int updateCount(boolean snapshot) {
+        if (snapshot) return arrows.size();
         int count = 0; for (Arrow a : arrows) if (!a.announced || a.mode != 0) count++;
-        return 20 + count * RECORD_BYTES + removed.size() * 4;
+        return count;
     }
-    void frame(ByteBuffer b, int tick) {
+    int frameBytes(boolean snapshot) {
+        return 20 + updateCount(snapshot) * RECORD_BYTES + (snapshot ? 0 : removed.size() * 4);
+    }
+    void frame(ByteBuffer b, int tick, boolean snapshot) {
         b.putInt(mouthOpenUntil).putInt(swallowedTick).putInt(arrows.size());
-        int count = 0; for (Arrow a : arrows) if (!a.announced || a.mode != 0) count++;
-        b.putInt(count);
-        for (Arrow a : arrows) if (!a.announced || a.mode != 0) {
+        b.putInt(updateCount(snapshot));
+        for (Arrow a : arrows) if (snapshot || !a.announced || a.mode != 0) {
             b.putInt(a.id).putInt(a.mode).putInt(tick).putFloat((float)a.speed).putFloat((float)a.vx).putFloat((float)a.vy);
             for (int n = 0; n < NODES; n++) b.putFloat((float)a.x[n]).putFloat((float)a.y[n]);
-            a.announced = true;
+            if (!snapshot) a.announced = true;
         }
+        if (snapshot) { b.putInt(0); return; }
         b.putInt(removed.size()); for (int id : removed) b.putInt(id);
         removed.clear(); pool.addAll(retired); retired.clear();
     }

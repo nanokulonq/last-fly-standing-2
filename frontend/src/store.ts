@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { decodeFrame } from './protocol.mjs';
 
 export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number };
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; settings: Settings; players: { id: number; name: string }[] };
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; players: { id: number; name: string; inRound: boolean }[] };
 export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
@@ -28,6 +28,7 @@ export function connect(name: string, code?: string) {
   useGame.setState({ connecting: true, error: '' });
   const url = new URL('/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
+  let expectsSnapshot = false, snapshotTick = -1;
   ws.onopen = () => {
     useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code });
     heartbeat = setInterval(() => {
@@ -36,14 +37,19 @@ export function connect(name: string, code?: string) {
     }, 2000);
   };
   ws.onmessage = event => {
+    if (socket !== ws) return;
     if (event.data instanceof ArrayBuffer) {
       metrics.incoming += event.data.byteLength;
       const frame = decodeFrame(event.data);
       if (frame.epoch !== useGame.getState().room?.epoch) return;
       if (frame.tick <= world.tick) return;
-      world.previous = world.actors;
-      world.previousTongue = world.tongue;
-      world.previousBossX = world.bossX; world.previousBossY = world.bossY; world.previousBossAngle = world.bossAngle;
+      const firstFrame = world.tick < 0;
+      if (expectsSnapshot) { snapshotTick = frame.tick; expectsSnapshot = false; }
+      world.previous = firstFrame ? frame.actors : world.actors;
+      world.previousTongue = firstFrame ? frame.tongue : world.tongue;
+      world.previousBossX = firstFrame ? frame.bossX : world.bossX;
+      world.previousBossY = firstFrame ? frame.bossY : world.bossY;
+      world.previousBossAngle = firstFrame ? frame.bossAngle : world.bossAngle;
       const { arrows, removedArrows, ...snapshot } = frame;
       Object.assign(world, { ...snapshot, received: performance.now() });
       for (const update of arrows) {
@@ -56,18 +62,25 @@ export function connect(name: string, code?: string) {
       if (frame.state !== 1) clearRain();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);
-      for (const shot of frame.spawned) if (!shot.team && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
-      for (const hit of frame.impacts) if (combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
+      for (const shot of frame.spawned)
+        if (!shot.team && shot.born > snapshotTick && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
+      for (const hit of frame.impacts)
+        if (hit.tick > snapshotTick && combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
       useGame.setState(s => ({ revision: s.revision + 1 })); return;
     }
     metrics.incoming += new TextEncoder().encode(event.data).length;
     const message = JSON.parse(event.data);
-    if (message.type === 'welcome') useGame.setState({ id: message.id });
+    if (message.type === 'welcome') {
+      expectsSnapshot = message.snapshot === true;
+      useGame.setState({ id: message.id });
+    }
     if (message.type === 'error') { useGame.setState({ error: message.message }); if (!useGame.getState().room) disconnect(false); }
     if (message.type === 'pong') useGame.setState({ ping: Math.round(performance.now() - message.time) });
     if (message.type === 'room') {
-      if (world.epoch !== message.epoch || message.state === 'LOBBY') {
-        world.shots.clear(); clearRain(); world.actors = []; world.previous = []; world.tick = 0; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
+      const previousRoom = useGame.getState().room;
+      if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
+        snapshotTick = -1;
+        world.shots.clear(); clearRain(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue();
@@ -81,7 +94,7 @@ export function connect(name: string, code?: string) {
   ws.onclose = () => {
     if (socket !== ws) return;
     clearInterval(heartbeat); socket = null; clearRain();
-    useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Rejoin from the lobby to play again.' : s.error || 'Connection closed. Please try again.' }));
+    useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
