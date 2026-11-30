@@ -10,7 +10,7 @@ import static game.KirillSettings.ticks;
 /** Bounded hazard simulation with sparse flight corrections and one-shot effects. */
 final class KirillHazards {
     enum Kind { QUESTION, RICOCHET, KEYBOARD, COCONUT, CRACKING }
-    enum EffectKind { BAN, MOCK, MOTIVATION, LASER }
+    enum EffectKind { BAN, MOCK, MOTIVATION }
 
     static final int CAP = 64;
     private static final int STEER_INTERVAL = 12;
@@ -27,7 +27,7 @@ final class KirillHazards {
         boolean coconut() { return kind == Kind.COCONUT || kind == Kind.CRACKING; }
     }
 
-    private record Effect(EffectKind kind, int tick, double x, double y, double endX, double endY) { }
+    private record Effect(EffectKind kind, int tick, double x, double y) { }
 
     final ArrayList<Flight> flights = new ArrayList<>(CAP);
     private final ArrayDeque<Flight> pool = new ArrayDeque<>(CAP);
@@ -196,7 +196,7 @@ final class KirillHazards {
         double hit = Kirill.entry(settings, f.x, f.y, f.x, ny, oldX, oldY, e.bossX, e.bossY, settings.coconutRadius());
         if (Double.isFinite(hit)) {
             e.bossHp = Math.min(e.settings.bossHp(), Engine.round(e.bossHp + e.settings.bossHp() * MOTIVATION_HEAL));
-            effect(EffectKind.MOTIVATION, e.motionTick, e.bossX, e.bossY - 72, 0, 0);
+            effect(EffectKind.MOTIVATION, e.motionTick, e.bossX, e.bossY - 72);
             return true;
         }
         f.y = ny;
@@ -213,7 +213,7 @@ final class KirillHazards {
         Flight f = flights.get(index);
         double x = f.x, y = Math.max(20, f.y);
         remove(index);
-        effect(mock ? EffectKind.MOCK : EffectKind.BAN, e.motionTick, x, y, 0, 0);
+        effect(mock ? EffectKind.MOCK : EffectKind.BAN, e.motionTick, x, y);
         KirillSettings settings = e.settings.kirill();
         double radius = mock ? settings.coconutPullRadius() : settings.coconutBlastRadius();
         for (Engine.Player p : e.players.values()) {
@@ -228,41 +228,20 @@ final class KirillHazards {
         throwKeyboard(e, Kirill.target(e, false));
     }
 
-    boolean hitCoconut(Engine e, double x, double y, double nx, double ny, double before) {
-        int hit = coconutEntry(x, y, nx, ny, before, true, e.settings.kirill().coconutRadius());
+    boolean hitCoconut(Engine e, double x, double y, double nx, double ny, double first) {
+        double radius = e.settings.kirill().coconutRadius();
+        int hit = -1;
+        for (int i = 0; i < flights.size(); i++) {
+            Flight f = flights.get(i);
+            if (!f.coconut()) continue;
+            double t = circleEntry(x, y, nx, ny, f.x, f.oldY, f.x, f.y, radius);
+            if (t < first) { first = t; hit = i; }
+        }
         if (hit < 0) return false;
         Flight f = flights.get(hit);
         if (--f.variant == 0) burst(e, hit, false);
         else f.dirty = true;
         return true;
-    }
-
-    void laser(Engine e, Engine.Player p, double x, double y) {
-        KirillSettings settings = e.settings.kirill();
-        double dx = x - p.x, dy = y - p.y, distance = Math.hypot(dx, dy);
-        double angle = distance == 0 ? p.angle : Math.atan2(dy, dx);
-        double nx = p.x + Math.cos(angle) * settings.laserRange(), ny = p.y + Math.sin(angle) * settings.laserRange();
-        double radius = settings.coconutRadius();
-        int hit = coconutEntry(p.x, p.y, nx, ny, Double.POSITIVE_INFINITY, false, radius);
-        if (hit >= 0) {
-            Flight f = flights.get(hit);
-            double t = circleEntry(p.x, p.y, nx, ny, f.x, f.y, f.x, f.y, radius);
-            nx = p.x + (nx - p.x) * t;
-            ny = p.y + (ny - p.y) * t;
-            remove(hit);
-        }
-        effect(EffectKind.LASER, e.motionTick, p.x, p.y, nx, ny);
-    }
-
-    private int coconutEntry(double x, double y, double nx, double ny, double first, boolean moving, double radius) {
-        int hit = -1;
-        for (int i = 0; i < flights.size(); i++) {
-            Flight f = flights.get(i);
-            if (!f.coconut()) continue;
-            double t = circleEntry(x, y, nx, ny, f.x, moving ? f.oldY : f.y, f.x, f.y, radius);
-            if (t < first) { first = t; hit = i; }
-        }
-        return hit;
     }
 
     private static double circleEntry(double x, double y, double nx, double ny, double cx, double cy,
@@ -277,8 +256,8 @@ final class KirillHazards {
         }
     }
 
-    private void effect(EffectKind kind, int tick, double x, double y, double endX, double endY) {
-        if (effects.size() < 128) effects.add(new Effect(kind, tick, x, y, endX, endY));
+    private void effect(EffectKind kind, int tick, double x, double y) {
+        if (effects.size() < 128) effects.add(new Effect(kind, tick, x, y));
     }
 
     private int updates(boolean full) {
@@ -289,7 +268,7 @@ final class KirillHazards {
     }
 
     int frameBytes(boolean snapshot, double scale) {
-        return 16 + updates(snapshot || scale != encodedScale) * 36 + (snapshot ? 0 : removed.size() * 4 + effects.size() * 24);
+        return 16 + updates(snapshot || scale != encodedScale) * 36 + (snapshot ? 0 : removed.size() * 4 + effects.size() * 16);
     }
 
     void frame(Engine e, ByteBuffer out, boolean snapshot, double scale) {
@@ -306,8 +285,7 @@ final class KirillHazards {
         out.putInt(snapshot ? 0 : effects.size());
         if (!snapshot) {
             for (Effect event : effects) {
-                out.putInt(event.kind.ordinal()).putInt(event.tick).putFloat((float) event.x).putFloat((float) event.y)
-                        .putFloat((float) event.endX).putFloat((float) event.endY);
+                out.putInt(event.kind.ordinal()).putInt(event.tick).putFloat((float) event.x).putFloat((float) event.y);
             }
             removed.clear();
             effects.clear();

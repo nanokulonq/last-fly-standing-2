@@ -29,7 +29,7 @@ public final class Engine {
         double beforeX, beforeY;
         public double stamina, dashX, dashY;
         public int dashUntil, invulnerableUntil;
-        int stunnedUntil, pullUntil, laserReady, nextKirillContactTick;
+        int stunnedUntil, pullUntil, nextKirillContactTick;
         double pullX, pullY;
         public int forcedUntil;
         public double forcedVx, forcedVy;
@@ -137,7 +137,7 @@ public final class Engine {
     private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); }
     private void resetKirill() {
         kirill.reset();
-        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.laserReady = p.nextKirillContactTick = 0;
+        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0;
     }
     void finish(State result) {
         state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
@@ -184,8 +184,7 @@ public final class Engine {
         Player p = players.get(id);
         if (p == null || !p.alive() || p.stunned(motionTick) || state != State.PLAYING || cinematic()
                 || inputEpoch != epoch || !Double.isFinite(x + y)) return;
-        if (slot.equals("R") && kirillRound()) kirill.laser(this, p, x, y);
-        else classes.cast(this, p, slot, x, y);
+        classes.cast(this, p, slot, x, y);
     }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire) {
         input(id, inputEpoch, seq, dx, dy, ax, ay, fire, false);

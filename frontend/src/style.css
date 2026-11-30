@@ -266,11 +266,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .skill-button:disabled img { filter: saturate(.5) brightness(.65); }
 .skill-button.active { border-color: #d8f597; box-shadow: 0 0 12px #abd66c80; }
 .skill-button.active img { filter: none; }
-.skill-bar--kirill { border-bottom-color: #76d8b4; }
-@media (max-width: 410px) {
-  .skill-bar--kirill .skill-slot { width: 39px; height: 39px; }
-  .match .match-bottom:has(.skill-bar--kirill) .player-vitals { width: min(107px, 31vw); }
-}
 .skill-key { position: absolute; top: -5px; left: -5px; font-size: 11px; font-weight: 800; background: #111a12; color: #e0e8d1; border: 1px solid #6a7753; border-radius: 3px; padding: 1px 5px; line-height: 17px; }
 .skill-cooldown { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px #000; }
 .skill-active-time { position: absolute; bottom: -3px; right: -3px; padding: 1px 5px; font-size: 11px; border-radius: 3px; background: #253b1b; color: #d5ffad; border: 1px solid #709451; }

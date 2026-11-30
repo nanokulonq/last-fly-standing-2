@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, isCutscene, movement, dashDirection, clipKirillMovement } from './protocol.mjs';
+import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, isCutscene, movement, dashDirection, clipKirillMovement } from './protocol.mjs';
 import { arrowState, combatEvents, kirillEffects, kirillFlights, metrics, send, turnstileState, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
@@ -28,7 +28,6 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (!controlledRoom()) return;
-      if (e.code === 'KeyR' && world.kirill?.phase === KirillPhase.final) { e.preventDefault(); if (!e.repeat) cast('R'); return; }
       if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
       const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
@@ -241,7 +240,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         // Late joins know the room's maximum HP before they receive the boss's current HP.
         boss.visible = !kirill && world.tick >= 0 && (!finale || world.bossHp > 0);
         kirill?.update(living ? world.kirill : null, kirillSettings, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
-          world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60);
+          world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60, dt);
         const phaseTime = world.bruno.time + extrapolate;
         const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving
           || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;

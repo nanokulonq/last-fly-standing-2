@@ -243,7 +243,7 @@ class KirillTest {
         assertEquals(0, e.kirill.hazards.size());
         e.start(1);
         assertEquals(PREPARATION, e.kirill.phase);
-        assertEquals(0, p.stunnedUntil + p.pullUntil + p.laserReady);
+        assertEquals(0, p.stunnedUntil + p.pullUntil + p.nextKirillContactTick);
     }
 
     @Test void coconutHealsWhenFallingOntoTheBossAndMockPullsAfterExactlyNinetyTicks() {
@@ -283,7 +283,7 @@ class KirillTest {
         assertEquals(10, near.hp);
     }
 
-    @Test void shellsInterceptThreeToFiveShotsThenBlastAndLaserSafelyRemovesOnlyTheFirstShell() {
+    @Test void shellsInterceptThreeToFiveShotsThenBlast() {
         for (int hits = 3; hits <= 5; hits++) {
             Engine e = match();
             e.kirill.phase = FINAL;
@@ -307,21 +307,6 @@ class KirillTest {
             assertEquals(6, guest.hp);
             assertEquals(0, guest.pullUntil);
             assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.kind == KEYBOARD));
-
-            var first = e.kirill.hazards.spawnCoconut(e, 650, 540);
-            var second = e.kirill.hazards.spawnCoconut(e, 730, 540);
-            first.y = second.y = 540;
-            int firstId = first.id, secondId = second.id, size = e.kirill.hazards.size();
-            e.skill(1, e.epoch - 1, "R", 1000, 540);
-            assertEquals(size, e.kirill.hazards.size());
-            e.skill(1, e.epoch, "R", 1000, 540);
-            e.skill(1, e.epoch, "R", 1000, 540);
-            assertEquals(e.motionTick + ticks(DEFAULTS.laserCooldown()), host.laserReady);
-            assertEquals(size - 1, e.kirill.hazards.size());
-            assertFalse(e.kirill.hazards.flights.stream().anyMatch(f -> f.id == firstId));
-            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.id == secondId));
-            assertEquals(10, host.hp);
-            assertEquals(6, guest.hp);
         }
     }
 }

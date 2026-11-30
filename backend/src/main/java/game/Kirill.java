@@ -10,7 +10,7 @@ import static game.KirillSettings.ticks;
 final class Kirill {
     enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL }
 
-    static final int MAGIC = 0x4b495231;
+    static final int MAGIC = 0x4b495232;
     private static final double BOOK_DAMAGE = 2, BODY_DAMAGE = 1, BODY_CLEARANCE = .01;
 
     final KirillHazards hazards = new KirillHazards();
@@ -154,12 +154,6 @@ final class Kirill {
         hazards.beginFinal(e.motionTick);
     }
 
-    void laser(Engine e, Engine.Player p, double x, double y) {
-        if (phase != Phase.FINAL || e.motionTick < p.laserReady) return;
-        p.laserReady = e.motionTick + ticks(e.settings.kirill().laserCooldown());
-        hazards.laser(e, p, Engine.clamp(x, 0, 1920), Engine.clamp(y, 0, 1080));
-    }
-
     static double entry(KirillSettings settings, double x, double y, double nx, double ny, double oldBossX, double oldBossY,
                         double bossX, double bossY, double padding) {
         double rx = settings.bodyRadiusX() + padding, ry = settings.bodyRadiusY() + padding;
@@ -195,14 +189,14 @@ final class Kirill {
     }
 
     int frameBytes(int actors, boolean snapshot, double scale) {
-        return 28 + actors * 16 + hazards.frameBytes(snapshot, scale);
+        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale);
     }
 
     void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
         out.putInt(MAGIC).putInt(phase.ordinal()).putInt(started).putInt(embarrassedUntil)
                 .putInt(bookTick).putFloat((float) bookAngle).putInt(actors);
         for (Engine.Player p : e.players.values()) if (p.inRound) {
-            out.putInt(p.id).putInt(p.stunnedUntil).putInt(p.pullUntil).putInt(p.laserReady);
+            out.putInt(p.id).putInt(p.stunnedUntil).putInt(p.pullUntil);
         }
         hazards.frame(e, out, snapshot, scale);
     }

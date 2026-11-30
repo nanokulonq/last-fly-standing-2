@@ -42,7 +42,7 @@ test('invalid truncated and trailing frames are rejected', () => {
 
 const KIRILL_SECTION_OFFSET = 332;
 function kirillFrame(withNuke = false) {
-  const size = KIRILL_SECTION_OFFSET + (withNuke ? 40 : 0) + 44 + 16 + 36 + 4 + 24;
+  const size = KIRILL_SECTION_OFFSET + (withNuke ? 40 : 0) + 44 + 12 + 36 + 4 + 16;
   const data = new ArrayBuffer(size), v = new DataView(data);
   v.setInt32(76, 1, true); v.setInt32(80, 7, true);
   v.setInt32(216, 0x434c5331, true); v.setInt32(220, 1, true); v.setInt32(224, 7, true);
@@ -54,12 +54,12 @@ function kirillFrame(withNuke = false) {
     i(0x50555031); i(0); i(0); i(0); i(1);
     i(12); i(2); f(1300); f(600); i(460);
   }
-  i(0x4b495231); i(KirillPhase.final); i(324); i(489); i(0); f(.5); i(1);
-  i(7); i(0); i(444); i(620);
+  i(0x4b495232); i(KirillPhase.final); i(324); i(489); i(0); f(.5); i(1);
+  i(7); i(0); i(444);
   i(2); i(1);
   i(81); i(KirillFlight.cracking); i(4); i(424); f(1300); f(670); f(0); f(0); i(477);
   i(1); i(80);
-  i(1); i(KirillEffect.laser); i(438); f(700); f(670); f(1268); f(670);
+  i(1); i(KirillEffect.mock); i(438); f(700); f(670);
   assert.equal(at, size);
   return data;
 }
@@ -70,11 +70,11 @@ test('Kirill section decodes actor controls, hazard deltas and effects with or w
     assert.equal(kickTime, -1);
     assert.equal(kirill.phase, KirillPhase.final);
     assert.equal(kirill.started, 324);
-    assert.deepEqual(kirill.statuses.get(7), { stunnedUntil: 0, pullUntil: 444, laserReady: 620 });
+    assert.deepEqual(kirill.statuses.get(7), { stunnedUntil: 0, pullUntil: 444 });
     assert.equal(kirill.count, 2);
     assert.deepEqual(kirill.flights, [{ id: 81, kind: KirillFlight.cracking, variant: 4, tick: 424, x: 1300, y: 670, vx: 0, vy: 0, until: 477 }]);
     assert.deepEqual(kirill.removed, [80]);
-    assert.deepEqual(kirill.effects, [{ kind: KirillEffect.laser, tick: 438, x: 700, y: 670, endX: 1268, endY: 670 }]);
+    assert.deepEqual(kirill.effects, [{ kind: KirillEffect.mock, tick: 438, x: 700, y: 670 }]);
     assert.equal(pickups.nukes[0]?.boss, withNuke ? 2 : undefined);
   }
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.transformation), true);
@@ -82,7 +82,7 @@ test('Kirill section decodes actor controls, hazard deltas and effects with or w
 });
 
 test('Kirill section rejects corrupt state, mismatched actors and out-of-range hazard records', () => {
-  for (const [relativeOffset, value] of [[4, 4], [16, 1501], [24, 0], [28, 8], [44, 65], [56, 5], [60, 6], [88, 2049], [96, 129]]) {
+  for (const [relativeOffset, value] of [[4, 4], [16, 1501], [24, 0], [28, 8], [40, 65], [52, 5], [56, 6], [84, 2049], [92, 129], [96, 3]]) {
     const data = kirillFrame();
     new DataView(data).setInt32(KIRILL_SECTION_OFFSET + relativeOffset, value, true);
     assert.throws(() => decodeFrame(data), /Kirill/, `relative offset ${relativeOffset}`);

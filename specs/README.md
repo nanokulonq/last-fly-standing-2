@@ -11,7 +11,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Combat](combat.md) | Weapons, authoritative hits, damage, protection and collision ordering. |
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |
 | [Encounters](encounters.md) | Timur/Bruno state machines, vulnerability, cutscenes and finale. |
-| [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions, coconuts and electric laser. |
+| [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions and coconuts. |
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |

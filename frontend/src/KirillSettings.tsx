@@ -5,10 +5,10 @@ export type KirillSettings = {
   preparationDuration: number; interviewDuration: number; transformationDuration: number;
   bookWindup: number; bookImpactDuration: number; bookRecovery: number; bookCooldown: number; stunDuration: number;
   bodyContactInterval: number; questionInterval: number; questionLifetime: number; embarrassmentDuration: number;
-  coconutInterval: number; coconutCrackDuration: number; coconutPullDuration: number; laserCooldown: number;
+  coconutInterval: number; coconutCrackDuration: number; coconutPullDuration: number;
   bodyRadiusX: number; bodyRadiusY: number; finalChaseRadius: number; bookTriggerRadius: number; bookSwingOffset: number; bookSwingRadius: number;
   bookCloseRadius: number; questionBossPadding: number; questionHitRadius: number; keyboardHitRadius: number;
-  coconutRadius: number; coconutBlastRadius: number; coconutPullRadius: number; laserRange: number;
+  coconutRadius: number; coconutBlastRadius: number; coconutPullRadius: number;
 };
 
 type Field = [key: keyof KirillSettings, label: string, min: number, max: number, unit: 's' | 'u'];
@@ -39,15 +39,13 @@ const groups: { label: string; fields: Field[] }[] = [
     ['bodyContactInterval', 'Contact damage interval', .05, 30, 's'],
     ['finalChaseRadius', 'Final pursuit distance', 0, 500, 'u'],
   ] },
-  { label: 'Coconuts and laser', fields: [
+  { label: 'Coconuts', fields: [
     ['coconutInterval', 'Coconut spawn interval', .05, 60, 's'],
     ['coconutCrackDuration', 'Coconut cracking duration', .05, 30, 's'],
     ['coconutPullDuration', 'Mock interview pull duration', .05, 10, 's'],
     ['coconutRadius', 'Coconut hit radius', 10, 150, 'u'],
     ['coconutBlastRadius', 'LinkedIn blast radius', 10, 600, 'u'],
     ['coconutPullRadius', 'Mock interview pull radius', 10, 600, 'u'],
-    ['laserCooldown', 'Electric laser cooldown', .05, 60, 's'],
-    ['laserRange', 'Electric laser range', 50, 2500, 'u'],
   ] },
 ];
 

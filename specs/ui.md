@@ -17,7 +17,6 @@ Invite pages allow both joining and creating a new room using the entered nickna
 | Hold left mouse button | Fire |
 | Shift | Fresh-press dash |
 | Q / E or HUD buttons | Immediate class abilities toward last arena cursor point |
-| R or HUD button | [Electric laser](kirill.md#final-phase) toward last arena cursor point during Kirill's final phase |
 | F3 | Toggle diagnostics |
 
 Focus loss clears gameplay input; action eligibility belongs to [player](player.md). Tooltips must work on hover/focus, and labels/controls must remain accessible.
@@ -28,7 +27,7 @@ The arena fills the entire browser content area in both dimensions during play/r
 
 HUD floats over the arena. Aim and fire pass through informational elements. Buttons remain clickable. Each boss entry shows name, numeric current/maximum HP and a health bar. Show Timur in Bruno's intro, Bruno from his first fight through outro, Timur through absorption and both from revival through the finale. Preserve [cutscene dialogue and attribution](encounters.md#presentation-contract). Kirill's HUD also shows the current combat phase in Russian.
 
-The bottom HUD shows local HP, green authoritative stamina, centered ability icons with cooldown/active timers and tooltips, and an unlabeled accessible music slider. Include the electric laser beside Q/E during Kirill's final phase. Keep controls inside narrow viewports. Waiting-member spectator status sits below the boss HUD. Class descriptions are available in lobby and after defeat.
+The bottom HUD shows local HP, green authoritative stamina, centered ability icons with cooldown/active timers and tooltips, and an unlabeled accessible music slider. Keep controls inside narrow viewports. Waiting-member spectator status sits below the boss HUD. Class descriptions are available in lobby and after defeat.
 
 Results show authoritative outcome/duration and expandable settings. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
 

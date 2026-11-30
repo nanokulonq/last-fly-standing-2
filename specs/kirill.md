@@ -1,6 +1,6 @@
 # Kirill Zhukov
 
-The host can select Kirill in the [lobby](multiplayer.md#membership-and-host). Kirill uses the primary boss health and movement settings in [Settings.java](../backend/src/main/java/game/Settings.java). The host can tune encounter durations, intervals, hit radii and laser range under **Kirill timings and radii**. Defaults and allowed ranges are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
+The host can select Kirill in the [lobby](multiplayer.md#membership-and-host). Kirill uses the primary boss health and movement settings in [Settings.java](../backend/src/main/java/game/Settings.java). The host can tune encounter durations, intervals and radii under **Kirill timings and radii**. Defaults and allowed ranges are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
 
 ## Preparation and interview
 
@@ -23,6 +23,6 @@ Coconuts fall from the top at randomly selected positions. A falling coconut tou
 - **бан LinkedIn** damages nearby flies.
 - **Мок-собеседование** pulls living flies inside its radius toward the center over the configured duration. Kirill's body still blocks this movement. Player control over movement and dash resumes afterward. A fly can still fire and cast while being pulled.
 
-Both bursts make Kirill throw a keyboard toward the nearest eligible fly. A coconut absorbs three to five projectiles before bursting with the damaging LinkedIn outcome. The electric laser on **R** is available to every class in this phase. Aim to disintegrate the first coconut in the beam safely. The weapon uses the configured range and per-fly cooldown.
+Both bursts make Kirill throw a keyboard toward the nearest eligible fly. A coconut absorbs three to five projectiles before bursting with the damaging LinkedIn outcome.
 
 Stun interrupts voluntary movement, dash, firing and ability casts. Revival and Rewind clear both stun and pull. Team Slow Time scales question, keyboard and coconut travel. The cracking, contact damage and player control timers use the unscaled motion clock. The phase clock, lifecycle and non-consuming hazard snapshot follow [game loop](game-loop.md) and [networking](networking.md).

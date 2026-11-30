@@ -2,7 +2,7 @@ export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, war
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
 export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
 export const KirillFlight = Object.freeze({ question: 0, ricochet: 1, keyboard: 2, coconut: 3, cracking: 4 });
-export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2, laser: 3 });
+export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2 });
 export const BRUNO_Y = 190;
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
 export const isCutscene = (bruno, fight, kirill = -1) =>
@@ -19,13 +19,13 @@ function readKirill(int, float, actors) {
   const phase = int(), started = int(), embarrassedUntil = int(), bookTick = int(), bookAngle = float();
   if (phase < 0 || phase > KirillPhase.final || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick > 1500
     || !Number.isFinite(bookAngle) || int() !== actors.length) throw new Error('Invalid Kirill state');
-  /** @type {Map<number, {stunnedUntil:number,pullUntil:number,laserReady:number}>} */
+  /** @type {Map<number, {stunnedUntil:number,pullUntil:number}>} */
   const statuses = new Map();
   for (const _ of actors) {
-    const id = int(), stunnedUntil = int(), pullUntil = int(), laserReady = int();
-    if (statuses.has(id) || !actors.some(actor => actor.id === id) || Math.min(stunnedUntil, pullUntil, laserReady) < 0)
+    const id = int(), stunnedUntil = int(), pullUntil = int();
+    if (statuses.has(id) || !actors.some(actor => actor.id === id) || Math.min(stunnedUntil, pullUntil) < 0)
       throw new Error('Invalid Kirill actor');
-    statuses.set(id, { stunnedUntil, pullUntil, laserReady });
+    statuses.set(id, { stunnedUntil, pullUntil });
   }
   const count = int(), updates = int(), flights = [], ids = new Set();
   if (count < 0 || count > 64 || updates < 0 || updates > count) throw new Error('Invalid Kirill flight count');
@@ -43,9 +43,9 @@ function readKirill(int, float, actors) {
   const effectCount = int(), effects = [];
   if (effectCount < 0 || effectCount > 128) throw new Error('Invalid Kirill effect count');
   for (let i = 0; i < effectCount; i++) {
-    const effect = { kind: int(), tick: int(), x: float(), y: float(), endX: float(), endY: float() };
-    if (effect.kind < 0 || effect.kind > KirillEffect.laser || effect.tick < 0
-      || ![effect.x, effect.y, effect.endX, effect.endY].every(Number.isFinite)) throw new Error('Invalid Kirill effect');
+    const effect = { kind: int(), tick: int(), x: float(), y: float() };
+    if (effect.kind < 0 || effect.kind > KirillEffect.motivation || effect.tick < 0
+      || !Number.isFinite(effect.x) || !Number.isFinite(effect.y)) throw new Error('Invalid Kirill effect');
     effects.push(effect);
   }
   return { phase, started, embarrassedUntil, bookTick, bookAngle, statuses, count, flights, removed, effects };
@@ -152,7 +152,7 @@ export function decodeFrame(buffer) {
     }
   }
   let kirill = null;
-  if (hasSection(0x4b495231)) {
+  if (hasSection(0x4b495232)) {
     int();
     kirill = readKirill(int, float, actors);
   }
