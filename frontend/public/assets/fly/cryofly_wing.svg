@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150">
+  <defs>
+    <linearGradient id="wingFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5ffff" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#d4f6ff" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#a6dbef" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="veinGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dffcff"/>
+      <stop offset="100%" stop-color="#6ea9c8"/>
+    </linearGradient>
+    <filter id="wingGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0.98  0 0 1 0 1  0 0 0 0.45 0"/>
+    </filter>
+  </defs>
+
+  <g stroke="#1f3850" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M108 12Q66 26 31 66Q0 104 16 133Q33 152 67 128Q111 97 108 12Z" fill="url(#wingFill)" stroke-width="5"/>
+
+    <!-- crystalline subdivisions -->
+    <path d="M102 22Q72 53 54 88L28 125" fill="none" stroke="url(#veinGrad)" stroke-width="3.5"/>
+    <path d="M97 22Q42 47 19 100" fill="none" stroke="#eefeff" stroke-width="5" opacity="0.9"/>
+    <path d="M78 50Q76 84 94 99" fill="none" stroke="#83b9d1" stroke-width="3.2"/>
+    <path d="M55 86Q37 78 24 88" fill="none" stroke="#83b9d1" stroke-width="3.2"/>
+    <path d="M54 88Q48 111 57 131" fill="none" stroke="#83b9d1" stroke-width="3.2"/>
+    <path d="M73 53L86 70L90 90L76 111L55 86L62 63Z" fill="#f7ffff" fill-opacity="0.18" stroke="#b5ebfa" stroke-width="2"/>
+    <path d="M53 88L75 112L57 131L29 126L25 88Z" fill="#f7ffff" fill-opacity="0.12" stroke="#b5ebfa" stroke-width="2"/>
+    <path d="M62 63L55 86L25 88L19 100L28 125" fill="none" stroke="#c8f8ff" stroke-width="2" opacity="0.9"/>
+
+    <!-- icy edge shards -->
+    <g fill="#efffff" stroke="#75e8ff" stroke-width="2.6">
+      <path d="M92 20L99 12L104 22L97 29Z"/>
+      <path d="M18 100L25 93L30 102L23 108Z"/>
+      <path d="M58 131L65 124L69 133L62 139Z"/>
+    </g>
+
+    <!-- highlights / glow -->
+    <g opacity="0.4" filter="url(#wingGlow)">
+      <ellipse cx="73" cy="49" rx="9" ry="6" fill="#9af8ff"/>
+      <ellipse cx="44" cy="97" rx="10" ry="6" fill="#9af8ff"/>
+    </g>
+    <ellipse cx="77" cy="50" rx="7" ry="17" transform="rotate(38 77 50)" fill="#ffffff" fill-opacity="0.82" stroke="none"/>
+    <ellipse cx="35" cy="109" rx="7" ry="15" transform="rotate(28 35 109)" fill="#ffffff" fill-opacity="0.7" stroke="none"/>
+  </g>
+</svg>

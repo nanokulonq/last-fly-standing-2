@@ -4,11 +4,11 @@ Owns visual rigs, animation composition, texture caching, pooling and teardown. 
 
 ## Flies
 
-[Fly.ts](../frontend/src/Fly.ts) uses a Container with exactly three Sprites: supplied body and two mirrored wings over the thorax. Cache [body](../frontend/public/assets/fly/fly_body.svg) and [wing](../frontend/public/assets/fly/fly_wing.svg) SVG textures across players/remounts. Keep explicit SVG width/height equal to viewBox dimensions to avoid cross-browser raster-size differences.
+[Fly.ts](../frontend/src/Fly.ts) uses a Container with exactly three Sprites: supplied body and two mirrored wings over the thorax. Load/cache the original [body](../frontend/public/assets/fly/fly_body.svg)/[wing](../frontend/public/assets/fly/fly_wing.svg) and class pairs once across players/remounts: [ACE](../frontend/public/assets/fly/acefly_body.svg)/[wing](../frontend/public/assets/fly/acefly_wing.svg), [QUEEN](../frontend/public/assets/fly/queenfly_body.svg)/[wing](../frontend/public/assets/fly/queenfly_wing.svg), [CRYO](../frontend/public/assets/fly/cryofly_body.svg)/[wing](../frontend/public/assets/fly/cryofly_wing.svg). Actor snapshot kit kind selects the class pair; texture swaps reuse all three sprites. Companions and pickup decoys retain the original artwork. Keep explicit SVG width/height equal to viewBox dimensions to avoid cross-browser raster-size differences; SVG gradients and ice glow are baked during texture loading.
 
 Preserve reference geometry: body texture 240 × 240, wing 120 × 150; wing hinge (108,12), body-space attachments (±13,−5), body scale .34 and logical wing size 40.8 × 51. [flyMotion.mjs](../frontend/src/flyMotion.mjs) owns six-cycle-per-second flap and sinusoidal bob reference math, including stopped/dead behavior. Animate transforms only; do not redraw geometry per frame.
 
-Local facing follows mouse immediately; remote facing uses authoritative aim. Bob, recoil and tongue-hit kick move the visual child, never actor/collision centers or labels. Muzzle effects follow that visual offset. Preserve mirrored wing rotation/hinges when composing recoil.
+Local facing follows mouse immediately; remote facing uses authoritative aim. Movement on WASD/arrow keys remains independent of facing. Bob, recoil and tongue-hit kick move the visual child, never actor/collision centers or labels. Energy/ice muzzle effects follow that visual offset while retaining shot aim. Preserve mirrored wing rotation/hinges when composing recoil.
 
 ## Energy and ice
 

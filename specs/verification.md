@@ -26,7 +26,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 | --- | --- |
 | [energy.html](../frontend/tests/energy.html) | Reference-timing scrubber and VFX pool saturation/reuse. |
 | [timur-kick.html](../frontend/tests/timur-kick.html) | Production fixed-angle left/right kick poses, all dirt levels, concurrent tongue alignment and shared crop/source survival through remounts. |
-| [fly.html](../frontend/tests/fly.html) | Three sprites, intrinsic SVG/wing size, mirrored hinges, facing, VFX attachment and texture survival. |
+| [fly.html](../frontend/tests/fly.html) | Original and three class skins: three sprites, intrinsic SVG/wing size, mirrored hinges, immediate aim facing independent of movement, energy/ice attachment, sprite reuse and texture survival through remounts. |
 | [rain.html](../frontend/tests/rain.html) | Continuous bends, representation switching, saturated reuse and texture-preserving remounts. |
 | [health.html](../frontend/tests/health.html) | HUD/Pixi full, half, odd-maximum, empty, fractional/numeric health; crop cleanup and atlas reuse across remounts. |
 | [classes.html](../frontend/tests/classes.html) | Companion orbit/line/shield positions and saturated ice pools/shared-atlas remounts. |
