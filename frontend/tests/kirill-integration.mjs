@@ -24,11 +24,11 @@ try {
   const rejected = await host.wait(c => c.messages.find(m => m.type === 'error'));
   assert.match(rejected.message, /settings/i);
   const tuned = { preparationDuration: 6, bookWindup: .2, stunDuration: 1.1, bodyRadiusY: 100,
-    bodyContactInterval: .2, transformationDuration: .6, coconutCrackDuration: .8, laserCooldown: 1.3 };
+    bodyContactInterval: .2, transformationDuration: .6, coconutCrackDuration: .8 };
   host.send({ type: 'settings', settings: { kirill: tuned } });
   await guest.wait(c => c.room.settings.kirill.stunDuration === tuned.stunDuration);
-  host.send({ type: 'settings', settings: { kirill: { laserRange: 1000 } } });
-  await guest.wait(c => c.room.settings.kirill.laserRange === 1000);
+  host.send({ type: 'settings', settings: { kirill: { coconutBlastRadius: 200 } } });
+  await guest.wait(c => c.room.settings.kirill.coconutBlastRadius === 200);
   assert.equal(guest.room.settings.kirill.questionInterval, defaults.questionInterval);
   assert.equal(guest.room.settings.kirill.bookImpactDuration, defaults.bookImpactDuration);
   assert.equal(guest.room.settings.kirill.stunDuration, tuned.stunDuration);
@@ -70,22 +70,9 @@ try {
   assert.ok(final.motionTick - transform.motionTick <= 3);
   assert.equal(final.bossHp, 12);
 
-  const target = await host.wait(c => {
-    const frame = c.frame;
-    for (const flight of frame.kirill.flights) {
-      if (flight.kind !== KirillFlight.cracking) continue;
-      const actor = frame.actors.find(a => Math.hypot(a.x - flight.x, a.y - flight.y) < 980);
-      if (actor) return { pilot: actor.id === host.id ? host : guest, flight };
-    }
-    return false;
-  }, 16_000);
-  target.pilot.send({ type: 'skill', epoch: host.room.epoch, slot: 'R', x: target.flight.x, y: target.flight.y });
-  const laser = await host.wait(c => c.frame?.kirill?.effects.some(effect => effect.kind === KirillEffect.laser) && c.frame);
-  const beam = laser.kirill.effects.find(effect => effect.kind === KirillEffect.laser);
-  assert.ok(Math.hypot(beam.endX - beam.x, beam.endY - beam.y) < 980);
-  assert.ok(laser.kirill.removed.length > 0);
-  const laserLength = laser.kirill.statuses.get(target.pilot.id).laserReady - laser.motionTick;
-  assert.ok(laserLength >= 75 && laserLength <= 78);
+  const burst = await host.wait(c => c.frame?.kirill?.effects.some(effect => effect.kind === KirillEffect.ban
+    || effect.kind === KirillEffect.mock) && c.frame, 16_000);
+  assert.ok(burst.kirill.removed.length > 0);
 
   fire = setInterval(() => host.shootBoss(), 80);
   await host.wait(c => c.room.state === 'VICTORY');
@@ -96,8 +83,8 @@ try {
   host.send({ type: 'start' });
   await spectator.wait(c => c.frame?.epoch === epoch + 1 && c.frame.kirill.phase === KirillPhase.preparation);
   assert.equal(spectator.room.players.find(p => p.id === spectator.id).inRound, true);
-  assert.equal(spectator.frame.kirill.statuses.get(target.pilot.id).laserReady, 0);
-  console.log('Kirill integration: settings, body collision, stun, late snapshot, ricochet, revival, laser and restart passed.');
+  assert.deepEqual(spectator.frame.kirill.statuses.get(host.id), { stunnedUntil: 0, pullUntil: 0 });
+  console.log('Kirill integration: settings, body collision, stun, late snapshot, ricochet, revival, coconut burst and restart passed.');
 } finally {
   clearInterval(approach);
   clearInterval(fire);

@@ -1,6 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import questionsRu from './assets/java-core-questions.txt?raw';
 import questionsEn from './assets/java-core-questions-en.txt?raw';
+import { BossGait } from './BossGait';
 import { KirillEffect, KirillFlight, KirillPhase } from './protocol.mjs';
 import type { KirillSettings } from './KirillSettings';
 import type { KirillEffectSample, KirillFlightSample, KirillState } from './store';
@@ -24,6 +25,8 @@ const codeStyle = { ...headline, fontFamily: 'monospace', fontSize: 28 };
 const effectLabels = ['бан LinkedIn', 'Мок-собеседование', 'Мотивация от Саида'];
 const effectColors = [0xff755b, 0x78e7d0, 0xceee8d];
 const MAX_EFFECTS = 32;
+const BODY_WIDTH = 130, ART_SCALE = BODY_WIDTH / 124;
+const FOOT_PIVOT_Y = (175 - 184 / 2) * ART_SCALE; // Shoe soles in the centered body SVGs.
 const ticks = (seconds: number) => Math.round(seconds / (1 / 60));
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 function ease(t: number) { const x = clamp(t); return x * x * (3 - 2 * x); }
@@ -104,34 +107,21 @@ class EffectView {
     this.event = effect;
     this.root.position.set(effect.x, effect.y);
     this.root.visible = true;
-    this.label.visible = effect.kind !== KirillEffect.laser;
-    if (this.label.visible) {
-      this.label.text = effectLabels[effect.kind];
-      this.label.tint = effectColors[effect.kind];
-    }
+    this.label.text = effectLabels[effect.kind];
+    this.label.tint = effectColors[effect.kind];
   }
 
   update(motion: number, settings: KirillSettings) {
-    const { kind, tick, x, y, endX, endY } = this.event;
+    const { kind, tick, x, y } = this.event;
     const age = Math.max(0, motion - tick);
     const pullTicks = ticks(settings.coconutPullDuration);
-    const duration = kind === KirillEffect.laser ? 17 : kind === KirillEffect.mock ? Math.max(83, pullTicks + 35) : 83;
+    const duration = kind === KirillEffect.mock ? Math.max(83, pullTicks + 35) : 83;
     if (age >= duration) return false;
     const t = age / duration;
     this.icon.clear();
     this.label.position.set(Math.max(190, Math.min(1730, x)) - x, Math.max(66, y - 60 - 44 * t) - y);
     this.label.alpha = clamp((1 - t) * 3);
-    if (kind === KirillEffect.laser) {
-      const dx = endX - x, dy = endY - y, length = Math.max(1, Math.hypot(dx, dy));
-      this.icon.moveTo(0, 0).lineTo(dx, dy).stroke({ color: 0x55ceff, alpha: (1 - t) * .55, width: 21 });
-      this.icon.moveTo(0, 0);
-      for (let i = 1; i < 12; i++) {
-        const offset = Math.sin(i * 4 + age * .8) * 18 * (1 - t);
-        this.icon.lineTo(dx * i / 12 - dy / length * offset, dy * i / 12 + dx / length * offset);
-      }
-      this.icon.lineTo(dx, dy).stroke({ color: 0xd0ffff, alpha: 1 - t, width: 5, join: 'round' });
-      this.icon.circle(dx, dy, 12 + 17 * t).stroke({ color: 0x9cecff, alpha: 1 - t, width: 3 });
-    } else if (kind === KirillEffect.ban) {
+    if (kind === KirillEffect.ban) {
       const wave = clamp(age / 26), color = effectColors[kind];
       if (wave < 1) {
         const start = Math.min(16, settings.coconutBlastRadius);
@@ -163,7 +153,9 @@ export class KirillView {
   readonly flights = new Container();
   readonly fighter = new Container();
   readonly effects = new Container();
-  private readonly rig = this.fighter.addChild(new Container());
+  private readonly walk = this.fighter.addChild(new Container());
+  private readonly rig = this.walk.addChild(new Container());
+  private readonly gait = new BossGait();
   private readonly marker = this.fighter.addChildAt(new Graphics(), 0);
   private readonly outline = this.fighter.addChildAt(new Graphics(), 0);
   private readonly body: Sprite;
@@ -182,8 +174,8 @@ export class KirillView {
   private readonly effectPool: EffectView[] = [];
 
   constructor(private readonly textures: Textures) {
-    this.body = this.rig.addChild(sprite(textures.character_idle, 130));
-    this.shirt = this.rig.addChild(sprite(textures['hawaiian-shirt'], 130));
+    this.body = this.rig.addChild(sprite(textures.character_idle, BODY_WIDTH));
+    this.shirt = this.rig.addChild(sprite(textures['hawaiian-shirt'], BODY_WIDTH));
     this.bookGrip.position.set(27, 1);
     const arm = sprite(textures['book-arm'], 30.4);
     arm.anchor.set(9 / 29, 10 / 53);
@@ -206,6 +198,7 @@ export class KirillView {
   }
 
   reset() {
+    this.gait.reset();
     for (const view of this.flightViews.values()) {
       view.root.visible = false;
       this.flightPool.push(view);
@@ -223,7 +216,7 @@ export class KirillView {
   }
 
   update(state: KirillState | null, settings: KirillSettings | undefined, flights: ReadonlyMap<number, KirillFlightSample>, events: KirillEffectSample[],
-         x: number, y: number, angle: number, motion: number, tick: number, bossScale: number, flightLead: number) {
+         x: number, y: number, angle: number, motion: number, tick: number, bossScale: number, flightLead: number, dt: number) {
     const active = !!state && !!settings;
     this.flights.visible = this.fighter.visible = this.effects.visible = active;
     if (!state || !settings) {
@@ -233,7 +226,7 @@ export class KirillView {
     }
     const final = state.phase === KirillPhase.final;
     const transforming = state.phase === KirillPhase.transformation;
-    this.pose(state, settings, x, y, angle, motion, tick, bossScale, flightLead);
+    this.pose(state, settings, x, y, angle, motion, tick, bossScale, flightLead, dt);
     for (const [id, view] of this.flightViews) if (!flights.has(id)) {
       view.root.visible = false;
       this.flightPool.push(view);
@@ -267,7 +260,7 @@ export class KirillView {
   }
 
   private pose(state: KirillState, settings: KirillSettings, x: number, y: number, angle: number, motion: number, tick: number,
-               bossScale: number, flightLead: number) {
+               bossScale: number, flightLead: number, dt: number) {
     const preparation = state.phase === KirillPhase.preparation, interview = state.phase === KirillPhase.interview;
     const transforming = state.phase === KirillPhase.transformation;
     const elapsed = Math.max(0, tick - state.started) / 60;
@@ -275,7 +268,13 @@ export class KirillView {
     const aim = swing >= 0 ? state.bookAngle : angle;
     const facing = Math.cos(aim) < 0 ? -1 : 1;
     this.fighter.position.set(x, y);
-    this.rig.scale.set(facing * settings.bodyRadiusX / 51, settings.bodyRadiusY / 91);
+    const planted = interview || transforming || swing >= 0;
+    const scaleY = settings.bodyRadiusY / 91;
+    this.gait.update(x, y, dt, !planted && bossScale > 0, planted);
+    this.walk.pivot.y = FOOT_PIVOT_Y * scaleY;
+    this.walk.y = this.walk.pivot.y - this.gait.lift * ART_SCALE * scaleY;
+    this.walk.rotation = this.gait.rotation;
+    this.rig.scale.set(facing * settings.bodyRadiusX / 51, scaleY);
     this.rig.position.set(0, 0);
     this.rig.rotation = 0;
     const transformation = clamp((tick - state.started) / ticks(settings.transformationDuration));

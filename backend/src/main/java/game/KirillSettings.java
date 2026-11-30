@@ -5,13 +5,13 @@ public record KirillSettings(
         double preparationDuration, double interviewDuration, double transformationDuration,
         double bookWindup, double bookImpactDuration, double bookRecovery, double bookCooldown, double stunDuration,
         double bodyContactInterval, double questionInterval, double questionLifetime, double embarrassmentDuration,
-        double coconutInterval, double coconutCrackDuration, double coconutPullDuration, double laserCooldown,
+        double coconutInterval, double coconutCrackDuration, double coconutPullDuration,
         double bodyRadiusX, double bodyRadiusY, double finalChaseRadius, double bookTriggerRadius, double bookSwingOffset, double bookSwingRadius,
         double bookCloseRadius, double questionBossPadding, double questionHitRadius, double keyboardHitRadius,
-        double coconutRadius, double coconutBlastRadius, double coconutPullRadius, double laserRange) {
+        double coconutRadius, double coconutBlastRadius, double coconutPullRadius) {
     private static final KirillSettings DEFAULTS = new KirillSettings(
-            30, 30, 1, .35, .10, .32, .9, .75, .5, .65, 10, .5, 1.37, 1.5, .5, 3,
-            51, 91, 86, 140, 88, 64, 48, 12, 29, 46, 32, 175, 255, 820);
+            30, 30, 1, .35, .10, .32, .9, .75, .5, .65, 10, .5, 1.37, 1.5, .5,
+            51, 91, 86, 140, 88, 64, 48, 12, 29, 46, 32, 175, 255);
 
     public KirillSettings {
         Settings.check(preparationDuration, .5, 600);
@@ -29,7 +29,6 @@ public record KirillSettings(
         Settings.check(coconutInterval, .05, 60);
         Settings.check(coconutCrackDuration, .05, 30);
         Settings.check(coconutPullDuration, .05, 10);
-        Settings.check(laserCooldown, .05, 60);
         Settings.check(bodyRadiusX, 10, 200);
         Settings.check(bodyRadiusY, 10, 250);
         Settings.check(finalChaseRadius, 0, 500);
@@ -43,7 +42,6 @@ public record KirillSettings(
         Settings.check(coconutRadius, 10, 150);
         Settings.check(coconutBlastRadius, 10, 600);
         Settings.check(coconutPullRadius, 10, 600);
-        Settings.check(laserRange, 50, 2500);
     }
 
     public static KirillSettings defaults() { return DEFAULTS; }
