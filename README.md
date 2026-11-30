@@ -10,7 +10,7 @@ Requirements: **Java JDK 25**, **Node.js 22.12+ or 24 LTS**, and internet access
 # Optional: download a project-local Temurin JDK 25 if you do not have one.
 .\setup.ps1
 
-# Install dependencies, build the client and server, then launch the game.
+# Install dependencies when needed, build the client and server, then launch.
 .\start.ps1
 ```
 
@@ -23,6 +23,8 @@ This workspace already contains a local JDK and a built JAR, so the fastest laun
 ```
 
 Use `Ctrl+C` to stop the server. To change its port, run ` .\start.ps1 -Port 9000`. Build again without `-SkipBuild` after source changes.
+
+The launcher reuses a successful frontend dependency install while `package.json` and `package-lock.json` are unchanged. Missing or changed dependencies trigger `npm ci`. Before a needed reinstall, stop the project's Vite/dev server with `Ctrl+C` in its terminal: Windows cannot delete a loaded native Rolldown module. If installation reports `EPERM` for that module, stop Vite and rerun ` .\start.ps1`; an existing JAR can still be launched with `-SkipBuild`.
 
 If your PowerShell policy blocks scripts, invoke them with `powershell -ExecutionPolicy Bypass -File .\start.ps1`; this applies only to that process. Alternatively, run the manual commands below.
 

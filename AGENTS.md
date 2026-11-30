@@ -93,6 +93,7 @@ java -jar backend/build/libs/backend.jar
 
 Build the frontend **before** the JAR: `processResources` embeds `frontend/dist`. Windows uses `gradlew.bat`; `start.ps1` builds/starts the app, `start.ps1 -SkipBuild` uses an existing JAR, and `setup.ps1` can prepare the JDK.
 The launcher captures Java's version stdout/stderr through `ProcessStartInfo` and checks its exit code; do not use PowerShell's `2>&1` pipeline for this probe, because Windows PowerShell 5.1 can treat Java's successful stderr output as a terminating error.
+The launcher reuses frontend dependencies when SHA-256 hashes of both manifests match a successful-install stamp inside ignored `node_modules`, and npm's hidden lockfile plus the TypeScript/Vite commands exist. Otherwise it runs `npm ci` and writes the stamp only on success. Stop the project's Vite/dev server before a needed reinstall: Windows locks loaded native modules. Never terminate unrelated Node processes to fix this.
 
 Development uses two processes: `./gradlew :backend:bootRun` and `npm --prefix frontend run dev`. Backend local port: 8090. Vite local port: 5173, proxying `/ws` and `/api`. `BACKEND_URL` configures the development proxy. Browser sockets always use the current origin with `ws` or `wss` matching its protocol.
 
@@ -119,6 +120,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Fixed repeated full Windows launches to reuse a completed frontend dependency install instead of deleting native modules on every build. Restored dependencies after a locked Rolldown failure; verified full installation/build/start and a second full launch with Vite holding the native binding, without replacing that file. Both production builds, six frontend tests, health checks and browser room/match/exit checks passed under Windows PowerShell 5.1. Game code did not change.
 
 - Fixed the Java version probe in the Windows launcher to tolerate successful stderr output while retaining Java 25 and exit-code validation. Verified `start.ps1 -SkipBuild` under Windows PowerShell 5.1, healthy API/homepage responses and the browser entry page. No game code changed; application test suites and rebuilds were not repeated for this launcher fix.
 

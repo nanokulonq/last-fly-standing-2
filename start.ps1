@@ -25,8 +25,23 @@ try {
 }
 if ($javaExitCode -ne 0 -or $javaVersion -notmatch 'version "25[.\"]') { throw 'Java 25 is required. Install a JDK 25 and set JAVA_HOME, or run .\setup.ps1.' }
 if (!$SkipBuild) {
-    & npm.cmd --prefix frontend ci
-    if ($LASTEXITCODE) { throw 'Dependency installation failed.' }
+    # npm ci deletes node_modules, including native modules that a running Vite
+    # process may have loaded. Reuse a completed install for unchanged manifests.
+    $dependencyStamp = Join-Path $PSScriptRoot 'frontend/node_modules/.lfs-dependencies.sha256'
+    $dependencyHash = (Get-FileHash -LiteralPath frontend/package.json -Algorithm SHA256).Hash + ':' + (Get-FileHash -LiteralPath frontend/package-lock.json -Algorithm SHA256).Hash
+    $dependenciesReady = (Test-Path -LiteralPath $dependencyStamp) -and
+        ((Get-Content -LiteralPath $dependencyStamp -Raw).Trim() -eq $dependencyHash) -and
+        (Test-Path -LiteralPath frontend/node_modules/.package-lock.json) -and
+        (Test-Path -LiteralPath frontend/node_modules/.bin/tsc.cmd) -and
+        (Test-Path -LiteralPath frontend/node_modules/.bin/vite.cmd)
+    if (!$dependenciesReady) {
+        if (Test-Path -LiteralPath $dependencyStamp) { Remove-Item -LiteralPath $dependencyStamp }
+        & npm.cmd --prefix frontend ci
+        if ($LASTEXITCODE) { throw 'Dependency installation failed. Stop this project''s Vite/dev server (Ctrl+C in its terminal), then retry .\start.ps1. For an existing build, use .\start.ps1 -SkipBuild.' }
+        Set-Content -LiteralPath $dependencyStamp -Value $dependencyHash -Encoding Ascii
+    } else {
+        Write-Host 'Frontend dependencies are current; reusing node_modules.'
+    }
     & npm.cmd --prefix frontend run build
     if ($LASTEXITCODE) { throw 'Client build failed.' }
     & .\gradlew.bat --gradle-user-home .tools/gradle-home :backend:bootJar
