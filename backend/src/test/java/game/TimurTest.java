@@ -49,15 +49,34 @@ class TimurTest {
         steps(e, 5); assertEquals(Engine.TonguePhase.EXTENDING, e.tonguePhase);
         e.step(); assertEquals(Engine.TonguePhase.CHASING, e.tonguePhase);
     }
+    @Test void firstWarningWaitsForTheDefaultCooldownWhileTimurPursues() {
+        Engine e = new Engine();
+        e.join(1, "Fly 1"); e.start(1); e.rain.nextSpawn = 1e9;
+        double startY = e.bossY;
+        steps(e, 179);
+        assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        assertEquals(0, e.attackId);
+        assertTrue(e.bossY > startY);
+        e.step();
+        assertEquals(Engine.TonguePhase.WARNING, e.tonguePhase);
+        assertEquals(1, e.attackId);
+    }
+    @Test void zeroCooldownStartsTheWarningOnTheFirstStep() {
+        Engine e = new Engine();
+        e.join(1, "Fly 1");
+        e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 0, .06, 540));
+        e.start(1); e.step();
+        assertEquals(Engine.TonguePhase.WARNING, e.tonguePhase);
+    }
     @Test void selectsNearestToMouthAndKeepsSelectedTarget() {
         Engine e = arena(3); Engine.Player a = e.players.get(1), b = e.players.get(2);
         a.x = b.x = e.bossX + Engine.MOUTH_X; a.y = 550; b.y = 480;
-        e.players.get(3).hp = 0; e.step(); assertEquals(2, e.target);
+        e.players.get(3).hp = 0; until(e, Engine.TonguePhase.WARNING); assertEquals(2, e.target);
         a.y = e.bossY + Engine.MOUTH_Y; e.step(); assertEquals(2, e.target);
         until(e, Engine.TonguePhase.CHASING); assertEquals(2, e.target);
     }
     @Test void warningTracksThenLocksForTheDodgeWindow() {
-        Engine e = arena(1); Engine.Player p = e.players.get(1); e.step();
+        Engine e = arena(1); Engine.Player p = e.players.get(1); until(e, Engine.TonguePhase.WARNING);
         for (int i = 0; i < 20; i++) { p.x -= 2; e.step(); assertEquals(p.x, e.strikeX, 1e-8); }
         steps(e, 6); double locked = e.strikeX; p.x += 100;
         steps(e, 9); assertEquals(locked, e.strikeX); assertEquals(Engine.TonguePhase.WARNING, e.tonguePhase);
@@ -67,14 +86,15 @@ class TimurTest {
     @Test void lungeAndShaftDamageEachFlyOnlyOncePerAttack() {
         Engine e = arena(2); Engine.Player victim = e.players.get(1), crossing = e.players.get(2);
         crossing.x = 1850; until(e, Engine.TonguePhase.EXTENDING);
-        crossing.x = 1060; crossing.y = 505;
+        crossing.x = e.bossX + 35; crossing.y = e.bossY + Engine.MOUTH_Y;
         steps(e, 1); assertEquals(99, crossing.hp); assertEquals(100, victim.hp);
         until(e, Engine.TonguePhase.RETRACTING);
         assertEquals(99, crossing.hp); assertEquals(99, victim.hp);
         assertTrue(crossing.tongueHitTick > 0); assertTrue(victim.tongueHitTick > crossing.tongueHitTick);
     }
     @Test void tipChasesAtConfiguredSpeedAndBossStaysStill() {
-        Engine e = arena(1); double x = e.bossX, y = e.bossY;
+        Engine e = arena(1); until(e, Engine.TonguePhase.WARNING);
+        double x = e.bossX, y = e.bossY;
         until(e, Engine.TonguePhase.CHASING); Engine.Player p = e.players.get(1);
         p.x += 200; double tx = e.tipX, ty = e.tipY; e.step();
         assertEquals(e.settings.tongueChaseSpeed() * Engine.DT, Math.hypot(e.tipX - tx, e.tipY - ty), 1e-8);
@@ -92,15 +112,15 @@ class TimurTest {
     }
     @Test void retractionCannotDamageANewFly() {
         Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = 1850;
-        until(e, Engine.TonguePhase.RETRACTING); p.x = 1100; p.y = 500;
+        until(e, Engine.TonguePhase.RETRACTING); p.x = e.bossX + 45; p.y = e.bossY + Engine.MOUTH_Y;
         until(e, Engine.TonguePhase.IDLE); assertEquals(100, p.hp);
         assertEquals(e.bossX + Engine.MOUTH_X, e.tipX, 1e-8);
         assertEquals(e.bossY + Engine.MOUTH_Y, e.tipY, 1e-8);
     }
     @Test void cooldownOnlyStartsAfterFullRetraction() {
         Engine e = arena(1); until(e, Engine.TonguePhase.RETRACTING);
-        assertEquals(0, e.bossCooldown);
-        steps(e, 14); assertEquals(Engine.TonguePhase.RETRACTING, e.tonguePhase); assertEquals(0, e.bossCooldown);
+        assertEquals(0, e.bossCooldown, 1e-9);
+        steps(e, 14); assertEquals(Engine.TonguePhase.RETRACTING, e.tonguePhase); assertEquals(0, e.bossCooldown, 1e-9);
         e.step(); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase); assertEquals(3, e.bossCooldown);
         steps(e, 179); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
         e.step(); assertEquals(Engine.TonguePhase.WARNING, e.tonguePhase);
@@ -136,7 +156,10 @@ class TimurTest {
     @Test void restartAndLobbyClearAttackState() {
         Engine e = arena(1); until(e, Engine.TonguePhase.CHASING); int epoch = e.epoch;
         e.bossHp = 0; e.step(); assertEquals(Engine.State.VICTORY, e.state); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, .75, .06, 540));
         e.start(1); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.attackId); assertEquals(-100, e.players.get(1).tongueHitTick);
+        steps(e, 44); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        e.step(); assertEquals(Engine.TonguePhase.WARNING, e.tonguePhase);
         e.players.get(1).hp = 0; e.step(); e.lobby(1); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase); assertEquals(0, e.target);
     }
     @Test void uprightCharacterHeadCanBeHitByPlayerShots() {

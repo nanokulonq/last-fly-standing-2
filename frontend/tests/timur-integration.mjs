@@ -14,14 +14,19 @@ try {
     && host.room.settings.playerSpeed === 400 && host.room.settings.playerBulletSpeed === 500 && host.room.settings.bossHp === 150
     && host.room.settings.bossSpeed === 150 && host.room.settings.tongueExtendDuration === .1 && host.room.settings.tongueChaseSpeed === 600,
     'new room balance and absolute tongue speed reach both clients');
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210 } });
+  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210, rainStartInterval: 10, rainEndInterval: 10 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .2 && c.room.settings.tongueChaseSpeed === 210);
   check(true, 'custom lunge duration and absolute chase speed synchronize');
   host.send({ type: 'settings', settings: { ...runner.room.settings, tongueExtendDuration: .06, tongueChaseSpeed: 540 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseSpeed === 540);
   check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
   host.send({ type: 'start' });
+  await runner.wait(c => c.frame?.elapsed >= 2.7);
+  check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 0 && runner.frame.bossY < 500,
+    'Timur pursues the nearest fly before the first warning');
   await runner.wait(c => c.frame?.tongue.phase === 1);
+  check(Math.abs(runner.frame.elapsed - runner.frame.tongue.time - host.room.settings.tongueCooldown) < .001,
+    'first warning begins after the configured cooldown');
   await host.wait(c => c.frame?.tongue.phase === 1);
   check(runner.frame.tongue.target === runner.id && host.frame.tongue.target === runner.id, 'closest fly to the mouth is marked for both clients');
   const start = { x: runner.frame.bossX, y: runner.frame.bossY }, initialStrike = runner.frame.tongue.strikeX;
@@ -41,13 +46,17 @@ try {
   const after = runner.frame;
   const distance = Math.hypot(after.tongue.tipX - before.tongue.tipX, after.tongue.tipY - before.tongue.tipY);
   check(distance > 0 && distance <= host.room.settings.tongueChaseSpeed * (after.tick - before.tick) / 60 + .01, 'network tip moves at the absolute chase speed');
-  check(after.tongue.target === runner.id, 'a closer stationary fly cannot steal the active target');
+  check(after.tongue.target === runner.id, 'the chase retains the active target');
   await runner.wait(c => c.frame.tongue.phase === 4);
   check(runner.frame.bossX === start.x && runner.frame.bossY === start.y, 'Timur also stands still while retracting');
   await runner.wait(c => c.frame.tongue.phase === 0);
   clearInterval(movementTimer); runner.input(0, 0, 1900, 140, false);
   const endedAt = runner.frame.elapsed;
   check(runner.frame.actors.find(p => p.id === runner.id).hp === 99 && runner.frame.actors.find(p => p.id === host.id).hp === 100, 'fast chase catches straight flight and damages only once');
+  host.input(0, -1, 960, 140, false);
+  movementTimer = setInterval(() => host.input(0, -1, 960, 140, false), 1000 / 30);
+  await host.wait(c => c.frame.actors.find(p => p.id === c.id).y <= 350);
+  clearInterval(movementTimer); host.input(0, 0, 960, 140, false);
   await runner.wait(c => c.frame.elapsed >= endedAt + 2.7);
   check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 1, 'cooldown is measured after retraction');
   check(Math.hypot(runner.frame.bossX - start.x, runner.frame.bossY - start.y) > 20, 'Timur moves again during cooldown');

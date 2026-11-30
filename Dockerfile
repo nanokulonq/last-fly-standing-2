@@ -4,6 +4,7 @@ WORKDIR /game/frontend
 COPY frontend/package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ ./
+COPY music/ /game/music/
 RUN npm test && npm run build
 
 FROM eclipse-temurin:25-jdk-noble AS server

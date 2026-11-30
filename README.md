@@ -56,6 +56,14 @@ npm --prefix frontend run dev
 
 Open http://localhost:5173/. Vite proxies `/ws` and `/api` to the backend. To change the development target, set `BACKEND_URL` in `frontend/.env.local` (for example `BACKEND_URL=http://localhost:9000`). The browser always connects to its current origin; there is no baked-in production server address. Frontend dependencies are pinned by `frontend/package-lock.json`.
 
+## Background music
+
+Place audio files in the repository's `music/` folder. The game recognizes MP3, Ogg, Opus, WAV, WebM, FLAC, M4A and AAC files, including in subfolders. Tracks play in shuffled cycles during active matches and pause in menus and on results. If the browser blocks playback, click or press a key in the arena to start it. An empty folder keeps the game silent.
+
+Use **Music volume** in the lobby or arena to set your tab's volume between 0% and 100%. It starts at 5% and carries over between rounds.
+
+Restart Vite after changing the playlist in development. Production builds include the tracks available at build time. Rebuild the client and JAR or Docker image to include playlist changes.
+
 ## Play on a local network
 
 1. Run ` .\start.ps1` on the host computer.
@@ -82,7 +90,7 @@ Cyan player shots hurt Timur. His targeted attack is a curved tongue, while flyp
 
 Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.1 seconds by default, follows the chosen fly for 0.65 seconds at 600 units per second by default, independently of player movement speed, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
 
-After full retraction, the cooldown begins and Timur can move toward the nearest fly again. A closer fly does not steal the target during an attack.
+Timur pursues the nearest fly during the tongue cooldown. The cooldown runs at the start of every round and again after each full retraction. Timur keeps the same target during an attack.
 
 Background arrows enter from outside a random compatible edge, in one of eight compass directions, without targeting players. Birth lanes avoid nearby living flies and their immediate approach corridor. Each arrow flies straight at its own constant speed, pierces players and deals damage only once to each fly. Swept shaft collision accounts for the arrow's full length and player movement. The default stream ramps from a 0.42-second interval and speed 450 to a 0.16-second interval and speed 900 over 120 seconds, using cubic ease-out and ±10% jitter capped at the configured final intensity. Existing arrows keep their birth speed.
 
