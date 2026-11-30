@@ -114,7 +114,7 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 
 ## Recent changes
 
-- Updated author and committer metadata throughout local commit history. Verified all nine rewritten commits retain their original file trees, dates, messages and parent relationships; Git connectivity checks passed. A local recovery bundle preserves the previous history. No application code changed or application tests were run.
+- Updated author and committer metadata throughout local commit history. Verified all nine rewritten commits retain their original file trees, dates, messages and parent relationships; Git connectivity checks passed. Removed the temporary recovery bundle and related recovery files after verification at the user's request. No application code changed or application tests were run.
 
 - Removed promotional copy from entry, lobby, results and metadata; retained game information and controls. Darkened the arena to brown with matching grid, boundary and HUD fade. Frontend tests (3), frontend build and embedded JAR build passed. Browser checks covered entry, lobby, the brown arena, defeat results, lobby return and room exit without console errors.
 
