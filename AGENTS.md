@@ -120,7 +120,7 @@ npm --prefix frontend run test:load
 
 Integration/load checks require a running application. `GAME_URL` selects its address; `LOAD_SECONDS` sets load duration. `frontend/tests/render.html` exercises the production Arena with 10,000 moving projectiles and is excluded from the production build.
 `frontend/tests/energy.html` is a development-only reference-timing scrubber and pool saturation/reuse check. Integration tests include two-client energy ownership, synchronized impacts, actual/lethal damage and epoch cleanup.
-`frontend/tests/fly.html` verifies the production three-sprite fly, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
+`frontend/tests/fly.html` verifies the production three-sprite fly, 240 × 240 body and 120 × 150 wing textures, 40.8 × 51 logical wing size, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Keep explicit SVG width and height equal to the `viewBox` dimensions so Pixi rasterizes the same sizes across browsers. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
 `frontend/tests/rain.html` checks continuous bends, straight/curved representation switching, 128-view saturation/reuse and texture-preserving remounts. Rain mechanics tests cover safe eight-direction births, ramp/jitter, moving-player sweeps, piercing, tail capture/exit, swallowing, sparse deltas and 100 pooled restarts; the rain WebSocket suite checks two-client synchronization and lifecycle cleanup.
 `frontend/tests/health.html` compares production HUD/Pixi hearts for full, half, odd maximum, zero and numeric health; it checks 100 remounts, crop texture cleanup and atlas reuse. Health display tests cover the five-heart cap and the maximum-HP-based numeric threshold.
 
@@ -134,6 +134,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Fixed oversized fly wings in Firefox by declaring intrinsic dimensions on both fly SVGs. The Pixi harness reproduced the wing-size mismatch before the fix and passed in Firefox and Chrome afterwards. All 13 frontend tests and both production builds passed. The packaged game passed room creation, match rendering, firing and room exit checks in both browsers.
 
 - Updated new-room player/boss defaults and replaced the relative tongue chase multiplier with absolute `tongueChaseSpeed` (600 u/s, validated 1–5000). Updated room UI/types, mechanics/network fixtures and documentation. Default-balance and player-speed-independence checks passed with all 45 backend tests, 13 frontend tests and WebSocket integration suites. Client/JAR builds passed; browser checks confirmed every new-room value, u/sec chase units, default five-heart health, movement, firing and tongue coexistence without console errors.
 
