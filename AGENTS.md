@@ -33,7 +33,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `frontend/src/HealthHearts.tsx`, `PlayerHealth.ts`, `healthDisplay.mjs`: shared heart-based health rules, HUD SVGs and cached Pixi heart atlas.
 - `frontend/src/ArrowRain.ts`: cached flypaper texture, pooled straight sprites and fixed-topology bending meshes.
 - `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
-- `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
+- `frontend/src/Timur.ts`, `timurCostume.mjs`: cached SVG poses, HP-based costume selection, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
 - `frontend/src/style.css`: menus and match layout. Later scoped rules override earlier compact base styles; review the full cascade when editing selectors.
@@ -57,6 +57,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
 - Background music plays in shuffled cycles only during a connected active match. Pause in menus and on results. Keep the playlist between rounds, rewinding the current track on defeat and preserving its position on victory. Retry on interaction if the browser blocks playback. The per-tab volume defaults to 5% and can be set to 0–100% at the top of the lobby, on results or in the arena. Skip unreadable files and stay silent when `music/` contains no tracks.
 - Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
+- Timur starts each round clean. Four dirt levels begin at 80%, 60%, 40% and 20% of configured maximum HP, inclusive, using authoritative combat HP. Keep the same stains in the closed- and open-mouth poses, including when swallowing arrows. Cache both poses per level and swap the texture on the existing sprite. Late spectators see the boss after its first combat snapshot.
 - Players use a Container with exactly three Sprites: supplied body and mirrored wings over the thorax. Keep reference wing hinges (108,12), body-space attachments (±13,−5), flap `.55 + sin(time * 6 * 2π) * .57`, bob `sin(time / .11) * 2.5` and immediate facing toward mouse aim. Body scale is .34 (about 82 logical units tall); WASD moves without steering the fly. Load SVG textures once across players/remounts; animate transforms only. Bob, recoil and tongue-hit kick move the visual child, never the actor center, labels or collision body; muzzle VFX follow that visual offset.
 - Player energy VFX retain the supplied reference paths, normal alpha blending, 170 ms charge (80 ms ramp), 140 ms recoil and 400 ms impact with ten radial shards and actual damage numbers. Charge is cosmetic and can overlap flight: do not delay authoritative firing or replace configured projectile velocity with the reference demo's 250 ms flight.
 - Generate the energy atlas once and retain it across arena remounts. Animate pooled sprites only; expanding rings and damage glyphs are prebaked. Default caps are 96 impact bursts and 32 muzzle effects; coalesce overlapping muzzle charges per player and drop decoration on saturation. Energy hit shake/torso flash compose with Timur's current Idle/Waddle/Attack pose without moving the tongue origin or collision body.
@@ -138,6 +139,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Added four HP-based costume dirt levels for Timur, each with matching 400 × 720 closed- and open-mouth SVGs. All 20 frontend tests, four WebSocket suites, the client build and the embedded JAR build passed. Chrome verified the four thresholds through live shots, the open mouth during a tongue attack, the rain mouth flag, the late-join snapshot and a clean restart.
 
 - Applied the configured tongue cooldown before Timur's first warning in every round, including restarts. Timur pursues flies during the delay. All 49 backend tests, 16 frontend tests, four WebSocket suites and both production builds passed. The packaged browser game showed the first tongue damage about four seconds after starting with the default cooldown and delayed rain.
 

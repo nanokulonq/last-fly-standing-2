@@ -1,11 +1,23 @@
-import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Tongue } from './store';
 import { energyTextures } from './EnergyTextures';
+import { timurDirtLevel } from './timurCostume.mjs';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
 const SCALE = 1.2, MOUTH_X = 1.2, MOUTH_Y = -26.4;
 const WARNING = 1, EXTENDING = 2, CHASING = 3, RETRACTING = 4;
+
+let cachedTextures: Promise<{ idle: Texture; attack: Texture }[]> | undefined;
+export function timurTextures() {
+  return cachedTextures ??= Promise.all(['', '_dirt_1', '_dirt_2', '_dirt_3', '_dirt_4'].map(async suffix => {
+    const [idle, attack] = await Promise.all([
+      Assets.load<Texture>(`/assets/timur/character_idle${suffix}.svg`),
+      Assets.load<Texture>(`/assets/timur/character_attack${suffix}.svg`),
+    ]);
+    return { idle, attack };
+  }));
+}
 
 export class Timur extends Container {
   readonly impacts = new Graphics();
@@ -23,11 +35,11 @@ export class Timur extends Container {
   private lastY = 540;
   private epoch = -1;
 
-  constructor(private readonly idle: Texture, private readonly attack: Texture) {
+  constructor(private readonly costumes: Awaited<ReturnType<typeof timurTextures>>) {
     super();
     this.eventMode = 'none';
     this.impacts.eventMode = 'none';
-    this.sprite = new Sprite(idle); this.sprite.anchor.set(.5);
+    this.sprite = new Sprite(costumes[0].idle); this.sprite.anchor.set(.5);
     this.sprite.width = 100 * SCALE; this.sprite.height = 180 * SCALE;
     this.body.pivot.set(0, 90); this.body.position.set(0, 90);
     this.energyFlash.anchor.set(.5); this.energyFlash.scale.set(SCALE); this.energyFlash.visible = false;
@@ -35,7 +47,7 @@ export class Timur extends Container {
     this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
   }
 
-  update(x: number, y: number, dt: number, epoch: number, hp: number, playing: boolean,
+  update(x: number, y: number, dt: number, epoch: number, hp: number, maxHp: number, playing: boolean,
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
     targetName: string, targetPosition?: { x: number; y: number }, eating = false) {
     if (epoch !== this.epoch) {
@@ -61,7 +73,9 @@ export class Timur extends Container {
     this.body.position.y = 90 - 5 * SCALE * (1 - Math.cos(this.gait)) * this.gaitWeight;
     const open = eating || attacking && (preparing || displayed.phase >= EXTENDING)
       || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
-    this.sprite.texture = open ? this.attack : this.idle;
+    const costume = this.costumes[timurDirtLevel(hp, maxHp)];
+    const texture = open ? costume.attack : costume.idle;
+    if (this.sprite.texture !== texture) this.sprite.texture = texture;
     this.position.set(x, y); this.alpha = hp > 0 ? 1 : .3;
     this.body.x = 0; this.energyFlash.visible = false;
     this.tongue.clear(); this.marker.clear(); this.targetLabel.visible = false;
