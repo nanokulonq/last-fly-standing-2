@@ -48,6 +48,8 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
         check(playerStaminaRegen, 0, 100_000); check(playerDashSpeed, 1, 5000);
         if (rainEndInterval > rainStartInterval || rainEndSpeed < rainStartSpeed)
             throw new IllegalArgumentException("Rain must become faster and more frequent: end interval cannot exceed start interval, and end speed cannot be lower than start speed.");
+        playerHp = Engine.round(playerHp); bossHp = Engine.round(bossHp); brunoHp = Engine.round(brunoHp);
+        playerDamage = Engine.round(playerDamage); tongueDamage = Engine.round(tongueDamage); rainDamage = Engine.round(rainDamage);
     }
     private static void check(double v, double min, double max) {
         if (!Double.isFinite(v) || v < min || v > max) throw new IllegalArgumentException("Settings are outside the allowed range.");

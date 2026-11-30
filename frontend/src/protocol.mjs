@@ -2,14 +2,16 @@ export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, war
 export const BRUNO_Y = 190;
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
+export const idleKit = () => ({ kind: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
+export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
 
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
-  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number}>} */
+  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number,kit:ReturnType<typeof idleKit>}>} */
   const actors = [];
-  /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number,owner:number,born:number}>} */
+  /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number,owner:number,born:number,kind:number}>} */
   const shots = [];
-  /** @type {Array<{id:number,x:number,y:number,angle:number,damage:number,tick:number,boss:number}>} */
+  /** @type {Array<{id:number,x:number,y:number,angle:number,damage:number,tick:number,boss:number,kind:number}>} */
   const impacts = [];
   /** @type {number[]} */
   const removedIds = [];
@@ -18,15 +20,16 @@ export function decodeFrame(buffer) {
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
-  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float() });
+  if (count < 0 || count > 8) throw new Error('Invalid actor count');
+  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float(), kit: idleKit() });
   const spawned = int();
   for (let i = 0; i < spawned; i++) {
     const id = int(), team = view.getUint8(offset++);
-    frame.spawned.push({ id, team, x: float(), y: float(), vx: float(), vy: float(), tick: int(), owner: int(), born: int() });
+    frame.spawned.push({ id, team, x: float(), y: float(), vx: float(), vy: float(), tick: int(), owner: int(), born: int(), kind: 0 });
   }
   const removed = int(); for (let i = 0; i < removed; i++) frame.removed.push(int());
   const hits = int();
-  for (let i = 0; i < hits; i++) impacts.push({ id: int(), x: float(), y: float(), angle: float(), damage: float(), tick: int(), boss: int() });
+  for (let i = 0; i < hits; i++) impacts.push({ id: int(), x: float(), y: float(), angle: float(), damage: float(), tick: int(), boss: int(), kind: 0 });
   const mouthOpenUntil = int(), swallowedTick = int(), arrowCount = int(), arrowUpdates = int();
   /** @type {Array<{id:number,mode:number,tick:number,speed:number,vx:number,vy:number,points:number[]}>} */
   const arrows = [];
@@ -43,8 +46,24 @@ export function decodeFrame(buffer) {
   const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
   const motionTick = int();
   if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.complete) throw new Error('Invalid Bruno phase');
+  if (int() !== 0x434c5331 || int() !== count) throw new Error('Invalid class section');
+  const seen = new Set();
+  for (let i = 0; i < count; i++) {
+    const id = int(), actor = actors.find(a => a.id === id);
+    const kit = { kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
+    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 2 || kit.stacks < 0 || kit.stacks > 10 || kit.brood < 0 || kit.brood > 3 || kit.shield < 0 || kit.shield > 9) throw new Error('Invalid class state');
+    actor.kit = kit; seen.add(id);
+  }
+  const frostState = () => {
+    const f = { stacks: int(), freezeUntil: int(), freezePower: float(), scale: float() };
+    if (f.stacks < 0 || f.stacks > 10 || !Number.isFinite(f.scale) || f.scale < 0 || f.scale > 1 || !Number.isFinite(f.freezePower) || f.freezePower < 0 || f.freezePower > 1) throw new Error('Invalid frost state');
+    return f;
+  };
+  const frost = { timur: frostState(), bruno: frostState() };
+  for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 2) throw new Error('Invalid projectile class'); }
+  for (const hit of impacts) { hit.kind = int(); if (hit.kind < 0 || hit.kind > 2) throw new Error('Invalid impact class'); }
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

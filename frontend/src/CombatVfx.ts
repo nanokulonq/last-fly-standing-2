@@ -1,5 +1,5 @@
 import { Container, Sprite } from 'pixi.js';
-import { energyTextures } from './EnergyTextures';
+import { energyTextures, frostTextures } from './EnergyTextures';
 import { chargeAt, EffectPool, energyDefaults, recoilAt } from './energyMotion.mjs';
 import type { Impact } from './store';
 
@@ -8,38 +8,40 @@ export type EnergyOptions = {
   recoilDistance: number; recoilDegrees: number; impactDuration: number;
   scale: number; particles: number; maxImpacts: number; maxMuzzles: number; damageNumbers: boolean;
 };
-type Muzzle = { root: Container; charge: Sprite; owner: number; age: number; angle: number };
+type Muzzle = { root: Container; charge: Sprite; rings: Sprite[]; owner: number; age: number; angle: number };
 type Burst = { root: Container; ring: Sprite; star: Sprite; core: Sprite; particles: Sprite[]; label: Container; glyphs: Sprite[]; age: number };
 
 /** Sprite-only combat decoration. Never changes authority, hitboxes or fire cadence. */
 export class CombatVfx {
   readonly layer = new Container();
   readonly options: EnergyOptions;
-  private readonly textures = energyTextures();
+  private readonly textures: ReturnType<typeof energyTextures>;
   private readonly muzzles: EffectPool<Muzzle>;
   private readonly bursts: EffectPool<Burst>;
   private readonly recoil = new Map<number, { age: number }>();
 
-  constructor(options: Partial<EnergyOptions> = {}) {
-    this.options = { ...energyDefaults, ...options };
+  constructor(options: Partial<EnergyOptions> = {}, readonly ice = false) {
+    this.textures = ice ? frostTextures() : energyTextures();
+    this.options = { ...energyDefaults, ...(ice ? { chargeDuration: .22, chargeRamp: .22, recoilDuration: .17, impactDuration: .53, particles: 20 } : {}), ...options };
     const o = this.options;
     for (const key of ['chargeDuration', 'chargeRamp', 'recoilDuration', 'impactDuration', 'scale'] as const)
       if (!Number.isFinite(o[key]) || o[key] <= 0) throw new Error(`Invalid energy VFX ${key}`);
     for (const key of ['recoilDistance', 'recoilDegrees'] as const)
       if (!Number.isFinite(o[key]) || o[key] < 0) throw new Error(`Invalid energy VFX ${key}`);
     for (const key of ['maxImpacts', 'maxMuzzles', 'particles'] as const)
-      if (!Number.isInteger(o[key]) || o[key] < 0 || o[key] > (key === 'particles' ? 10 : 256)) throw new Error(`Invalid energy VFX ${key}`);
+      if (!Number.isInteger(o[key]) || o[key] < 0 || o[key] > (key === 'particles' ? (ice ? 20 : 10) : 256)) throw new Error(`Invalid energy VFX ${key}`);
     this.layer.eventMode = 'none'; this.layer.label = 'combat-vfx';
     this.muzzles = new EffectPool(o.maxMuzzles, () => {
       const root = new Container(), charge = this.sprite(this.textures.charge.texture);
-      root.addChild(charge); this.layer.addChild(root); return { root, charge, owner: 0, age: 0, angle: 0 };
+      const rings = Array.from({length: ice ? 3 : 0}, () => this.sprite(this.textures.rings[0].texture));
+      root.addChild(charge, ...rings); this.layer.addChild(root); return { root, charge, rings, owner: 0, age: 0, angle: 0 };
     });
     this.bursts = new EffectPool(o.maxImpacts, () => {
       const root = new Container(), ring = this.sprite(this.textures.rings[0].texture), star = this.sprite(this.textures.star.texture), core = this.sprite(this.textures.core.texture);
       const particles = Array.from({ length: o.particles }, (_, i) => {
-        const sprite = this.sprite(this.textures.particle.texture); sprite.tint = i % 2 ? 0x7dd3fc : 0x0284c7; return sprite;
+        const sprite = this.sprite(ice && i >= 7 ? this.textures.frostParticle.texture : this.textures.particle.texture); sprite.tint = ice ? 0xffffff : i % 2 ? 0x7dd3fc : 0x0284c7; return sprite;
       });
-      const label = new Container(), glyphs = Array.from({ length: 9 }, () => this.sprite(this.textures.glyphs.get('0')!.texture));
+      const label = new Container(), glyphs = Array.from({ length: 12 }, () => this.sprite(this.textures.glyphs.get('0')!.texture));
       label.addChild(...glyphs); root.addChild(ring, star, core, ...particles, label); this.layer.addChild(root);
       return { root, ring, star, core, particles, label, glyphs, age: 0 };
     });
@@ -50,7 +52,7 @@ export class CombatVfx {
   createProjectile() {
     const sprite = this.sprite(this.textures.bolt.texture);
     // Texture center is 23 units behind the reference origin; white core is x=3.
-    sprite.anchor.set((36 + 23) / 72, .5); return sprite;
+    sprite.anchor.set(this.ice ? .73 : (36 + 23) / 72, .5); return sprite;
   }
 
   fire(owner: number, x: number, y: number, angle: number, age = 0) {
@@ -67,7 +69,7 @@ export class CombatVfx {
     const b = this.bursts.acquire(); if (!b) return;
     b.age = Math.max(0, age); b.root.visible = true; b.root.position.set(hit.x, hit.y); b.root.scale.set(this.options.scale);
     b.label.position.set((bossX - hit.x) / this.options.scale, (bossY - hit.y) / this.options.scale - 51);
-    const text = `−${Math.round(hit.damage * 10) / 10}`;
+    const text = `−${hit.damage.toFixed(1)}`;
     b.label.visible = this.options.damageNumbers && hit.damage > 0;
     for (let i = 0; i < b.glyphs.length; i++) {
       const glyph = b.glyphs[i]; glyph.visible = i < text.length;
@@ -94,18 +96,25 @@ export class CombatVfx {
       m.root.position.set(actor.body.x + (actor.visual?.x ?? 0) + Math.cos(m.angle) * 35, actor.body.y + (actor.visual?.y ?? 0) + Math.sin(m.angle) * 35);
       const charge = chargeAt(m.age, o.chargeDuration, o.chargeRamp);
       m.charge.alpha = charge; m.charge.scale.set((.35 + .65 * charge) * o.scale);
+      if (this.ice) m.charge.rotation=charge*80*Math.PI/180;
+      for (let j=0;j<m.rings.length;j++) {
+        const t = Math.max(0, Math.min(1, (m.age - j*.045)/.18));
+        m.rings[j].scale.set((.55+t*1.3)*o.scale); m.rings[j].alpha = (1-t)*.9;
+      }
     }
     for (let i = this.bursts.active.length - 1; i >= 0; i--) {
       const b = this.bursts.active[i]; b.age += dt; const h = b.age / o.impactDuration;
       if (h >= 1) { this.bursts.release(i).root.visible = false; continue; }
-      const scale = .5 + h * 1.5, opacity = Math.max(0, 1 - h * 1.6);
-      b.ring.texture = this.textures.rings[Math.min(31, Math.round(h * 31))].texture;
-      b.ring.scale.set(scale); b.star.scale.set(scale); b.core.scale.set(scale);
-      b.ring.alpha = b.star.alpha = b.core.alpha = opacity;
+      const hit = this.ice ? Math.min(1,b.age/.28) : h;
+      const scale = this.ice ? .55+(1-(1-hit)**3)*1.45 : .5+h*1.5, opacity = this.ice ? (1-hit)**2 : Math.max(0,1-h*1.6);
+      b.ring.texture = this.textures.rings[Math.min(31, Math.round((this.ice ? 1-(1-hit)**3 : h)*31))].texture;
+      b.ring.scale.set(this.ice ? 1 : scale); b.star.scale.set(scale); b.core.scale.set(scale);
+      b.ring.alpha = this.ice ? (1-hit)*.48 : opacity; b.star.alpha = b.core.alpha = opacity;
       for (let j = 0; j < b.particles.length; j++) {
-        const p = b.particles[j], angle = j / b.particles.length * Math.PI * 2, r = 12 + h * (35 + j * 4);
-        p.position.set(Math.cos(angle) * r, Math.sin(angle) * r); p.rotation = angle;
-        p.scale.set(1 - h * .7); p.alpha = 1 - h;
+        const p = b.particles[j], angle = this.ice ? j * 2.399963 + .35 : j / b.particles.length * Math.PI * 2;
+        const r = this.ice ? 5 + (1-(1-h)**3) * (j<7 ? 26+j%4*9 : 18+j%5*8) : 12 + h * (35+j*4);
+        p.position.set(Math.cos(angle)*r+(this.ice ? 9*h : 0), Math.sin(angle)*r-(this.ice ? 12*h*h : 0)); p.rotation = angle + (this.ice ? h*(j%2 ? 1.48 : -1.13) : 0);
+        p.scale.set(this.ice ? (j<7 ? .46+j%3*.14 : .65+j%4*.21)*(1-.25*h) : 1-h*.7); p.alpha = (1-h)**(this.ice ? .85 : 1);
       }
       // Keep the original upward damage-number drift independent of burst scale.
       b.label.pivot.y = h * 30; b.label.alpha = Math.min(1, (1 - h) * 2);

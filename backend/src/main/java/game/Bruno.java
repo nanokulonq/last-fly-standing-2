@@ -23,7 +23,7 @@ final class Bruno {
 
     void reset(Settings settings) {
         phase = Phase.DORMANT; started = target = 0;
-        x = CENTER; hp = settings.brunoHp(); side = LEFT;
+        x = CENTER; hp = Engine.round(settings.brunoHp()); side = LEFT;
         leftAngle = rightAngle = Math.PI / 2;
         strikeX = CENTER; strikeY = 540; strikeLocked = false;
     }
@@ -99,6 +99,7 @@ final class Bruno {
     }
 
     private void enter(Phase next, int tick) { phase = next; started = tick; }
+    void stationaryContact(Engine e) { if (phase == Phase.FIRING) fire(e, false); }
 
     private void move(double destination) {
         double step = SPEED * Engine.DT;
@@ -124,7 +125,7 @@ final class Bruno {
         for (Engine.Player p : e.players.values()) {
             if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
-                p.hp = Math.max(0, p.hp - 1);
+                Classes.hurt(e, p, 1);
                 p.nextLaserHitTick = e.tick + DAMAGE_INTERVAL;
             }
         }

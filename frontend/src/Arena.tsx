@@ -8,6 +8,7 @@ import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
 import { PlayerHealth } from './PlayerHealth';
 import { Bruno, brunoTexture } from './Bruno';
+import { ClassVfx, BossFrostVfx } from './ClassVfx';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena({ spectator = false }: { spectator?: boolean }) {
@@ -17,13 +18,14 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined;
-    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth }>();
-    const shots = new Map<number, { sprite: Sprite; team: number }>(); const unused: Sprite[][] = [[], []];
-    let vfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
+    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx }>();
+    const shots = new Map<number, { sprite: Sprite; team: number; kind: number }>(); const unused: Sprite[][] = [[], [], []];
+    let vfx: CombatVfx | undefined, iceVfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (!controlledRoom()) return;
+      if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
       const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
       if (shift && e.repeat) return;
@@ -32,7 +34,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       if (pressed) {
         const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
         const motion = world.motionTick + (now - world.received) * .06;
-        if (room && player && player.stamina >= room.settings.playerDashCost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
+        const cost = room ? room.settings.playerDashCost * (player?.kit.kind === 0 && world.motionTick < player.kit.qUntil ? .5 : 1) : Infinity;
+        if (room && player && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
           predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
         }
         transmit();
@@ -46,11 +49,17 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       if (e.button !== 0 || !controlledRoom()) return;
       aim(e);
       const { id } = useGame.getState(), actor = actors.get(id);
-      if (actor) vfx?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
+      const effect = world.actors.find(p => p.id === id)?.kit.kind === 2 ? iceVfx : vfx;
+      if (actor) effect?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
       fire = true; transmit();
     };
     const up = () => { fire = false; transmit(); };
     const visibility = () => { if (document.hidden) reset(); };
+    function cast(slot: string) {
+      const room = controlledRoom(); if (!room) return;
+      send({ type: 'skill', epoch: room.epoch, slot, x: aimX, y: aimY });
+    }
+    const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
     function controlledRoom() {
       const { room, id } = useGame.getState();
       return room?.state === 'PLAYING' && !isBrunoCutscene(world.bruno.phase)
@@ -77,22 +86,26 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         brunoTexture(),
       ]);
       if (disposed) return;
+      const mistLayer = new Container(); app.stage.addChild(mistLayer);
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
       const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
       const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const bruno = new Bruno(gem); app.stage.addChild(bruno);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
+      const ice = iceVfx = new CombatVfx({}, true); app.stage.addChild(ice.layer);
+      const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
+      window.addEventListener('cast-skill', castEvent);
       app.ticker.add(() => {
         const now = performance.now(), frameMs = now - previousFrame, dt = Math.min(.05, frameMs / 1000); previousFrame = now;
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
         const { room, id, ping } = useGame.getState(); if (!room) return;
         if (localEpoch !== room.epoch) {
           localEpoch = room.epoch; lastTick = -1; predictedDash = undefined; keys.clear(); fire = false;
-          for (const { sprite, team } of shots.values()) { sprite.visible = false; unused[team].push(sprite); } shots.clear();
-          effects.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
+          for (const { sprite, team, kind } of shots.values()) { sprite.visible = false; unused[team ? 1 : kind === 2 ? 2 : 0].push(sprite); } shots.clear();
+          effects.reset(); ice.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
           rain.reset();
           for (const entity of actors.values()) entity.visual.reset();
         }
@@ -106,6 +119,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           lastTick = -1;
         }
         const input = movement(keys);
+        const displayMotion = world.motionTick + (cinematic ? 0 : Math.min(.15, (now-world.received)/1000)*60);
         for (const player of world.actors) {
           // Room membership can update before the next combat snapshot.
           if (!room.players.some(p => p.id === player.id)) continue;
@@ -113,7 +127,9 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           if (!entity) {
             const body = new Container(), visual = new Fly(fly); body.addChild(visual);
             const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
-            const health = new PlayerHealth(); health.y = -63; body.addChild(name, health); actorLayer.addChild(body); entity = { body, visual, name, health }; actors.set(player.id, entity);
+            const health = new PlayerHealth(); health.y = -63;
+            const classVfx = new ClassVfx(fly); body.addChild(classVfx.root, name, health); mistLayer.addChild(classVfx.mist);
+            actorLayer.addChild(body); entity = { body, visual, name, health, classVfx }; actors.set(player.id, entity);
           }
           const old = world.previous.find(p => p.id === player.id) ?? player;
           let x = old.x + (player.x - old.x) * alpha, y = old.y + (player.y - old.y) * alpha;
@@ -122,8 +138,9 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             const motion = world.motionTick + Math.min(.15, (now - world.received) / 1000) * 60;
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
-            const vx = dash ? dash.dx * room.settings.playerDashSpeed : input.dx * room.settings.playerSpeed;
-            const vy = dash ? dash.dy * room.settings.playerDashSpeed : input.dy * room.settings.playerSpeed;
+            const speed = room.settings.playerSpeed * (player.kit.kind === 0 && world.motionTick < player.kit.qUntil ? 1.6 : 1);
+            const vx = dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
+            const vy = dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
             if (lastTick !== world.tick) {
               const tx = player.x + vx * Math.min(.1, ping / 2000), ty = player.y + vy * Math.min(.1, ping / 2000);
               if (lastTick < 0 || Math.hypot(tx - localX, ty - localY) > 120) { localX = tx; localY = ty; }
@@ -138,23 +155,26 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           entity.visual.alpha = protectedNow ? .55 + .25 * Math.sin(now / 45) ** 2 : 1;
           entity.visual.body.tint = protectedNow ? 0x80ffae : 0xffffff;
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
-          const recoil = living && player.hp > 0 ? effects.recoilFor(player.id) : 0;
+          const playerEffects = player.kit.kind === 2 ? ice : effects;
+          const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
           entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, effects.options.recoilDistance, effects.options.recoilDegrees);
           entity.health.update(player.hp, room.settings.playerHp);
+          entity.classVfx.update(player, displayMotion, cinematic ? 0 : dt, angle, living);
         }
-        for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.body.destroy({ children: true }); actors.delete(key); }
+        for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classVfx.mist.destroy({ children: true }); entity.body.destroy({ children: true }); actors.delete(key); }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
         const flightExtrapolation = cinematic ? 0 : extrapolate;
         rain.update(arrowState, world.motionTick, flightExtrapolation, alpha);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
-          effects.fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
+          (shot.kind === 2 ? ice : effects).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
         for (const hit of combatEvents.impacts) {
           const age = (world.tick - hit.tick) / 60 + extrapolate;
+          const hitEffects = hit.kind === 2 ? ice : effects;
           if (hit.boss === 1) {
-            effects.hit(hit, age, world.bruno.x, BRUNO_Y);
+            hitEffects.hit(hit, age, world.bruno.x, BRUNO_Y);
             brunoHitAt = Math.max(brunoHitAt, now - age * 1000);
           } else {
-            effects.hit(hit, age, bossX, bossY);
+            hitEffects.hit(hit, age, bossX, bossY);
             if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, now - age * 1000);
           }
         }
@@ -171,6 +191,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const writing = gemActive ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
         boss.write(writing, phaseTime);
+        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, living && !cinematic && !gemActive);
+        brunoFrost.update(world.frost.bruno, world.motionTick, world.bruno.x, BRUNO_Y, living && gemActive);
         bruno.update(world.bruno, world.previousBruno, alpha, actors.get(world.bruno.target)?.body.position, now - brunoHitAt < 85);
         if (living) for (const player of world.actors) {
           const age = (world.tick - player.tongueHitTick) / 60 + extrapolate - .05;
@@ -181,24 +203,25 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             boss.impact(entity.body.x, entity.body.y, angle, age);
           }
         }
-        effects.update(frameMs / 1000, actors);
+        effects.update(cinematic ? 0 : frameMs / 1000, actors); ice.update(cinematic ? 0 : frameMs / 1000, actors);
         for (const [key, shot] of world.shots) {
           let entry = shots.get(key);
           if (!entry) {
-            const sprite = unused[shot.team].pop() ?? (shot.team ? new Sprite(bulletTexture) : effects.createProjectile());
+            const sprite = unused[shot.team ? 1 : shot.kind === 2 ? 2 : 0].pop() ?? (shot.team ? new Sprite(bulletTexture) : (shot.kind === 2 ? ice : effects).createProjectile());
             if (shot.team) { sprite.anchor.set(.5); sprite.tint = 0xff6c62; sprite.width = sprite.height = 14; }
             else sprite.scale.set(effects.options.scale);
-            sprite.visible = true; bulletLayer.addChild(sprite); entry = { sprite, team: shot.team }; shots.set(key, entry);
+            sprite.visible = true; bulletLayer.addChild(sprite); entry = { sprite, team: shot.team, kind: shot.kind }; shots.set(key, entry);
           }
           const { sprite } = entry; sprite.rotation = shot.team ? 0 : Math.atan2(shot.vy, shot.vx);
           const age = (world.motionTick - shot.tick) / 60 + flightExtrapolation; sprite.position.set(shot.x + shot.vx * age, shot.y + shot.vy * age);
         }
-        for (const [key, { sprite, team }] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused[team].push(sprite); shots.delete(key); }
+        for (const [key, { sprite, team, kind }] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused[team ? 1 : kind === 2 ? 2 : 0].push(sprite); shots.delete(key); }
       });
     }
     initialize().catch(error => { if (!disposed) useGame.setState({ error: `WebGL could not start: ${String(error)}` }); });
     return () => {
       disposed = true; clearInterval(interval); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', reset); document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('cast-skill', castEvent);
       if (initialized) app.destroy(true, { children: true, texture: false });
     };
   }, []);

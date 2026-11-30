@@ -1,15 +1,16 @@
 // Development-only harness: exercises the production Arena with 10k moving sprites.
 import { createRoot } from 'react-dom/client';
 import { Arena } from '../src/Arena';
+import { idleKit } from '../src/protocol.mjs';
 import { metrics, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
 const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, bossSpeed: 100, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1, brunoHp: 150, brunoLaserSpeed: 600, playerStamina: 200, playerDashCost: 50, playerStaminaRegen: 10, playerDashSpeed: 800 };
-const players = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Benchmark ${i + 1}`, inRound: true }));
+const players = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Benchmark ${i + 1}`, inRound: true, class: 'ACE' as const }));
 const room: Room = { code: 'RENDER', host: 1, state: 'PLAYING', epoch: 1, elapsed: 0, settings, players };
 useGame.setState({ id: 1, room }); world.epoch = 1; world.bossHp = 5000;
-world.actors = players.map((p, i) => ({ ...p, x: 960 + Math.cos(i * Math.PI / 4) * 400, y: 540 + Math.sin(i * Math.PI / 4) * 400, hp: 100, angle: i, seq: 0, tongueHitTick: -100, stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0 })); world.previous = world.actors;
-for (let i = 1; i <= 10000; i++) world.shots.set(i, { id: i, team: i % 2, x: i * 137 % 1920, y: i * 89 % 1080, vx: Math.cos(i) * 60, vy: Math.sin(i) * 60, tick: 0, owner: 0, born: 0 });
+world.actors = players.map((p, i) => ({ ...p, x: 960 + Math.cos(i * Math.PI / 4) * 400, y: 540 + Math.sin(i * Math.PI / 4) * 400, hp: 100, angle: i, seq: 0, tongueHitTick: -100, stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, kit: idleKit() })); world.previous = world.actors;
+for (let i = 1; i <= 10000; i++) world.shots.set(i, { id: i, team: i % 2, x: i * 137 % 1920, y: i * 89 % 1080, vx: Math.cos(i) * 60, vy: Math.sin(i) * 60, tick: 0, owner: 0, born: 0, kind: 0 });
 setInterval(() => {
   world.tick += 3; world.motionTick = world.tick; world.received = performance.now();
   for (const shot of world.shots.values()) { shot.x = (shot.x + shot.vx * .05 + 1920) % 1920; shot.y = (shot.y + shot.vy * .05 + 1080) % 1080; shot.tick = world.tick; }

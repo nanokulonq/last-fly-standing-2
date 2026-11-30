@@ -95,6 +95,7 @@ final class ArrowRain {
                     if (length > 0) { a.x[n] += dx / length * move; a.y[n] += dy / length * move; }
                 }
             }
+            if (intercept(e, a)) { remove(index); continue; }
             damage(e, a);
             if (a.mode == 2 && Math.hypot(a.x[NODES - 1] - mx, a.y[NODES - 1] - my) < .01) {
                 swallowedTick = e.motionTick; mouthOpenUntil = e.motionTick + 13; remove(index);
@@ -103,6 +104,20 @@ final class ArrowRain {
                 else if (a.entered) remove(index);
             }
         }
+    }
+    private static boolean intercept(Engine e, Arrow a) {
+        for (Engine.Player p : e.players.values()) if (p.alive() && p.kit.shield > 0 && e.motionTick < p.kit.eUntil) {
+            for (int n = 1; n < NODES; n++) {
+                if (sweptQuad(a.oldX[n - 1] - p.beforeX, a.oldY[n - 1] - p.beforeY,
+                        a.oldX[n] - p.beforeX, a.oldY[n] - p.beforeY, a.x[n] - p.x, a.y[n] - p.y,
+                        a.x[n - 1] - p.x, a.y[n - 1] - p.y, Classes.SHIELD_RADIUS + RADIUS)) {
+                    p.kit.shield--; p.kit.shieldHit = e.motionTick;
+                    if (p.kit.shield == 0) p.kit.eUntil = e.motionTick;
+                    return true;
+                }
+            }
+        }
+        return false;
     }
     private static void damage(Engine e, Arrow a) {
         for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {
@@ -115,7 +130,7 @@ final class ArrowRain {
                 double bx = a.oldX[n] - p.beforeX, by = a.oldY[n] - p.beforeY;
                 double cx = a.x[n] - p.x, cy = a.y[n] - p.y, dx = a.x[n - 1] - p.x, dy = a.y[n - 1] - p.y;
                 if (sweptQuad(ax, ay, bx, by, cx, cy, dx, dy, 20 + RADIUS)) {
-                    p.hp = Math.max(0, p.hp - e.settings.rainDamage()); a.hitIds[a.hits++] = p.id; break;
+                    Classes.hurt(e, p, e.settings.rainDamage()); a.hitIds[a.hits++] = p.id; break;
                 }
             }
         }

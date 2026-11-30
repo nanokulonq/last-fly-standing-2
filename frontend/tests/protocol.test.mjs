@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrunoPhase, decodeFrame, movement, dashDirection } from '../src/protocol.mjs';
+import { BrunoPhase, decodeFrame, movement, dashDirection, idleKit } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
-  const buffer = new ArrayBuffer(369), v = new DataView(buffer); let p = 0;
+  const buffer = new ArrayBuffer(465), v = new DataView(buffer); let p = 0;
   const i = n => { v.setInt32(p, n, true); p += 4; }, f = n => { v.setFloat32(p, n, true); p += 4; };
   i(2); i(60); i(1); f(1); f(960); f(540); f(.5); f(4990); f(.12); i(10); i(20); i(3); f(.25); i(7); i(2); f(900); f(500); f(880); f(490); i(1);
   i(7); f(900); f(500); f(1); f(90); i(12); i(59); f(150); i(72); i(102); f(0); f(-1); i(1); i(25); v.setUint8(p++, 1); f(100); f(200); f(350); f(0); i(60); i(7); i(58); i(1); i(24);
@@ -12,28 +12,47 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   for (let n = 0; n < 18; n++) f(n * 10);
   i(1); i(98);
   i(BrunoPhase.firing); f(1.25); f(960); f(125); i(7); f(1.5); f(1.75); f(1300); f(700); i(1); i(42);
+  i(0x434c5331); i(1); i(7); i(2); i(0); i(0); i(0); i(720); i(1500); i(360); i(300); f(1000); f(500); i(360);
+  i(5); i(0); f(0); f(.85); i(0); i(300); f(1); f(0); i(2); i(2);
   const frame = decodeFrame(buffer); assert.equal(frame.epoch, 2); assert.equal(frame.bossHp, 4990);
-  assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59, stamina: 150, dashUntil: 72, invulnerableUntil: 102, dashX: 0, dashY: -1 });
+  assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59, stamina: 150, dashUntil: 72, invulnerableUntil: 102, dashX: 0, dashY: -1,
+    kit: { ...idleKit(), kind: 2, qReady: 720, eReady: 1500, qUntil: 360, eUntil: 300, mistX: 1000, mistY: 500, mistUntil: 360 } });
   assert.deepEqual(frame.tongue, { phase: 3, time: .25, target: 7, attackId: 2, strikeX: 900, strikeY: 500, tipX: 880, tipY: 490 });
   assert.equal(frame.spawned[0].team, 1); assert.deepEqual(frame.removed, [24]);
   assert.equal(frame.spawned[0].owner, 7); assert.equal(frame.spawned[0].born, 58);
-  assert.deepEqual(frame.impacts, [{ id: 24, x: 907, y: 540, angle: 0, damage: 10, tick: 59, boss: 1 }]);
+  assert.deepEqual(frame.impacts, [{ id: 24, x: 907, y: 540, angle: 0, damage: 10, tick: 59, boss: 1, kind: 2 }]);
   assert.equal(frame.mouthOpenUntil, 90); assert.equal(frame.swallowedTick, 55); assert.equal(frame.arrowCount, 1);
   assert.deepEqual(frame.arrows[0], { id: 99, mode: 1, tick: 60, speed: 500, vx: 0, vy: 500, points: Array.from({ length: 18 }, (_, n) => n * 10) });
   assert.deepEqual(frame.removedArrows, [98]);
   assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75, strikeX: 1300, strikeY: 700, locked: true });
   assert.equal(frame.motionTick, 42);
+  assert.equal(frame.spawned[0].kind,2); assert.equal(frame.frost.timur.stacks,5); assert.equal(frame.frost.bruno.freezePower,1); assert.equal(frame.frost.bruno.scale,0);
 });
 test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(12)));
   assert.throws(() => decodeFrame(new ArrayBuffer(155)));
-  assert.throws(() => decodeFrame(new ArrayBuffer(157)), /frame length/);
+  const trailing = new ArrayBuffer(197), view = new DataView(trailing); view.setInt32(156,0x434c5331,true);
+  assert.throws(() => decodeFrame(trailing), /frame length/);
 });
 
 test('binary frame rejects an unknown Bruno phase', () => {
   const buffer = new ArrayBuffer(156);
   new DataView(buffer).setInt32(112, 8, true);
   assert.throws(() => decodeFrame(buffer), /Bruno phase/);
+});
+
+test('class extension rejects unknown versions, unmatched actors, out-of-range kits and truncated styles', () => {
+  const empty=new ArrayBuffer(196), v=new DataView(empty);
+  assert.throws(()=>decodeFrame(empty),/class section/);
+  v.setInt32(156,0x434c5331,true);v.setInt32(160,1,true);
+  assert.throws(()=>decodeFrame(empty),/class section/);
+  const actor=new ArrayBuffer(292), a=new DataView(actor);
+  a.setInt32(76,1,true);a.setInt32(80,7,true);a.setInt32(204,0x434c5331,true);a.setInt32(208,1,true);a.setInt32(212,8,true);
+  assert.throws(()=>decodeFrame(actor),/class state/);
+  a.setInt32(212,7,true);a.setInt32(216,3,true);assert.throws(()=>decodeFrame(actor),/class state/);
+  a.setInt32(216,1,true);a.setInt32(228,10,true);assert.throws(()=>decodeFrame(actor),/class state/);
+  a.setInt32(228,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
+  assert.throws(()=>decodeFrame(actor.slice(0,291)));
 });
 
 test('rain frame rejects impossible counts, modes and truncated node data', () => {

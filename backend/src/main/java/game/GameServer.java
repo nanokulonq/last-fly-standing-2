@@ -96,6 +96,15 @@ public class GameServer implements WebSocketHandler {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
                 case "settings" -> { e.configure(p.id, json.treeToValue(m.path("settings"), Settings.class)); broadcast(p.room); }
+                case "class" -> { e.selectClass(p.id, m.path("class").asText()); broadcast(p.room); }
+                case "skill" -> {
+                    Engine.State before = e.state;
+                    e.skill(p.id, m.path("epoch").asInt(), m.path("slot").asText(), m.path("x").asDouble(), m.path("y").asDouble());
+                    // An instant skill can end a round between simulation ticks.
+                    if (before != e.state) {
+                        byte[] frame = e.frame(); p.room.peers.values().forEach(peer -> peer.send(frame)); broadcast(p.room);
+                    }
+                }
                 case "start" -> { e.start(p.id); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
                 default -> throw new IllegalArgumentException("Unknown message type.");
@@ -132,7 +141,7 @@ public class GameServer implements WebSocketHandler {
             Engine e = r.engine;
             String message = json.writeValueAsString(Map.of("type", "room", "code", r.code, "host", e.host,
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings,
-                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound)).toList()));
+                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }
     }

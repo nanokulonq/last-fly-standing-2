@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
+import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
@@ -16,8 +17,8 @@ const settingsGroups = [
 ];
 
 const fields: { key: keyof Settings; label: string; unit: string; min: number; max: number; step?: number }[] = [
-  { key: 'playerHp', label: 'Max health', unit: 'HP', min: 1, max: 1000000 },
-  { key: 'playerDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000 },
+  { key: 'playerHp', label: 'Max health', unit: 'HP', min: 1, max: 1000000, step: .1 },
+  { key: 'playerDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'playerRate', label: 'Attack speed', unit: '/ sec', min: 1, max: 100 },
   { key: 'playerSpeed', label: 'Movement speed', unit: 'u / sec', min: 1, max: 1000 },
   { key: 'playerBulletSpeed', label: 'Projectile speed', unit: 'u / sec', min: 1, max: 3000 },
@@ -25,20 +26,20 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'playerDashCost', label: 'Dash cost', unit: 'SP', min: 0, max: 1000000 },
   { key: 'playerStaminaRegen', label: 'Stamina regeneration', unit: 'SP / sec', min: 0, max: 100000, step: .1 },
   { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000 },
+  { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
-  { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000 },
+  { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
   { key: 'tongueChaseSpeed', label: 'Chase speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'brunoHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000 },
+  { key: 'brunoHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'brunoLaserSpeed', label: 'Laser tracking speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
   { key: 'rainEndSpeed', label: 'Final speed', unit: 'u / sec', min: 50, max: 3000 },
   { key: 'rainRampDuration', label: 'Ramp duration', unit: 'sec', min: 0, max: 600 },
-  { key: 'rainDamage', label: 'Arrow damage', unit: 'HP', min: 1, max: 100000 },
+  { key: 'rainDamage', label: 'Arrow damage', unit: 'HP', min: 1, max: 100000, step: .1 },
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
@@ -104,13 +105,13 @@ function Lobby(music: MusicVolumeProps) {
         const player = room.players[i];
         return <div className={`player-row${player ? '' : ' empty'}`} key={player?.id ?? `empty-${i}`}>
           <div className={`player-avatar color-${i}`} aria-hidden="true">{player ? <FlyArt/> : '＋'}</div>
-          <span>{player ? <>{player.name}{player.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>
+          <span>{player ? <>{player.name}{player.id === id && <small> (you)</small>}<small className="player-class">{kits[player.class].name}</small></> : 'Empty slot'}</span>
           {player?.id === room.host && <b className="host-badge">HOST</b>}
         </div>;
       })}
     </div>
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
@@ -134,7 +135,7 @@ function Match(music: MusicVolumeProps) {
             <div className="boss-heading">
               <div className="boss-label"><strong>{bossName.toUpperCase()}</strong></div>
               <strong className="boss-health-value">
-                {Math.ceil(bossHp).toLocaleString()} <small>/ {maxBossHp.toLocaleString()}</small>
+                {bossHp.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <small>/ {maxBossHp.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</small>
               </strong>
             </div>
             <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={maxBossHp} aria-valuenow={bossHp}>
@@ -177,6 +178,7 @@ function Match(music: MusicVolumeProps) {
                 </div>
               </div>
             </div>}
+            {!waiting && <SkillBar actor={me}/>}
             <MusicVolume {...music} sliderOnly/>
           </div>
         )}
@@ -186,6 +188,7 @@ function Match(music: MusicVolumeProps) {
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
               <p>Duration: {time}</p>
+              {room.state === 'DEFEAT' && <ClassPicker/>}
               <details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>

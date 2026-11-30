@@ -15,7 +15,7 @@ test('one HP is half a heart, with empty slots retained and no more than five he
 test('numeric fallback follows maximum HP even after current HP drops below ten', () => {
   for (const hp of [14,12,10,1,0]) {
     const display = healthDisplay(hp,14);
-    assert.equal(display.numeric,true); assert.equal(display.fills.length,1); assert.equal(display.label,`${hp}/14 HP`);
+    assert.equal(display.numeric,true); assert.equal(display.fills.length,1); assert.equal(display.label,`${hp.toFixed(1)}/14.0 HP`);
   }
   assert.equal(healthDisplay(1000000,1000000).fills.length,1);
 });
@@ -24,5 +24,7 @@ test('health presentation clamps out-of-range values and preserves fractional he
   assert.deepEqual(healthDisplay(-3,4).fills,[0,0]);
   assert.deepEqual(healthDisplay(99,4).fills,[1,1]);
   assert.deepEqual(healthDisplay(.5,2).fills,[.25]);
-  assert.equal(healthDisplay(12.5,14).label,'12.5/14 HP');
+  assert.equal(healthDisplay(12.5,14).label,'12.5/14.0 HP');
+  assert.equal(healthDisplay(12.549,14).label,'12.5/14.0 HP');
+  assert.equal(healthDisplay(12.551,14).label,'12.6/14.0 HP');
 });
