@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrunoPhase, FightPhase, decodeFrame, movement, dashDirection, idleKit } from '../src/protocol.mjs';
+import { BrunoPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
   const buffer = new ArrayBuffer(521), v = new DataView(buffer); let p = 0;
@@ -38,6 +38,54 @@ test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(155)));
   const trailing = new ArrayBuffer(217), view = new DataView(trailing); view.setInt32(156,0x434c5331,true);
   assert.throws(() => decodeFrame(trailing), /frame length/);
+});
+
+function kirillFrame(withNuke = false) {
+  const size = 312 + (withNuke ? 40 : 0) + 44 + 16 + 36 + 4 + 24;
+  const data = new ArrayBuffer(size), v = new DataView(data);
+  v.setInt32(76, 1, true); v.setInt32(80, 7, true);
+  v.setInt32(204, 0x434c5331, true); v.setInt32(208, 1, true); v.setInt32(212, 7, true);
+  let at = 312;
+  const i = n => { v.setInt32(at, n, true); at += 4; };
+  const f = n => { v.setFloat32(at, n, true); at += 4; };
+  if (withNuke) {
+    i(0x50555031); i(0); i(0); i(0); i(1);
+    i(12); i(2); f(1300); f(600); i(460);
+  }
+  i(0x4b495231); i(KirillPhase.final); i(324); i(489); i(0); f(.5); i(1);
+  i(7); i(0); i(444); i(620);
+  i(2); i(1);
+  i(81); i(KirillFlight.cracking); i(4); i(424); f(1300); f(670); f(0); f(0); i(477);
+  i(1); i(80);
+  i(1); i(KirillEffect.laser); i(438); f(700); f(670); f(1268); f(670);
+  assert.equal(at, size);
+  return data;
+}
+
+test('Kirill section decodes actor controls, hazard deltas and effects with or without pickups', () => {
+  for (const withNuke of [false, true]) {
+    const { kirill, pickups } = decodeFrame(kirillFrame(withNuke));
+    assert.equal(kirill.phase, KirillPhase.final);
+    assert.equal(kirill.started, 324);
+    assert.deepEqual(kirill.statuses.get(7), { stunnedUntil: 0, pullUntil: 444, laserReady: 620 });
+    assert.equal(kirill.count, 2);
+    assert.deepEqual(kirill.flights, [{ id: 81, kind: KirillFlight.cracking, variant: 4, tick: 424, x: 1300, y: 670, vx: 0, vy: 0, until: 477 }]);
+    assert.deepEqual(kirill.removed, [80]);
+    assert.deepEqual(kirill.effects, [{ kind: KirillEffect.laser, tick: 438, x: 700, y: 670, endX: 1268, endY: 670 }]);
+    assert.equal(pickups.nukes[0]?.boss, withNuke ? 2 : undefined);
+  }
+  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.transformation), true);
+  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.final), false);
+});
+
+test('Kirill section rejects corrupt state, mismatched actors and out-of-range hazard records', () => {
+  for (const [relativeOffset, value] of [[4, 4], [24, 0], [28, 8], [44, 65], [56, 5], [60, 6], [88, 2049], [96, 129]]) {
+    const data = kirillFrame();
+    new DataView(data).setInt32(312 + relativeOffset, value, true);
+    assert.throws(() => decodeFrame(data), /Kirill/, `relative offset ${relativeOffset}`);
+  }
+  const data = kirillFrame();
+  assert.throws(() => decodeFrame(data.slice(0, data.byteLength - 1)));
 });
 
 test('binary frame rejects an unknown Bruno phase', () => {

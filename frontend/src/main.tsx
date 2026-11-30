@@ -6,10 +6,12 @@ import { HealthHearts } from './HealthHearts';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
-import { BrunoPhase, FightPhase, isBrunoActive } from './protocol.mjs';
-import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
+import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
+import { connect, disconnect, metrics, send, useGame, world, type Encounter, type Settings } from './store';
 import './style.css';
 
+const KIRILL_NAME = 'Кирилл Жуков';
+const kirillPhaseLabels = ['Подготовка к собесу', 'Собес', '', 'Выход на ВУ'];
 const settingsGroups = [
   { group: 'player', label: 'Your squad', icon: <FlyArt/> },
   { group: 'boss', label: 'Timur', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
@@ -53,6 +55,7 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
+  const kirill = room.encounter === 'KIRILL';
   const [draft, setDraft] = useState(room.settings);
   useEffect(() => setDraft(room.settings), [room.settings]);
   function commit(key: keyof Settings, value: string) {
@@ -69,9 +72,10 @@ function GameSettings() {
     }
     if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
-  return <div className="settings-grid">{settingsGroups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{label}</div>
-    {fields.filter(f => group === 'boss' ? f.key.startsWith('boss') || f.key.startsWith('tongue') : f.key.startsWith(group)).map(f => <label className="setting" key={f.key}>
+  const groups = kirill ? settingsGroups.filter(({ group }) => ['player', 'boss', 'pickup'].includes(group)) : settingsGroups;
+  return <div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
+    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{kirill && group === 'boss' ? <img src="/assets/kirill/character_idle.svg" alt=""/> : icon}</span>{kirill && group === 'boss' ? <span lang="ru">{KIRILL_NAME}</span> : label}</div>
+    {fields.filter(f => f.key.startsWith(group) || group === 'boss' && !kirill && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
   </section>)}<PickupGuide/></div>;
@@ -114,6 +118,22 @@ function MusicVolume({ volume, onVolumeChange, sliderOnly = false }: MusicVolume
   </label>;
 }
 
+const encounters: { value: Encounter; name: string; art: string; detail: string; lang?: string }[] = [
+  { value: 'TIMUR', name: 'Timur & Bruno', art: '/assets/timur/character_idle.svg', detail: 'Flypaper, lasers & turnstiles' },
+  { value: 'KIRILL', name: KIRILL_NAME, art: '/assets/kirill/character_idle.svg', detail: 'Java questions & coconuts', lang: 'ru' },
+];
+function EncounterPicker({ selected, host }: { selected: Encounter; host: boolean }) {
+  return <section className="encounter-picker" aria-label="Encounter">
+    <h2>Encounter</h2>
+    <div className="encounter-options">
+      {encounters.map(({ value, name, art, detail, lang }) => <button key={value} type="button" disabled={!host}
+        aria-pressed={selected === value} className="encounter-option" onClick={() => send({ type: 'encounter', encounter: value })}>
+        <img src={art} alt=""/><span><strong lang={lang}>{name}</strong><small>{detail}</small></span>
+      </button>)}
+    </div>
+  </section>;
+}
+
 function Lobby(music: MusicVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
   if (!room) return null;
@@ -134,13 +154,16 @@ function Lobby(music: MusicVolumeProps) {
       })}
     </div>
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><EncounterPicker selected={room.encounter} host={host}/><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
-function BossHealth({ name, hp, max }: { name: 'Timur' | 'Bruno'; hp: number; max: number }) {
+function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return <section className={`boss-status${name === 'Bruno' ? ' boss-status--bruno' : ''}`} aria-label={`${name} health`}>
+  const kirill = name === KIRILL_NAME;
+  return <section className={`boss-status${name === 'Bruno' ? ' boss-status--bruno' : kirill ? ' boss-status--kirill' : ''}`} aria-label={`${name} health`}>
     <div className="boss-heading">
-      <div className="boss-label"><strong>{name.toUpperCase()}</strong></div>
+      <div className="boss-label"><strong lang={kirill ? 'ru' : undefined}>{kirill ? name : name.toUpperCase()}</strong>
+        {phase && <span role="status" className="boss-phase" lang="ru">{phase}</span>}
+      </div>
       <strong className="boss-health-value">{format(hp)} <small>/ {format(max)}</small></strong>
     </div>
     <div className="boss-bar" role="progressbar" aria-label={`${name} health`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
@@ -172,6 +195,7 @@ function Match(music: MusicVolumeProps) {
   if (!room) return null;
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
+  const kirill = room.encounter === 'KIRILL', kirillState = world.kirill;
   const brunoPhase = world.bruno.phase;
   const dual = world.fightPhase === FightPhase.revival || world.fightPhase === FightPhase.final;
   const showBruno = !ended && (dual || isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
@@ -183,7 +207,8 @@ function Match(music: MusicVolumeProps) {
 
         <div className="match-top">
           <div className={dual && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name="Timur" hp={world.bossHp} max={room.settings.bossHp}/>}
+            {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.settings.bossHp}
+              phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.settings.brunoHp}/>}
           </div>
           {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next round</div>}
@@ -197,14 +222,16 @@ function Match(music: MusicVolumeProps) {
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
-            Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
-            {showBruno && <>Bruno {['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
-            Encounter {['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase]} · {world.fightTime.toFixed(2)} s<br/>
+            {kirill ? <>Kirill hazards {kirillState?.count ?? 0}<br/></> : <>
+              Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
+              {showBruno && <>Bruno {['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
+              Encounter {['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase]} · {world.fightTime.toFixed(2)} s<br/>
+              Rain arrows {world.arrowCount}<br/>
+              Turnstiles {world.turnstileCount}<br/>
+            </>}
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
-            Rain arrows {world.arrowCount}<br/>
-            Turnstiles {world.turnstileCount}<br/>
-            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount} / 10,000<br/>
+            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0)} / 10,000<br/>
             In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
             Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
           </div>

@@ -26,6 +26,8 @@ Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../fro
 
 [Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Keep warnings and beam geometry aligned to the authoritative [encounter](encounters.md).
 
+[Kirill.ts](../frontend/src/Kirill.ts) loads [Kirill's SVGs](../frontend/public/assets/kirill) only when the selected encounter needs them. The supplied idle and embarrassed poses share a mirrored book arm. The book rig animates windup, strike and recovery from the authoritative swing step. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
+
 ## Health
 
 Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text when HP or maximum HP changes. Destroy owned crop textures without destroying their shared source. Keep fractional/numeric behavior shared with the React HUD under [UI](ui.md#health-display).
@@ -35,6 +37,8 @@ Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text 
 [ArrowRain.ts](../frontend/src/ArrowRain.ts) shares a north-facing [flypaper texture](../frontend/public/assets/flypaper.svg). Render at 80 × 120 logical units including margins, about 52 visible width. Pool one straight sprite and an 18-vertex bending mesh per view; update existing buffers from nine centerline nodes with fixed UVs/indices, without per-frame allocation/tessellation. Switch representations continuously; release owned mesh buffers on teardown while retaining texture cache.
 
 [Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Settings use the separate [tripod artwork](../frontend/public/assets/turnstile.svg). Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
+
+Kirill's flight views reuse rotating question labels and sprites, with question text and palette tint drawn from the shared flight seed. Reuse intact/cracked coconut textures and align warning rings to burst radii. Layer the short electric beam and coconut result labels over the arena. Pool view objects and release them on arena teardown while retaining the shared SVG textures.
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 

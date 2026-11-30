@@ -8,6 +8,8 @@ The logical world is 1920 × 1080. The server normalizes diagonal input and clam
 
 Only living current-round actors may act. Reject stale epochs/sequences and non-finite input. Focus loss sends neutral input immediately; the server also clears movement/fire/pending dash after 500 ms without updates. Late joiners have membership but no active combat participation; see [multiplayer](multiplayer.md).
 
+[Kirill's stun and coconut pull](kirill.md#final-phase) temporarily override movement. Use authoritative actor positions while either effect locks local movement prediction.
+
 ## Dash and stamina
 
 - A fresh Shift press locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.

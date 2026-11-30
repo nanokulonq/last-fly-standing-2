@@ -1,6 +1,6 @@
 # Arena hazards
 
-Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java). [Settings.java](../backend/src/main/java/game/Settings.java) owns spawn/speed/damage defaults and ranges. Phase selection belongs to [encounters](encounters.md); representation/encoding belongs to [rendering](rendering.md#hazards) and [networking](networking.md).
+Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java). [Settings.java](../backend/src/main/java/game/Settings.java) owns spawn/speed/damage defaults and ranges. Phase selection belongs to [encounters](encounters.md). See [Kirill](kirill.md) for questions, keyboards and coconuts, and [rendering](rendering.md#hazards) and [networking](networking.md) for representation and encoding.
 
 ## Flypaper rain
 
@@ -26,4 +26,4 @@ During absorption, gates spin/shrink while moving harmlessly into Timur's mouth.
 
 ## Bounds and lifecycle
 
-Rain and gates each cap at 128 and participate in the [shared active budget](architecture.md#resource-bounds). Reuse retired objects only after delta encoding. Reset on round/lobby/end and clear client state on epoch/disconnect. Free-flight records stay sparse; only capture/pull or flight-scale transitions require updates. Never introduce full per-tick hazard snapshots for established peers.
+Rain and gates each cap at 128. Kirill's encounter has its own [flight cap](../backend/src/main/java/game/KirillHazards.java). All participate in the [shared active budget](architecture.md#resource-bounds). Reset on round/lobby/end and clear client state on epoch/disconnect. Send sparse free-flight records and retain objects referenced by pending deltas until encoding.

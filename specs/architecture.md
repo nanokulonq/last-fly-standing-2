@@ -18,6 +18,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
 | Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
+| Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
 | Kits, companion fire, Frost, boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
 | Hazard ownership and sparse deltas | [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java) |

@@ -48,7 +48,7 @@ final class ArrowRain {
         return Math.min(s.rainEndSpeed(), base * random.nextDouble(.9, 1.1));
     }
     Arrow spawn(Engine e, double x, double y, double angle, double speed) {
-        if (arrows.size() >= CAP || arrows.size() + e.bullets.size() + e.turnstiles.size() >= Engine.CAP) return null;
+        if (arrows.size() >= CAP || e.projectileCount() >= Engine.CAP) return null;
         Arrow a = pool.pollFirst(); if (a == null) { a = new Arrow(); allocated++; }
         a.id = ++nextId; a.mode = a.hits = 0; a.announced = a.entered = false;
         a.speed = speed; a.angle = angle; a.vx = Math.cos(angle) * speed; a.vy = Math.sin(angle) * speed;

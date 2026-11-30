@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, isCutscene, movement, dashDirection } from './protocol.mjs';
-import { arrowState, combatEvents, metrics, send, turnstileState, useGame, world } from './store';
+import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, isCutscene, movement, dashDirection } from './protocol.mjs';
+import { arrowState, combatEvents, kirillEffects, kirillFlights, metrics, send, turnstileState, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
@@ -20,7 +20,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined, lastRewind = -100;
-    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx; aura:Graphics }>();
+    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx; aura: Graphics; stun: Graphics }>();
     const shots = new Map<number, { sprite: Sprite; team: number; kind: number }>(); const unused: Sprite[][] = [[], [], []];
     let vfx: CombatVfx | undefined, iceVfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
     let gates: Turnstiles | undefined;
@@ -28,6 +28,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (!controlledRoom()) return;
+      if (e.code === 'KeyR' && world.kirill?.phase === KirillPhase.final) { e.preventDefault(); if (!e.repeat) cast('R'); return; }
       if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
       const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
@@ -37,8 +38,10 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       if (pressed) {
         const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
         const motion = world.motionTick + (now - world.received) * .06;
+        const status = world.kirill?.statuses.get(id);
         const cost = room ? room.settings.playerDashCost * (player?.kit.kind === 0 && world.motionTick < player.kit.qUntil ? .5 : 1) : Infinity;
-        if (room && player && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
+        if (room && player && motion >= Math.max(status?.stunnedUntil ?? 0, status?.pullUntil ?? 0)
+          && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
           predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
         }
         transmit();
@@ -53,19 +56,21 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       aim(e);
       const { id } = useGame.getState(), actor = actors.get(id);
       const effect = world.actors.find(p => p.id === id)?.kit.kind === 2 ? iceVfx : vfx;
-      if (actor) effect?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
+      if (actor && world.motionTick >= (world.kirill?.statuses.get(id)?.stunnedUntil ?? 0))
+        effect?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
       fire = true; transmit();
     };
     const up = () => { fire = false; transmit(); };
     const visibility = () => { if (document.hidden) reset(); };
     function cast(slot: string) {
       const room = controlledRoom(); if (!room) return;
+      if (world.motionTick < (world.kirill?.statuses.get(useGame.getState().id)?.stunnedUntil ?? 0)) return;
       send({ type: 'skill', epoch: room.epoch, slot, x: aimX, y: aimY });
     }
     const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
     function controlledRoom() {
       const { room, id } = useGame.getState();
-      return room?.state === 'PLAYING' && !isCutscene(world.bruno.phase, world.fightPhase)
+      return room?.state === 'PLAYING' && !isCutscene(world.bruno.phase, world.fightPhase, world.kirill?.phase)
         && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
     }
     function transmit() {
@@ -82,13 +87,15 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const [fly, timur, arrows, gem, gateTexture, pickupIcons] = await Promise.all([
+      const inKirillEncounter = useGame.getState().room?.encounter === 'KIRILL';
+      const [fly, timur, arrows, gem, gateTexture, pickupIcons, kirillArt] = await Promise.all([
         flyTextures(),
         timurTextures(),
         arrowTextures(),
         brunoTexture(),
         turnstileTexture(),
         pickupTextures(),
+        inKirillEncounter ? import('./Kirill').then(async ({ KirillView, kirillTextures }) => ({ KirillView, textures: await kirillTextures() })) : null,
       ]);
       if (disposed) return;
       const mistLayer = new Container(); app.stage.addChild(mistLayer);
@@ -98,10 +105,13 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const turnstiles = gates = new Turnstiles(gateTexture); app.stage.addChild(turnstiles.layer);
       const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const bruno = new Bruno(gem); app.stage.addChild(bruno);
+      const kirill = kirillArt ? new kirillArt.KirillView(kirillArt.textures) : null;
+      if (kirill) app.stage.addChild(kirill.flights, kirill.fighter);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
       const ice = iceVfx = new CombatVfx({}, true); app.stage.addChild(ice.layer);
       const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
+      if (kirill) app.stage.addChild(kirill.effects);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
@@ -114,13 +124,14 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           for (const { sprite, team, kind } of shots.values()) { sprite.visible = false; unused[team ? 1 : kind === 2 ? 2 : 0].push(sprite); } shots.clear();
           effects.reset(); ice.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
           rain.reset();
+          kirill?.reset();
           for (const entity of actors.values()) entity.visual.reset();
         }
         const alpha = Math.min(1, (now - world.received) / 50);
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
         const living = room.state === 'PLAYING';
         const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
-        const cinematic = isCutscene(brunoPhase, fightPhase), gemActive = isBrunoActive(brunoPhase);
+        const cinematic = isCutscene(brunoPhase, fightPhase, world.kirill?.phase), gemActive = isBrunoActive(brunoPhase);
         const absorbing = fightPhase === FightPhase.absorption, finale = fightPhase === FightPhase.final;
         const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
@@ -141,13 +152,24 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             const aura = new Graphics().circle(0,0,47).fill({color:0xff394f,alpha:.15}).circle(0,0,39).stroke({color:0xff6170,width:3,alpha:.7}); aura.visible=false;body.addChild(aura,visual);
             const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
             const health = new PlayerHealth(); health.y = -63;
-            const classVfx = new ClassVfx(fly); body.addChild(classVfx.root, name, health); mistLayer.addChild(classVfx.mist);
-            actorLayer.addChild(body); entity = { body, visual, name, health, classVfx, aura }; actors.set(player.id, entity);
+            const stun = new Graphics().ellipse(0, 0, 49, 27).stroke({ color: 0xffd46a, alpha: .7, width: 3 });
+            for (let i = 0; i < 3; i++) {
+              const a = i * 2 * Math.PI / 3;
+              stun.star(49 * Math.cos(a), 27 * Math.sin(a), 4, 9, 4).fill(0xffe192);
+            }
+            stun.visible = false;
+            const classVfx = new ClassVfx(fly); body.addChild(classVfx.root, stun, name, health); mistLayer.addChild(classVfx.mist);
+            actorLayer.addChild(body); entity = { body, visual, name, health, classVfx, aura, stun }; actors.set(player.id, entity);
           }
           const old = world.previous.find(p => p.id === player.id) ?? player;
           const buff = world.pickups.buffs.find(b=>b.id===player.id);
+          const status = world.kirill?.statuses.get(player.id);
+          const stunned = displayMotion < (status?.stunnedUntil ?? 0);
+          const pulled = displayMotion < (status?.pullUntil ?? 0);
           let x = old.x + (player.x - old.x) * alpha, y = old.y + (player.y - old.y) * alpha;
-          if (player.id === id && !cinematic) {
+          if (player.id === id && (stunned || pulled)) {
+            lastTick = -1; predictedDash = undefined; localX = x; localY = y;
+          } else if (player.id === id && !cinematic) {
             if (buff && buff.rewindTick !== lastRewind && world.motionTick-buff.rewindTick<45) {
               lastRewind=buff.rewindTick;lastTick=-1;predictedDash=undefined;
             }
@@ -175,6 +197,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           entity.visual.body.tint = ghost ? 0xa8d5ff : protectedNow ? 0x80ffae : lastChance ? 0xff7885 : 0xffffff;
           entity.aura.visible=lastChance;entity.aura.alpha=.6+.4*Math.sin(displayMotion*.15)**2;
           entity.aura.scale.set(1+.08*Math.sin(displayMotion*.15));
+          entity.stun.visible = living && stunned && player.hp > 0;
+          entity.stun.rotation = displayMotion * .17;
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const playerEffects = player.kit.kind === 2 ? ice : effects;
           const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
@@ -202,20 +226,24 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         }
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         // Late joins know the room's maximum HP before they receive the boss's current HP.
-        boss.visible = world.tick >= 0 && (!finale || world.bossHp > 0);
+        boss.visible = !kirill && world.tick >= 0 && (!finale || world.bossHp > 0);
+        kirill?.update(living ? world.kirill : null, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
+          world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60);
         const phaseTime = world.bruno.time + extrapolate;
         const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving
           || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;
         const mouthOpen = absorbing || (speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick);
-        const timurFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
-        boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, timurFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
-          world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
-          mouthOpen);
-        boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
-        const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
-          : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
-        boss.write(writing, phaseTime);
-        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, timurFighting);
+        const primaryFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
+        if (!kirill) {
+          boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, primaryFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
+            world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
+            mouthOpen);
+          boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
+          const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
+            : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
+          boss.write(writing, phaseTime);
+        }
+        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, primaryFighting);
         brunoFrost.update(world.frost.bruno, world.motionTick, world.bruno.x, BRUNO_Y, living && gemActive);
         bruno.update(world.bruno, world.previousBruno, alpha, actors.get(world.bruno.target)?.body.position, now - brunoHitAt < 85);
         if (living) for (const player of world.actors) {

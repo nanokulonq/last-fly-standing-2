@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 184" width="496" height="736">
+  <defs>
+    <path id="shirt" d="M42 77Q26 80 20 99L22 112 39 116 40 127Q62 132 85 127L86 116 102 111 103 100Q98 82 82 77Z"/>
+    <pattern id="print" width="28" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
+      <rect width="28" height="24" fill="#238e87"/>
+      <path d="M21 24Q19 16 26 13Q29 20 21 24M18 19Q12 17 12 11Q19 12 18 19" fill="#56cf8e"/>
+      <path d="M6 8C1 8 0 4 3 3Q4 1 7 5Q8 0 11 2Q14 4 10 7Q15 8 13 11Q12 14 8 11Q7 16 4 14Q1 13 6 8Z" fill="#ff916a"/>
+      <circle cx="8" cy="8" r="2" fill="#fff1a8"/>
+    </pattern>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M94 101Q104 114 100 126Q96 133 88 127L82 110" fill="#e9ad83" stroke="#52342e" stroke-width="2.6"/>
+    <use href="#shirt" fill="url(#print)" stroke="#123c3d" stroke-width="3"/>
+    <path d="M47 80 62 94 76 80 70 91 62 98 52 92Z" fill="#e6a47b"/>
+    <path d="M46 77 62 94 52 99 39 84ZM77 77 62 94 72 99 85 84Z" fill="#53b9a1" stroke="#123c3d" stroke-width="2.5"/>
+    <path d="M62 95V125M39 102 38 114M86 102 87 114" fill="none" stroke="#164d4a" stroke-width="2"/>
+    <circle cx="67" cy="105" r="1.5" fill="#ffdf91"/>
+    <circle cx="67" cy="116" r="1.5" fill="#ffdf91"/>
+  </g>
+</svg>

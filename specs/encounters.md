@@ -1,6 +1,6 @@
 # Encounters
 
-Owns boss state machines, vulnerability and encounter transitions. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java) and [Bruno.java](../backend/src/main/java/game/Bruno.java). Host-configurable HP, movement, tongue and tracking values/bounds belong to [Settings.java](../backend/src/main/java/game/Settings.java). Shared cutscene pause semantics belong to [game loop](game-loop.md#clocks-and-cutscenes).
+Owns the Timur and Bruno encounter, the default choice for a new room. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java) and [Bruno.java](../backend/src/main/java/game/Bruno.java). Host-configurable HP, movement, tongue and tracking values/bounds belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for the other encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
 
 ## Encounter sequence
 
