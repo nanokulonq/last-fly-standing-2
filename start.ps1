@@ -44,8 +44,24 @@ if (!$SkipBuild) {
     }
     & npm.cmd --prefix frontend run build
     if ($LASTEXITCODE) { throw 'Client build failed.' }
-    & .\gradlew.bat --gradle-user-home .tools/gradle-home :backend:bootJar
-    if ($LASTEXITCODE) { throw 'Server build failed.' }
+    # javac resolves every parent directory when opening classpath entries.
+    # A temporary drive keeps restricted profile ancestors out of those paths.
+    $occupiedDrives = [System.Environment]::GetLogicalDrives()
+    $gradleDrive = 90..68 | ForEach-Object { '{0}:' -f [char]$_ } |
+        Where-Object { $occupiedDrives -notcontains "$_\" } | Select-Object -First 1
+    if (!$gradleDrive) { throw 'No free drive letter is available for the server build.' }
+    & subst.exe $gradleDrive $PSScriptRoot
+    if ($LASTEXITCODE) { throw 'Could not create a temporary drive for the server build.' }
+    try {
+        # Gradle canonicalizes the project path, so explicitly remap the compiler
+        # classpath too. The single-use daemon exits before the drive is removed.
+        & .\gradlew.bat --no-daemon --gradle-user-home .tools/gradle-home -I gradle/windows-classpath.gradle "-Dlfs.buildDrive=$gradleDrive" :backend:bootJar
+        $gradleExitCode = $LASTEXITCODE
+    } finally {
+        & subst.exe $gradleDrive /D
+        if ($LASTEXITCODE) { Write-Warning "Could not remove temporary build drive $gradleDrive" }
+    }
+    if ($gradleExitCode) { throw 'Server build failed. See the Gradle error above.' }
 }
 $jar = Get-ChildItem -LiteralPath backend/build/libs -Filter '*.jar' | Where-Object Name -NotLike '*-plain.jar' | Select-Object -First 1
 if (!$jar) { throw 'Build the project first (run without -SkipBuild).' }

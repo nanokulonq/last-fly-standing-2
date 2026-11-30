@@ -1,6 +1,6 @@
 # Encounters
 
-Owns the Timur and Bruno encounter, the default choice for a new room. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java) and [Bruno.java](../backend/src/main/java/game/Bruno.java). Host-configurable HP, movement, tongue and tracking values/bounds belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for the other encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
+Owns the Timur and Bruno encounter, the default choice for a new room. [Engine.java](../backend/src/main/java/game/Engine.java) and [Bruno.java](../backend/src/main/java/game/Bruno.java) implement its phases and attacks. Host-configurable HP, movement, tongue, kick distance and tracking values belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for his encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
 
 ## Encounter sequence
 
@@ -19,7 +19,7 @@ Engine encounter phases (`OPENING`, `TURNSTILES`, `ABSORPTION`, `REVIVAL`, `FINA
 
 ## Timur's tongue
 
-Timur only attacks with his tongue. During cooldown he pursues the nearest living connected fly to his mouth; during the entire attack he stands still. Cooldown runs at round start and after each full retraction.
+Timur attacks with his tongue and a close-range kick. Both attacks are disabled while he is inactive during Bruno's solo fight and during cutscenes. During tongue cooldown he pursues the nearest living connected fly to his mouth; during the entire attack he stands still. Cooldown runs at round start and after each full retraction.
 
 `IDLE → WARNING → EXTENDING → CHASING → RETRACTING → IDLE`:
 
@@ -27,7 +27,11 @@ Timur only attacks with his tongue. During cooldown he pursues the nearest livin
 - Warning lasts 0.6 seconds, tracking until the exact sampled strike point locks for the last 0.18 seconds. Phase transitions are quantized to fixed steps.
 - Extend over the configured lunge duration, then chase for 0.65 seconds at configured absolute `tongueChaseSpeed`, independently of player speed. Do not restore the former multiplier setting.
 - Retract harmlessly over 0.25 seconds. A lost/dead target cancels into retraction; never transfer the attack to another fly.
-- Sweep the curved shaft and tip against moving players. Each fly can take damage once per attack, including extension; the boss body has no contact damage.
+- Sweep the curved shaft and tip against moving players. Each fly can take damage once per attack, including extension. A surviving, unprotected fly is pulled to the mouth over 15 motion ticks after contact; lethal damage intercepted by Rewind does not pull the rescued fly. The pull overrides ordinary movement, respects arena bounds and can be escaped with a fresh successful dash. Tongue attack timing and once-per-attack damage stay unchanged.
+
+## Timur's kick
+
+While fighting, Timur sweep-checks living, unprotected flies within 90 units of his center, including on partially slowed skipped steps; full freeze disables contact. A kick pushes each eligible nearby fly directly away over 15 motion ticks, using `bossKickDistance` from [Settings.java](../backend/src/main/java/game/Settings.java), and deals 1 HP once per affected fly per kick through the shared [damage and protection](combat.md#damage-and-protection) path. Lethal hits and Rewind rescues do not receive displacement. A shared one-second boss-clock cooldown prevents repeated kicks. Flies currently being pulled or pushed are ineligible until that displacement ends; a pulled fly can then be kicked away. Exact center overlap uses Timur's facing as the outward direction. Zero distance disables the kick. Displacement stops at arena bounds, yields to a successful dash, and clears on death, Rewind, revival, encounter cutscenes and round/lobby resets. The closest fly affected by the kick selects the animation side at contact: a fly left of Timur uses the left leg, otherwise the right leg; equal distances use the lowest player ID. Lock that selection for the entire animation, even if a fly crosses sides. The server exposes the selected leg and an elapsed kick clock for the [fixed-angle leg animation](rendering.md#bosses); boss slowing pauses/scales that clock, and entering a cutscene clears it.
 
 ## Bruno's twin lasers
 

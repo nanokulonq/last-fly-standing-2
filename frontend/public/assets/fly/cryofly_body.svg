@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="bodyMain" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#dff8ff"/>
+      <stop offset="40%" stop-color="#97dff2"/>
+      <stop offset="100%" stop-color="#4f7fa8"/>
+    </linearGradient>
+    <linearGradient id="bodyDark" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#9cc8e8"/>
+      <stop offset="100%" stop-color="#365379"/>
+    </linearGradient>
+    <linearGradient id="eyeGlow" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#eaffff"/>
+      <stop offset="45%" stop-color="#a7fbff"/>
+      <stop offset="100%" stop-color="#4de1ff"/>
+    </linearGradient>
+    <linearGradient id="legGrad" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#7ca0c6"/>
+      <stop offset="100%" stop-color="#22324d"/>
+    </linearGradient>
+    <linearGradient id="coreIce" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#8cf6ff" stop-opacity="0.65"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0.95  0 0 1 0 1  0 0 0 0.55 0"/>
+    </filter>
+  </defs>
+
+  <g stroke="#16304b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- legs -->
+    <g fill="url(#legGrad)">
+      <path d="M93 94L58 84L34 107Q19 109 16 121Q29 127 42 116L64 100L95 112Z"/>
+      <path d="M147 94L182 84L206 107Q221 109 224 121Q211 127 198 116L176 100L145 112Z"/>
+      <path d="M89 138L55 151L40 178Q25 185 26 198Q41 199 52 186L69 164L97 156Z"/>
+      <path d="M151 138L185 151L200 178Q215 185 214 198Q199 199 188 186L171 164L143 156Z"/>
+      <path d="M106 150L92 186Q82 194 86 207Q98 206 104 194L117 159Z"/>
+      <path d="M134 150L148 186Q158 194 154 207Q142 206 136 194L123 159Z"/>
+    </g>
+
+    <!-- antennae -->
+    <path d="M98 36Q91 17 76 9" fill="none"/>
+    <path d="M142 36Q149 17 164 9" fill="none"/>
+    <path d="M76 9L86 16" fill="none" stroke="#6ef6ff" stroke-width="6"/>
+    <path d="M164 9L154 16" fill="none" stroke="#6ef6ff" stroke-width="6"/>
+
+    <!-- abdomen -->
+    <path d="M79 111Q63 153 84 194Q100 225 120 227Q140 225 156 194Q177 153 161 111Q147 121 120 121Q93 121 79 111Z" fill="url(#bodyDark)"/>
+    <path d="M84 147Q120 167 156 147" fill="none" stroke="#27486c" stroke-width="12"/>
+    <path d="M86 176Q120 193 154 176" fill="none" stroke="#27486c" stroke-width="10"/>
+    <path d="M98 203Q120 214 142 203" fill="none" stroke="#27486c" stroke-width="8"/>
+    <path d="M100 127Q120 138 140 127" fill="none" stroke="#baf7ff" stroke-width="5" opacity="0.75"/>
+
+    <!-- thorax -->
+    <path d="M86 97Q120 70 154 97Q172 112 150 136Q120 154 90 136Q68 112 86 97Z" fill="url(#bodyMain)"/>
+    <path d="M97 102Q120 84 143 102" fill="none" stroke="#effdff" stroke-width="8" opacity="0.7"/>
+
+    <!-- head -->
+    <path d="M120 31Q86 24 69 53Q53 87 77 107L120 117L163 107Q187 87 171 53Q154 24 120 31Z" fill="url(#bodyMain)"/>
+    <path d="M98 34Q89 43 91 59Q93 74 104 82" fill="none" stroke="#effdff" stroke-width="5" opacity="0.6"/>
+    <path d="M142 34Q151 43 149 59Q147 74 136 82" fill="none" stroke="#effdff" stroke-width="5" opacity="0.6"/>
+
+    <!-- eyes -->
+    <path d="M105 40Q83 27 67 53Q49 82 68 98Q82 108 96 88Q110 77 110 57Q110 46 105 40Z" fill="url(#eyeGlow)"/>
+    <path d="M135 40Q157 27 173 53Q191 82 172 98Q158 108 144 88Q130 77 130 57Q130 46 135 40Z" fill="url(#eyeGlow)"/>
+    <path d="M71 80Q86 89 102 65Q97 84 84 95Q75 102 71 80Z" fill="#65dfff" stroke="none" opacity="0.75"/>
+    <path d="M169 80Q154 89 138 65Q143 84 156 95Q165 102 169 80Z" fill="#65dfff" stroke="none" opacity="0.75"/>
+    <ellipse cx="83" cy="53" rx="7" ry="12" transform="rotate(35 83 53)" fill="#ffffff" stroke="none" opacity="0.88"/>
+    <ellipse cx="157" cy="53" rx="7" ry="12" transform="rotate(-35 157 53)" fill="#ffffff" stroke="none" opacity="0.88"/>
+    <circle cx="72" cy="69" r="3.5" fill="#ecffff" stroke="none"/>
+    <circle cx="168" cy="69" r="3.5" fill="#ecffff" stroke="none"/>
+
+    <!-- icy mouth core -->
+    <path d="M93 111Q120 93 147 111Q156 117 151 126Q145 137 120 145Q95 137 89 126Q84 117 93 111Z" fill="#dffbff"/>
+    <path d="M103 116L120 106L137 116L120 131Z" fill="url(#coreIce)"/>
+    <path d="M96 116Q120 100 144 116" fill="none" stroke="#68efff" stroke-width="4" opacity="0.9"/>
+
+    <!-- frost crystals -->
+    <g fill="#ebffff" stroke="#69f3ff" stroke-width="3">
+      <path d="M55 88L61 79L68 89L61 99Z"/>
+      <path d="M185 88L179 79L172 89L179 99Z"/>
+      <path d="M120 24L126 15L133 24L126 34Z"/>
+      <path d="M103 219L110 210L117 220L110 230Z"/>
+      <path d="M137 219L130 210L123 220L130 230Z"/>
+    </g>
+
+    <!-- optional subtle glow accents -->
+    <g opacity="0.4" filter="url(#softGlow)">
+      <circle cx="120" cy="40" r="10" fill="#8df6ff"/>
+      <circle cx="61" cy="89" r="8" fill="#8df6ff"/>
+      <circle cx="179" cy="89" r="8" fill="#8df6ff"/>
+    </g>
+  </g>
+</svg>

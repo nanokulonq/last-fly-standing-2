@@ -53,7 +53,7 @@ function readKirill(int, float, actors) {
 
 export function decodeFrame(buffer) {
   const view = new DataView(buffer); let offset = 0;
-  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number,kit:ReturnType<typeof idleKit>}>} */
+  /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number,forcedUntil:number,forcedVx:number,forcedVy:number,kit:ReturnType<typeof idleKit>}>} */
   const actors = [];
   /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number,owner:number,born:number,kind:number}>} */
   const shots = [];
@@ -68,7 +68,7 @@ export function decodeFrame(buffer) {
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
   if (count < 0 || count > 8) throw new Error('Invalid actor count');
-  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float(), kit: idleKit() });
+  for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float(), forcedUntil: int(), forcedVx: float(), forcedVy: float(), kit: idleKit() });
   const spawned = int();
   for (let i = 0; i < spawned; i++) {
     const id = int(), team = view.getUint8(offset++);
@@ -121,6 +121,10 @@ export function decodeFrame(buffer) {
   const turnstileRemovals = int(), removedTurnstiles = [];
   if (turnstileRemovals < 0 || turnstileRemovals > 2048) throw new Error('Invalid turnstile removal count');
   for (let i = 0; i < turnstileRemovals; i++) removedTurnstiles.push(int());
+  const kickTime = float();
+  if (!Number.isFinite(kickTime) || kickTime !== -1 && (kickTime < 0 || kickTime > 1)) throw new Error('Invalid kick time');
+  const kickLeft = int();
+  if (kickLeft !== 0 && kickLeft !== 1) throw new Error('Invalid kick side');
   const pickups = idlePickups();
   if (hasSection(0x50555031)) {
     int();
@@ -154,7 +158,7 @@ export function decodeFrame(buffer) {
   }
   if (!kirill && pickups.nukes.some(nuke => nuke.boss === 2)) throw new Error('Invalid nuke');
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, pickups, kirill };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

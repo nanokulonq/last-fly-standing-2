@@ -1,0 +1,20 @@
+// Used by start.ps1 while its temporary workspace drive exists. Keep Gradle's
+// normal dependency resolution and compilation; only alias compiler input paths.
+def buildDrive = System.getProperty('lfs.buildDrive')
+if (buildDrive == null || !(buildDrive ==~ /[A-Z]:/)) {
+    throw new GradleException('A temporary workspace drive is required by the Windows launcher.')
+}
+
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        doFirst {
+            def rootPath = rootDir.absolutePath
+            def rootPrefix = rootPath + File.separator
+            classpath = files(classpath.files.collect { entry ->
+                def path = entry.absolutePath
+                path.regionMatches(true, 0, rootPrefix, 0, rootPrefix.length())
+                        ? new File(buildDrive + path.substring(rootPath.length())) : entry
+            })
+        }
+    }
+}

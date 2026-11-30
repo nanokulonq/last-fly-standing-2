@@ -128,6 +128,7 @@ final class Pickups {
                     ally.dx = ally.dy = 0; ally.fire = ally.dashHeld = ally.dashRequested = false;
                     ally.stunnedUntil = ally.pullUntil = 0;
                     ally.dashUntil = 0; ally.invulnerableUntil = now + 60; ally.stamina = e.settings.playerStamina(); ally.cooldown = 0;
+                    Engine.clearDisplacement(ally);
                 }
             }
             case NUKE -> {
@@ -161,6 +162,7 @@ final class Pickups {
         }
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
         p.stunnedUntil = p.pullUntil = 0;
+        Engine.clearDisplacement(p);
         b.history = b.cursor = 0;
         return true;
     }

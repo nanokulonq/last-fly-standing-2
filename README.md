@@ -29,6 +29,8 @@ The launcher reuses dependencies only when SHA-256 hashes of both frontend manif
 
 Java's version probe uses `ProcessStartInfo` to capture stdout/stderr and check the exit code. Preserve this approach: Windows PowerShell 5.1 can treat successful Java stderr as a terminating error with a `2>&1` pipeline.
 
+The Windows launcher reserves a free drive letter as a temporary alias for the project during the server build. [The compiler path helper](gradle/windows-classpath.gradle) uses that alias for classpath entries inside the project, avoiding Java path-resolution failures through restricted profile directories. Gradle still compiles the current sources and reports compilation errors normally. Its single-use daemon exits and the alias is removed before the game starts, including after a failed build. `-SkipBuild` does not create an alias.
+
 ## Manual build
 
 Set `JAVA_HOME` to JDK 25 and use a supported Node.js version.

@@ -149,7 +149,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           if (!room.players.some(p => p.id === player.id)) continue;
           let entity = actors.get(player.id);
           if (!entity) {
-            const body = new Container(), visual = new Fly(fly);
+            const body = new Container(), visual = new Fly(fly, player.kit.kind);
             const aura = new Graphics().circle(0,0,47).fill({color:0xff394f,alpha:.15}).circle(0,0,39).stroke({color:0xff6170,width:3,alpha:.7}); aura.visible=false;body.addChild(aura,visual);
             const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
             const health = new PlayerHealth(); health.y = -63;
@@ -179,10 +179,12 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
             const speed = room.settings.playerSpeed * (player.kit.kind === 0 && world.motionTick < player.kit.qUntil ? 1.6 : 1);
-            const vx = dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
-            const vy = dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
+            const forced = !predictedDash && motion < player.forcedUntil;
+            const vx = forced ? player.forcedVx : dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
+            const vy = forced ? player.forcedVy : dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
             if (lastTick !== world.tick) {
-              const tx = player.x + vx * Math.min(.1, ping / 2000), ty = player.y + vy * Math.min(.1, ping / 2000);
+              const lead = Math.min(.1, ping / 2000, forced ? Math.max(0, (player.forcedUntil - world.motionTick) / 60) : .1);
+              const tx = player.x + vx * lead, ty = player.y + vy * lead;
               if (lastTick < 0 || Math.hypot(tx - localX, ty - localY) > 120) { localX = tx; localY = ty; }
               else { localX += (tx - localX) * .35; localY += (ty - localY) * .35; }
               lastTick = world.tick;
@@ -212,7 +214,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const playerEffects = player.kit.kind === 2 ? ice : effects;
           const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
-          entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, effects.options.recoilDistance, effects.options.recoilDegrees);
+          entity.visual.setKind(player.kit.kind);
+          entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees);
           entity.health.update(player.hp, room.settings.playerHp);
           entity.classVfx.update(player, displayMotion, cinematic ? 0 : dt, angle, living);
         }
@@ -247,7 +250,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         if (!kirill) {
           boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, primaryFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
             world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
-            mouthOpen);
+            mouthOpen, world.kickTime < 0 ? -1 : world.kickTime + extrapolate * world.frost.timur.scale, world.kickLeft);
           boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
           const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
             : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;

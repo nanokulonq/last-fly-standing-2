@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+<defs><linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#65778b"/><stop offset="1" stop-color="#253044"/></linearGradient><linearGradient id="eye" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff080"/><stop offset=".48" stop-color="#ffb52e"/><stop offset="1" stop-color="#e65a18"/></linearGradient></defs>
+<g stroke="#17202c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<g fill="#435368"><path d="M91 64L61 43 48 20Q35 16 39 29L48 54 81 83Z"/><path d="M149 64L179 43 192 20Q205 16 201 29L192 54 159 83Z"/><path d="M85 105L49 100 19 124Q12 136 25 134L54 116 88 124Z"/><path d="M155 105L191 100 221 124Q228 136 215 134L186 116 152 124Z"/><path d="M88 146L57 163 38 205Q36 218 48 211L71 176 98 164Z"/><path d="M152 146L183 163 202 205Q204 218 192 211L169 176 142 164Z"/></g>
+<path d="M96 35L82 11 70 7M144 35L158 11 170 7" fill="none" stroke-width="7"/><path d="M70 7L79 10M170 7L161 10" stroke="#ffbe3a" stroke-width="5"/>
+<path d="M78 104Q65 147 84 182Q99 211 120 230Q141 211 156 182Q175 147 162 104Z" fill="url(#shell)"/>
+<path d="M82 150L120 170 158 150M91 181L120 198 149 181" fill="none" stroke="#202b3d" stroke-width="10"/>
+<path d="M120 159L111 181 120 205 129 181Z" fill="#ffb52e" stroke="none"/>
+<path d="M120 29Q88 18 68 45Q48 76 72 102L120 120 168 102Q192 76 172 45Q152 18 120 29Z" fill="url(#shell)"/>
+<path d="M106 42Q85 24 68 48Q49 75 70 94Q84 106 105 81Q116 64 106 42Z" fill="url(#eye)"/><path d="M134 42Q155 24 172 48Q191 75 170 94Q156 106 135 81Q124 64 134 42Z" fill="url(#eye)"/>
+<path d="M63 48Q84 29 106 43L112 57Q87 44 60 59Z M177 48Q156 29 134 43L128 57Q153 44 180 59Z" fill="#303d50" stroke="none"/>
+<path d="M72 65L91 56" stroke="#fff9d8" stroke-width="7"/><path d="M168 65L149 56" stroke="#fff9d8" stroke-width="7"/>
+<path d="M120 35L110 52 120 47 130 52Z" fill="#ffbd36" stroke="none"/>
+<path d="M85 101Q120 78 155 101L166 120Q156 146 120 156Q84 146 74 120Z" fill="url(#shell)"/>
+<path d="M83 112L120 129 157 112 151 126 120 143 89 126Z" fill="#ffb52e" stroke="none"/>
+<path d="M94 105Q120 90 146 105" fill="none" stroke="#95aabd" stroke-width="6"/>
+<path d="M120 114L111 124H120L115 137 132 120H122L128 114Z" fill="#fff3bc" stroke="none"/>
+</g></svg>

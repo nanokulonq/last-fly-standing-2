@@ -120,6 +120,7 @@ public class GameServer implements WebSocketHandler {
         if (node instanceof ObjectNode settings) {
             JsonNode kirillPatch = settings.get("kirill");
             ObjectNode next = kirillPatch != null && settings.size() == 1 ? json.valueToTree(previous) : settings;
+            if (!next.has("bossKickDistance")) next.put("bossKickDistance", previous.bossKickDistance());
             if (!next.has("turnstileInterval")) next.put("turnstileInterval", previous.turnstileInterval());
             if (!next.has("turnstileSpeed")) next.put("turnstileSpeed", previous.turnstileSpeed());
             if (!next.has("turnstileDamage")) next.put("turnstileDamage", previous.turnstileDamage());

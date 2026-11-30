@@ -8,8 +8,11 @@ import java.util.*;
 public final class Engine {
     public static final double DT = 1.0 / 60;
     public static final int CAP = 10_000;
-    public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 48;
+    public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
     static final double PLAYER_RADIUS = 20;
+    static final int DISPLACE_TICKS = 15;
+    static final int KICK_FRAME_BYTES = 8;
+    static final double KICK_RADIUS = 90, KICK_COOLDOWN = 1;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
     enum Encounter { TIMUR, KIRILL }
     enum Phase { OPENING, TURNSTILES, ABSORPTION, REVIVAL, FINAL }
@@ -28,6 +31,8 @@ public final class Engine {
         public int dashUntil, invulnerableUntil;
         int stunnedUntil, pullUntil, laserReady, nextKirillContactTick;
         double pullX, pullY;
+        public int forcedUntil;
+        public double forcedVx, forcedVy;
         boolean dashHeld, dashRequested;
         final Classes.Kit kit = new Classes.Kit();
         final Pickups.Buff buff;
@@ -71,6 +76,8 @@ public final class Engine {
     private double retractX, retractY;
     private boolean strikeLocked;
     private final Set<Integer> tongueHits = new HashSet<>();
+    double kickCooldown;
+    boolean kickLeft;
     int allocatedBullets;
 
     public Player join(int id, String name) {
@@ -127,7 +134,7 @@ public final class Engine {
     private void clearBullets() {
         pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear();
     }
-    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; turnstiles.reset(); resetKirill(); }
+    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); }
     private void resetKirill() {
         kirill.reset();
         for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.laserReady = p.nextKirillContactTick = 0;
@@ -220,12 +227,16 @@ public final class Engine {
                     Classes.dash(this, p);
                     p.dashUntil = motionTick + DASH_TICKS;
                     p.invulnerableUntil = motionTick + INVULNERABLE_TICKS;
+                    clearDisplacement(p);
                 }
             }
             if (pulled) {
                 int remaining = p.pullUntil - motionTick;
                 p.x += (p.pullX - p.x) / remaining;
                 p.y += (p.pullY - p.y) / remaining;
+            } else if (motionTick < p.forcedUntil) {
+                p.x = clamp(p.x + p.forcedVx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
+                p.y = clamp(p.y + p.forcedVy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
             } else if (!stunned) {
                 double length = Math.max(1, Math.hypot(p.dx, p.dy));
                 boolean dashing = motionTick < p.dashUntil;
@@ -249,8 +260,14 @@ public final class Engine {
             kirill.step(this, oldBossX, oldBossY);
         } else {
             if (primaryVulnerable()) {
-                if (classes.advance(this, false)) stepTimur();
-                else if (classes.scale(this, false) > 0 && (tonguePhase == TonguePhase.EXTENDING || tonguePhase == TonguePhase.CHASING)) damageTongue(tipX, tipY);
+                if (classes.advance(this, false)) {
+                    kickCooldown = Math.max(0, kickCooldown - DT);
+                    stepTimur();
+                    kick(oldBossX, oldBossY);
+                } else if (classes.scale(this, false) > 0) {
+                    if (tonguePhase == TonguePhase.EXTENDING || tonguePhase == TonguePhase.CHASING) damageTongue(tipX, tipY);
+                    kick(bossX, bossY);
+                }
             }
             if (bruno.active()) {
                 if (classes.advance(this, true)) bruno.step(this);
@@ -363,6 +380,33 @@ public final class Engine {
         tonguePhase = TonguePhase.IDLE; tongueStarted = tick; target = 0;
         tipX = strikeX = bossX + MOUTH_X; tipY = strikeY = bossY + MOUTH_Y;
         strikeLocked = false; tongueHits.clear();
+        kickCooldown = 0; kickLeft = false;
+        for (Player p : players.values()) clearDisplacement(p);
+    }
+    static void clearDisplacement(Player p) { p.forcedUntil = 0; p.forcedVx = p.forcedVy = 0; }
+    private void displace(Player p, double dx, double dy) {
+        p.forcedVx = dx / (DISPLACE_TICKS * DT); p.forcedVy = dy / (DISPLACE_TICKS * DT);
+        p.forcedUntil = motionTick + DISPLACE_TICKS + 1;
+    }
+    private void kick(double oldBossX, double oldBossY) {
+        if (kickCooldown > 1e-9 || settings.bossKickDistance() == 0) return;
+        boolean kicked = false;
+        double closest = Double.POSITIVE_INFINITY;
+        int closestId = Integer.MAX_VALUE;
+        for (Player p : players.values()) {
+            if (!vulnerable(p) || motionTick < p.forcedUntil) continue;
+            if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
+                    p.x - bossX, p.y - bossY, 0, 0, KICK_RADIUS)) continue;
+            double dx = p.x - bossX, dy = p.y - bossY, distance = Math.hypot(dx, dy);
+            if (distance < closest || distance == closest && p.id < closestId) {
+                closest = distance; closestId = p.id; kickLeft = dx < 0;
+            }
+            if (distance < 1e-9) { dx = Math.cos(bossAngle); dy = Math.sin(bossAngle); distance = 1; }
+            Classes.hurt(this, p, 1);
+            if (vulnerable(p)) displace(p, dx / distance * settings.bossKickDistance(), dy / distance * settings.bossKickDistance());
+            kicked = true;
+        }
+        if (kicked) kickCooldown = KICK_COOLDOWN;
     }
     private Player nearestToMouth() {
         int decoy = pickups.decoyTarget(this, bossX + MOUTH_X, bossY + MOUTH_Y);
@@ -462,7 +506,11 @@ public final class Engine {
                     x = nx; y = ny;
                 }
             }
-            if (hit) { Classes.hurt(this, p, settings.tongueDamage()); p.tongueHitTick = tick; tongueHits.add(p.id); }
+            if (hit) {
+                Classes.hurt(this, p, settings.tongueDamage()); p.tongueHitTick = tick; tongueHits.add(p.id);
+                // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
+                if (vulnerable(p)) displace(p, mx - p.x, my - p.y);
+            }
         }
     }
     void spawn(int team, double x, double y, double angle, double speed, double damage, double offset) {
@@ -515,7 +563,7 @@ public final class Engine {
         ByteBuffer b = ByteBuffer.allocate(96 + Bruno.FRAME_BYTES + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28 + rain.frameBytes(snapshot)
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
-                + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION)
+                + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES
                 + (kirillRound() ? kirill.frameBytes(actorCount, snapshot, flightScale) : 0)).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
@@ -529,7 +577,8 @@ public final class Engine {
             b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle)
                     .putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick)
                     .putFloat((float)p.stamina).putInt(p.dashUntil).putInt(p.invulnerableUntil)
-                    .putFloat((float)p.dashX).putFloat((float)p.dashY);
+                    .putFloat((float)p.dashX).putFloat((float)p.dashY)
+                    .putInt(p.forcedUntil).putFloat((float)p.forcedVx).putFloat((float)p.forcedVy);
         }
         b.putInt(projectiles.size());
         for (Bullet shot : projectiles) {
@@ -547,6 +596,8 @@ public final class Engine {
         for (Bullet shot : projectiles) b.putInt(shot.kind);
         for (Impact hit : hits) b.putInt(hit.kind);
         turnstiles.frame(this, b, snapshot);
+        b.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1));
+        b.putInt(kickLeft ? 1 : 0);
         pickups.frame(this, b);
         if (kirillRound()) kirill.frame(this, b, actorCount, snapshot, flightScale);
         if (!snapshot) encodedBulletScale = flightScale;

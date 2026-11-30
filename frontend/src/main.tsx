@@ -39,6 +39,7 @@ const fields: { key: NumericSetting; label: string; unit: string; min: number; m
   { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
+  { key: 'bossKickDistance', label: 'Kick distance', unit: 'u', min: 0, max: 1920 },
   { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
@@ -79,7 +80,8 @@ function GameSettings() {
   const disabled = id !== room.host || room.state === 'PLAYING';
   return <><div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
     <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{kirill && group === 'boss' ? <img src="/assets/kirill/character_idle.svg" alt=""/> : icon}</span>{kirill && group === 'boss' ? <span lang="ru">{KIRILL_NAME}</span> : label}</div>
-    {fields.filter(f => f.key.startsWith(group) || group === 'boss' && !kirill && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
+    {fields.filter(f => f.key.startsWith(group) && (!kirill || f.key !== 'bossKickDistance')
+      || group === 'boss' && !kirill && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
   </section>)}<PickupGuide/></div>

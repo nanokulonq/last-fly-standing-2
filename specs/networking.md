@@ -18,7 +18,7 @@ Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinate
 | --- | --- |
 | Base header, 44 bytes | Epoch, simulation tick, room-state ordinal, elapsed, primary boss x/y/angle/HP, tick duration and active player/enemy projectile counts. |
 | Tongue, 32 bytes | Phase, phase time, target ID, attack ID, strike x/y, tip x/y. |
-| Actors | Count, then 48-byte records: ID, x/y/angle/HP, accepted input sequence, last tongue-hit tick, stamina, dash/immunity end motion ticks, locked dash x/y. Only current-round actors. |
+| Actors | Count, then 60-byte records: ID, x/y/angle/HP, accepted input sequence, last tongue-hit tick, stamina, dash/immunity end motion ticks, locked dash x/y, forced-movement end motion tick, forced vx/vy. Only current-round actors. |
 | Projectile upserts | Count, then 33-byte records: ID, **one-byte** team, x/y, vx/vy, sample motion tick, owner ID, birth tick. Team zero is friendly. |
 | Projectile removals | Count and IDs. |
 | Impacts | Count, then 28-byte records: projectile/effect ID, surface x/y, angle, actual damage, simulation tick, boss ID. |
@@ -26,6 +26,7 @@ Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinate
 | Bruno and motion clock, 44 bytes | Bruno phase/time/x/HP/target, left/right beam angles, strike x/y, locked flag; motion tick. The Bruno record itself is 40 bytes. |
 | Classes | Magic `0x434c5331`, actor count, 48-byte actor records (ID, class, Inertia, brood, shield, Q/E ready ticks, Q/E end ticks, mist x/y/end), two 16-byte Frost records (stacks, freeze end/power, combined scale) for the primary boss then Bruno. Follow with one **32-bit class ID** for each projectile upsert, then each impact, in matching order. |
 | Encounter/gates | Encounter phase/time, active/update counts; 32-byte gate records (ID, motion tick, x/y, vx/vy, angle, scale); removal count and IDs. |
+| Timur kick, 8 bytes | Elapsed kick time in Timur-local boss seconds, or −1 when inactive; then a 32-bit leg flag (0 right, 1 left), selected at contact. Included in snapshots; reset on encounter cutscenes and round cleanup. |
 | Optional pickups | Magic `0x50555031`, team slow-until tick; drop count and 20-byte records (ID, kind, x/y, expiry); actor-buff count and 92-byte records; nuke count and 20-byte records (ID, boss, x/y, landing tick). Omit when empty; absence clears client pickup state. |
 | Kirill encounter | Magic `0x4b495231`, phase, phase-start simulation tick, embarrassment end motion tick, book swing step and angle, actor count, 16-byte actor records (ID, stun end, pull end, laser ready), active and update counts, 36-byte flights, removal count and IDs, effect count and 24-byte effects. Present in Kirill's frames after the optional pickup section. |
 
@@ -47,4 +48,4 @@ Pending projectile/arrow/gate objects cannot return to their pools until encodin
 
 Reject stale epochs, and reset all room state on entering another room even when epochs match. Restart increments epoch; keep client input sequences monotonic. Room membership may arrive before a combat snapshot: skip disconnected actors when drawing actors/impacts and wait for valid authoritative state before showing a late-joined boss.
 
-Interpolate remote actors and reconcile immediate local movement/dash prediction with bounded latency estimation. Extrapolate straight projectile/hazard flight using motion time. During cutscenes motion time freezes; simulation/phase time advances for subtitles and gate absorption. Clear transient networking/render/event state at the lifecycle boundaries in [game loop](game-loop.md#end-and-cleanup).
+Interpolate remote actors and reconcile immediate local movement/dash prediction with bounded latency estimation. During authoritative tongue/kick displacement, predict the supplied forced velocity until its motion-clock deadline instead of ordinary movement. A fresh locally predicted dash takes precedence. Extrapolate straight projectile/hazard flight using motion time. During cutscenes motion time freezes; simulation/phase time advances for subtitles and gate absorption. Clear transient networking/render/event state at the lifecycle boundaries in [game loop](game-loop.md#end-and-cleanup).

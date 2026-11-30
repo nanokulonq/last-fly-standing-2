@@ -51,7 +51,7 @@ class TurnstilesTest {
         Engine e = arena(); e.turnstiles.nextSpawn = Engine.DT;
         e.step(); assertEquals(1, e.turnstiles.size());
         ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        int gate = snapshot.limit() - Turnstiles.RECORD_BYTES - 4;
+        int gate = snapshot.limit() - Engine.KICK_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4;
         assertEquals(600, Math.hypot(snapshot.getFloat(gate + 16), snapshot.getFloat(gate + 20)));
         assertEquals(snapshot.limit(), e.frame().length);
         assertEquals(snapshot.limit() - Turnstiles.RECORD_BYTES, e.frame().length);
@@ -64,11 +64,11 @@ class TurnstilesTest {
         Engine e = arena();
         Turnstiles.Gate gate = e.turnstiles.spawn(e, 2019, 500, 600, 0, 0);
         byte[] snapshot = e.snapshotFrame();
-        assertEquals(gate.id, ByteBuffer.wrap(snapshot).order(ByteOrder.LITTLE_ENDIAN).getInt(snapshot.length - Turnstiles.RECORD_BYTES - 4));
+        assertEquals(gate.id, ByteBuffer.wrap(snapshot).order(ByteOrder.LITTLE_ENDIAN).getInt(snapshot.length - Engine.KICK_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4));
         e.step(); assertEquals(0, e.turnstiles.size());
         byte[] delta = e.frame();
         ByteBuffer b = ByteBuffer.wrap(delta).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(1, b.getInt(delta.length - 8)); assertEquals(gate.id, b.getInt(delta.length - 4));
+        assertEquals(1, b.getInt(delta.length - Engine.KICK_FRAME_BYTES - 8)); assertEquals(gate.id, b.getInt(delta.length - Engine.KICK_FRAME_BYTES - 4));
         assertEquals(delta.length - 4, e.frame().length);
     }
 
@@ -90,7 +90,7 @@ class TurnstilesTest {
         assertEquals(75, e.bossHp); assertEquals(motion, e.motionTick);
         assertEquals(hp, p.hp); assertEquals(x, p.x); assertEquals(y, p.y);
         assertEquals(0, p.sequence); assertEquals(0, p.kit.qReady); assertEquals(0, p.dashUntil); assertTrue(e.bullets.isEmpty());
-        assertTrue(gate.y < y); assertEquals(angle + Math.PI, gate.angle, 1e-9);
+        assertTrue(Math.hypot(gate.x-e.bossX, gate.y-e.bossY) < Math.hypot(x+65-e.bossX, y-e.bossY)); assertEquals(angle + Math.PI, gate.angle, 1e-9);
         advance(e, 119); assertEquals(Engine.Phase.ABSORPTION, e.phase);
         e.step(); assertEquals(Engine.Phase.REVIVAL, e.phase); assertEquals(150, e.bossHp);
         assertEquals(0, e.turnstiles.size()); assertEquals(150, e.bruno.hp); assertEquals(960, e.bruno.x);

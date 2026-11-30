@@ -1,21 +1,31 @@
-import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { Tongue } from './store';
 import { energyTextures } from './EnergyTextures';
 import { timurDirtLevel } from './timurCostume.mjs';
+import { timurKickPose } from './timurKick.mjs';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
 const SCALE = 1.2, MOUTH_X = 1.2, MOUTH_Y = -26.4;
 const WARNING = 1, EXTENDING = 2, CHASING = 3, RETRACTING = 4;
 
-let cachedTextures: Promise<{ idle: Texture; attack: Texture }[]> | undefined;
+// Crop texture views once; all parts retain the original artwork and dirt.
+// SVG coordinates: split at y=129 under the jacket and x=71 between the legs.
+function parts(texture: Texture) {
+  const sx = texture.width / 100, sy = texture.height / 180;
+  const crop = (x: number, y: number, width: number, height: number) => new Texture({
+    source: texture.source, frame: new Rectangle(x * sx, y * sy, width * sx, height * sy),
+  });
+  return { upper: crop(0, 0, 100, 134), left: crop(0, 134, 51, 46), right: crop(51, 134, 49, 46) };
+}
+let cachedTextures: Promise<{ idle: Texture; attack: Texture; idleParts: ReturnType<typeof parts>; attackParts: ReturnType<typeof parts> }[]> | undefined;
 export function timurTextures() {
   return cachedTextures ??= Promise.all(['', '_dirt_1', '_dirt_2', '_dirt_3', '_dirt_4'].map(async suffix => {
     const [idle, attack] = await Promise.all([
       Assets.load<Texture>(`/assets/timur/character_idle${suffix}.svg`),
       Assets.load<Texture>(`/assets/timur/character_attack${suffix}.svg`),
     ]);
-    return { idle, attack };
+    return { idle, attack, idleParts: parts(idle), attackParts: parts(attack) };
   }));
 }
 
@@ -24,6 +34,13 @@ export class Timur extends Container {
   private readonly shadow = new Graphics().ellipse(0, 102, 42, 7.2).fill({ color: 0x888888, alpha: .2 });
   private readonly body = new Container();
   private readonly sprite: Sprite;
+  private readonly kickRig = new Container();
+  private readonly upper = new Container();
+  private readonly leftLeg = new Container();
+  private readonly rightLeg = new Container();
+  private readonly upperSprite: Sprite;
+  private readonly leftSprite: Sprite;
+  private readonly rightSprite: Sprite;
   private readonly energyFlash = new Sprite(energyTextures().timurFlash.texture);
   private readonly pen = new Graphics()
     .circle(0, 0, 7).fill(0xefb184).stroke({ color: 0x33271e, width: 2 })
@@ -50,10 +67,20 @@ export class Timur extends Container {
     this.impacts.eventMode = 'none';
     this.sprite = new Sprite(costumes[0].idle); this.sprite.anchor.set(.5);
     this.sprite.width = 100 * SCALE; this.sprite.height = 180 * SCALE;
+    const cropped = costumes[0].idleParts;
+    this.upperSprite = new Sprite(cropped.upper); this.leftSprite = new Sprite(cropped.left); this.rightSprite = new Sprite(cropped.right);
+    for (const part of [this.upperSprite, this.leftSprite, this.rightSprite]) part.scale.set(100 * SCALE / costumes[0].idle.width);
+    this.upperSprite.position.set(-60, -108);
+    this.leftSprite.position.set(-44.4, 0);
+    this.rightSprite.position.set(-14.4, 0);
+    this.leftLeg.position.set(-15.6, 52.8); this.rightLeg.position.set(15.6, 52.8);
+    this.upper.pivot.set(0, 52.8); this.upper.position.set(0, 52.8);
+    this.leftLeg.addChild(this.leftSprite); this.rightLeg.addChild(this.rightSprite); this.upper.addChild(this.upperSprite);
+    this.kickRig.addChild(this.leftLeg, this.rightLeg, this.upper); this.kickRig.visible = false;
     this.body.pivot.set(0, 90); this.body.position.set(0, 90);
     this.energyFlash.anchor.set(.5); this.energyFlash.scale.set(SCALE); this.energyFlash.visible = false;
     this.pen.visible = this.certificate.visible = false;
-    this.body.addChild(this.sprite, this.energyFlash, this.certificate, this.pen); this.targetLabel.anchor.set(.5);
+    this.body.addChild(this.sprite, this.kickRig, this.energyFlash, this.certificate, this.pen); this.targetLabel.anchor.set(.5);
     this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
   }
 
@@ -70,7 +97,7 @@ export class Timur extends Container {
 
   update(x: number, y: number, dt: number, epoch: number, hp: number, maxHp: number, playing: boolean,
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
-    targetName: string, targetPosition?: { x: number; y: number }, eating = false) {
+    targetName: string, targetPosition?: { x: number; y: number }, eating = false, kickTime = -1, kickLeft = false) {
     if (epoch !== this.epoch) {
       this.epoch = epoch; this.lastX = x; this.lastY = y;
       this.gait = this.gaitWeight = this.speed = 0;
@@ -80,6 +107,7 @@ export class Timur extends Container {
     const displayed = transition && current.time < delay ? previous : current;
     const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
     const attacking = playing && displayed.phase !== 0;
+    const kick = timurKickPose(playing ? kickTime : -1, kickLeft);
     const velocity = !attacking && playing && dt > 0 ? Math.hypot(x - this.lastX, y - this.lastY) / dt : 0;
     this.lastX = x; this.lastY = y;
     this.speed += (velocity - this.speed) * (1 - Math.exp(-dt / .08));
@@ -89,7 +117,7 @@ export class Timur extends Container {
     const preparing = displayed.phase === WARNING && age >= .46;
     const lean = preparing ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(current.strikeX - x || 1) : 0;
     // Waddle eases out during the warning; the lunge has a stable mouth origin.
-    if (displayed.phase >= EXTENDING || eating) this.gaitWeight = 0;
+    if (displayed.phase >= EXTENDING || eating || kick.active) this.gaitWeight = 0;
     this.body.rotation = (-5 * Math.cos(this.gait) * this.gaitWeight + lean) * Math.PI / 180;
     this.body.position.y = 90 - 5 * SCALE * (1 - Math.cos(this.gait)) * this.gaitWeight;
     const open = eating || attacking && (preparing || displayed.phase >= EXTENDING)
@@ -97,6 +125,13 @@ export class Timur extends Container {
     const costume = this.costumes[timurDirtLevel(hp, maxHp)];
     const texture = open ? costume.attack : costume.idle;
     if (this.sprite.texture !== texture) this.sprite.texture = texture;
+    const cropped = open ? costume.attackParts : costume.idleParts;
+    this.upperSprite.texture = cropped.upper; this.leftSprite.texture = cropped.left; this.rightSprite.texture = cropped.right;
+    this.sprite.visible = !kick.active; this.kickRig.visible = kick.active;
+    this.leftLeg.rotation = kickLeft ? kick.leg : 0;
+    this.rightLeg.rotation = kickLeft ? 0 : kick.leg;
+    // Keep the mouth aligned with the authoritative tongue during its attack.
+    this.upper.rotation = displayed.phase === 0 && !eating ? kick.lean : 0;
     this.position.set(x, y); this.alpha = hp > 0 ? 1 : .3;
     this.body.x = 0; this.energyFlash.visible = false;
     this.tongue.clear(); this.marker.clear(); this.targetLabel.visible = false;

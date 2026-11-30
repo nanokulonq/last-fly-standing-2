@@ -10,8 +10,8 @@ const app=new Application(); await app.init({width:1100,height:620,background:'#
 document.getElementById('canvas')!.appendChild(app.canvas);
 const fly=await flyTextures(), actors: Actor[]=[], effects:ClassVfx[]=[], bodies:Fly[]=[];
 for(let i=0;i<3;i++) {
-  const actor:Actor={id:i+1,x:200+i*350,y:470,angle:-Math.PI/2,hp:10,seq:0,tongueHitTick:-100,stamina:200,dashUntil:0,invulnerableUntil:0,dashX:0,dashY:0,kit:{...idleKit(),kind:i}};
-  const root=new Container(); root.position.set(actor.x,actor.y); const body=new Fly(fly), effect=new ClassVfx(fly);
+  const actor:Actor={id:i+1,x:200+i*350,y:470,angle:-Math.PI/2,hp:10,seq:0,tongueHitTick:-100,stamina:200,dashUntil:0,invulnerableUntil:0,dashX:0,dashY:0,forcedUntil:0,forcedVx:0,forcedVy:0,kit:{...idleKit(),kind:i}};
+  const root=new Container(); root.position.set(actor.x,actor.y); const body=new Fly(fly,i), effect=new ClassVfx(fly);
   app.stage.addChild(effect.mist); root.addChild(body,effect.root); app.stage.addChild(root); actors.push(actor); effects.push(effect); bodies.push(body);
   const label=new Text({text:['ACE FLY','BROODMOTHER','CRYOFLY'][i],style:{fontFamily:'system-ui',fontSize:19,fill:0xe0efcf}}); label.anchor.set(.5); label.position.set(actor.x,570); app.stage.addChild(label);
 }
