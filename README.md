@@ -58,7 +58,9 @@ Open http://localhost:5173/. Vite proxies `/ws` and `/api` to the backend. To ch
 
 ## Background music
 
-Place audio files in the repository's `music/` folder. The game recognizes MP3, Ogg, Opus, WAV, WebM, FLAC, M4A and AAC files, including in subfolders. Each tab starts playback after its first click or key press and plays all supported tracks in a new random order each cycle. An empty folder keeps the game silent.
+Place audio files in the repository's `music/` folder. The game recognizes MP3, Ogg, Opus, WAV, WebM, FLAC, M4A and AAC files, including in subfolders. Tracks play in shuffled cycles during active matches and pause in menus and on results. If the browser blocks playback, click or press a key in the arena to start it. An empty folder keeps the game silent.
+
+Use **Music volume** in the lobby or arena to set your tab's volume between 0% and 100%. It starts at 5% and carries over between rounds.
 
 Restart Vite after changing the playlist in development. Production builds include the tracks available at build time. Rebuild the client and JAR or Docker image to include playlist changes.
 

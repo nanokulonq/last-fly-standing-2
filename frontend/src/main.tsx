@@ -62,7 +62,19 @@ function Entry() {
     <div className="entry-bottom"><span>1–8 players</span><Controls/></div>
   </main>;
 }
-function Lobby() {
+type MusicVolumeProps = { volume: number; onVolumeChange: (volume: number) => void };
+
+function MusicVolume({ volume, onVolumeChange }: MusicVolumeProps) {
+  return <label className="music-volume">
+    <span>Music volume</span>
+    <span aria-hidden="true" className="music-volume-value">{volume}%</span>
+    <input type="range" min={0} max={100} value={volume} aria-valuetext={`${volume}%`}
+      onChange={event => onVolumeChange(event.currentTarget.valueAsNumber)}
+      onKeyDown={event => { if (event.key.startsWith('Arrow')) event.stopPropagation(); }}/>
+  </label>;
+}
+
+function Lobby(music: MusicVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
   if (!room) return null;
   const host = room.host === id;
@@ -71,9 +83,9 @@ function Lobby() {
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
   return <main className="lobby"><div className="page-heading"><h1>Lobby</h1></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div><div className="players-list">{Array.from({ length: 8 }, (_, i) => { const p = room.players[i]; return <div className={`player-row ${!p ? 'empty' : ''}`} key={p?.id ?? `empty-${i}`}><div className={`player-avatar color-${i}`}>{p ? '✦' : '＋'}</div><span>{p ? <>{p.name}{p.id === id && <small> (you)</small>}</> : 'Empty slot'}</span>{p?.id === room.host && <b className="host-badge">HOST</b>}</div>; })}</div><div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><GameSettings/><div className="start-section"><MusicVolume {...music}/>{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
-function Match() {
+function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
   if (!room) return null;
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
@@ -123,6 +135,7 @@ function Match() {
           <span className="alive-count">{alive} / {fighters.length} alive</span>
           {!waiting && <Controls compact/>}
           <div className="match-actions">
+            {!ended && <MusicVolume {...music}/>}
             <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>
             <button className="text-button" onClick={() => disconnect()}>Leave room</button>
           </div>
@@ -148,12 +161,14 @@ function Match() {
   );
 }
 function App() {
-  useBackgroundMusic();
   const { room, error, connected, ping } = useGame();
+  const [volume, onVolumeChange] = useState(5);
+  useBackgroundMusic(connected && room?.state === 'PLAYING', volume);
+  const music = { volume, onVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header><a className="brand" href="/"><span className="brand-mark">✦</span><span>LAST FLY<span>STANDING</span></span></a><div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div></header>}
     {error && <div className="error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => useGame.setState({ error: '' })}>×</button></div>}
-    {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby/> : <Match/>}
+    {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...music}/> : <Match {...music}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>Connection lost</h2><p>{error || 'Your connection to the room has closed.'}</p><button className="primary" onClick={() => disconnect()}>Back to start</button></section></div>}
     </div>;
 }

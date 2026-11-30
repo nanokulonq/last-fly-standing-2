@@ -13,21 +13,23 @@ function shuffledCycle(tracks, previous) {
 }
 
 /** @param {HTMLAudioElement} audio @param {string[]} tracks @param {EventTarget} activationTarget */
-export function startMusic(audio, tracks, activationTarget) {
+export function createMusicPlayer(audio, tracks, activationTarget) {
   if (tracks.length === 0) return;
 
   const available = new Set(tracks);
+  let active = false;
   let queue = [];
   let current;
   /** @type {Promise<void> | undefined} */
   let pending;
 
   function startNext() {
+    if (!active) return;
     pending = undefined;
     if (queue.length === 0) queue = shuffledCycle(available, current);
     current = queue.pop();
     if (current === undefined) {
-      stop();
+      dispose();
       return;
     }
     audio.src = current;
@@ -37,11 +39,12 @@ export function startMusic(audio, tracks, activationTarget) {
   function skipTrack() {
     if (current === undefined) return;
     available.delete(current);
+    current = undefined;
     startNext();
   }
 
   function play() {
-    if (pending) return;
+    if (!active || pending) return;
     const attempt = audio.play();
     pending = attempt;
     void attempt.then(() => {
@@ -59,34 +62,40 @@ export function startMusic(audio, tracks, activationTarget) {
     });
   }
 
-  function activate() {
-    if (current === undefined) startNext();
-    else play();
-  }
-
   function listenForActivation(listen) {
     if (listen) {
-      activationTarget.addEventListener('click', activate, { capture: true });
-      activationTarget.addEventListener('keydown', activate, { capture: true });
+      activationTarget.addEventListener('click', play, { capture: true });
+      activationTarget.addEventListener('keydown', play, { capture: true });
     } else {
-      activationTarget.removeEventListener('click', activate, { capture: true });
-      activationTarget.removeEventListener('keydown', activate, { capture: true });
+      activationTarget.removeEventListener('click', play, { capture: true });
+      activationTarget.removeEventListener('keydown', play, { capture: true });
     }
   }
 
-  function stop() {
-    listenForActivation(false);
+  function setActive(playing) {
+    if (active === playing || (playing && available.size === 0)) return;
+    active = playing;
+    if (!active) {
+      pending = undefined;
+      listenForActivation(false);
+      audio.pause();
+    } else if (current === undefined || audio.ended) {
+      startNext();
+    } else {
+      play();
+    }
+  }
+
+  function dispose() {
+    setActive(false);
     audio.removeEventListener('ended', startNext);
     audio.removeEventListener('error', skipTrack);
     current = undefined;
-    pending = undefined;
-    audio.pause();
     audio.removeAttribute('src');
     audio.load();
   }
 
   audio.addEventListener('ended', startNext);
   audio.addEventListener('error', skipTrack);
-  listenForActivation(true);
-  return stop;
+  return { setActive, setVolume: volume => { audio.volume = volume; }, dispose };
 }

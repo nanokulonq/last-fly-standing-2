@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
-import { useEffect } from 'react';
-import { startMusic } from './music.mjs';
+import { useEffect, useRef } from 'react';
+import { createMusicPlayer } from './music.mjs';
 
 const tracks = Object.values(import.meta.glob<string>([
   '../../music/**/*.[mM][pP]3',
@@ -11,11 +11,17 @@ const tracks = Object.values(import.meta.glob<string>([
   '../../music/**/*.{[mM]4[aA],[aA][aA][cC]}',
 ], { eager: true, query: '?url&no-inline', import: 'default' }));
 
-export function useBackgroundMusic() {
+export function useBackgroundMusic(active: boolean, volume: number) {
+  const player = useRef<ReturnType<typeof createMusicPlayer>>(undefined);
   useEffect(() => {
     if (tracks.length === 0) return;
-    const audio = new Audio();
-    audio.volume = .35;
-    return startMusic(audio, tracks, window);
+    const music = createMusicPlayer(new Audio(), tracks, window);
+    player.current = music;
+    return () => {
+      music?.dispose();
+      player.current = undefined;
+    };
   }, []);
+  useEffect(() => { player.current?.setVolume(volume / 100); }, [volume]);
+  useEffect(() => { player.current?.setActive(active); }, [active]);
 }
