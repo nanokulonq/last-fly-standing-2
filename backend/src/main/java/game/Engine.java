@@ -20,8 +20,10 @@ public final class Engine {
         public Player(int id, String name) { this.id = id; this.name = name; }
     }
     public static final class Bullet {
-        int id, team, born; double x, y, vx, vy, damage, age;
+        int id, team, born, owner; double x, y, vx, vy, damage, age;
     }
+    record Impact(int id, double x, double y, double angle, double damage, int tick) { }
+    private final ArrayList<Impact> impacts = new ArrayList<>();
     public final LinkedHashMap<Integer, Player> players = new LinkedHashMap<>();
     public final ArrayList<Bullet> bullets = new ArrayList<>(CAP);
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
@@ -64,12 +66,12 @@ public final class Engine {
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
-        clearBullets(); resetTongue(); state = State.LOBBY;
+        clearBullets(); impacts.clear(); resetTongue(); state = State.LOBBY;
     }
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
-        clearBullets(); epoch++; tick = 0; nextBullet = 0; elapsed = 0; target = 0;
+        clearBullets(); impacts.clear(); epoch++; tick = 0; nextBullet = 0; elapsed = 0; target = 0;
         bossX = 960; bossY = 540; bossHp = settings.bossHp(); bossCooldown = 0; bossAngle = 0;
         resetTongue(); attackId = 0;
         int i = 0;
@@ -105,7 +107,7 @@ public final class Engine {
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.cooldown -= DT;
             if (p.fire) {
-                while (p.cooldown <= 0) { spawn(0, p.x, p.y, p.angle, settings.playerBulletSpeed(), settings.playerDamage(), 25); p.cooldown += 1 / settings.playerRate(); }
+                while (p.cooldown <= 0) { spawn(0, p.x, p.y, p.angle, settings.playerBulletSpeed(), settings.playerDamage(), 25, p.id); p.cooldown += 1 / settings.playerRate(); }
             } else p.cooldown = Math.max(0, p.cooldown);
         }
         if (players.values().stream().noneMatch(p -> p.hp > 0)) { finish(State.DEFEAT); return; }
@@ -116,6 +118,10 @@ public final class Engine {
                 // Swept ellipse fits Timur's upright SVG silhouette, including his head.
                 if (intersects((b.x - bossX) / 53, (b.y - bossY) / 105,
                         (nx - bossX) / 53, (ny - bossY) / 105, 0, 0, 1)) {
+                    double damage = Math.min(bossHp, b.damage);
+                    double t = ellipseEntry(b.x, b.y, nx, ny, bossX, bossY);
+                    impacts.add(new Impact(b.id, b.x + (nx - b.x) * t, b.y + (ny - b.y) * t,
+                            Math.atan2(b.vy, b.vx), damage, tick));
                     bossHp = Math.max(0, bossHp - b.damage); hit = true;
                 }
             } else {
@@ -238,15 +244,18 @@ public final class Engine {
         }
     }
     void spawn(int team, double x, double y, double angle, double speed, double damage, double offset) {
+        spawn(team, x, y, angle, speed, damage, offset, 0);
+    }
+    private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, int owner) {
         if (bullets.size() >= CAP) return;
         Bullet b = pool.pollFirst(); if (b == null) { b = new Bullet(); allocatedBullets++; }
-        b.id = ++nextBullet; b.team = team; b.born = tick; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
+        b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = owner; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = damage; b.age = 0;
         bullets.add(b); spawned.add(b);
     }
     /** Binary delta: actors + new projectiles + removed IDs; no repeated projectile snapshots. */
     public byte[] frame() {
-        ByteBuffer b = ByteBuffer.allocate(112 + players.size() * 28 + spawned.size() * 25 + removed.size() * 4).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer b = ByteBuffer.allocate(116 + players.size() * 28 + spawned.size() * 33 + removed.size() * 4 + impacts.size() * 24).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
         playerBullets = 0; bossBullets = 0;
@@ -257,10 +266,21 @@ public final class Engine {
         b.putInt(players.size());
         for (Player p : players.values()) b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle).putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick);
         b.putInt(spawned.size());
-        for (Bullet shot : spawned) b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)shot.vx).putFloat((float)shot.vy).putInt(tick);
+        for (Bullet shot : spawned) b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)shot.vx).putFloat((float)shot.vy).putInt(tick).putInt(shot.owner).putInt(shot.born);
         b.putInt(removed.size()); for (int id : removed) b.putInt(id);
+        b.putInt(impacts.size());
+        for (Impact hit : impacts) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
+        impacts.clear();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
         return Arrays.copyOf(b.array(), b.position());
+    }
+    private static double ellipseEntry(double x, double y, double nx, double ny, double cx, double cy) {
+        double ox = (x - cx) / 53, oy = (y - cy) / 105;
+        double dx = (nx - x) / 53, dy = (ny - y) / 105;
+        double a = dx * dx + dy * dy, c = ox * ox + oy * oy - 1;
+        if (c <= 0 || a == 0) return 0;
+        double b = ox * dx + oy * dy;
+        return clamp((-b - Math.sqrt(Math.max(0, b * b - a * c))) / a, 0, 1);
     }
     public static boolean intersects(double x, double y, double nx, double ny, double cx, double cy, double r) {
         double dx = nx - x, dy = ny - y, len = dx * dx + dy * dy;

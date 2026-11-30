@@ -6,7 +6,10 @@ export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'V
 export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
-export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number };
+export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number; owner: number; born: number };
+export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number };
+// Bounded presentation queue: preserves spawn-and-hit events between render frames.
+export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[] };
 export const world = { epoch: 0, tick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue() };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; ping: number; revision: number; debug: boolean };
@@ -41,6 +44,8 @@ export function connect(name: string, code?: string) {
       Object.assign(world, { ...frame, received: performance.now() });
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);
+      for (const shot of frame.spawned) if (!shot.team && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
+      for (const hit of frame.impacts) if (combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
       useGame.setState(s => ({ revision: s.revision + 1 })); return;
     }
     metrics.incoming += new TextEncoder().encode(event.data).length;
@@ -51,6 +56,7 @@ export function connect(name: string, code?: string) {
     if (message.type === 'room') {
       if (world.epoch !== message.epoch || message.state === 'LOBBY') {
         world.shots.clear(); world.actors = []; world.previous = []; world.tick = 0; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
+        combatEvents.shots.length = combatEvents.impacts.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue();
       }
@@ -68,6 +74,7 @@ export function connect(name: string, code?: string) {
 }
 export function disconnect(reset = true) {
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear();
+  combatEvents.shots.length = combatEvents.impacts.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
   if (reset) history.replaceState(null, '', '/');

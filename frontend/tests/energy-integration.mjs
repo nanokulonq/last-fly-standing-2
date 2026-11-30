@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { Client } from './client.mjs';
+
+const host = await new Client().open(), guest = await new Client().open();
+let timer;
+try {
+  host.send({ type: 'create', name: 'Energy Host' }); await host.wait(c => c.room);
+  guest.send({ type: 'join', name: 'Energy Guest', code: host.room.code }); await guest.wait(c => c.room);
+  host.send({ type: 'settings', settings: { ...host.room.settings, bossSpeed: 0, bossHp: 15, playerDamage: 10, playerRate: 1 } });
+  await guest.wait(c => c.room.settings.bossHp === 15);
+  const received = [[], []], spawned = [];
+  for (const [index, client] of [host, guest].entries()) {
+    client.waiters.add(() => {
+      if (client.frame && received[index].at(-1)?.tick !== client.frame.tick) {
+        received[index].push(client.frame);
+        if (!index) spawned.push(...client.frame.spawned);
+      }
+    });
+  }
+  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
+  timer = setInterval(() => host.input(), 33);
+  await guest.wait(c => c.room.state === 'VICTORY', 6000);
+  await host.wait(c => c.room.state === 'VICTORY');
+  clearInterval(timer);
+  const hits = received.map(frames => frames.flatMap(f => f.impacts));
+  assert.equal(hits[0].length, 2); assert.deepEqual(hits[0], hits[1]);
+  assert.deepEqual(hits[0].map(h => h.damage), [10, 5]);
+  assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= s.tick));
+  assert.equal(hits[0].at(-1).tick, host.frame.tick);
+  assert.ok(received[0].some(f => f.state === 2 && f.impacts.length === 1));
+  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 2);
+  assert.deepEqual(host.frame.impacts, []);
+  console.log('Energy integration: ownership, synchronized surface hits, actual damage, lethal hit and epoch cleanup passed.');
+} finally { clearInterval(timer); await Promise.all([host.close(), guest.close()]); }

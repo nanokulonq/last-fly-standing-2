@@ -27,6 +27,7 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
+- `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
 - `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
@@ -48,7 +49,9 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Player health, surviving-player count, controls and F3 diagnostics are overlays. Match duration can appear on results.
 - Returning to the lobby restores the ordinary layout. Keep Leave room available during matches and on results, including for non-host players.
 - Keep interface copy factual and concise: no marketing slogans, decorative captions or promotional footer. Use a dark brown arena background (`#160e0a`) with subtle warm grid and boundary marks.
-- Preserve dark UI, readable cartoon graphics, bright yellow player shots and Timur's pink tongue with its dark outline and golden impact sparks.
+- Preserve dark UI, readable cartoon graphics, cyan/blue player energy bolts with pale cores and Timur's pink tongue with its dark outline and golden impact sparks.
+- Player energy VFX retain the supplied reference paths, normal alpha blending, 170 ms charge (80 ms ramp), 140 ms recoil and 400 ms impact with ten radial shards and actual damage numbers. Charge is cosmetic and can overlap flight: do not delay authoritative firing or replace configured projectile velocity with the reference demo's 250 ms flight.
+- Generate the energy atlas once and retain it across arena remounts. Animate pooled sprites only; expanding rings and damage glyphs are prebaked. Default caps are 96 impact bursts and 32 muzzle effects; coalesce overlapping muzzle charges per player and drop decoration on saturation. Energy hit shake/torso flash compose with Timur's current Idle/Waddle/Attack pose without moving the tongue origin or collision body.
 
 ## Rules and server authority
 
@@ -67,7 +70,8 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 
 - One simulation thread owns mutable room/game state; Netty handlers enqueue bounded commands.
 - Simulation: 60 Hz. Actor/projectile-delta broadcasts: 20 Hz. Client inputs: approximately 30 Hz.
-- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick.
+- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A final count prefixes 24-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick); these survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
+- Client combat-event queues are capped at 2,048 events per kind, drained once per render and cleared on epoch/lobby/disconnect. They preserve hits even when a projectile spawns and disappears between rendered frames. Boundary/lifetime removal must not generate a boss impact.
 - When changing frame layout, update `Engine.frame()`, `protocol.mjs`, client types and protocol tests together.
 - Retain projectile extrapolation, remote actor interpolation and immediate local prediction with authoritative reconciliation.
 - Restart increments the epoch. Reject stale epochs/sequences; keep client input sequences monotonic across restarts.
@@ -102,6 +106,7 @@ npm --prefix frontend run test:load
 ```
 
 Integration/load checks require a running application. `GAME_URL` selects its address; `LOAD_SECONDS` sets load duration. `frontend/tests/render.html` exercises the production Arena with 10,000 moving projectiles and is excluded from the production build.
+`frontend/tests/energy.html` is a development-only reference-timing scrubber and pool saturation/reuse check. Integration tests include two-client energy ownership, synchronized impacts, actual/lethal damage and epoch cleanup.
 
 ## Working preferences and Git
 
@@ -113,6 +118,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Ported the supplied energy-shot shapes/colors into reusable player Pixi VFX with a cached atlas, bounded pools, cosmetic charge/recoil, flight orientation, ring/shards/damage numbers and composable Timur hit reactions. Added authoritative surface-impact deltas and owner/birth metadata. Frontend tests (6), backend tests (32), WebSocket integration suites and production builds passed. Browser checks covered reference timeline frames, 100 saturated pool cycles with no allocation growth, shared-atlas remount survival, moving-player shots, tongue coexistence, victory, restart and exit without console errors. A separate 20 s synthetic renderer run with 10,000 projectiles measured 143.9 FPS and 7.1 ms P99; this is not a combined network/render benchmark.
 
 - Updated author and committer metadata throughout local commit history. Verified all nine rewritten commits retain their original file trees, dates, messages and parent relationships; Git connectivity checks passed. Removed the temporary recovery bundle and related recovery files after verification at the user's request. No application code changed or application tests were run.
 

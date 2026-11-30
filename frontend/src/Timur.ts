@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Tongue } from './store';
+import { energyTextures } from './EnergyTextures';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
@@ -11,6 +12,7 @@ export class Timur extends Container {
   private readonly shadow = new Graphics().ellipse(0, 102, 42, 7.2).fill({ color: 0x888888, alpha: .2 });
   private readonly body = new Container();
   private readonly sprite: Sprite;
+  private readonly energyFlash = new Sprite(energyTextures().timurFlash.texture);
   private readonly tongue = new Graphics();
   private readonly marker = new Graphics();
   private readonly targetLabel = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: 20, fontWeight: 'bold', fill: 0xff5a62, stroke: { color: 0x171d19, width: 4 } } });
@@ -28,7 +30,8 @@ export class Timur extends Container {
     this.sprite = new Sprite(idle); this.sprite.anchor.set(.5);
     this.sprite.width = 100 * SCALE; this.sprite.height = 180 * SCALE;
     this.body.pivot.set(0, 90); this.body.position.set(0, 90);
-    this.body.addChild(this.sprite); this.targetLabel.anchor.set(.5);
+    this.energyFlash.anchor.set(.5); this.energyFlash.scale.set(SCALE); this.energyFlash.visible = false;
+    this.body.addChild(this.sprite, this.energyFlash); this.targetLabel.anchor.set(.5);
     this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
   }
 
@@ -60,6 +63,7 @@ export class Timur extends Container {
       || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
     this.sprite.texture = open ? this.attack : this.idle;
     this.position.set(x, y); this.alpha = hp > 0 ? 1 : .3;
+    this.body.x = 0; this.energyFlash.visible = false;
     this.tongue.clear(); this.marker.clear(); this.targetLabel.visible = false;
     this.impacts.clear();
     if (!playing) return;
@@ -102,6 +106,14 @@ export class Timur extends Container {
       this.tongue.moveTo(MOUTH_X, MOUTH_Y).quadraticCurveTo(cx, cy, tx, ty).stroke({ color: 0x8c344c, width: 15 * SCALE, cap: 'round', join: 'round' });
       this.tongue.moveTo(MOUTH_X, MOUTH_Y).quadraticCurveTo(cx, cy, tx, ty).stroke({ color: 0xf17e9f, width: 10 * SCALE, cap: 'round', join: 'round' });
     }
+  }
+
+  /** Add the energy reaction after Idle/Waddle/Attack pose selection. Mouth stays authoritative. */
+  energyHit(age: number, duration: number) {
+    if (age < 0 || age >= duration) return;
+    const h = age / duration;
+    this.body.x = 9 * Math.sin(h * 21) * Math.exp(-h * 4);
+    this.energyFlash.visible = h < .13;
   }
 
   impact(x: number, y: number, angle: number, age: number) {

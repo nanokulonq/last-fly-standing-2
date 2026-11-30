@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { movement } from './protocol.mjs';
-import { metrics, send, useGame, world } from './store';
+import { combatEvents, metrics, send, useGame, world } from './store';
 import { Timur } from './Timur';
+import { CombatVfx } from './CombatVfx';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena() {
@@ -12,7 +13,8 @@ export function Arena() {
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     const actors = new Map<number, { body: Container; name: Text; health: Graphics }>();
-    const shots = new Map<number, Sprite>(); const unused: Sprite[] = [];
+    const shots = new Map<number, { sprite: Sprite; team: number }>(); const unused: Sprite[][] = [[], []];
+    let vfx: CombatVfx | undefined, bossHitAt = -Infinity;
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
@@ -23,7 +25,13 @@ export function Arena() {
     const aim = (e: PointerEvent) => {
       const rect = app.canvas.getBoundingClientRect(); aimX = Math.max(0, Math.min(1920, (e.clientX - rect.left) / rect.width * 1920)); aimY = Math.max(0, Math.min(1080, (e.clientY - rect.top) / rect.height * 1080));
     };
-    const down = (e: PointerEvent) => { aim(e); if (e.button === 0) { fire = true; transmit(); } };
+    const down = (e: PointerEvent) => {
+      aim(e); if (e.button !== 0) return;
+      const { room, id } = useGame.getState(), actor = actors.get(id);
+      if (room?.state === 'PLAYING' && actor && world.actors.some(p => p.id === id && p.hp > 0))
+        vfx?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
+      fire = true; transmit();
+    };
     const up = () => { fire = false; transmit(); };
     const visibility = () => { if (document.hidden) reset(); };
     function transmit() {
@@ -59,6 +67,7 @@ export function Arena() {
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
       const boss = new Timur(timurIdle, timurAttack); app.stage.addChild(boss);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
+      const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       app.ticker.add(() => {
@@ -67,7 +76,8 @@ export function Arena() {
         const { room, id, ping } = useGame.getState(); if (!room) return;
         if (localEpoch !== room.epoch) {
           localEpoch = room.epoch; lastTick = -1;
-          for (const sprite of shots.values()) { sprite.visible = false; unused.push(sprite); } shots.clear();
+          for (const { sprite, team } of shots.values()) { sprite.visible = false; unused[team].push(sprite); } shots.clear();
+          effects.reset(); bossHitAt = -Infinity;
         }
         const alpha = Math.min(1, (now - world.received) / 50);
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
@@ -94,13 +104,25 @@ export function Arena() {
             localX = Math.max(20, Math.min(1900, localX)); localY = Math.max(20, Math.min(1060, localY)); x = localX; y = localY;
           }
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
-          entity.body.getChildByLabel('fly')!.rotation = (player.id === id ? Math.atan2(aimY - y, aimX - x) : player.angle) + Math.PI / 2;
+          const flySprite = entity.body.getChildByLabel('fly')!, angle = player.id === id ? Math.atan2(aimY - y, aimX - x) : player.angle;
+          const recoil = living && player.hp > 0 ? effects.recoilFor(player.id) : 0;
+          flySprite.rotation = angle + Math.PI / 2 - effects.options.recoilDegrees * Math.PI / 180 * recoil;
+          flySprite.position.set(-Math.cos(angle) * effects.options.recoilDistance * recoil, -Math.sin(angle) * effects.options.recoilDistance * recoil);
           entity.health.clear().roundRect(-27, -47, 54, 5, 2).fill(0x34432d).roundRect(-27, -47, 54 * player.hp / room.settings.playerHp, 5, 2).fill(colors[room.players.findIndex(p => p.id === player.id) % 8]);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.body.destroy({ children: true }); actors.delete(key); }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
+        for (const shot of combatEvents.shots) if (living && actors.has(shot.owner))
+          effects.fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
+        for (const hit of combatEvents.impacts) {
+          const age = (world.tick - hit.tick) / 60 + extrapolate;
+          effects.hit(hit, age, bossX, bossY); bossHitAt = Math.max(bossHitAt, now - age * 1000);
+        }
+        combatEvents.shots.length = combatEvents.impacts.length = 0;
+        effects.update(frameMs / 1000, actors);
         boss.update(bossX, bossY, dt, room.epoch, world.bossHp, living, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
           room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position);
+        boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
         if (living) for (const player of world.actors) {
           const age = (world.tick - player.tongueHitTick) / 60 + extrapolate - .05;
           const entity = actors.get(player.id); if (!entity) continue;
@@ -111,10 +133,17 @@ export function Arena() {
           }
         }
         for (const [key, shot] of world.shots) {
-          let sprite = shots.get(key); if (!sprite) { sprite = unused.pop() ?? new Sprite(bulletTexture); sprite.anchor.set(.5); sprite.tint = shot.team ? 0xff6c62 : 0xf7d36b; sprite.width = sprite.height = shot.team ? 14 : 10; sprite.visible = true; bulletLayer.addChild(sprite); shots.set(key, sprite); }
+          let entry = shots.get(key);
+          if (!entry) {
+            const sprite = unused[shot.team].pop() ?? (shot.team ? new Sprite(bulletTexture) : effects.createProjectile());
+            if (shot.team) { sprite.anchor.set(.5); sprite.tint = 0xff6c62; sprite.width = sprite.height = 14; }
+            else sprite.scale.set(effects.options.scale);
+            sprite.visible = true; bulletLayer.addChild(sprite); entry = { sprite, team: shot.team }; shots.set(key, entry);
+          }
+          const { sprite } = entry; sprite.rotation = shot.team ? 0 : Math.atan2(shot.vy, shot.vx);
           const age = (world.tick - shot.tick) / 60 + extrapolate; sprite.position.set(shot.x + shot.vx * age, shot.y + shot.vy * age);
         }
-        for (const [key, sprite] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused.push(sprite); shots.delete(key); }
+        for (const [key, { sprite, team }] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused[team].push(sprite); shots.delete(key); }
       });
     }
     initialize().catch(error => { if (!disposed) useGame.setState({ error: `WebGL could not start: ${String(error)}` }); });
