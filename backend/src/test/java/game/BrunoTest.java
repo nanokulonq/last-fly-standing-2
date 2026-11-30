@@ -119,11 +119,28 @@ class BrunoTest {
         advance(e, 149);
         assertEquals(COOLDOWN, e.bruno.phase);
         assertEquals(94, first.hp); assertEquals(94, second.hp);
-        advance(e, 299);
+        advance(e, 159);
+        assertEquals(1755, e.bruno.x);
+        e.step();
+        assertEquals(1760, e.bruno.x);
+        e.step();
+        assertEquals(1755, e.bruno.x);
+        advance(e, 138);
         assertEquals(COOLDOWN, e.bruno.phase);
         e.step();
         assertEquals(APPROACH, e.bruno.phase);
-        assertEquals(1760, e.bruno.x);
+        assertEquals(1060, e.bruno.x);
+        advance(e, 20);
+        assertEquals(WARNING, e.bruno.phase);
+        assertEquals(960, e.bruno.x);
+
+        advance(e, 36 + 180 + 159);
+        assertEquals(COOLDOWN, e.bruno.phase);
+        assertEquals(165, e.bruno.x);
+        e.step();
+        assertEquals(160, e.bruno.x);
+        e.step();
+        assertEquals(165, e.bruno.x);
     }
 
     @Test void beamSweepsFastCrossingsAndStopsAtEdge() {
