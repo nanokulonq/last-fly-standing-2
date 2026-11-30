@@ -69,10 +69,20 @@ function Controls() {
 function Entry() {
   const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
   const [name, setName] = useState(localStorage.getItem('fly-name') ?? '');
-  const connecting = useGame(s => s.connecting);
-  function enter(e: React.FormEvent) { e.preventDefault(); if (name.trim().length < 2 || name.trim().length > 20) return; localStorage.setItem('fly-name', name.trim()); connect(name.trim(), code); }
+  const connecting = useGame(s => s.connecting || s.connected);
+  const nickname = name.trim();
+  const disabled = connecting || nickname.length < 2 || nickname.length > 20;
+  function enter(roomCode?: string) {
+    if (disabled) return;
+    localStorage.setItem('fly-name', nickname);
+    connect(nickname, roomCode);
+  }
   return <main className="entry"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
-    <form onSubmit={enter} className="entry-form"><label htmlFor="nickname">NICKNAME</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder="Your nickname" minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div><button className="primary large" disabled={connecting || name.trim().length < 2}>{connecting ? 'Connecting…' : code ? `Join room ${code}` : 'Create a room'}<span>＋</span></button></form>
+    <form onSubmit={event => { event.preventDefault(); enter(code); }} className="entry-form">
+      <label htmlFor="nickname">NICKNAME</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder="Your nickname" minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div>
+      <button type="submit" className="primary large" disabled={disabled}>{connecting ? 'Connecting…' : code ? `Join room ${code}` : 'Create a room'}<span aria-hidden="true">＋</span></button>
+      {code && <button type="button" className="secondary large" disabled={disabled} onClick={() => enter()}>Create a room<span aria-hidden="true">＋</span></button>}
+    </form>
   </section><section className="encounter-art" aria-label="A squad of flies faces Timur"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt="Timur"/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }</section>
     <div className="entry-bottom"><span>1–8 players</span><Controls/></div>
   </main>;

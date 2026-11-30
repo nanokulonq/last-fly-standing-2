@@ -160,6 +160,8 @@ Bruno's mechanics tests cover both pause boundaries, hit timing and swept beam c
 
 ## Recent changes
 
+- Invite pages offer a Create a room button that reuses the entered nickname and opens a new lobby with a fresh room link. All 24 frontend tests and the production frontend build passed. Chrome verified recovery after a missing-room error at 320 px and direct creation from an invite at 1280 px.
+
 - Added ACE/QUEEN/CRYO classes, exclusive Cryofly selection before play/after defeat, Q/E controls, generated icons, descriptions and cooldown/active HUD. Added Inertia, companion fire/formations and flypaper shields, Frost/mist/five-second freeze, icy VFX and one-decimal HP/damage. All 88 backend tests, 23 frontend tests, seven WebSocket suites and both production builds passed; the expanded class suite also verified instant-skill victory broadcasts. Browser checks covered all skills, unique selection/release, fractional damage, defeat selection/restart, narrow layouts and the final packaged game without JavaScript errors. Renderer checks passed companion positioning, 100 saturation/reuse cycles and 100 shared-atlas-preserving effect remounts.
 
 - Removed the Spectating notice for eliminated players during a live match. All 21 frontend tests and both production builds passed. Chrome verified zero HP and the live arena after elimination, the late-join notice and the transition to defeat results.
