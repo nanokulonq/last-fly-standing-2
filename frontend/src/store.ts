@@ -1,11 +1,12 @@
 import { create } from 'zustand';
+import type { BossDamageSettings, WaveScalingSettings } from './BossCombatSettings';
 import type { KirillSettings } from './KirillSettings';
 import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; bossKickDistance: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number; pickupHeartInterval: number; pickupUpgradeMinInterval: number; pickupUpgradeMaxInterval: number; pickupNukePercent: number; kirill?: KirillSettings };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; kirillHp: number; bossSpeed: number; bossKickDistance: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number; pickupHeartInterval: number; pickupUpgradeMinInterval: number; pickupUpgradeMaxInterval: number; pickupNukePercent: number; kirill?: KirillSettings; damage?: BossDamageSettings; scaling?: WaveScalingSettings };
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO';
 export type Encounter = 'TIMUR' | 'KIRILL';
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
@@ -122,7 +123,7 @@ export function connect(name: string, code?: string) {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
         snapshotTick = snapshotMotionTick = -1;
-        world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
+        world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.bossMaxHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;

@@ -16,7 +16,7 @@ final class KirillHazards {
     private static final int STEER_INTERVAL = 12;
     private static final double QUESTION_SPEED = 365, QUESTION_MARGIN = 165, RICOCHET_MULTIPLIER = 3;
     private static final double KEYBOARD_SPEED = 880, COCONUT_SPEED = 520;
-    private static final double BAN_DAMAGE = 4, MOTIVATION_HEAL = .08;
+    private static final double MOTIVATION_HEAL = .08;
 
     static final class Flight {
         int id, variant, until;
@@ -182,7 +182,7 @@ final class KirillHazards {
             if (t < first) { first = t; hit = p; }
         }
         if (hit != null) {
-            Classes.hurt(e, hit, keyboard ? 2 : 1, hit.x - f.vx, hit.y - f.vy);
+            Classes.hurt(e, hit, keyboard ? e.combat().keyboard() : e.combat().question(), hit.x - f.vx, hit.y - f.vy);
             return true;
         }
         f.x = nx;
@@ -195,7 +195,7 @@ final class KirillHazards {
         double ny = Math.min(f.y + f.vy * dt, f.stopY);
         double hit = Kirill.entry(settings, f.x, f.y, f.x, ny, oldX, oldY, e.bossX, e.bossY, settings.coconutRadius());
         if (Double.isFinite(hit)) {
-            e.bossHp = Math.min(e.settings.bossHp(), Engine.round(e.bossHp + e.settings.bossHp() * MOTIVATION_HEAL));
+            e.bossHp = Math.min(e.bossMaxHp(), Engine.round(e.bossHp + e.bossMaxHp() * MOTIVATION_HEAL));
             effect(EffectKind.MOTIVATION, e.motionTick, e.bossX, e.bossY - 72);
             return true;
         }
@@ -223,7 +223,7 @@ final class KirillHazards {
                 p.pullY = y;
                 p.pullUntil = e.motionTick + ticks(settings.coconutPullDuration()) + 1;
                 p.dashRequested = false;
-            } else if (e.vulnerable(p)) Classes.hurt(e, p, BAN_DAMAGE, x, y);
+            } else if (e.vulnerable(p)) Classes.hurt(e, p, e.combat().coconut(), x, y);
         }
         throwKeyboard(e, Kirill.target(e, false));
     }

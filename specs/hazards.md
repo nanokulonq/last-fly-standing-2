@@ -27,3 +27,5 @@ During absorption, gates spin/shrink while moving harmlessly into Timur's mouth.
 ## Bounds and lifecycle
 
 Rain and gates each cap at 128. Kirill's encounter has its own [flight cap](../backend/src/main/java/game/KirillHazards.java). All participate in the [shared active budget](architecture.md#resource-bounds). Reset on round/lobby/end and clear client state on epoch/disconnect. Send sparse free-flight records and retain objects referenced by pending deltas until encoding.
+
+Damage from sticky tapes and turnstiles uses independent base damage and [wave growth](waves.md#hp-and-damage-scaling); intensity and movement timing do not scale automatically.

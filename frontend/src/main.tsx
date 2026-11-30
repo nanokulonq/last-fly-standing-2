@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
+import { BossCombatOptions } from './BossCombatSettings';
 import { KirillOptions } from './KirillSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
@@ -15,14 +16,14 @@ const KIRILL_NAME = 'Кирилл Жуков';
 const kirillPhaseLabels = ['Подготовка к собесу', 'Собес', '', 'Выход на ВУ'];
 const settingsGroups = [
   { group: 'player', label: 'Your squad', icon: <FlyArt/> },
-  { group: 'boss', label: 'Timur', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
+  { group: 'boss', label: 'Timur / Kirill', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
   { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
   { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
   { group: 'turnstile', label: 'Turnstiles', icon: <img src="/assets/turnstile.svg" alt=""/> },
   { group: 'pickup', label: 'Hearts & upgrades', icon: <img src="/assets/pickups/heart.svg" alt=""/> },
 ];
 
-type NumericSetting = Exclude<keyof Settings, 'kirill'>;
+type NumericSetting = Exclude<keyof Settings, 'kirill' | 'damage' | 'scaling'>;
 const fields: { key: NumericSetting; label: string; unit: string; min: number; max: number; step?: number }[] = [
   { key: 'pickupHeartInterval', label: 'Heart interval', unit: 'sec', min: .25, max: 600, step: .25 },
   { key: 'pickupUpgradeMinInterval', label: 'Upgrade min interval', unit: 'sec', min: .25, max: 600, step: .25 },
@@ -37,52 +38,48 @@ const fields: { key: NumericSetting; label: string; unit: string; min: number; m
   { key: 'playerDashCost', label: 'Dash cost', unit: 'SP', min: 0, max: 1000000 },
   { key: 'playerStaminaRegen', label: 'Stamina regeneration', unit: 'SP / sec', min: 0, max: 100000, step: .1 },
   { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'bossHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
   { key: 'bossKickDistance', label: 'Kick distance', unit: 'u', min: 0, max: 1920 },
-  { key: 'tongueDamage', label: 'Tongue damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
   { key: 'tongueChaseSpeed', label: 'Chase speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'brunoHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000, step: .1 },
   { key: 'brunoLaserSpeed', label: 'Laser tracking speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
   { key: 'rainEndSpeed', label: 'Final speed', unit: 'u / sec', min: 50, max: 3000 },
   { key: 'rainRampDuration', label: 'Ramp duration', unit: 'sec', min: 0, max: 600 },
-  { key: 'rainDamage', label: 'Arrow damage', unit: 'HP', min: 1, max: 100000, step: .1 },
   { key: 'turnstileInterval', label: 'Spawn interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'turnstileSpeed', label: 'Travel speed', unit: 'u / sec', min: 50, max: 3000 },
-  { key: 'turnstileDamage', label: 'Turnstile damage', unit: 'HP', min: 1, max: 100000, step: .1 },
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
-  const [draft, setDraft] = useState(room.settings);
-  useEffect(() => setDraft(room.settings), [room.settings]);
+  const [draft, setDraft] = useState<Partial<Record<NumericSetting, string>>>({});
   function commit(key: NumericSetting, value: string) {
+    setDraft(current => { const next = { ...current }; delete next[key]; return next; });
     const field = fields.find(f => f.key === key)!, n = Number(value);
     if (!value || !Number.isFinite(n) || n < field.min || n > field.max) {
-      useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); setDraft(room.settings); return;
+      useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); return;
     }
     const { kirill: _kirill, ...baseSettings } = room.settings;
     const next = { ...baseSettings, [key]: n };
     if (next.pickupUpgradeMinInterval > next.pickupUpgradeMaxInterval) {
-      useGame.setState({ error: 'Upgrade minimum interval cannot exceed maximum interval.' }); setDraft(room.settings); return;
+      useGame.setState({ error: 'Upgrade minimum interval cannot exceed maximum interval.' }); return;
     }
     if (next.rainEndInterval > next.rainStartInterval || next.rainEndSpeed < next.rainStartSpeed) {
-      useGame.setState({ error: 'Rain final interval must not exceed start interval; final speed must be at least start speed.' }); setDraft(room.settings); return;
+      useGame.setState({ error: 'Rain final interval must not exceed start interval; final speed must be at least start speed.' }); return;
     }
-    if (n !== room.settings[key]) send({ type: 'settings', settings: next });
+    if (n !== room.settings[key]) send({ type: 'settings', settings: { [key]: n } });
   }
   const groups = settingsGroups;
   const disabled = id !== room.host || room.state === 'PLAYING';
   return <><div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{group === 'boss' ? 'Primary boss (Timur / Kirill)' : label}</div>
+    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{label}</div>
     {fields.filter(f => f.key.startsWith(group) || group === 'boss' && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
-      <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
+      <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key] ?? room.settings[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft(current => ({ ...current, [f.key]: e.target.value }))} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
   </section>)}<PickupGuide/></div>
+    <BossCombatOptions values={room.settings} disabled={disabled}/>
     {room.settings.kirill && <KirillOptions values={room.settings.kirill} disabled={disabled}/>}
   </>;
 }
@@ -205,9 +202,9 @@ function Match(music: MusicVolumeProps) {
         <div className="match-top">
           <div className="wave-counter" role="status">Wave {room.wave}</div>
           <div className={dual && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.settings.bossHp}
+            {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
               phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
-            {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.settings.brunoHp}/>}
+            {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
           </div>
           {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next match</div>}
         </div>

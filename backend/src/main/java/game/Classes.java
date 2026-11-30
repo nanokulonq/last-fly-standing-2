@@ -104,7 +104,7 @@ final class Classes {
                 int stacks = f.stacks; f.stacks = 0; f.freezeUntil = now + 300; f.freezePower = stacks * .1;
                 k.eReady = now + 1500; k.eUntil = now + 300;
                 e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
-                        Engine.round((gem ? e.settings.brunoHp() : e.settings.bossHp()) * .01 * stacks),
+                        Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * .01 * stacks),
                         -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal());
                 e.checkWaveClear();
             }

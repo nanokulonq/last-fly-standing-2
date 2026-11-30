@@ -1,6 +1,6 @@
 # Kirill Zhukov
 
-Kirill occupies one boss slot in the [endless wave cycle](waves.md). Kirill uses the primary boss health and movement settings in [Settings.java](../backend/src/main/java/game/Settings.java). The host can tune encounter durations, intervals and radii under **Kirill timings and radii**. Defaults and allowed ranges are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
+Kirill occupies one boss slot in the [endless wave cycle](waves.md). Kirill has independent base HP and shares the primary boss movement setting in [Settings.java](../backend/src/main/java/game/Settings.java). The host can tune encounter durations, intervals and radii under **Kirill timings and radii**. Defaults and allowed ranges are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
 
 ## Preparation and interview
 
@@ -12,13 +12,15 @@ Rotating, randomly colored Java Core questions fly toward Kirill throughout the 
 
 ## Body contact
 
-Kirill's upright ellipse is solid in every combat phase, including while fully frozen. Sweep it against the flies' movement with fly-radius padding. Resolve the contact on the outside so flies can slide along the body, including during a dash. The body deals 1 HP of damage per fly on contact, with the configured interval between damage ticks. Damage protection preserves HP while the body continues to block movement. Kirill leaves clearance between the body and the arena edges.
+Kirill's upright ellipse is solid in every combat phase, including while fully frozen. Sweep it against the flies' movement with fly-radius padding. Resolve the contact on the outside so flies can slide along the body, including during a dash. The body deals its configured, [wave-scaled](waves.md#hp-and-damage-scaling) damage per fly on contact, with the configured interval between damage ticks. Damage protection preserves HP while the body continues to block movement. Kirill leaves clearance between the body and the arena edges.
 
 ## Final phase
 
 The first zero HP starts the Terminator cutscene for the configured duration. Clear combat flight, pause the motion clock and resume at full health with fresh Frost. Kirill returns in a Hawaiian shirt for **Выход на ВУ**, pursues the nearest living fly and receives questions from the [English bank](../frontend/src/assets/java-core-questions-en.txt). The wave clears only after defeating him in this phase.
 
-Coconuts fall from the top at randomly selected positions. A falling coconut touching Kirill heals him for 8% of maximum HP capped at full, with «Мотивация от Саида». Other coconuts stop in the arena and shake and crack for the configured duration before resolving one of two outcomes.
+Book, body contact, reflected questions, keyboards and coconut blasts each have independently configurable base damage and wave growth under [wave scaling](waves.md#hp-and-damage-scaling).
+
+Coconuts fall from the top at randomly selected positions. A falling coconut touching Kirill heals him for 8% of the current wave's maximum HP capped at full, with «Мотивация от Саида». Other coconuts stop in the arena and shake and crack for the configured duration before resolving one of two outcomes.
 
 - **бан LinkedIn** damages nearby flies.
 - **Мок-собеседование** pulls living flies inside its radius toward the center over the configured duration. Kirill's body still blocks this movement. Player control over movement and dash resumes afterward. A fly can still fire and cast while being pulled.

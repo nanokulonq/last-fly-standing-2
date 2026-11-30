@@ -97,7 +97,7 @@ class WavesTest {
         assertEquals("THIRD", e.encounter.id());
         e.bossHp = 0; e.checkWaveClear(); e.frame(); e.step();
         assertEquals(2, e.wave); assertEquals("THIRD", e.encounter.id());
-        assertEquals(e.settings.bossHp(), e.bossHp);
+        assertEquals(e.bossMaxHp(), e.bossHp);
     }
 
     private record TrainingEncounter(String id) implements BossEncounter {

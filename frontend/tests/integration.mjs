@@ -13,9 +13,13 @@ try {
   await host.wait(c => c.room.players.length === 2);
   guest.send({ type: 'start' }); await guest.wait(c => c.messages.some(m => /host/.test(m.message ?? '')));
   assert.equal(guest.room.state, 'LOBBY');
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000, bossHp: 1, brunoHp: 1,
+  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000, bossHp: 1, kirillHp: 1, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);
+  host.send({ type: 'settings', settings: { damage: { coconut: 9, laser: 3 }, scaling: { coconut: 25, rain: 0 } } });
+  await guest.wait(c => c.room.settings.damage.coconut === 9);
+  assert.equal(guest.room.settings.scaling.coconut, 25); assert.equal(guest.room.settings.scaling.book, 10);
+  assert.equal(guest.room.settings.scaling.rain, 0); assert.equal(guest.room.settings.damage.laser, 3);
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
   assert.equal(host.room.wave, 1);
   host.send({ type: 'settings', settings: host.room.settings }); await host.wait(c => c.messages.some(m => /locked/.test(m.message ?? '')));
@@ -24,7 +28,7 @@ try {
   const observer = await open(); observer.send({ type: 'join', code, name: 'Wave observer' });
   const snapshot = await observer.wait(c => c.frame);
   assert.equal(observer.messages[0].snapshot, true);
-  assert.equal(observer.room.wave, 1); assert.equal(member(observer, observer).inRound, false);
+  assert.equal(observer.room.wave, 1); assert.equal(observer.room.settings.damage.coconut, 9); assert.equal(observer.room.bossMaxHp, 1); assert.equal(member(observer, observer).inRound, false);
   assert.equal(snapshot.actors.length, 2); assert.deepEqual(snapshot.impacts, []);
   const extraPeers = [];
   for (let i = 3; i < 8; i++) {
@@ -43,7 +47,7 @@ try {
     await guest.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     await observer.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     assert.equal(host.room.state, 'PLAYING'); assert.equal(host.room.epoch, oldEpoch + 1);
-    assert.equal(host.frame.tick, 0); assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
+    assert.equal(host.frame.tick, 0); assert.ok(Math.abs(host.frame.bossHp - host.room.bossMaxHp) < 1e-5); assert.equal(host.room.bossMaxHp, [1.1, 1.2, 1.3, 1.5][wave - 1]); assert.equal(host.room.settings.bossHp, 1); assert.equal(host.room.settings.kirillHp, 1); assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
     assert.ok(host.frame.actors.every(a => a.hp === 1000));
     assert.equal(host.frame.actors.length, 2); assert.equal(member(observer, observer).inRound, false);
     assert.equal(host.frame.spawned.length, 0); assert.deepEqual(host.frame.impacts, []);

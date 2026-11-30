@@ -9,7 +9,7 @@ final class TimurEncounter implements BossEncounter {
     public HitBoss primaryBoss() { return HitBoss.TIMUR; }
     public void reset(Engine e) {
         e.phase = Phase.OPENING; e.phaseStarted = 0;
-        e.rain.reset(e.settings); e.bruno.reset(e.settings); e.turnstiles.reset();
+        e.rain.reset(e.settings); e.bruno.reset(e.settings); e.bruno.hp = e.brunoMaxHp(); e.turnstiles.reset();
     }
     public void clear(Engine e) { e.rain.reset(e.settings); e.turnstiles.reset(); }
     public boolean cinematic(Engine e) { return e.bruno.cinematic() || e.phase == Phase.ABSORPTION || e.phase == Phase.REVIVAL; }
@@ -25,7 +25,7 @@ final class TimurEncounter implements BossEncounter {
             }
         } else if (e.phase == Phase.ABSORPTION) {
             int age = e.tick - e.phaseStarted;
-            e.bossHp = round(e.settings.bossHp() * (age / (double) ABSORPTION_TICKS));
+            e.bossHp = round(e.bossMaxHp() * (age / (double) ABSORPTION_TICKS));
             e.turnstiles.pull(e, age == ABSORPTION_TICKS);
             if (age == ABSORPTION_TICKS) {
                 e.classes.timur.reset(); e.classes.bruno.reset();
@@ -75,7 +75,7 @@ final class TimurEncounter implements BossEncounter {
             damage = 0;
         } else {
             boolean canSummon = e.bruno.phase == Bruno.Phase.DORMANT;
-            double threshold = e.settings.bossHp() / 2;
+            double threshold = e.bossMaxHp() / 2;
             damage = Math.min(e.bossHp, round(amount));
             // A lethal opening hit must still leave Timur alive for the final phase.
             if (canSummon && damage >= e.bossHp) damage = round(Math.max(0, e.bossHp - Math.min(1, threshold)));

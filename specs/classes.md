@@ -31,7 +31,7 @@ Growth/damage after casting does not change already granted shield charges. Comp
 Actual icy projectile damage adds up to ten Frost stacks independently per boss. Each stack slows that boss's movement/attack clocks by 3%. Without another hit, melt one stack every 60 motion ticks. Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
 
 - **Q / Icy Mist:** a cursor-centered radius-155 zone for six seconds; bosses touching the zone are slowed 50%; 12-second cooldown. Clamp the zone center to the arena.
-- **E / Deep Freeze:** choose the vulnerable boss with Frost closest to the cursor. Consume its stacks, deal 1% maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten stacks fully freeze. Cooldown is 25 seconds. With no eligible target, reject without cooldown.
+- **E / Deep Freeze:** choose the vulnerable boss with Frost closest to the cursor. Consume its stacks, deal 1% of the target's current-wave maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten stacks fully freeze. Cooldown is 25 seconds. With no eligible target, reject without cooldown.
 
 ## Independent boss time
 

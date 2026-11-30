@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { send, useGame } from './store';
 
 export type KirillSettings = {
@@ -51,13 +51,12 @@ const groups: { label: string; fields: Field[] }[] = [
 
 export function KirillOptions({ values, disabled }: { values: KirillSettings; disabled: boolean }) {
   const [draft, setDraft] = useState<Partial<Record<keyof KirillSettings, string>>>({});
-  useEffect(() => setDraft({}), [values]);
   function commit([key, label, min, max]: Field, value: string) {
+    setDraft(current => ({ ...current, [key]: undefined }));
     const n = Number(value);
     const settings = useGame.getState().room?.settings;
     if (!value || !Number.isFinite(n) || n < min || n > max) {
       useGame.setState({ error: `${label} must be between ${min} and ${max}.` });
-      setDraft(current => ({ ...current, [key]: undefined }));
       return;
     }
     if (settings && n !== settings.kirill?.[key]) send({ type: 'settings', settings: { kirill: { [key]: n } } });
@@ -73,7 +72,7 @@ export function KirillOptions({ values, disabled }: { values: KirillSettings; di
             <span>{label}</span>
             <span className="number-wrap"><input type="number" aria-label={label} value={draft[key] ?? values[key]}
               min={min} max={max} step={unit === 's' ? .01 : 1} disabled={disabled}
-              onChange={e => setDraft({ ...draft, [key]: e.target.value })}
+              onChange={e => setDraft(current => ({ ...current, [key]: e.target.value }))}
               onBlur={e => commit(field, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
               <small>{unit}</small>
             </span>

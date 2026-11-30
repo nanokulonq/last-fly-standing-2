@@ -8,7 +8,17 @@ A new match starts at wave 1. Each wave is one complete independent boss encount
 
 Each cycle contains every registered encounter exactly once, shuffled with Fisher–Yates by the server. After its final encounter, independently shuffle another full cycle and continue indefinitely. Repetition across cycle boundaries is allowed. The scheduler retains only one cycle, bounded by the number of registered encounters; it does not accumulate match history or assume two bosses.
 
-Clearing a wave increments the counter when the next wave starts. A defeat retains the reached wave; completed waves equal reached wave minus one. New match start resets the counter to 1 and total elapsed duration to zero. Returning to the lobby does not start a match. Difficulty and boss HP do not automatically scale with wave number.
+Clearing a wave increments the counter when the next wave starts. A defeat retains the reached wave; completed waves equal reached wave minus one. New match start resets the counter to 1 and total elapsed duration to zero. Returning to the lobby does not start a match.
+
+## HP and damage scaling
+
+Every HP pool and damaging boss attack has its own growth percentage, defaulting to 10% per global wave. Wave 1 uses base values. Effective values are `base × (1 + growth / 100)^(wave − 1)`, rounded once to one decimal after scaling. Thus 100 becomes 110 then 121. A boss appearing for the first time on wave 2 already uses wave-2 values. Zero growth disables scaling for that value; zero base damage remains zero.
+
+[WaveScalingSettings.java](../backend/src/main/java/game/WaveScalingSettings.java) owns growth defaults/ranges. [Settings.java](../backend/src/main/java/game/Settings.java) owns independent base HP for Timur, Bruno and Kirill and the existing tongue/tape/turnstile damage fields. [BossDamageSettings.java](../backend/src/main/java/game/BossDamageSettings.java) owns base kick, laser, book, body-contact, reflected-question, keyboard and coconut-blast damage. The pull-only coconut outcome adds no direct damage.
+
+[WaveCombat.java](../backend/src/main/java/game/WaveCombat.java) computes immutable effective values, cached per settings record and wave. Host settings remain unscaled. Each life, transformation, absorption and revival uses the same wave maximum; phase transitions never apply another growth factor. Healing caps and percentage-based player attacks use that effective maximum too. Health growth therefore applies to the complete multi-life fight, including both Timur and Bruno. New matches start with base values again.
+
+Effective values saturate at the finite limit in `WaveCombat.LIMIT` to keep arbitrarily long matches valid for simulation rounding and float frames. This does not alter the editable base settings. Room JSON supplies authoritative maximum HP for the current primary boss and Bruno; [networking](networking.md) owns that contract.
 
 ## Transition and recovery
 

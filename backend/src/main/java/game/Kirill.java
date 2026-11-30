@@ -11,7 +11,7 @@ final class Kirill {
     enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL }
 
     static final int MAGIC = 0x4b495232;
-    private static final double BOOK_DAMAGE = 2, BODY_DAMAGE = 1, BODY_CLEARANCE = .01;
+    private static final double BODY_CLEARANCE = .01;
 
     final KirillHazards hazards = new KirillHazards();
     Phase phase = Phase.PREPARATION;
@@ -35,7 +35,7 @@ final class Kirill {
             if (phase == Phase.PREPARATION) {
                 phase = Phase.INTERVIEW;
                 resetBook();
-                e.bossHp = Math.min(e.settings.bossHp(), Engine.round(e.bossHp * 1.2));
+                e.bossHp = Math.min(e.bossMaxHp(), Engine.round(e.bossHp * 1.2));
             } else {
                 phase = Phase.PREPARATION;
                 hazards.throwKeyboard(e, target(e, true));
@@ -91,7 +91,7 @@ final class Kirill {
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
                     && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.bossX, e.bossY, settings.bookCloseRadius())) continue;
             bookHits.add(victim.id);
-            if (!Classes.hurt(e, victim, BOOK_DAMAGE)) continue;
+            if (!Classes.hurt(e, victim, e.combat().book())) continue;
             hit = true;
             if (victim.alive()) {
                 victim.stunnedUntil = e.motionTick + ticks(settings.stunDuration());
@@ -149,7 +149,7 @@ final class Kirill {
         if (e.tick - started < ticks(e.settings.kirill().transformationDuration())) return;
         phase = Phase.FINAL;
         started = e.tick;
-        e.bossHp = e.settings.bossHp();
+        e.bossHp = e.bossMaxHp();
         e.classes.timur.reset();
         hazards.beginFinal(e.motionTick);
     }
@@ -165,7 +165,7 @@ final class Kirill {
             if (!p.alive() || !separateFromBody(e, p, oldX, oldY)) continue;
             if (e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
             p.nextKirillContactTick = e.motionTick + ticks(settings.bodyContactInterval());
-            Classes.hurt(e, p, BODY_DAMAGE);
+            Classes.hurt(e, p, e.combat().contact());
         }
     }
 

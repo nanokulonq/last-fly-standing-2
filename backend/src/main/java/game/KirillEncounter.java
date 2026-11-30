@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 final class KirillEncounter implements BossEncounter {
     public String id() { return "KIRILL"; }
     public Engine.HitBoss primaryBoss() { return Engine.HitBoss.KIRILL; }
+    public double maxHp(Engine e) { return e.combat().kirillHp(); }
     public void reset(Engine e) { e.kirill.reset(); }
     public void clear(Engine e) { e.kirill.reset(); }
     public boolean cinematic(Engine e) { return e.kirill.phase == Kirill.Phase.TRANSFORMATION; }

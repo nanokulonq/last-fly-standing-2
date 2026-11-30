@@ -15,7 +15,7 @@ try {
   host.send({ type: 'settings', settings: { ...host.room.settings, brunoLaserSpeed: 5001 } });
   await host.wait(c => c.messages.some(m => m.type === 'error'));
 
-  host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 20, bossSpeed: 0, brunoHp: 11,
+  host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 20, kirillHp: 20, bossSpeed: 0, brunoHp: 11,
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
     rainStartInterval: 10, rainEndInterval: 10, turnstileInterval: .1, turnstileSpeed: 600 } });
   await guest.wait(c => c.room.settings.brunoLaserSpeed === 300);
@@ -110,7 +110,7 @@ try {
   await observer.wait(c => c.frame.epoch === 2);
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
   assert.equal(observer.frame.bruno.locked, false);
-  assert.equal(observer.frame.bossHp, 20);
+  assert.equal(observer.frame.bossHp, 22); assert.equal(observer.room.bossMaxHp, 22);
   assert.equal(observer.room.wave, 2); assert.equal(observer.room.encounter, 'KIRILL');
   assert.equal(observer.frame.actors.length, 2);
   assert.equal(observer.frame.fightPhase, FightPhase.opening); assert.equal(observer.frame.turnstileCount, 0);

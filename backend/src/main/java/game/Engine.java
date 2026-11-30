@@ -75,6 +75,17 @@ public final class Engine {
     public int wave;
     boolean waveCleared;
     private long completedTicks;
+    private Settings combatSettings;
+    private int combatWave = -1;
+    private WaveCombat combat;
+    WaveCombat combat() {
+        if (combatSettings != settings || combatWave != wave) {
+            combat = WaveCombat.from(settings, wave); combatSettings = settings; combatWave = wave;
+        }
+        return combat;
+    }
+    double bossMaxHp() { return encounter.maxHp(this); }
+    double brunoMaxHp() { return combat().brunoHp(); }
 
     public Engine() { this(Encounters.ALL, new Random()); }
     Engine(List<BossEncounter> encounters) { this(encounters, new Random()); }
@@ -134,7 +145,7 @@ public final class Engine {
         encounter = waves.next(); wave++; waveCleared = false;
         clearBullets(); impacts.clear(); playerHits.clear(); epoch++; tick = motionTick = 0; nextBullet = 0; target = 0;
         encodedBulletScale = 1;
-        bossX = 960; bossY = 540; bossHp = round(settings.bossHp()); bossCooldown = settings.tongueCooldown(); bossAngle = 0;
+        bossX = 960; bossY = 540; bossHp = bossMaxHp(); bossCooldown = settings.tongueCooldown(); bossAngle = 0;
         resetTongue(); rain.reset(settings); bruno.reset(settings); classes.reset(this); pickups.reset(this, continuing); attackId = 0;
         resetEncounter();
         int count = (int) players.values().stream().filter(p -> p.inRound).count(), i = 0;
@@ -338,7 +349,7 @@ public final class Engine {
                 closest = distance; closestId = p.id; kickLeft = dx < 0;
             }
             if (distance < 1e-9) { dx = Math.cos(bossAngle); dy = Math.sin(bossAngle); distance = 1; }
-            Classes.hurt(this, p, 1);
+            Classes.hurt(this, p, combat().kick());
             if (vulnerable(p)) displace(p, dx / distance * settings.bossKickDistance(), dy / distance * settings.bossKickDistance());
             kicked = true;
         }
@@ -443,7 +454,7 @@ public final class Engine {
                 }
             }
             if (hit) {
-                Classes.hurt(this, p, settings.tongueDamage(), mx, my); p.tongueHitTick = tick; tongueHits.add(p.id);
+                Classes.hurt(this, p, combat().tongue(), mx, my); p.tongueHitTick = tick; tongueHits.add(p.id);
                 // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
                 if (vulnerable(p)) displace(p, mx - p.x, my - p.y);
             }

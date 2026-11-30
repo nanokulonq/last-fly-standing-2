@@ -9,6 +9,7 @@ interface BossEncounter {
     }
     String id();
     Engine.HitBoss primaryBoss();
+    default double maxHp(Engine e) { return e.combat().timurHp(); }
     void reset(Engine e);
     void clear(Engine e);
     boolean cinematic(Engine e);

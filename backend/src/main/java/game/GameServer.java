@@ -117,21 +117,17 @@ public class GameServer implements WebSocketHandler {
         }
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
-        if (node instanceof ObjectNode settings) {
-            JsonNode kirillPatch = settings.get("kirill");
-            ObjectNode next = kirillPatch != null && settings.size() == 1 ? json.valueToTree(previous) : settings;
-            if (!next.has("bossKickDistance")) next.put("bossKickDistance", previous.bossKickDistance());
-            if (!next.has("turnstileInterval")) next.put("turnstileInterval", previous.turnstileInterval());
-            if (!next.has("turnstileSpeed")) next.put("turnstileSpeed", previous.turnstileSpeed());
-            if (!next.has("turnstileDamage")) next.put("turnstileDamage", previous.turnstileDamage());
-            ObjectNode kirill = json.valueToTree(previous.kirill());
-            if (kirillPatch != null) {
-                if (!(kirillPatch instanceof ObjectNode updates)
-                        || updates.properties().stream().anyMatch(field -> !field.getValue().isNumber()))
-                    throw new IllegalArgumentException("Kirill settings must be numbers.");
-                kirill.setAll(updates);
+        if (node instanceof ObjectNode patch) {
+            ObjectNode next = json.valueToTree(previous);
+            for (var field : patch.properties()) {
+                String key = field.getKey();
+                if (Set.of("kirill", "damage", "scaling").contains(key)) {
+                    if (!(field.getValue() instanceof ObjectNode updates)
+                            || updates.properties().stream().anyMatch(value -> !value.getValue().isNumber()))
+                        throw new IllegalArgumentException("Nested settings must be numbers.");
+                    ((ObjectNode) next.get(key)).setAll(updates);
+                } else next.set(key, field.getValue());
             }
-            next.set("kirill", kirill);
             node = next;
         }
         return json.treeToValue(node, Settings.class);
@@ -166,6 +162,8 @@ public class GameServer implements WebSocketHandler {
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
             info.put("wave", e.wave);
+            info.put("bossMaxHp", e.bossMaxHp());
+            info.put("brunoMaxHp", e.brunoMaxHp());
             String message = json.writeValueAsString(info);
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }

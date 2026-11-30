@@ -18,6 +18,8 @@ Apply [encounter](encounters.md) protections and phase transitions before declar
 
 ## Damage and protection
 
+Every shipped boss attack uses its own base damage and [wave growth](waves.md#hp-and-damage-scaling), including sticky tapes, coconut blasts and the formerly fixed-damage attacks. Player damage is not multiplied by hostile wave growth.
+
 All damage sources respect death/waiting status, dash/revival/rewind immunity and Ghost Fly. Queen's shield intercepts whole flypaper arrows only; it is not general damage immunity. Rewind handles lethal damage before HP is reduced. Only actual damage removes a Queen companion or changes hit-based class state. HP/damage use the rounding contract in [player](player.md).
 
 Player projectiles use swept boss intersections; enemy projectiles use segment/circle checks. Tongue shafts/tips, beams, arrows and rotating bars require their own moving-player sweeps so brief crossings and fast movement count. Per-attack/per-hazard hit limits belong to [encounters](encounters.md) and [hazards](hazards.md).

@@ -142,7 +142,7 @@ final class ArrowRain {
                 double bx = a.oldX[n] - p.beforeX, by = a.oldY[n] - p.beforeY;
                 double cx = a.x[n] - p.x, cy = a.y[n] - p.y, dx = a.x[n - 1] - p.x, dy = a.y[n - 1] - p.y;
                 if (sweptQuad(ax, ay, bx, by, cx, cy, dx, dy, 20 + RADIUS)) {
-                    Classes.hurt(e, p, e.settings.rainDamage(), p.x - a.vx, p.y - a.vy); a.hitIds[a.hits++] = p.id; break;
+                    Classes.hurt(e, p, e.combat().rain(), p.x - a.vx, p.y - a.vy); a.hitIds[a.hits++] = p.id; break;
                 }
             }
         }

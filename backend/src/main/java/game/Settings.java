@@ -10,7 +10,26 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                        double playerStamina, double playerDashCost, double playerStaminaRegen, double playerDashSpeed,
                        double turnstileInterval, double turnstileSpeed, double turnstileDamage,
                        double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent,
-                       double bossKickDistance, KirillSettings kirill) {
+                       double bossKickDistance, KirillSettings kirill, double kirillHp,
+                       BossDamageSettings damage, WaveScalingSettings scaling) {
+    public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
+                    double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
+                    double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
+                    double rainStartInterval, double rainEndInterval, double rainStartSpeed,
+                    double rainEndSpeed, double rainRampDuration, double rainDamage,
+                    double brunoHp, double brunoLaserSpeed, double playerStamina, double playerDashCost,
+                    double playerStaminaRegen, double playerDashSpeed,
+                    double turnstileInterval, double turnstileSpeed, double turnstileDamage,
+                    double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent,
+                    double bossKickDistance, KirillSettings kirill) {
+        this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
+                tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
+                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, brunoHp,
+                brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen, playerDashSpeed,
+                turnstileInterval, turnstileSpeed, turnstileDamage, pickupHeartInterval,
+                pickupUpgradeMinInterval, pickupUpgradeMaxInterval, pickupNukePercent, bossKickDistance,
+                kirill, bossHp, BossDamageSettings.defaults(), WaveScalingSettings.defaults());
+    }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
                     double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
@@ -98,19 +117,22 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                 rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, 150, 300);
     }
     public Settings {
+        if (damage == null) damage = BossDamageSettings.defaults();
+        if (scaling == null) scaling = WaveScalingSettings.defaults();
+        check(kirillHp, 1, 10_000_000); kirillHp = Engine.round(kirillHp);
         if (kirill == null) kirill = KirillSettings.defaults();
         check(playerHp, 1, 1_000_000); check(playerDamage, 1, 100_000); check(playerRate, 1, 100);
         check(playerSpeed, 1, 1000); check(playerBulletSpeed, 1, 3000); check(bossHp, 1, 10_000_000);
-        check(bossSpeed, 0, 500); check(tongueDamage, 1, 100_000); check(tongueCooldown, 0, 60);
+        check(bossSpeed, 0, 500); check(tongueDamage, 0, 100_000); check(tongueCooldown, 0, 60);
         check(bossKickDistance, 0, 1920);
         check(tongueExtendDuration, .05, 2); check(tongueChaseSpeed, 1, 5000);
         check(rainStartInterval, .04, 10); check(rainEndInterval, .04, 10);
         check(rainStartSpeed, 50, 3000); check(rainEndSpeed, 50, 3000);
-        check(rainRampDuration, 0, 600); check(rainDamage, 1, 100_000);
+        check(rainRampDuration, 0, 600); check(rainDamage, 0, 100_000);
         check(brunoHp, 1, 10_000_000); check(brunoLaserSpeed, 1, 5000);
         check(playerStamina, 1, 1_000_000); check(playerDashCost, 0, 1_000_000);
         check(playerStaminaRegen, 0, 100_000); check(playerDashSpeed, 1, 5000);
-        check(turnstileInterval, .04, 10); check(turnstileSpeed, 50, 3000); check(turnstileDamage, 1, 100_000);
+        check(turnstileInterval, .04, 10); check(turnstileSpeed, 50, 3000); check(turnstileDamage, 0, 100_000);
         check(pickupHeartInterval, .25, 600); check(pickupUpgradeMinInterval, .25, 600);
         check(pickupUpgradeMaxInterval, .25, 600); check(pickupNukePercent, .1, 100);
         if (pickupUpgradeMinInterval > pickupUpgradeMaxInterval)

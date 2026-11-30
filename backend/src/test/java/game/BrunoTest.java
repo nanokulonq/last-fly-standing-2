@@ -48,11 +48,11 @@ class BrunoTest {
         assertEquals(arrowX, arrow.x[0]);
         e.step();
         assertEquals(APPROACH, e.bruno.phase);
-        assertEquals(150, e.bruno.hp);
+        assertEquals(e.brunoMaxHp(), e.bruno.hp);
 
         hit(e, e.bossX, e.bossY, 500);
         assertEquals(65, e.bossHp);
-        assertEquals(150, e.bruno.hp);
+        assertEquals(e.brunoMaxHp(), e.bruno.hp);
         assertTrue(e.bullets.isEmpty(), "Timur destroys a shot while writing");
         assertTrue(arrow.x[0] > arrowX);
         assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
@@ -78,7 +78,7 @@ class BrunoTest {
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         e.step();
         assertEquals(DORMANT, e.bruno.phase);
-        assertEquals(150, e.bruno.hp);
+        assertEquals(e.brunoMaxHp(), e.bruno.hp);
         assertEquals(0, e.motionTick);
     }
 

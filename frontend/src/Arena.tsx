@@ -263,7 +263,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const mouthOpen = absorbing || (speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick);
         const primaryFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
         if (!kirill) {
-          boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, primaryFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
+          boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.bossMaxHp, primaryFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
             world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
             mouthOpen, world.kickTime < 0 ? -1 : world.kickTime + extrapolate * world.frost.timur.scale, world.kickLeft);
           boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);

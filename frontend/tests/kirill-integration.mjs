@@ -12,7 +12,7 @@ try {
   await guest.wait(c => c.room);
   const { kirill: defaults, ...base } = host.room.settings;
   assert.equal(defaults.stunDuration, .75);
-  host.send({ type: 'settings', settings: { ...base, bossHp: 12, bossSpeed: 0, playerHp: 100,
+  host.send({ type: 'settings', settings: { ...base, bossHp: 12, kirillHp: 12, bossSpeed: 0, playerHp: 100,
     playerDamage: 5, playerRate: 12, playerBulletSpeed: 3000, pickupHeartInterval: 600,
     pickupUpgradeMinInterval: 600, pickupUpgradeMaxInterval: 600 } });
   await guest.wait(c => c.room.settings.bossHp === 12);

@@ -104,7 +104,7 @@ final class Pickups {
             // A blast belongs to the boss selected when collected, never to a new encounter phase.
             boolean samePhase = n.boss == Engine.HitBoss.KIRILL ? n.kirillFinal == (e.kirill.phase == Kirill.Phase.FINAL) : n.phase == e.phase;
             if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() : e.primaryVulnerable()))
-                e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.settings.brunoHp() : e.settings.bossHp()) * e.settings.pickupNukePercent()/100,
+                e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.pickupNukePercent()/100,
                         -n.id, n.x,n.y,0,0);
             if (e.cinematic()) break;
         }

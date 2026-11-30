@@ -24,7 +24,7 @@ class ArrowRainTest {
         assertThrows(IllegalArgumentException.class, () -> settings(.42,.16,49,900,120,1));
         assertThrows(IllegalArgumentException.class, () -> settings(.42,.16,450,3001,120,1));
         assertThrows(IllegalArgumentException.class, () -> settings(.42,.16,450,900,-1,1));
-        assertThrows(IllegalArgumentException.class, () -> settings(.42,.16,450,900,120,0));
+        assertThrows(IllegalArgumentException.class, () -> settings(.42,.16,450,900,120,-.1));
         assertDoesNotThrow(() -> settings(.04,.04,50,3000,0,1));
     }
     @Test void rampEasesOutAndJitterNeverExceedsConfiguredFinalIntensity() {
