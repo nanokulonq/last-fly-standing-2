@@ -46,6 +46,7 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const canCast = connected && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
     && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase);
   const laserCooldown = Math.max(0, ((kirillStatus?.laserReady ?? 0) - tick) / 60);
+  const laserMaxCooldown = room.settings.kirill?.laserCooldown ?? 3;
   const gemActive = isBrunoActive(world.bruno.phase), finale = world.fightPhase === FightPhase.final;
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
   const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
@@ -73,9 +74,9 @@ export function SkillBar({ actor }: { actor?: Actor }) {
           onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: 'R' }))}>
           <img src="/assets/kirill/electric-laser.svg" alt=""/>
           <span className="skill-key">R</span>
-          {laserCooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${laserCooldown / 3 * 100}%, #090c1240 0)` }}>{Math.ceil(laserCooldown)}</span>}
+          {laserCooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${Math.min(100, laserCooldown / laserMaxCooldown * 100)}%, #090c1240 0)` }}>{Math.ceil(laserCooldown)}</span>}
         </button>
-        <div className="skill-tooltip"><strong>Electric laser <small>3 s cooldown</small></strong><p>Aim at a coconut and press R to destroy it safely.</p></div>
+        <div className="skill-tooltip"><strong>Electric laser <small>{laserMaxCooldown} s cooldown</small></strong><p>Aim at a coconut and press R to destroy it safely.</p></div>
       </div>
     )}
     {kind === 'QUEEN' && state.shield > 0 && <span className="swarm-charges">{state.shield} charges</span>}

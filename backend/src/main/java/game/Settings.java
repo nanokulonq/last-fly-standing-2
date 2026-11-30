@@ -9,7 +9,22 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                        double brunoHp, double brunoLaserSpeed,
                        double playerStamina, double playerDashCost, double playerStaminaRegen, double playerDashSpeed,
                        double turnstileInterval, double turnstileSpeed, double turnstileDamage,
-                       double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent) {
+                       double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent,
+                       KirillSettings kirill) {
+    public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
+                    double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
+                    double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
+                    double rainStartInterval, double rainEndInterval, double rainStartSpeed,
+                    double rainEndSpeed, double rainRampDuration, double rainDamage, double brunoHp,
+                    double brunoLaserSpeed, double playerStamina, double playerDashCost, double playerStaminaRegen,
+                    double playerDashSpeed, double turnstileInterval, double turnstileSpeed, double turnstileDamage,
+                    double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent) {
+        this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed, tongueDamage,
+                tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval, rainEndInterval, rainStartSpeed,
+                rainEndSpeed, rainRampDuration, rainDamage, brunoHp, brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen,
+                playerDashSpeed, turnstileInterval, turnstileSpeed, turnstileDamage, pickupHeartInterval, pickupUpgradeMinInterval,
+                pickupUpgradeMaxInterval, pickupNukePercent, KirillSettings.defaults());
+    }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
                     double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
@@ -64,6 +79,7 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                 rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, 150, 300);
     }
     public Settings {
+        if (kirill == null) kirill = KirillSettings.defaults();
         check(playerHp, 1, 1_000_000); check(playerDamage, 1, 100_000); check(playerRate, 1, 100);
         check(playerSpeed, 1, 1000); check(playerBulletSpeed, 1, 3000); check(bossHp, 1, 10_000_000);
         check(bossSpeed, 0, 500); check(tongueDamage, 1, 100_000); check(tongueCooldown, 0, 60);
@@ -85,7 +101,7 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
         playerDamage = Engine.round(playerDamage); tongueDamage = Engine.round(tongueDamage); rainDamage = Engine.round(rainDamage);
         turnstileDamage = Engine.round(turnstileDamage);
     }
-    private static void check(double v, double min, double max) {
+    static void check(double v, double min, double max) {
         if (!Double.isFinite(v) || v < min || v > max) throw new IllegalArgumentException("Settings are outside the allowed range.");
     }
 }

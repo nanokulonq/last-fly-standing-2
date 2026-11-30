@@ -155,6 +155,10 @@ final class Pickups {
         }
         b.trailCount = 6; b.rewindTick = e.motionTick;
         p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(e.settings.playerHp(), b.hp[index]));
+        if (e.kirillRound() && Kirill.separateFromBody(e, p, e.bossX, e.bossY)) {
+            p.beforeX = p.x;
+            p.beforeY = p.y;
+        }
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
         p.stunnedUntil = p.pullUntil = 0;
         b.history = b.cursor = 0;

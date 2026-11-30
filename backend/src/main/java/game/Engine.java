@@ -9,6 +9,7 @@ public final class Engine {
     public static final double DT = 1.0 / 60;
     public static final int CAP = 10_000;
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 48;
+    static final double PLAYER_RADIUS = 20;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
     enum Encounter { TIMUR, KIRILL }
     enum Phase { OPENING, TURNSTILES, ABSORPTION, REVIVAL, FINAL }
@@ -25,7 +26,7 @@ public final class Engine {
         double beforeX, beforeY;
         public double stamina, dashX, dashY;
         public int dashUntil, invulnerableUntil;
-        int stunnedUntil, pullUntil, laserReady;
+        int stunnedUntil, pullUntil, laserReady, nextKirillContactTick;
         double pullX, pullY;
         boolean dashHeld, dashRequested;
         final Classes.Kit kit = new Classes.Kit();
@@ -129,7 +130,7 @@ public final class Engine {
     private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; turnstiles.reset(); resetKirill(); }
     private void resetKirill() {
         kirill.reset();
-        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.laserReady = 0;
+        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.laserReady = p.nextKirillContactTick = 0;
     }
     void finish(State result) {
         state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
@@ -230,8 +231,8 @@ public final class Engine {
                 boolean dashing = motionTick < p.dashUntil;
                 double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
                 double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
-                p.x = clamp(p.x + vx * DT, 20, 1900);
-                p.y = clamp(p.y + vy * DT, 20, 1060);
+                p.x = clamp(p.x + vx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
+                p.y = clamp(p.y + vy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
             }
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.cooldown -= DT;
@@ -292,7 +293,7 @@ public final class Engine {
         HitBoss boss = primaryBoss();
         if (kirillRound()) {
             if (bossHp <= 0) return false;
-            entry = Kirill.entry(shot.x, shot.y, nx, ny, oldBossX, oldBossY, bossX, bossY, 0);
+            entry = Kirill.entry(settings.kirill(), shot.x, shot.y, nx, ny, oldBossX, oldBossY, bossX, bossY, 0);
             if (kirill.phase == Kirill.Phase.FINAL && kirill.hazards.hitCoconut(this, shot.x, shot.y, nx, ny, entry)) return true;
         } else {
             // The ellipse fits Timur's upright SVG silhouette, including his head.

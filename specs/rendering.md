@@ -26,7 +26,7 @@ Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../fro
 
 [Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Keep warnings and beam geometry aligned to the authoritative [encounter](encounters.md).
 
-[Kirill.ts](../frontend/src/Kirill.ts) loads [Kirill's SVGs](../frontend/public/assets/kirill) only when the selected encounter needs them. The supplied idle and embarrassed poses share a mirrored book arm. The book rig animates windup, strike and recovery from the authoritative swing step. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
+[Kirill.ts](../frontend/src/Kirill.ts) loads [Kirill's SVGs](../frontend/public/assets/kirill) only when the selected encounter needs them. The supplied idle and embarrassed poses share a mirrored book arm. The rig animates windup, strike and recovery from the authoritative swing step and room timings. Use configured radii for the book markers, body outline and coconut rings. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
 
 ## Health
 

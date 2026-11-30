@@ -118,9 +118,20 @@ public class GameServer implements WebSocketHandler {
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
         if (node instanceof ObjectNode settings) {
-            if (!settings.has("turnstileInterval")) settings.put("turnstileInterval", previous.turnstileInterval());
-            if (!settings.has("turnstileSpeed")) settings.put("turnstileSpeed", previous.turnstileSpeed());
-            if (!settings.has("turnstileDamage")) settings.put("turnstileDamage", previous.turnstileDamage());
+            JsonNode kirillPatch = settings.get("kirill");
+            ObjectNode next = kirillPatch != null && settings.size() == 1 ? json.valueToTree(previous) : settings;
+            if (!next.has("turnstileInterval")) next.put("turnstileInterval", previous.turnstileInterval());
+            if (!next.has("turnstileSpeed")) next.put("turnstileSpeed", previous.turnstileSpeed());
+            if (!next.has("turnstileDamage")) next.put("turnstileDamage", previous.turnstileDamage());
+            ObjectNode kirill = json.valueToTree(previous.kirill());
+            if (kirillPatch != null) {
+                if (!(kirillPatch instanceof ObjectNode updates)
+                        || updates.properties().stream().anyMatch(field -> !field.getValue().isNumber()))
+                    throw new IllegalArgumentException("Kirill settings must be numbers.");
+                kirill.setAll(updates);
+            }
+            next.set("kirill", kirill);
+            node = next;
         }
         return json.treeToValue(node, Settings.class);
     }

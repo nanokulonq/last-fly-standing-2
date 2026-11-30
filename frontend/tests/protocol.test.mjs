@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrunoPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit } from '../src/protocol.mjs';
+import { BrunoPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
   const buffer = new ArrayBuffer(521), v = new DataView(buffer); let p = 0;
@@ -79,13 +79,23 @@ test('Kirill section decodes actor controls, hazard deltas and effects with or w
 });
 
 test('Kirill section rejects corrupt state, mismatched actors and out-of-range hazard records', () => {
-  for (const [relativeOffset, value] of [[4, 4], [24, 0], [28, 8], [44, 65], [56, 5], [60, 6], [88, 2049], [96, 129]]) {
+  for (const [relativeOffset, value] of [[4, 4], [16, 1501], [24, 0], [28, 8], [44, 65], [56, 5], [60, 6], [88, 2049], [96, 129]]) {
     const data = kirillFrame();
     new DataView(data).setInt32(312 + relativeOffset, value, true);
     assert.throws(() => decodeFrame(data), /Kirill/, `relative offset ${relativeOffset}`);
   }
   const data = kirillFrame();
+  new DataView(data).setInt32(312 + 16, 90, true);
+  assert.equal(decodeFrame(data).kirill.bookTick, 90);
   assert.throws(() => decodeFrame(data.slice(0, data.byteLength - 1)));
+});
+
+test('Kirill movement prediction stops a fast crossing and respects custom body radii', () => {
+  const block = clipKirillMovement(900, 540, 1020, 540, 960, 540, 20, 70);
+  assert.ok(block.x < 920);
+  assert.equal(block.y, 540);
+  assert.equal(clipKirillMovement(900, 635, 1020, 635, 960, 540, 20, 70), null);
+  assert.ok(clipKirillMovement(900, 635, 1020, 635, 960, 540, 20, 100));
 });
 
 test('binary frame rejects an unknown Bruno phase', () => {

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
+import { KirillOptions } from './KirillSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
@@ -21,7 +22,8 @@ const settingsGroups = [
   { group: 'pickup', label: 'Hearts & upgrades', icon: <img src="/assets/pickups/heart.svg" alt=""/> },
 ];
 
-const fields: { key: keyof Settings; label: string; unit: string; min: number; max: number; step?: number }[] = [
+type NumericSetting = Exclude<keyof Settings, 'kirill'>;
+const fields: { key: NumericSetting; label: string; unit: string; min: number; max: number; step?: number }[] = [
   { key: 'pickupHeartInterval', label: 'Heart interval', unit: 'sec', min: .25, max: 600, step: .25 },
   { key: 'pickupUpgradeMinInterval', label: 'Upgrade min interval', unit: 'sec', min: .25, max: 600, step: .25 },
   { key: 'pickupUpgradeMaxInterval', label: 'Upgrade max interval', unit: 'sec', min: .25, max: 600, step: .25 },
@@ -58,12 +60,13 @@ function GameSettings() {
   const kirill = room.encounter === 'KIRILL';
   const [draft, setDraft] = useState(room.settings);
   useEffect(() => setDraft(room.settings), [room.settings]);
-  function commit(key: keyof Settings, value: string) {
+  function commit(key: NumericSetting, value: string) {
     const field = fields.find(f => f.key === key)!, n = Number(value);
     if (!value || !Number.isFinite(n) || n < field.min || n > field.max) {
       useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); setDraft(room.settings); return;
     }
-    const next = { ...room.settings, [key]: n };
+    const { kirill: _kirill, ...baseSettings } = room.settings;
+    const next = { ...baseSettings, [key]: n };
     if (next.pickupUpgradeMinInterval > next.pickupUpgradeMaxInterval) {
       useGame.setState({ error: 'Upgrade minimum interval cannot exceed maximum interval.' }); setDraft(room.settings); return;
     }
@@ -73,12 +76,15 @@ function GameSettings() {
     if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
   const groups = kirill ? settingsGroups.filter(({ group }) => ['player', 'boss', 'pickup'].includes(group)) : settingsGroups;
-  return <div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
+  const disabled = id !== room.host || room.state === 'PLAYING';
+  return <><div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
     <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{kirill && group === 'boss' ? <img src="/assets/kirill/character_idle.svg" alt=""/> : icon}</span>{kirill && group === 'boss' ? <span lang="ru">{KIRILL_NAME}</span> : label}</div>
     {fields.filter(f => f.key.startsWith(group) || group === 'boss' && !kirill && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
-      <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
+      <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
-  </section>)}<PickupGuide/></div>;
+  </section>)}<PickupGuide/></div>
+    {kirill && room.settings.kirill && <KirillOptions values={room.settings.kirill} disabled={disabled}/>}
+  </>;
 }
 function Controls() {
   return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>Shift</kbd> Dash</span><span><kbd>F3</kbd> Diagnostics</span></div>;

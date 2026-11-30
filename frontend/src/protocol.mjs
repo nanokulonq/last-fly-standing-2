@@ -17,7 +17,7 @@ export const idlePickups = () => ({ slowUntil: 0,
 
 function readKirill(int, float, actors) {
   const phase = int(), started = int(), embarrassedUntil = int(), bookTick = int(), bookAngle = float();
-  if (phase < 0 || phase > KirillPhase.final || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick >= 46
+  if (phase < 0 || phase > KirillPhase.final || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick > 1500
     || !Number.isFinite(bookAngle) || int() !== actors.length) throw new Error('Invalid Kirill state');
   /** @type {Map<number, {stunnedUntil:number,pullUntil:number,laserReady:number}>} */
   const statuses = new Map();
@@ -166,4 +166,28 @@ export function dashDirection(input, x, y, aimX, aimY, angle = 0) {
   if (!Math.hypot(dx, dy)) { dx = aimX - x; dy = aimY - y; }
   const length = Math.hypot(dx, dy);
   return length ? { dx: dx / length, dy: dy / length } : { dx: Math.cos(angle), dy: Math.sin(angle) };
+}
+
+// Presentation-only sweep against Kirill's ellipse with the fly radius included.
+export function clipKirillMovement(x, y, nx, ny, bossX, bossY, radiusX, radiusY) {
+  const rx = radiusX + 20, ry = radiusY + 20;
+  const sx = (x - bossX) / rx, sy = (y - bossY) / ry;
+  const endX = (nx - bossX) / rx, endY = (ny - bossY) / ry;
+  const dx = endX - sx, dy = endY - sy;
+  const c = sx * sx + sy * sy - 1;
+  let entry = 0;
+  if (c > 0) {
+    const a = dx * dx + dy * dy, b = sx * dx + sy * dy, discriminant = b * b - a * c;
+    if (a === 0 || b >= 0 || discriminant < 0) return null;
+    entry = (-b - Math.sqrt(discriminant)) / a;
+    if (entry > 1) return null;
+  }
+  let cx = sx + dx * entry, cy = sy + dy * entry;
+  if (cx === 0 && cy === 0) cx = 1;
+  const length = Math.hypot(cx, cy);
+  cx /= length;
+  cy /= length;
+  const push = Math.max(0, 1 + .01 / Math.min(rx, ry) - cx * endX - cy * endY);
+  return { x: Math.max(20, Math.min(1900, bossX + (endX + cx * push) * rx)),
+    y: Math.max(20, Math.min(1060, bossY + (endY + cy * push) * ry)) };
 }

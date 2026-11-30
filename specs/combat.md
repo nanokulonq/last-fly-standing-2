@@ -12,7 +12,7 @@ There is no friendly fire or projectile/projectile collision. Timur does not emi
 
 ## Boss intersections
 
-Sweep each shot along its movement segment against moving hitboxes. Timur and Kirill use upright ellipses, Bruno uses his gem silhouette and [coconuts](kirill.md#final-phase) use circles. Resolve the first intersection along the path. Defeated bosses allow shots through. During Bruno's solo fight, shots hitting Timur shatter for zero damage. Boss bodies are passable and cause no contact damage.
+Sweep each shot along its movement segment against moving hitboxes. Timur and Kirill use upright ellipses, Bruno uses his gem silhouette and [coconuts](kirill.md#final-phase) use circles. Resolve the first intersection along the path. Defeated bosses allow shots through. During Bruno's solo fight, shots hitting Timur shatter for zero damage. Timur and Bruno allow flies through. [Kirill's body](kirill.md#body-contact) blocks flies and deals contact damage.
 
 Apply [encounter](encounters.md) protections and phase transitions before declaring victory. Opening lethal damage cannot skip Bruno. Direct skill/nuke damage must use the same authoritative transition path as shots. An instant skill can finish a round between ordinary simulation ticks and must trigger the final frame/state broadcast.
 

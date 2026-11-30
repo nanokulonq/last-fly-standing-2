@@ -33,7 +33,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 
 `Settings.java` owns configurable defaults, allowed ranges, finite-value checks and HP/damage rounding. UI fields/types mirror it but do not establish authority. Every player uses the same player settings. Validate coupled fields: final rain cannot be slower/less frequent than its start, and upgrade minimum interval cannot exceed maximum. Preserve absolute `tongueChaseSpeed` rather than the obsolete speed multiplier.
 
-When changing settings, inspect constructors, JSON deserialization, UI field bounds/types, test clients and dependent mechanics. `GameServer.readSettings` preserves previous turnstile settings when those fields are omitted; do not assume omitted fields generically inherit previous values. Gameplay-specific sampling rules belong to the relevant specification.
+When changing settings, inspect constructors, JSON deserialization, UI field bounds/types, test clients and dependent mechanics. `GameServer.readSettings` preserves omitted turnstile fields and merges edits to the nested [Kirill settings](../backend/src/main/java/game/KirillSettings.java). See [networking](networking.md#transport-and-control-messages) for the Kirill-only update. Gameplay-specific sampling rules belong to the relevant specification.
 
 ## Resource bounds
 

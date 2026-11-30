@@ -8,6 +8,8 @@ Use raw native WebSocket at `/ws`, always from the browser's current origin, wit
 
 Client JSON commands are `create`, `join`, `settings`, `encounter`, `class`, `start`, `lobby`, `input`, `skill` and `ping`. Server JSON messages are `welcome`, `room`, `error` and `pong`. Room JSON carries code, host, state, epoch, elapsed duration, settings, encounter and members with class/in-round status. The encounter command and room field use `TIMUR` or `KIRILL`. Movement input carries epoch, monotonic sequence, direction, aim, fire and boolean dash state with server-side rising-edge detection. Skills carry epoch, slot and cursor point. Q/E are class slots. R is available in [Kirill's final phase](kirill.md#final-phase). The server enforces authorization and validation.
 
+Room settings include the complete `kirill` object. A settings command may send just a nested `kirill` patch to change individual timings or radii. Omitted Kirill fields inherit their current values. The binary book swing step uses the active round's timings from room JSON.
+
 ## Combat frame layout
 
 Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinates/times/HP use 32-bit floats unless stated otherwise. Sections appear in this order; record sizes are compatibility contracts, not configurable balance values.

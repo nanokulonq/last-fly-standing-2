@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, isCutscene, movement, dashDirection } from './protocol.mjs';
+import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, isCutscene, movement, dashDirection, clipKirillMovement } from './protocol.mjs';
 import { arrowState, combatEvents, kirillEffects, kirillFlights, metrics, send, turnstileState, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
@@ -40,7 +40,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const motion = world.motionTick + (now - world.received) * .06;
         const status = world.kirill?.statuses.get(id);
         const cost = room ? room.settings.playerDashCost * (player?.kit.kind === 0 && world.motionTick < player.kit.qUntil ? .5 : 1) : Infinity;
-        if (room && player && motion >= Math.max(status?.stunnedUntil ?? 0, status?.pullUntil ?? 0)
+        if (room && player && world.motionTick >= Math.max(status?.stunnedUntil ?? 0, status?.pullUntil ?? 0)
           && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
           predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
         }
@@ -132,6 +132,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const living = room.state === 'PLAYING';
         const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
         const cinematic = isCutscene(brunoPhase, fightPhase, world.kirill?.phase), gemActive = isBrunoActive(brunoPhase);
+        const kirillSettings = kirill && world.kirill ? room.settings.kirill : undefined;
         const absorbing = fightPhase === FightPhase.absorption, finale = fightPhase === FightPhase.final;
         const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
@@ -164,8 +165,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           const old = world.previous.find(p => p.id === player.id) ?? player;
           const buff = world.pickups.buffs.find(b=>b.id===player.id);
           const status = world.kirill?.statuses.get(player.id);
-          const stunned = displayMotion < (status?.stunnedUntil ?? 0);
-          const pulled = displayMotion < (status?.pullUntil ?? 0);
+          const stunned = world.motionTick < (status?.stunnedUntil ?? 0);
+          const pulled = world.motionTick < (status?.pullUntil ?? 0);
           let x = old.x + (player.x - old.x) * alpha, y = old.y + (player.y - old.y) * alpha;
           if (player.id === id && (stunned || pulled)) {
             lastTick = -1; predictedDash = undefined; localX = x; localY = y;
@@ -188,6 +189,15 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             }
             if (living && player.hp > 0) { localX += vx * dt; localY += vy * dt; }
             localX = Math.max(20, Math.min(1900, localX)); localY = Math.max(20, Math.min(1060, localY)); x = localX; y = localY;
+          }
+          if (living && !cinematic && kirillSettings && player.hp > 0) {
+            const predicted = player.id === id && !stunned && !pulled;
+            const contact = clipKirillMovement(predicted ? player.x : x, predicted ? player.y : y, x, y,
+              bossX, bossY, kirillSettings.bodyRadiusX, kirillSettings.bodyRadiusY);
+            if (contact) {
+              x = contact.x; y = contact.y;
+              if (predicted) { localX = x; localY = y; }
+            }
           }
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
           const protectedNow = living && player.hp > 0 && world.motionTick < player.invulnerableUntil;
@@ -227,7 +237,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         // Late joins know the room's maximum HP before they receive the boss's current HP.
         boss.visible = !kirill && world.tick >= 0 && (!finale || world.bossHp > 0);
-        kirill?.update(living ? world.kirill : null, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
+        kirill?.update(living ? world.kirill : null, kirillSettings, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
           world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60);
         const phaseTime = world.bruno.time + extrapolate;
         const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving
