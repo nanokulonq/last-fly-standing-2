@@ -17,6 +17,12 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
   { key: 'tongueChaseMultiplier', label: 'Chase speed', unit: '× fly', min: .1, max: 5, step: .1 },
+  { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
+  { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
+  { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
+  { key: 'rainEndSpeed', label: 'Final speed', unit: 'u / sec', min: 50, max: 3000 },
+  { key: 'rainRampDuration', label: 'Ramp duration', unit: 'sec', min: 0, max: 600 },
+  { key: 'rainDamage', label: 'Arrow damage', unit: 'HP', min: 1, max: 100000 },
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
@@ -27,11 +33,15 @@ function GameSettings() {
     if (!value || !Number.isFinite(n) || n < field.min || n > field.max) {
       useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); setDraft(room.settings); return;
     }
-    if (n !== room.settings[key]) send({ type: 'settings', settings: { ...room.settings, [key]: n } });
+    const next = { ...room.settings, [key]: n };
+    if (next.rainEndInterval > next.rainStartInterval || next.rainEndSpeed < next.rainStartSpeed) {
+      useGame.setState({ error: 'Rain final interval must not exceed start interval; final speed must be at least start speed.' }); setDraft(room.settings); return;
+    }
+    if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
-  return <div className="settings-grid">{['player', 'boss'].map((group, i) => <section className="settings-column" key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{i ? 'Timur' : 'Your squad'}</div>
-    {fields.filter(f => i ? !f.key.startsWith('player') : f.key.startsWith('player')).map(f => <label className="setting" key={f.key}>
+  return <div className="settings-grid">{['player', 'boss', 'rain'].map((group, i) => <section className={`settings-column settings-${group}`} key={group}>
+    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{['Your squad', 'Timur', 'Arrow rain'][i]}</div>
+    {fields.filter(f => group === 'boss' ? f.key.startsWith('boss') || f.key.startsWith('tongue') : f.key.startsWith(group)).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
   </section>)}</div>;
@@ -95,7 +105,8 @@ function Match() {
             Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
-            Total {world.playerBullets + world.bossBullets} / 10,000<br/>
+            Rain arrows {world.arrowCount}<br/>
+            Total {world.playerBullets + world.bossBullets + world.arrowCount} / 10,000<br/>
             In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
             Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
           </div>

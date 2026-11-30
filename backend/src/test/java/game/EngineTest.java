@@ -80,7 +80,7 @@ class EngineTest {
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(80); assertEquals(1, b.getInt()); b.position(112); assertEquals(1, b.getInt());
-        assertEquals(153, frame.length); assertEquals(120, e.frame().length);
+        assertEquals(173, frame.length); assertEquals(140, e.frame().length);
     }
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
         Engine e = engine(1); e.start(1); e.bossCooldown = 100;
@@ -93,7 +93,7 @@ class EngineTest {
         assertEquals(1, Math.hypot((x - e.bossX) / 53, (y - e.bossY) / 105), .00001);
         assertEquals(540, y, .001);
         assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt());
-        assertEquals(b.limit(), b.position()); assertEquals(120, e.frame().length);
+        assertEquals(b.limit() - 20, b.position()); assertEquals(140, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesVictoryButNotRestartOrLobby() {
         Engine e = engine(1); e.start(1); e.bossHp = 3;
@@ -102,9 +102,9 @@ class EngineTest {
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(108); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.start(1); assertEquals(120, e.frame().length);
+        e.start(1); assertEquals(140, e.frame().length);
         e.bossHp = 1; e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        e.lobby(1); assertEquals(120, e.frame().length);
+        e.lobby(1); assertEquals(140, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);

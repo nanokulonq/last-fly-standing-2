@@ -23,18 +23,20 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Frontend: TypeScript, React **19**, PixiJS **8**, Zustand, Vite, CSS and native WebSocket.
 - `backend/src/main/java/game/Application.java`: application entry point.
 - `backend/src/main/java/game/Engine.java`: room rules and authoritative fixed-step simulation.
+- `backend/src/main/java/game/ArrowRain.java`: independent background arrow spawning, swept collisions, mouth capture, swallowing and pooled deltas.
 - `backend/src/main/java/game/Settings.java`: defaults and server-side settings validation.
 - `backend/src/main/java/game/GameServer.java`: connections, rooms, command queue, loop and broadcasts.
 - `frontend/src/main.tsx`: entry page, lobby, settings, match HUD and results.
 - `frontend/src/Arena.tsx`: Pixi rendering, input, interpolation, prediction and sprite pooling.
 - `frontend/src/Fly.ts`, `flyMotion.mjs`: shared SVG fly textures, three-sprite flight rig and reference motion timing.
+- `frontend/src/ArrowRain.ts`: cached flypaper texture, pooled straight sprites and fixed-topology bending meshes.
 - `frontend/src/CombatVfx.ts`, `EnergyTextures.ts`, `energyMotion.mjs`: reusable player energy effects, shared raster atlas, timing and bounded effect pools.
 - `frontend/src/Timur.ts`: supplied SVG textures, procedural curved tongue, warning marker, hit sparks and speed-driven Waddle animation.
 - `frontend/src/store.ts`: Zustand UI state, mutable render state, sockets and metrics.
 - `frontend/src/protocol.mjs`: binary decoder and normalized movement helper, shared with tests.
 - `frontend/src/style.css`: menus and match layout. Later scoped rules override earlier compact base styles; review the full cascade when editing selectors.
 - `frontend/src/Art.tsx`: menu artwork.
-- `frontend/public/assets/`: `fly/fly_body.svg`, `fly/fly_wing.svg`, legacy `player.png`, `projectile.png` and `timur/character_idle.svg`, `timur/character_attack.svg`. Original Timur references remain in `timur/`.
+- `frontend/public/assets/`: `fly/fly_body.svg`, `fly/fly_wing.svg`, `flypaper.svg`, legacy `player.png`, `projectile.png` and `timur/character_idle.svg`, `timur/character_attack.svg`. Original Timur references remain in `timur/`.
 - `scripts/generate-assets.ps1`: procedural PNG generation; missing textures also have runtime fallbacks.
 - `backend/src/test/java/game/`: JUnit mechanics tests and simulation benchmark.
 - `frontend/tests/`: protocol/input tests, integration/load clients and development-only renderer harness.
@@ -66,13 +68,17 @@ Do not record deployment addresses, credentials, usernames, machine-specific pat
 - Timur only attacks with his tongue. Choose the nearest living connected fly to the mouth; keep that target throughout the attack. Warning lasts 0.6 s and follows the fly until its strike point locks for the final 0.18 s. Extend in 0.06 s by default (host-configurable 0.05–2 s), chase for 0.65 s at 1.8× player speed by default (host-configurable 0.1–5×), retract harmlessly in 0.25 s. Fixed-step phase transitions are quantized to 60 Hz.
 - Timur stands still throughout the attack, then pursues the nearest fly during cooldown. Cooldown starts only after full retraction. A lost/dead target cancels into retraction without transferring the attack. Tongue damage defaults to 1 HP, cooldown to 3 s; both have server-validated settings. Each fly can take damage once per attack from the swept curved shaft or tip. Contact causes no damage.
 - No friendly fire or projectile/projectile collisions. Dead players cannot act and remain spectators. Swept segment/circle collision prevents tunneling.
-- Preserve bounds, projectile expiry and the 10,000-active-projectile cap. Players can shoot at most 100 shots/s. Timur does not spawn projectiles; synthetic stress fixtures may still inject both projectile teams.
+- Background flypaper rain runs throughout PLAYING independently of the tongue. Spawn fully offscreen on a compatible random edge in one of eight directions, with a safe approach corridor near living flies. Default start/final interval is .42/.16 s, speed 450/900, ramp 120 s, damage 1. All six settings are server-validated; final interval must be no greater than start, final speed no lower. Use cubic ease-out and ±10% jitter capped at final intensity. Each arrow retains its birth speed and direction until boss contact, pierces players and damages each fly once. Sweep the whole shaft against moving players.
+- Any shaft/tail contact with Timur's upright body rectangle captures the arrow. Its head curves toward the mouth at unchanged speed, then the entire tail is swallowed; predict contact .28 s ahead to open the mouth, and retain the open pose through swallowing. Tongue behavior continues independently. Arrows do not hurt Timur; no defense mechanic yet. Free arrows remain until their entire tail exits the arena.
+- Preserve bounds, player-projectile expiry and the shared 10,000-active-projectile cap. Rain also caps at 128 active arrows. Players can shoot at most 100 shots/s. Timur does not fire aimed projectiles; synthetic stress fixtures may still inject both projectile teams.
 
 ## Networking, performance and cleanup
 
 - One simulation thread owns mutable room/game state; Netty handlers enqueue bounded commands.
 - Simulation: 60 Hz. Actor/projectile-delta broadcasts: 20 Hz. Client inputs: approximately 30 Hz.
-- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A final count prefixes 24-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick); these survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
+- Lobby/control messages are JSON. Combat frames are little-endian binary actor snapshots plus projectile creation/removal deltas. The 32-byte tongue record carries phase/time, target/attack IDs, strike point and tip; each 28-byte actor record includes the last tongue-hit tick. Each 33-byte projectile record adds owner ID and birth tick to the position/velocity baseline. A count prefixes 24-byte player-impact events (projectile ID, surface x/y, angle, actual damage, tick); these survive the lethal hit and are emitted once, then cleared. Restart/lobby clear pending impacts.
+- The appended rain section has mouth-open-until tick, swallowed tick, active count, update count, 96-byte arrow upserts (ID, mode, tick, speed, original vx/vy, nine x/y nodes), then removed-ID count/IDs. Straight arrows are upserted once; only captured arrows repeat at 20 Hz. Retain one previous client sample, extrapolate straight flight and interpolate captured nodes. Clear all rain state on epoch/end/lobby/disconnect; recycle retired server arrows only after encoding.
+- Render north-facing flypaper at 80 × 120 logical units including margins (about 52 visible width). Share one SVG texture; pool up to 128 views, each with a straight sprite and 18-vertex bending mesh. Reuse vertex buffers/UVs/indices, never allocate/tessellate per frame. Destroy owned mesh buffers on arena teardown while retaining the texture cache. Keep fly visuals separate from collision centers.
 - Client combat-event queues are capped at 2,048 events per kind, drained once per render and cleared on epoch/lobby/disconnect. They preserve hits even when a projectile spawns and disappears between rendered frames. Boundary/lifetime removal must not generate a boss impact.
 - When changing frame layout, update `Engine.frame()`, `protocol.mjs`, client types and protocol tests together.
 - Retain projectile extrapolation, remote actor interpolation and immediate local prediction with authoritative reconciliation.
@@ -112,6 +118,7 @@ npm --prefix frontend run test:load
 Integration/load checks require a running application. `GAME_URL` selects its address; `LOAD_SECONDS` sets load duration. `frontend/tests/render.html` exercises the production Arena with 10,000 moving projectiles and is excluded from the production build.
 `frontend/tests/energy.html` is a development-only reference-timing scrubber and pool saturation/reuse check. Integration tests include two-client energy ownership, synchronized impacts, actual/lethal damage and epoch cleanup.
 `frontend/tests/fly.html` verifies the production three-sprite fly, mirrored hinges, mouse-aim facing, VFX attachment and shared-texture survival across remounts. Flight math tests cover 6 Hz timing, frame-rate-independent animation and death.
+`frontend/tests/rain.html` checks continuous bends, straight/curved representation switching, 128-view saturation/reuse and texture-preserving remounts. Rain mechanics tests cover safe eight-direction births, ramp/jitter, moving-player sweeps, piercing, tail capture/exit, swallowing, sparse deltas and 100 pooled restarts; the rain WebSocket suite checks two-client synchronization and lifecycle cleanup.
 
 ## Working preferences and Git
 
@@ -123,6 +130,8 @@ Integration/load checks require a running application. `GAME_URL` selects its ad
 - Keep generated builds, dependencies, caches, local environment files and credentials out of Git.
 
 ## Recent changes
+
+- Added configurable background flypaper rain with safe offscreen births, cubic ramp/jitter, swept piercing damage, tail-triggered mouth capture, curved swallowing and early mouth opening. Added bounded server/client pools, cached SVG rendering and sparse arrow deltas. Backend tests (43), frontend tests (10), builds and all WebSocket suites passed. Browser checks confirmed settings validation, gameplay/tongue coexistence, continuous textured bends and 100 saturated renderer cycles without allocation growth or console errors. The final embedded JAR passed browser victory, restart, lobby return and arena remount checks without console errors. No new combined network/render performance benchmark was run.
 
 - Restored the original mouse-facing control behavior for the SVG fly: local orientation follows the cursor immediately, remote orientation uses authoritative aim, and WASD only moves. Retained 6 Hz wings, bob and visual-only combat reactions. Nine frontend tests and client/JAR builds passed. Browser checks confirmed mouse-facing while moving in the opposite direction, turning while stationary, shooting and the animation/VFX/remount harness without console errors.
 

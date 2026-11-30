@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { movement } from './protocol.mjs';
-import { combatEvents, metrics, send, useGame, world } from './store';
+import { arrowState, combatEvents, metrics, send, useGame, world } from './store';
 import { Timur } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
+import { ArrowRain, arrowTextures } from './ArrowRain';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena() {
@@ -49,13 +50,15 @@ export function Arena() {
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const [fly, timurIdle, timurAttack] = await Promise.all([
+      const [fly, timurIdle, timurAttack, arrows] = await Promise.all([
         flyTextures(),
         Assets.load<Texture>('/assets/timur/character_idle.svg'),
         Assets.load<Texture>('/assets/timur/character_attack.svg'),
+        arrowTextures(),
       ]);
       if (disposed) return;
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
+      const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
       const boss = new Timur(timurIdle, timurAttack); app.stage.addChild(boss);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
@@ -69,6 +72,7 @@ export function Arena() {
           localEpoch = room.epoch; lastTick = -1;
           for (const { sprite, team } of shots.values()) { sprite.visible = false; unused[team].push(sprite); } shots.clear();
           effects.reset(); bossHitAt = -Infinity;
+          rain.reset();
           for (const entity of actors.values()) entity.visual.reset();
         }
         const alpha = Math.min(1, (now - world.received) / 50);
@@ -103,6 +107,7 @@ export function Arena() {
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.body.destroy({ children: true }); actors.delete(key); }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
+        rain.update(arrowState, world.tick, extrapolate, alpha);
         for (const shot of combatEvents.shots) if (living && actors.has(shot.owner))
           effects.fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
         for (const hit of combatEvents.impacts) {
@@ -111,7 +116,8 @@ export function Arena() {
         }
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         boss.update(bossX, bossY, dt, room.epoch, world.bossHp, living, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
-          room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position);
+          room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
+          living && world.mouthOpenUntil >= world.tick);
         boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
         if (living) for (const player of world.actors) {
           const age = (world.tick - player.tongueHitTick) / 60 + extrapolate - .05;

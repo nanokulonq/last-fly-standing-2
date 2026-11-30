@@ -26,6 +26,7 @@ public final class Engine {
     private final ArrayList<Impact> impacts = new ArrayList<>();
     public final LinkedHashMap<Integer, Player> players = new LinkedHashMap<>();
     public final ArrayList<Bullet> bullets = new ArrayList<>(CAP);
+    final ArrowRain rain = new ArrowRain();
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
     private final ArrayList<Bullet> spawned = new ArrayList<>();
     private final ArrayList<Integer> removed = new ArrayList<>();
@@ -66,14 +67,14 @@ public final class Engine {
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
-        clearBullets(); impacts.clear(); resetTongue(); state = State.LOBBY;
+        clearBullets(); impacts.clear(); rain.reset(settings); resetTongue(); state = State.LOBBY;
     }
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
         clearBullets(); impacts.clear(); epoch++; tick = 0; nextBullet = 0; elapsed = 0; target = 0;
         bossX = 960; bossY = 540; bossHp = settings.bossHp(); bossCooldown = 0; bossAngle = 0;
-        resetTongue(); attackId = 0;
+        resetTongue(); rain.reset(settings); attackId = 0;
         int i = 0;
         for (Player p : players.values()) {
             double angle = Math.PI / 2 + 2 * Math.PI * i++ / players.size();
@@ -85,7 +86,7 @@ public final class Engine {
     private void clearBullets() {
         pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear(); playerBullets = bossBullets = 0;
     }
-    private void finish(State result) { state = result; clearBullets(); resetTongue(); }
+    private void finish(State result) { state = result; clearBullets(); rain.reset(settings); resetTongue(); }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire) {
         Player p = players.get(id);
         if (p == null || state != State.PLAYING || inputEpoch != epoch || seq <= p.sequence) return;
@@ -111,7 +112,9 @@ public final class Engine {
             } else p.cooldown = Math.max(0, p.cooldown);
         }
         if (players.values().stream().noneMatch(p -> p.hp > 0)) { finish(State.DEFEAT); return; }
+        double oldBossX = bossX, oldBossY = bossY;
         stepTimur();
+        rain.step(this, oldBossX, oldBossY);
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i); double nx = b.x + b.vx * DT, ny = b.y + b.vy * DT; boolean hit = false;
             if (b.team == 0) {
@@ -247,7 +250,7 @@ public final class Engine {
         spawn(team, x, y, angle, speed, damage, offset, 0);
     }
     private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, int owner) {
-        if (bullets.size() >= CAP) return;
+        if (bullets.size() + rain.arrows.size() >= CAP) return;
         Bullet b = pool.pollFirst(); if (b == null) { b = new Bullet(); allocatedBullets++; }
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = owner; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = damage; b.age = 0;
@@ -255,7 +258,7 @@ public final class Engine {
     }
     /** Binary delta: actors + new projectiles + removed IDs; no repeated projectile snapshots. */
     public byte[] frame() {
-        ByteBuffer b = ByteBuffer.allocate(116 + players.size() * 28 + spawned.size() * 33 + removed.size() * 4 + impacts.size() * 24).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer b = ByteBuffer.allocate(116 + players.size() * 28 + spawned.size() * 33 + removed.size() * 4 + impacts.size() * 24 + rain.frameBytes()).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
         playerBullets = 0; bossBullets = 0;
@@ -270,6 +273,7 @@ public final class Engine {
         b.putInt(removed.size()); for (int id : removed) b.putInt(id);
         b.putInt(impacts.size());
         for (Impact hit : impacts) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
+        rain.frame(b, tick);
         impacts.clear();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
         return Arrays.copyOf(b.array(), b.position());

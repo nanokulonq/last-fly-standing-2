@@ -37,7 +37,7 @@ export class Timur extends Container {
 
   update(x: number, y: number, dt: number, epoch: number, hp: number, playing: boolean,
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
-    targetName: string, targetPosition?: { x: number; y: number }) {
+    targetName: string, targetPosition?: { x: number; y: number }, eating = false) {
     if (epoch !== this.epoch) {
       this.epoch = epoch; this.lastX = x; this.lastY = y;
       this.gait = this.gaitWeight = this.speed = 0;
@@ -56,10 +56,10 @@ export class Timur extends Container {
     const preparing = displayed.phase === WARNING && age >= .46;
     const lean = preparing ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(current.strikeX - x || 1) : 0;
     // Waddle eases out during the warning; the lunge has a stable mouth origin.
-    if (displayed.phase >= EXTENDING) this.gaitWeight = 0;
+    if (displayed.phase >= EXTENDING || eating) this.gaitWeight = 0;
     this.body.rotation = (-5 * Math.cos(this.gait) * this.gaitWeight + lean) * Math.PI / 180;
     this.body.position.y = 90 - 5 * SCALE * (1 - Math.cos(this.gait)) * this.gaitWeight;
-    const open = attacking && (preparing || displayed.phase >= EXTENDING)
+    const open = eating || attacking && (preparing || displayed.phase >= EXTENDING)
       || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
     this.sprite.texture = open ? this.attack : this.idle;
     this.position.set(x, y); this.alpha = hp > 0 ? 1 : .3;

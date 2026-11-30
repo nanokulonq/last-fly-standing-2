@@ -124,3 +124,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 
 /* Timur keeps the supplied portrait proportions in the menu artwork. */
 .encounter-art .hero-timur{width:160px;height:288px;object-fit:contain;left:38%;top:16%;transform:rotate(4deg)}
+
+/* Rain settings share the existing two-column layout. */
+.settings-rain{grid-column:1/-1;border-top:1px solid var(--line);padding-top:20px}.settings-rain .section-label{color:#efb447}

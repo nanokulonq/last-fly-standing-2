@@ -22,8 +22,21 @@ export function decodeFrame(buffer) {
   const removed = int(); for (let i = 0; i < removed; i++) frame.removed.push(int());
   const hits = int();
   for (let i = 0; i < hits; i++) impacts.push({ id: int(), x: float(), y: float(), angle: float(), damage: float(), tick: int() });
+  const mouthOpenUntil = int(), swallowedTick = int(), arrowCount = int(), arrowUpdates = int();
+  /** @type {Array<{id:number,mode:number,tick:number,speed:number,vx:number,vy:number,points:number[]}>} */
+  const arrows = [];
+  if (arrowCount < 0 || arrowCount > 128 || arrowUpdates < 0 || arrowUpdates > 128) throw new Error('Invalid arrow count');
+  for (let i = 0; i < arrowUpdates; i++) {
+    const id = int(), mode = int(), tick = int(), speed = float(), vx = float(), vy = float(), points = [];
+    if (mode < 0 || mode > 2) throw new Error('Invalid arrow mode');
+    for (let n = 0; n < 18; n++) points.push(float());
+    arrows.push({ id, mode, tick, speed, vx, vy, points });
+  }
+  const arrowRemovals = int(), removedArrows = [];
+  if (arrowRemovals < 0 || arrowRemovals > 2048) throw new Error('Invalid arrow removal count');
+  for (let i = 0; i < arrowRemovals; i++) removedArrows.push(int());
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

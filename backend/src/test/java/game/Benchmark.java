@@ -13,7 +13,7 @@ public class Benchmark {
         int warmup = 1200, measured = 7200, peak = 0; long bytes = 0; double[] durations = new double[measured];
         for (int i = -warmup; i < measured; i++) {
             for (Engine.Player p : e.players.values()) e.input(p.id, e.epoch, i + warmup + 1, 0, 0, p.x, p.y + 100, true);
-            while (e.bullets.size() < Engine.CAP) e.spawn(i % 2 == 0 ? 1 : 0, 100, 100, i * .17, 1, 0, 0);
+            while (e.bullets.size() + e.rain.arrows.size() < Engine.CAP) e.spawn(i % 2 == 0 ? 1 : 0, 100, 100, i * .17, 1, 0, 0);
             long start = System.nanoTime(); e.step(); byte[] frame = i % 3 == 0 ? e.frame() : null;
             double ms = (System.nanoTime() - start) / 1e6;
             if (i >= 0) { durations[i] = ms; if (frame != null) bytes += frame.length; peak = Math.max(peak, e.bullets.size()); }

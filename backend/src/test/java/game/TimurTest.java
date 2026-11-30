@@ -8,6 +8,7 @@ class TimurTest {
         Engine e = new Engine();
         for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1);
+        e.rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
         for (Engine.Player p : e.players.values()) { p.x = 1400 + p.id * 20; p.y = 514; }
         return e;
     }
