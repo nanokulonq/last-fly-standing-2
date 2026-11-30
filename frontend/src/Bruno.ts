@@ -26,7 +26,7 @@ export class Bruno extends Container {
   }
 
   update(current: BrunoState, previous: BrunoState, alpha: number, target?: { x: number; y: number }, flashing = false) {
-    this.visible = isBrunoActive(current.phase);
+    this.visible = isBrunoActive(current.phase) || current.phase === BrunoPhase.reviving;
     this.beams.clear();
     this.lockLabel.visible = false;
     if (!this.visible) return;

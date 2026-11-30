@@ -155,7 +155,8 @@ class TimurTest {
     }
     @Test void restartAndLobbyClearAttackState() {
         Engine e = arena(1); until(e, Engine.TonguePhase.CHASING); int epoch = e.epoch;
-        e.bossHp = 0; e.step(); assertEquals(Engine.State.VICTORY, e.state); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        e.phase = Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp = e.bossHp = 0;
+        e.step(); assertEquals(Engine.State.VICTORY, e.state); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
         e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, .75, .06, 540));
         e.start(1); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.attackId); assertEquals(-100, e.players.get(1).tongueHitTick);
         steps(e, 44); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);

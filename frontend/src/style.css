@@ -143,7 +143,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 /* Timur keeps the supplied portrait proportions in the menu artwork. */
 .encounter-art .hero-timur{width:160px;height:288px;object-fit:contain;left:38%;top:16%;transform:rotate(4deg)}
 
-.settings-bruno, .settings-rain { border-top: 1px solid var(--line); padding-top: 20px; }
+.settings-bruno, .settings-rain, .settings-turnstile { border-top: 1px solid var(--line); padding-top: 20px; }
 .settings-grid .tiny-icon { position: relative; flex: none; overflow: hidden; }
 .settings-grid .tiny-icon > svg, .settings-grid .tiny-icon > img {
   display: block;
@@ -161,6 +161,9 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .settings-rain .tiny-icon { background: #45331e; }
 .settings-rain .tiny-icon > img { transform: rotate(-25deg); }
 .settings-rain .section-label { color: #efb447; }
+.settings-turnstile .tiny-icon { background: #45382e; }
+.settings-turnstile .section-label { color: #e1b990; }
+.boss-status-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 4vw, 32px); }
 .boss-status--bruno .boss-label, .boss-status--bruno .boss-health-value { color: #a5eaff; }
 .boss-status--bruno .boss-bar { background: #20343c; }
 .boss-status--bruno .boss-bar i { background: #54c9ed; }
@@ -187,6 +190,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   text-align: center;
 }
 .bruno-cutscene--lower p { margin-top: 58vh; }
+.cutscene-speaker { display: block; margin-bottom: .3em; font-size: .55em; }
 
 /* Player health uses the same heart units in the HUD and above actors. */
 .player-health{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.health-hearts{display:inline-flex;align-items:center;gap:3px}.health-heart{display:block;width:28px;height:28px;flex:none;filter:drop-shadow(0 1px 2px #160e0a)}.match .player-health .health-value{color:#f7d8d7;font-size:20px;font-variant-numeric:tabular-nums}

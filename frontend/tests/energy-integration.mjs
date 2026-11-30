@@ -19,12 +19,15 @@ try {
   }
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
   timer = setInterval(() => host.shootBoss(), 33);
-  await guest.wait(c => c.room.state === 'VICTORY', 18000);
+  await guest.wait(c => c.room.state === 'VICTORY', 30000);
   await host.wait(c => c.room.state === 'VICTORY');
   clearInterval(timer);
   const hits = received.map(frames => frames.flatMap(f => f.impacts));
   assert.deepEqual(hits[0], hits[1]);
-  assert.deepEqual(hits[0].filter(h => h.damage > 0).map(h => [h.boss, h.damage]), [[0, 10], [1, 7], [0, 5]]);
+  const actual = hits[0].filter(h => h.damage > 0).map(h => [h.boss, h.damage]);
+  assert.deepEqual(actual.slice(0, 3), [[0, 10], [1, 7], [0, 5]]);
+  assert.ok(Math.abs(actual.slice(3).filter(([boss]) => boss === 0).reduce((sum, [, damage]) => sum + damage, 0) - 15) < 1e-5);
+  assert.deepEqual(actual.slice(3).filter(([boss]) => boss === 1), [[1, 7]]);
   assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= host.frame.tick));
   assert.equal(hits[0].at(-1).tick, host.frame.tick);
   assert.ok(received[0].some(f => f.state === 2 && f.impacts.length === 1));

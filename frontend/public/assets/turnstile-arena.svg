@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="260" viewBox="0 0 288 260">
+  <title>Steel turnstile viewed from above</title>
+  <defs>
+    <linearGradient id="arm" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#8e949b"/>
+      <stop offset=".16" stop-color="#d2d5d9"/>
+      <stop offset=".27" stop-color="#f6f7f8"/>
+      <stop offset=".48" stop-color="#c7cbcf"/>
+      <stop offset=".85" stop-color="#a0a5ab"/>
+      <stop offset="1" stop-color="#777d85"/>
+    </linearGradient>
+    <linearGradient id="upright" href="#arm" x1="0" y1="0" x2="1" y2="0"/>
+    <linearGradient id="reader" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#393e43"/>
+      <stop offset="1" stop-color="#191c1f"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#535960"/>
+      <stop offset="1" stop-color="#282c31"/>
+    </linearGradient>
+    <g id="fastener">
+      <circle r="3.6" fill="url(#cap)" stroke="#959ba2" stroke-width=".6"/>
+      <path d="m-1.5 1.5 3-3" fill="none" stroke="#aeb2b7" stroke-width=".9" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <!-- Steel arms and contactless reader adapted from turnstile.svg. The opening remains transparent. -->
+  <g transform="translate(144 130) scale(2)">
+    <path d="M-65 58V-54H65V58" fill="none" stroke="#292c30" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="-70.5" y="-59.5" width="141" height="11" rx="5.5" fill="url(#arm)"/>
+    <rect x="-70.5" y="-59.5" width="11" height="123" rx="5.5" fill="url(#upright)"/>
+    <rect x="59.5" y="-59.5" width="11" height="123" rx="5.5" fill="url(#upright)"/>
+    <use href="#fastener" x="-65" y="-54"/>
+    <use href="#fastener" x="65" y="-54"/>
+    <use href="#fastener" x="-65" y="58"/>
+    <use href="#fastener" x="65" y="58"/>
+    <g transform="translate(-65 -30) rotate(90) scale(.107) translate(-167 -54.5)">
+      <rect x="38" y="14" width="258" height="81" rx="9" fill="url(#reader)" stroke="#272b2f" stroke-width="3"/>
+      <path d="M103 29a4 4 0 0 1 6 0l20 20a3 3 0 0 1-2 5h-9l-7-8v31h-10V46l-8 8h-8a3 3 0 0 1-2-5Z" fill="#72d239"/>
+      <g fill="none" stroke="#f1f4f6" stroke-width="4" stroke-linecap="round">
+        <rect x="203" y="41" width="44" height="27" rx="3"/>
+        <path d="M196 47a12 12 0 0 0 0 15m-6-21a20 20 0 0 0 0 27m-6-33a28 28 0 0 0 0 39"/>
+      </g>
+    </g>
+  </g>
+</svg>

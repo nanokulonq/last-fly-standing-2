@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { BrunoPhase, BRUNO_Y } from '../src/protocol.mjs';
+import { BrunoPhase, BRUNO_Y, FightPhase } from '../src/protocol.mjs';
 import { Client } from './client.mjs';
 
-const host = await new Client().open(), guest = await new Client().open(), observer = new Client();
+const host = await new Client().open(), guest = await new Client().open(), observer = new Client(), late = new Client();
 const actor = (client, id) => client.frame.actors.find(p => p.id === id);
 const waitPhase = (client, phase) => client.wait(c => c.frame?.bruno.phase === phase && c.frame);
 
@@ -17,7 +17,7 @@ try {
 
   host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 20, bossSpeed: 0, brunoHp: 11,
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
-    rainStartInterval: 10, rainEndInterval: 10 } });
+    rainStartInterval: 10, rainEndInterval: 10, turnstileInterval: .1, turnstileSpeed: 600 } });
   await guest.wait(c => c.room.settings.brunoLaserSpeed === 300);
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
   host.input();
@@ -65,18 +65,53 @@ try {
   const outro = await waitPhase(guest, BrunoPhase.outro);
   assert.equal(outro.bruno.hp, 0);
   assert.equal(outro.bossHp, 8);
+  assert.equal(outro.playerBullets + outro.bossBullets + outro.arrowCount, 0);
   assert.deepEqual(outro.impacts.map(h => [h.boss, h.damage]), [[1, 11]]);
-  await host.wait(c => c.frame.bruno.phase === BrunoPhase.outro && c.frame.bruno.time > 2);
+  await host.wait(c => c.frame.bruno.phase === BrunoPhase.outro && c.frame.bruno.time > 3.9);
   assert.equal(host.frame.motionTick, outro.motionTick);
   const complete = await waitPhase(host, BrunoPhase.complete);
-  assert.equal(complete.bossHp, 8);
+  assert.equal(complete.bossHp, 8); assert.equal(complete.fightPhase, FightPhase.turnstiles);
+  const gates = await host.wait(c => c.frame.turnstiles.length > 0 && c.frame);
+  const firstGate = gates.turnstiles[0];
+  assert.equal(Math.hypot(firstGate.vx, firstGate.vy), 600);
+  assert.equal(gates.arrowCount, 0);
+  await observer.wait(c => c.frame.tick >= gates.tick);
   host.input();
-  await observer.wait(c => c.room.state === 'VICTORY');
+  const absorption = await host.wait(c => c.frame.fightPhase === FightPhase.absorption && c.frame);
+  assert.equal(host.room.state, 'PLAYING');
+  assert.ok(absorption.bossHp < 1);
+  assert.ok(absorption.turnstileCount > 0);
+  assert.ok(absorption.turnstiles.every(g => g.vx === 0 && g.vy === 0));
+  const frozen = actor(host, host.id);
+  host.send({ type: 'input', epoch: host.room.epoch, seq: ++host.seq, dx: 1, dy: 0, x: 960, y: 540, fire: true, dash: true });
+  host.send({ type: 'skill', epoch: host.room.epoch, slot: 'Q', x: 960, y: 540 });
+  await late.open(); late.send({ type: 'join', code: host.room.code, name: 'Absorption Observer' });
+  const pullSnapshot = await late.wait(c => c.frame);
+  assert.equal(pullSnapshot.fightPhase, FightPhase.absorption);
+  assert.equal(pullSnapshot.turnstiles.length, pullSnapshot.turnstileCount);
+  assert.deepEqual(pullSnapshot.impacts, []);
+  const half = await host.wait(c => c.frame.fightPhase === FightPhase.absorption && c.frame.fightTime >= 2 && c.frame);
+  assert.ok(half.bossHp >= 10 && half.bossHp <= 10.3);
+  assert.deepEqual(actor(host, host.id), frozen);
+  assert.equal(half.motionTick, absorption.motionTick);
+  const revival = await waitPhase(host, BrunoPhase.reviving);
+  assert.equal(revival.bossHp, 20); assert.equal(revival.bruno.hp, 11); assert.equal(revival.bruno.x, 960);
+  assert.equal(revival.turnstileCount, 0); assert.equal(revival.motionTick, absorption.motionTick);
+  await host.wait(c => c.frame.fightPhase === FightPhase.final);
+  const fireAtTimur = setInterval(() => host.input(), 33);
+  try { await host.wait(c => c.frame.bossHp === 0, 4000); }
+  finally { clearInterval(fireAtTimur); host.input(0, 0, 960, 540, false); }
+  assert.equal(host.room.state, 'PLAYING'); assert.equal(host.frame.bruno.hp, 11);
+  const fireAtBruno = setInterval(() => guest.shootBoss(), 33);
+  try { await observer.wait(c => c.room.state === 'VICTORY'); }
+  finally { clearInterval(fireAtBruno); }
+  assert.equal(observer.frame.bossHp, 0); assert.equal(observer.frame.bruno.hp, 0);
   host.send({ type: 'start' });
   await observer.wait(c => c.frame.epoch === 2);
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
   assert.equal(observer.frame.bruno.locked, false);
   assert.equal(observer.frame.bossHp, 20);
-  assert.equal(observer.frame.actors.length, 3);
-  console.log('Bruno integration: validated settings, frozen input, late-join scene, synchronized laser damage, boss handoff and restart passed.');
-} finally { await Promise.all([host, guest, observer].filter(c => c.ws).map(c => c.close())); }
+  assert.equal(observer.frame.actors.length, 4);
+  assert.equal(observer.frame.fightPhase, FightPhase.opening); assert.equal(observer.frame.turnstileCount, 0);
+  console.log('Bruno integration: synchronized lasers, frozen cutscenes, turnstile settings and late snapshot, absorption healing, revival, dual-boss victory and restart passed.');
+} finally { await Promise.all([host, guest, observer, late].filter(c => c.ws).map(c => c.close())); }

@@ -1,6 +1,8 @@
-export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7 });
+export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
+export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
 export const BRUNO_Y = 190;
-export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro;
+export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
+export const isCutscene = (bruno, fight) => isBrunoCutscene(bruno) || fight === FightPhase.absorption;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
@@ -45,7 +47,7 @@ export function decodeFrame(buffer) {
   for (let i = 0; i < arrowRemovals; i++) removedArrows.push(int());
   const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
   const motionTick = int();
-  if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.complete) throw new Error('Invalid Bruno phase');
+  if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.reviving) throw new Error('Invalid Bruno phase');
   if (int() !== 0x434c5331 || int() !== count) throw new Error('Invalid class section');
   const seen = new Set();
   for (let i = 0; i < count; i++) {
@@ -62,8 +64,18 @@ export function decodeFrame(buffer) {
   const frost = { timur: frostState(), bruno: frostState() };
   for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 2) throw new Error('Invalid projectile class'); }
   for (const hit of impacts) { hit.kind = int(); if (hit.kind < 0 || hit.kind > 2) throw new Error('Invalid impact class'); }
+  const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
+  /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,scale:number}>} */
+  const turnstiles = [];
+  if (fightPhase < FightPhase.opening || fightPhase > FightPhase.final) throw new Error('Invalid fight phase');
+  if (turnstileCount < 0 || turnstileCount > 128 || turnstileUpdates < 0 || turnstileUpdates > turnstileCount) throw new Error('Invalid turnstile count');
+  for (let i = 0; i < turnstileUpdates; i++) turnstiles.push({ id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), angle: float(), scale: float() });
+  const turnstileRemovals = int(), removedTurnstiles = [];
+  if (turnstileRemovals < 0 || turnstileRemovals > 2048) throw new Error('Invalid turnstile removal count');
+  for (let i = 0; i < turnstileRemovals; i++) removedTurnstiles.push(int());
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost };
+  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost,
+    fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

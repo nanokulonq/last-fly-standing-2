@@ -60,7 +60,8 @@ class BrunoTest {
         assertEquals(OUTRO, e.bruno.phase);
         assertEquals(0, e.bruno.hp);
         assertEquals(Engine.State.PLAYING, e.state);
-        advance(e, 179);
+        assertTrue(e.rain.arrows.isEmpty()); assertTrue(e.bullets.isEmpty());
+        advance(e, 239);
         assertEquals(OUTRO, e.bruno.phase);
         assertEquals(65, e.bossHp);
         e.step();
@@ -69,6 +70,11 @@ class BrunoTest {
         assertEquals(COMPLETE, e.bruno.phase);
         assertEquals(45, e.bossHp);
         hit(e, e.bossX, e.bossY, 90);
+        assertEquals(Engine.Phase.ABSORPTION, e.phase);
+        assertEquals(Engine.State.PLAYING, e.state);
+        advance(e, 240 + 180);
+        hit(e, e.bruno.x, Bruno.Y, 150);
+        hit(e, e.bossX, e.bossY, 150);
         assertEquals(Engine.State.VICTORY, e.state);
         e.start(1);
         assertEquals(DORMANT, e.bruno.phase);

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { BrunoPhase, decodeFrame, idleFrost, idleKit } from './protocol.mjs';
+import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number };
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO';
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
@@ -13,11 +13,15 @@ export type BrunoState = ReturnType<typeof decodeFrame>['bruno'];
 const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: 960, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: 960, strikeY: 540, locked: false });
 export type Arrow = { id: number; mode: number; tick: number; speed: number; vx: number; vy: number; points: number[]; previous?: Arrow };
 export const arrowState = new Map<number, Arrow>();
+type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];
+export type Turnstile = TurnstileSample & { previous?: TurnstileSample };
+export const turnstileState = new Map<number, Turnstile>();
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), frost: { timur: idleFrost(), bruno: idleFrost() } };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, turnstileCount: 0 };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
-function clearRain() { arrowState.clear(); world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = 0; }
+function clearHazards() { arrowState.clear(); turnstileState.clear(); world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0; }
+function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; }
 function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); world.frost = { timur: idleFrost(), bruno: idleFrost() }; }
 function clearClasses() {
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
@@ -59,7 +63,7 @@ export function connect(name: string, code?: string) {
       world.previousBossX = firstFrame ? frame.bossX : world.bossX;
       world.previousBossY = firstFrame ? frame.bossY : world.bossY;
       world.previousBossAngle = firstFrame ? frame.bossAngle : world.bossAngle;
-      const { arrows, removedArrows, ...snapshot } = frame;
+      const { arrows, removedArrows, turnstiles, removedTurnstiles, ...snapshot } = frame;
       Object.assign(world, { ...snapshot, received: performance.now() });
       for (const update of arrows) {
         const old = arrowState.get(update.id);
@@ -68,7 +72,13 @@ export function connect(name: string, code?: string) {
         arrowState.set(update.id, { ...update, previous: old });
       }
       for (const id of removedArrows) arrowState.delete(id);
-      if (frame.state !== 1) clearRain();
+      for (const update of turnstiles) {
+        const old = turnstileState.get(update.id);
+        if (old) old.previous = undefined;
+        turnstileState.set(update.id, { ...update, previous: old });
+      }
+      for (const id of removedTurnstiles) turnstileState.delete(id);
+      if (frame.state !== 1) clearHazards();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);
       for (const shot of frame.spawned)
@@ -89,12 +99,12 @@ export function connect(name: string, code?: string) {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
         snapshotTick = -1;
-        world.shots.clear(); clearRain(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
+        world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
-      if (message.state !== 'PLAYING') { world.shots.clear(); clearRain(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
+      if (message.state !== 'PLAYING') { world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }
@@ -102,12 +112,12 @@ export function connect(name: string, code?: string) {
   ws.onerror = () => useGame.setState({ error: 'Could not reach the server. Check your connection and try again.' });
   ws.onclose = () => {
     if (socket !== ws) return;
-    clearInterval(heartbeat); socket = null; clearRain(); clearBruno(); clearClasses();
+    clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
-  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearRain(); clearBruno(); clearClasses();
+  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
   combatEvents.shots.length = combatEvents.impacts.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });

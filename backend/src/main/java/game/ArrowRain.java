@@ -29,6 +29,10 @@ final class ArrowRain {
         pool.addAll(arrows); pool.addAll(retired); arrows.clear(); retired.clear(); removed.clear();
         nextId = 0; nextSpawn = settings.rainStartInterval(); mouthOpenUntil = -1; swallowedTick = -100;
     }
+    void clear() {
+        while (!arrows.isEmpty()) remove(arrows.size() - 1);
+        mouthOpenUntil = -1; swallowedTick = -100;
+    }
     static double ramp(double elapsed, Settings s) {
         double t = s.rainRampDuration() == 0 ? 1 : Engine.clamp(elapsed / s.rainRampDuration(), 0, 1);
         return 1 - Math.pow(1 - t, 3);
@@ -42,7 +46,7 @@ final class ArrowRain {
         return Math.min(s.rainEndSpeed(), base * random.nextDouble(.9, 1.1));
     }
     Arrow spawn(Engine e, double x, double y, double angle, double speed) {
-        if (arrows.size() >= CAP || arrows.size() + e.bullets.size() >= Engine.CAP) return null;
+        if (arrows.size() >= CAP || arrows.size() + e.bullets.size() + e.turnstiles.size() >= Engine.CAP) return null;
         Arrow a = pool.pollFirst(); if (a == null) { a = new Arrow(); allocated++; }
         a.id = ++nextId; a.mode = a.hits = 0; a.announced = a.entered = false;
         a.speed = speed; a.angle = angle; a.vx = Math.cos(angle) * speed; a.vy = Math.sin(angle) * speed;
@@ -51,8 +55,7 @@ final class ArrowRain {
         }
         arrows.add(a); return a;
     }
-    private void spawnRandom(Engine e) {
-        double speed = speed(e.motionTick * Engine.DT, e.settings);
+    private void spawnRandom(Engine e, double speed) {
         for (int attempt = 0; attempt < 16; attempt++) {
             double angle = random.nextInt(8) * Math.PI / 4, dx = Math.cos(angle), dy = Math.sin(angle);
             double x, y;
@@ -66,18 +69,24 @@ final class ArrowRain {
         }
     }
     void step(Engine e, double oldBossX, double oldBossY) {
-        nextSpawn -= Engine.DT;
-        if (nextSpawn <= 0) { spawnRandom(e); nextSpawn += interval(e.motionTick * Engine.DT, e.settings); }
+        boolean finalFight = e.phase == Engine.Phase.FINAL;
+        boolean timurAlive = e.bossHp > 0;
+        double elapsed = e.motionTick * Engine.DT;
+        if (timurAlive && (nextSpawn -= Engine.DT) <= 1e-9) {
+            spawnRandom(e, finalFight ? e.settings.rainEndSpeed() : speed(elapsed, e.settings));
+            nextSpawn += finalFight ? e.settings.rainEndInterval() : interval(elapsed, e.settings);
+        }
         double mx = e.bossX + Engine.MOUTH_X, my = e.bossY + Engine.MOUTH_Y;
         for (int index = arrows.size() - 1; index >= 0; index--) {
             Arrow a = arrows.get(index);
+            if (!timurAlive && a.mode != 0) { remove(index); continue; }
             System.arraycopy(a.x, 0, a.oldX, 0, NODES); System.arraycopy(a.y, 0, a.oldY, 0, NODES);
             // Anticipate the complete shaft, including its tail, before contact.
-            if (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28)) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
+            if (timurAlive && (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
             double distance = a.speed * Engine.DT;
             if (a.mode == 0) {
                 for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT; a.y[n] += a.vy * Engine.DT; }
-                if (sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
+                if (timurAlive && sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
             } else {
                 if (a.mode == 1) {
                     double dx = mx - a.x[0], dy = my - a.y[0], length = Math.hypot(dx, dy);

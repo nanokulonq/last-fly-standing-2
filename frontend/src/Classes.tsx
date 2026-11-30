@@ -1,5 +1,5 @@
 import { FlyArt } from './Art';
-import { isBrunoActive, isBrunoCutscene } from './protocol.mjs';
+import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
 export const classNames = ['ACE', 'QUEEN', 'CRYO'] as const;
@@ -13,9 +13,9 @@ export const kits = {
     q: { name: 'On Target!', icon: 'focus', cooldown: 12, description: 'For 6 s: companions form a line across your aim direction and deal ×2 damage.' },
     e: { name: 'Defensive Swarm', icon: 'swarm', cooldown: 40, description: 'Gain 3 charges per companion, up to 9, for up to 15 s. Companions stop shooting and destroy nearby flypaper arrows, spending one charge each. Tongue and lasers pass through. Requires a companion.' } },
   CRYO: { name: 'Cryofly', role: 'Frost & control · one per room', passive: 'Frost',
-    description: 'Icy hits apply Frost to the boss, up to 10 stacks. Each stack slows movement and attacks by 3%. Without new hits, one stack melts every second. Frost and abilities multiply remaining speed; arrow rain is unaffected.',
+    description: 'Icy hits apply up to 10 Frost stacks per boss. Each stack slows movement and attacks by 3%. Without new hits, one stack melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.',
     q: { name: 'Icy Mist', icon: 'mist', cooldown: 12, description: 'Create a 155-unit-radius mist at the cursor for 6 s. Bosses touching it move and attack 50% slower.' },
-    e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Consume the current boss’s Frost stacks. Each stack deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 stacks the boss and its attack stop completely. Requires Frost.' } },
+    e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Consume Frost stacks on the eligible boss closest to the cursor. Each stack deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 stacks the boss and its attack stop completely. Requires Frost.' } },
 };
 
 function PassiveIcon({ kind }: { kind: ClassName }) {
@@ -42,16 +42,20 @@ export function ClassPicker() {
 export function SkillBar({ actor }: { actor?: Actor }) {
   const { room, connected } = useGame(); if (!room || !actor) return null;
   const kind = classNames[actor.kit.kind], kit = kits[kind], state = actor.kit, tick = world.motionTick;
-  const frost = isBrunoActive(world.bruno.phase) ? world.frost.bruno : world.frost.timur;
-  const passive = kind === 'ACE' ? `${state.stacks}/10` : kind === 'QUEEN' ? `${state.brood}/3` : `${frost.stacks}/10`;
+  const gemActive = isBrunoActive(world.bruno.phase), finale = world.fightPhase === FightPhase.final;
+  const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
+  const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
+  const both = finale && world.bossHp > 0 && gemActive;
+  const frostLabel = both ? `Timur ${timurStacks}/10, Bruno ${brunoStacks}/10` : `${timurStacks + brunoStacks}/10`;
+  const passive = kind === 'ACE' ? `${state.stacks}/10` : kind === 'QUEEN' ? `${state.brood}/3` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={`${kit.name} abilities`}>
-    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong><p>{kit.description}</p></div></div>
+    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = kit[slot], ready = slot === 'q' ? state.qReady : state.eReady, until = slot === 'q' ? state.qUntil : state.eUntil;
       const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
-      const unavailable = slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && frost.stacks === 0);
+      const unavailable = slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
       return <div className="skill-slot" key={slot}><button type="button" aria-label={`${skill.name} (${slot.toUpperCase()})${cooldown > 0 ? `, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
-        disabled={!connected || actor.hp <= 0 || isBrunoCutscene(world.bruno.phase) || cooldown > 0 || unavailable}
+        disabled={!connected || actor.hp <= 0 || isCutscene(world.bruno.phase, world.fightPhase) || cooldown > 0 || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>
         <img src={`/assets/skills/${skill.icon}.png`} alt=""/>
         {cooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${cooldown / skill.cooldown * 100}%, #090c1240 0)` }}>{Math.ceil(cooldown)}</span>}
