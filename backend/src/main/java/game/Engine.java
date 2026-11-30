@@ -8,6 +8,7 @@ import java.util.*;
 public final class Engine {
     public static final double DT = 1.0 / 60;
     public static final int CAP = 10_000;
+    public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 48;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
     public enum TonguePhase { IDLE, WARNING, EXTENDING, CHASING, RETRACTING }
     public static final double WARNING = .6, LOCK_AT = .42, CHASE = .65, RETRACT = .25;
@@ -19,6 +20,9 @@ public final class Engine {
         boolean inRound;
         int nextLaserHitTick;
         double beforeX, beforeY;
+        public double stamina, dashX, dashY;
+        public int dashUntil, invulnerableUntil;
+        boolean dashHeld, dashRequested;
         public Player(int id, String name) { this.id = id; this.name = name; }
         boolean alive() { return inRound && hp > 0; }
     }
@@ -86,6 +90,8 @@ public final class Engine {
             double angle = Math.PI / 2 + 2 * Math.PI * i++ / players.size();
             p.x = 960 + Math.cos(angle) * 400; p.y = 540 + Math.sin(angle) * 400;
             p.hp = settings.playerHp(); p.cooldown = 0; p.dx = p.dy = 0; p.fire = false; p.sequence = 0; p.tongueHitTick = -100;
+            p.stamina = settings.playerStamina(); p.dashUntil = p.invulnerableUntil = 0;
+            p.dashX = p.dashY = 0; p.dashHeld = p.dashRequested = false; p.nextLaserHitTick = 0;
         }
         state = State.PLAYING;
     }
@@ -94,12 +100,23 @@ public final class Engine {
     }
     private void finish(State result) { state = result; clearBullets(); rain.reset(settings); resetTongue(); bruno.reset(settings); }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire) {
+        input(id, inputEpoch, seq, dx, dy, ax, ay, fire, false);
+    }
+    public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire, boolean dash) {
         Player p = players.get(id);
         if (p == null || !p.alive() || state != State.PLAYING || bruno.cinematic() || inputEpoch != epoch || seq <= p.sequence) return;
         if (!Double.isFinite(dx + dy + ax + ay)) return;
         p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, 0, 1920); p.aimY = clamp(ay, 0, 1080);
         p.fire = fire; p.sequence = seq; p.inputAt = System.nanoTime();
+        if (dash && !p.dashHeld && !p.dashRequested && motionTick >= p.dashUntil && p.stamina >= settings.playerDashCost()) {
+            double mx = p.dx, my = p.dy, length = Math.hypot(mx, my);
+            if (length == 0) { mx = p.aimX - p.x; my = p.aimY - p.y; length = Math.hypot(mx, my); }
+            if (length == 0) { mx = Math.cos(p.angle); my = Math.sin(p.angle); length = 1; }
+            p.dashX = mx / length; p.dashY = my / length; p.dashRequested = true;
+        }
+        p.dashHeld = dash;
     }
+    boolean vulnerable(Player p) { return p.alive() && motionTick >= p.invulnerableUntil; }
     public void step() {
         if (state != State.PLAYING) return;
         tick++; elapsed = tick * DT;
@@ -109,10 +126,22 @@ public final class Engine {
         for (Player p : players.values()) {
             if (!p.alive()) continue;
             p.beforeX = p.x; p.beforeY = p.y;
-            if (now - p.inputAt > 500_000_000L) { p.dx = p.dy = 0; p.fire = false; }
+            if (now - p.inputAt > 500_000_000L) { p.dx = p.dy = 0; p.fire = false; p.dashRequested = false; }
+            p.stamina = Math.min(settings.playerStamina(), p.stamina + settings.playerStaminaRegen() * DT);
+            if (p.dashRequested) {
+                p.dashRequested = false;
+                if (motionTick >= p.dashUntil && p.stamina >= settings.playerDashCost()) {
+                    p.stamina -= settings.playerDashCost();
+                    p.dashUntil = motionTick + DASH_TICKS;
+                    p.invulnerableUntil = motionTick + INVULNERABLE_TICKS;
+                }
+            }
             double length = Math.max(1, Math.hypot(p.dx, p.dy));
-            p.x = clamp(p.x + p.dx / length * settings.playerSpeed() * DT, 20, 1900);
-            p.y = clamp(p.y + p.dy / length * settings.playerSpeed() * DT, 20, 1060);
+            boolean dashing = motionTick < p.dashUntil;
+            double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed();
+            double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed();
+            p.x = clamp(p.x + vx * DT, 20, 1900);
+            p.y = clamp(p.y + vy * DT, 20, 1060);
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.cooldown -= DT;
             if (p.fire) {
@@ -130,7 +159,7 @@ public final class Engine {
             if (!bruno.cinematic()) {
                 if (b.team == 0) hit = hitBoss(b, nx, ny, oldBrunoX);
                 else for (Player p : players.values()) {
-                    if (p.alive() && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
+                    if (vulnerable(p) && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
                         p.hp = Math.max(0, p.hp - b.damage); hit = true; break;
                     }
                 }
@@ -181,7 +210,7 @@ public final class Engine {
     private void beginCutscene() {
         resetTongue();
         bossCooldown = settings.tongueCooldown();
-        for (Player p : players.values()) { p.dx = p.dy = 0; p.fire = false; }
+        for (Player p : players.values()) { p.dx = p.dy = 0; p.fire = false; p.dashRequested = p.dashHeld = false; }
     }
 
     private void resetTongue() {
@@ -265,7 +294,7 @@ public final class Engine {
     }
     private void damageTongue(double oldTipX, double oldTipY) {
         double mx = bossX + MOUTH_X, my = bossY + MOUTH_Y;
-        for (Player p : players.values()) if (p.alive() && !tongueHits.contains(p.id)) {
+        for (Player p : players.values()) if (vulnerable(p) && !tongueHits.contains(p.id)) {
             // Substeps sweep both the curved shaft and the tip against a moving fly.
             double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
             int steps = Math.max(1, (int)Math.ceil(travel / 4));
@@ -314,7 +343,7 @@ public final class Engine {
         List<Impact> hits = snapshot ? List.of() : impacts;
         int actorCount = 0;
         for (Player p : players.values()) if (p.inRound) actorCount++;
-        ByteBuffer b = ByteBuffer.allocate(96 + Bruno.FRAME_BYTES + actorCount * 28 + projectiles.size() * 33
+        ByteBuffer b = ByteBuffer.allocate(96 + Bruno.FRAME_BYTES + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28 + rain.frameBytes(snapshot)).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
@@ -326,7 +355,9 @@ public final class Engine {
         b.putInt(actorCount);
         for (Player p : players.values()) if (p.inRound) {
             b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle)
-                    .putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick);
+                    .putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick)
+                    .putFloat((float)p.stamina).putInt(p.dashUntil).putInt(p.invulnerableUntil)
+                    .putFloat((float)p.dashX).putFloat((float)p.dashY);
         }
         b.putInt(projectiles.size());
         for (Bullet shot : projectiles) b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)shot.vx).putFloat((float)shot.vy).putInt(motionTick).putInt(shot.owner).putInt(shot.born);

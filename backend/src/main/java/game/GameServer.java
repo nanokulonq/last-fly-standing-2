@@ -94,7 +94,7 @@ public class GameServer implements WebSocketHandler {
             Engine e = p.room.engine;
             switch (type) {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
-                    m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean());
+                    m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
                 case "settings" -> { e.configure(p.id, json.treeToValue(m.path("settings"), Settings.class)); broadcast(p.room); }
                 case "start" -> { e.start(p.id); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }

@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrunoPhase, decodeFrame, movement } from '../src/protocol.mjs';
+import { BrunoPhase, decodeFrame, movement, dashDirection } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
-  const buffer = new ArrayBuffer(337), v = new DataView(buffer); let p = 0;
+  const buffer = new ArrayBuffer(369), v = new DataView(buffer); let p = 0;
   const i = n => { v.setInt32(p, n, true); p += 4; }, f = n => { v.setFloat32(p, n, true); p += 4; };
   i(2); i(60); i(1); f(1); f(960); f(540); f(.5); f(4990); f(.12); i(10); i(20); i(3); f(.25); i(7); i(2); f(900); f(500); f(880); f(490); i(1);
-  i(7); f(900); f(500); f(1); f(90); i(12); i(59); i(1); i(25); v.setUint8(p++, 1); f(100); f(200); f(350); f(0); i(60); i(7); i(58); i(1); i(24);
+  i(7); f(900); f(500); f(1); f(90); i(12); i(59); f(150); i(72); i(102); f(0); f(-1); i(1); i(25); v.setUint8(p++, 1); f(100); f(200); f(350); f(0); i(60); i(7); i(58); i(1); i(24);
   i(1); i(24); f(907); f(540); f(0); f(10); i(59); i(1);
   i(90); i(55); i(1); i(1); i(99); i(1); i(60); f(500); f(0); f(500);
   for (let n = 0; n < 18; n++) f(n * 10);
   i(1); i(98);
-  i(BrunoPhase.firing); f(1.25); f(960); f(125); i(7); f(1.5); f(1.75); i(42);
+  i(BrunoPhase.firing); f(1.25); f(960); f(125); i(7); f(1.5); f(1.75); f(1300); f(700); i(1); i(42);
   const frame = decodeFrame(buffer); assert.equal(frame.epoch, 2); assert.equal(frame.bossHp, 4990);
-  assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59 });
+  assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59, stamina: 150, dashUntil: 72, invulnerableUntil: 102, dashX: 0, dashY: -1 });
   assert.deepEqual(frame.tongue, { phase: 3, time: .25, target: 7, attackId: 2, strikeX: 900, strikeY: 500, tipX: 880, tipY: 490 });
   assert.equal(frame.spawned[0].team, 1); assert.deepEqual(frame.removed, [24]);
   assert.equal(frame.spawned[0].owner, 7); assert.equal(frame.spawned[0].born, 58);
@@ -21,17 +21,17 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   assert.equal(frame.mouthOpenUntil, 90); assert.equal(frame.swallowedTick, 55); assert.equal(frame.arrowCount, 1);
   assert.deepEqual(frame.arrows[0], { id: 99, mode: 1, tick: 60, speed: 500, vx: 0, vy: 500, points: Array.from({ length: 18 }, (_, n) => n * 10) });
   assert.deepEqual(frame.removedArrows, [98]);
-  assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75 });
+  assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75, strikeX: 1300, strikeY: 700, locked: true });
   assert.equal(frame.motionTick, 42);
 });
 test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(12)));
-  assert.throws(() => decodeFrame(new ArrayBuffer(143)));
-  assert.throws(() => decodeFrame(new ArrayBuffer(145)), /frame length/);
+  assert.throws(() => decodeFrame(new ArrayBuffer(155)));
+  assert.throws(() => decodeFrame(new ArrayBuffer(157)), /frame length/);
 });
 
 test('binary frame rejects an unknown Bruno phase', () => {
-  const buffer = new ArrayBuffer(144);
+  const buffer = new ArrayBuffer(156);
   new DataView(buffer).setInt32(112, 8, true);
   assert.throws(() => decodeFrame(buffer), /Bruno phase/);
 });
@@ -47,4 +47,10 @@ test('diagonal and alternate inputs preserve movement speed', () => {
   const diagonal = movement(new Set(['KeyW', 'KeyD'])); assert.ok(Math.abs(Math.hypot(diagonal.dx, diagonal.dy) - 1) < 1e-9);
   assert.deepEqual(movement(new Set(['KeyW', 'KeyS'])), { dx: 0, dy: 0 });
   assert.deepEqual(movement(new Set(['ArrowLeft'])), { dx: -1, dy: 0 });
+});
+test('dash prefers normalized movement, otherwise mouse aim with a facing fallback', () => {
+  const moving = dashDirection(movement(new Set(['KeyW', 'KeyD'])), 100, 100, 0, 100);
+  assert.ok(Math.abs(moving.dx - Math.SQRT1_2) < 1e-12); assert.ok(Math.abs(moving.dy + Math.SQRT1_2) < 1e-12);
+  assert.deepEqual(dashDirection({ dx: 0, dy: 0 }, 100, 100, 0, 100), { dx: -1, dy: 0 });
+  assert.deepEqual(dashDirection({ dx: 0, dy: 0 }, 100, 100, 100, 100, 0), { dx: 1, dy: 0 });
 });

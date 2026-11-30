@@ -6,8 +6,20 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                        double tongueExtendDuration, double tongueChaseSpeed,
                        double rainStartInterval, double rainEndInterval, double rainStartSpeed,
                        double rainEndSpeed, double rainRampDuration, double rainDamage,
-                       double brunoHp, double brunoLaserSpeed) {
-    public static Settings defaults() { return new Settings(10, 1, 2, 400, 500, 150, 150, 1, 3, .1, 600); }
+                       double brunoHp, double brunoLaserSpeed,
+                       double playerStamina, double playerDashCost, double playerStaminaRegen, double playerDashSpeed) {
+    public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
+                    double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
+                    double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
+                    double rainStartInterval, double rainEndInterval, double rainStartSpeed,
+                    double rainEndSpeed, double rainRampDuration, double rainDamage,
+                    double brunoHp, double brunoLaserSpeed) {
+        this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
+                tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
+                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, brunoHp,
+                brunoLaserSpeed, 200, 50, 10, 800);
+    }
+    public static Settings defaults() { return new Settings(10, 1, 2, 400, 500, 150, 150, 1, 3, .1, 480); }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
                     double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed) {
@@ -21,7 +33,7 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                     double rainEndSpeed, double rainRampDuration, double rainDamage) {
         this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
                 tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
-                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, 150, 600);
+                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, 150, 300);
     }
     public Settings {
         check(playerHp, 1, 1_000_000); check(playerDamage, 1, 100_000); check(playerRate, 1, 100);
@@ -32,6 +44,8 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
         check(rainStartSpeed, 50, 3000); check(rainEndSpeed, 50, 3000);
         check(rainRampDuration, 0, 600); check(rainDamage, 1, 100_000);
         check(brunoHp, 1, 10_000_000); check(brunoLaserSpeed, 1, 5000);
+        check(playerStamina, 1, 1_000_000); check(playerDashCost, 0, 1_000_000);
+        check(playerStaminaRegen, 0, 100_000); check(playerDashSpeed, 1, 5000);
         if (rainEndInterval > rainStartInterval || rainEndSpeed < rainStartSpeed)
             throw new IllegalArgumentException("Rain must become faster and more frequent: end interval cannot exceed start interval, and end speed cannot be lower than start speed.");
     }
