@@ -64,7 +64,7 @@ final class Turnstiles {
             Gate g = gates.get(i);
             for (Engine.Player p : e.players.values()) {
                 if (!e.vulnerable(p) || alreadyHit(g, p.id) || !swept(g, p, timeScale)) continue;
-                Classes.hurt(e, p, e.settings.turnstileDamage());
+                Classes.hurt(e, p, e.settings.turnstileDamage(), g.x, g.y);
                 g.hitIds[g.hits++] = p.id;
             }
             g.x += g.vx * Engine.DT * timeScale; g.y += g.vy * Engine.DT * timeScale; g.angle += SPIN * Engine.DT;

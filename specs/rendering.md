@@ -8,7 +8,13 @@ Owns visual rigs, animation composition, texture caching, pooling and teardown. 
 
 Preserve reference geometry: body texture 240 × 240, wing 120 × 150; wing hinge (108,12), body-space attachments (±13,−5), body scale .34 and logical wing size 40.8 × 51. [flyMotion.mjs](../frontend/src/flyMotion.mjs) owns six-cycle-per-second flap and sinusoidal bob reference math, including stopped/dead behavior. Animate transforms only; do not redraw geometry per frame.
 
-Local facing follows mouse immediately; remote facing uses authoritative aim. Movement on WASD/arrow keys remains independent of facing. Bob, recoil and tongue-hit kick move the visual child, never actor/collision centers or labels. Energy/ice muzzle effects follow that visual offset while retaining shot aim. Preserve mirrored wing rotation/hinges when composing recoil.
+Local facing follows mouse immediately; remote facing uses authoritative aim. Movement on WASD/arrow keys remains independent of facing. Bob, shooting recoil and hit stagger move the visual child, never actor/collision centers or labels. Energy/ice muzzle effects follow that visual offset while retaining shot aim. Preserve mirrored wing rotation/hinges when composing recoil.
+
+### Player hit stagger
+
+[hitStagger.mjs](../frontend/src/hitStagger.mjs) owns the shared procedural pose and its defaults. Every fly skin uses the same rig: a brief red tint over the current protection/buff tint, world-direction visual recoil away from the damage source, roughly 10–15° damped wobble, light squash/stretch and a smoothly accelerated flap phase. The pose settles over 400 ms, composing with flight, immediate aim and shooting. Repeated hits replace the current impulse rather than summing transforms; reset restores scale, tint and flap phase. Squash deforms the three internal sprites, preserving caller-owned rig scale for companions; decoys keep their supplied golden base tint. Elapsed presentation time expires the pose even after a stalled frame; cutscenes pause it and combat-clearing transitions reset it.
+
+[PlayerHitVfx.ts](../frontend/src/PlayerHitVfx.ts) renders a warm cartoon impact star/core, eight radial shards and a floating actual-damage number, including fractional and lethal damage. Reuse the shared energy atlas's prebaked hit/glyph tiles and particle texture, with a bounded lazy pool; drop decoration when saturated. No sprite sheets, filters or per-frame geometry generation. Screen flashes are omitted. Confirmed [player-hit events](networking.md#combat-frame-layout) trigger the effect once for present room members; snapshots do not replay history. The final hit may finish its short presentation after defeat, with round/lobby/room teardown clearing it.
 
 ## Energy and ice
 

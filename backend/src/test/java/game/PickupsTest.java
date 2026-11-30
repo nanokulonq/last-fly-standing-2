@@ -142,7 +142,7 @@ class PickupsTest {
         Engine e=arena(1);e.phase=Engine.Phase.TURNSTILES;e.bruno.defeat(e);e.turnstiles.nextSpawn=1e9;
         Turnstiles.Gate gate=e.turnstiles.spawn(e,100,100,60,0,0);e.frame();give(e,Pickups.Kind.SLOW_TIME);steps(e,60);
         assertEquals(130,gate.x,1e-8);assertEquals(Math.PI/2,gate.angle,1e-8);
-        ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);int tail=e.pickups.frameBytes(e)+Engine.KICK_FRAME_BYTES,at=b.limit()-tail-36;assertEquals(30,b.getFloat(at+16),1e-6);
+        ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);int tail=e.pickups.frameBytes(e)+Engine.KICK_FRAME_BYTES+Engine.PLAYER_HIT_HEADER_BYTES,at=b.limit()-tail-36;assertEquals(30,b.getFloat(at+16),1e-6);
         b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(1,b.getInt(b.limit()-tail-40));
         b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(0,b.getInt(b.limit()-tail-8));
         Engine.Player p=e.players.get(1);give(e,Pickups.Kind.GHOST);p.x=500;p.y=700;e.turnstiles.spawn(e,p.x+65,p.y,0,0,0);e.step();assertEquals(10,p.hp);

@@ -81,6 +81,17 @@ export function decodeFrame(buffer) {
   if (!Number.isFinite(kickTime) || kickTime !== -1 && (kickTime < 0 || kickTime > 1)) throw new Error('Invalid kick time');
   const kickLeft = int();
   if (kickLeft !== 0 && kickLeft !== 1) throw new Error('Invalid kick side');
+  if (int() !== 0x48555231) throw new Error('Invalid player hit section');
+  const hurtCount = int();
+  if (hurtCount < 0 || hurtCount > 256 || offset + hurtCount * 24 > buffer.byteLength) throw new Error('Invalid player hit count');
+  /** @type {Array<{player:number,x:number,y:number,angle:number,damage:number,tick:number}>} */
+  const playerHits = [];
+  for (let i = 0; i < hurtCount; i++) {
+    const hit = { player: int(), x: float(), y: float(), angle: float(), damage: float(), tick: int() };
+    if (hit.player <= 0 || ![hit.x, hit.y, hit.angle, hit.damage].every(Number.isFinite)
+      || hit.damage <= 0 || hit.tick < 0 || hit.tick > frame.tick) throw new Error('Invalid player hit');
+    playerHits.push(hit);
+  }
   const pickups = idlePickups();
   if (offset < buffer.byteLength) {
     if (buffer.byteLength-offset < 20 || int() !== 0x50555031) throw new Error('Invalid frame length or pickup section');
@@ -108,7 +119,7 @@ export function decodeFrame(buffer) {
     }
   }
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

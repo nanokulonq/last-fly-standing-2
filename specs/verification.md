@@ -15,6 +15,7 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 | Classes | [ClassesTest](../backend/src/test/java/game/ClassesTest.java), [classes-integration.mjs](../frontend/tests/classes-integration.mjs): reservation, timing, growth/shields, partial/full slowing, rounding, departed-owner style, skill-ended victory and lifecycle. |
 | Pickups | [PickupsTest](../backend/src/test/java/game/PickupsTest.java), [pickups-integration.mjs](../frontend/tests/pickups-integration.mjs), [pickup tests](../frontend/tests/pickups.test.mjs): cadence/caps/expiry, collection/effects, revival, phase protections, slowing/clearing, settings and snapshots. |
 | Pure presentation rules | [fly](../frontend/tests/fly.test.mjs), [health](../frontend/tests/health.test.mjs), [costume](../frontend/tests/timur-costume.test.mjs), [kick motion](../frontend/tests/timur-kick.test.mjs) and [music](../frontend/tests/music.test.mjs) Node tests. |
+| Player hit stagger | [hit-stagger tests](../frontend/tests/hit-stagger.test.mjs), [PlayerHitTest](../backend/src/test/java/game/PlayerHitTest.java): direction, bounded repeated hits, settling, frame-rate-independent wing boost, validated multiple events, actual fractional/lethal damage, Rewind, snapshot exclusion and lifecycle reset. |
 
 `npm --prefix frontend test` runs Node test files; `npm --prefix frontend run test:integration` runs the eight WebSocket suites listed in [package.json](../frontend/package.json). Integration/load require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`; focus with Gradle's `--tests` filter. Build frontend before embedded JAR verification.
 
@@ -26,7 +27,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 | --- | --- |
 | [energy.html](../frontend/tests/energy.html) | Reference-timing scrubber and VFX pool saturation/reuse. |
 | [timur-kick.html](../frontend/tests/timur-kick.html) | Production fixed-angle left/right kick poses, all dirt levels, concurrent tongue alignment and shared crop/source survival through remounts. |
-| [fly.html](../frontend/tests/fly.html) | Original and three class skins: three sprites, intrinsic SVG/wing size, mirrored hinges, immediate aim facing independent of movement, energy/ice attachment, sprite reuse and texture survival through remounts. |
+| [fly.html](../frontend/tests/fly.html) | Original and three class skins: three sprites, intrinsic SVG/wing size, mirrored hinges, immediate aim facing, energy/ice attachment, hit-stagger timeline/repeated-hit composition/tint restoration, bounded hit pools, sprite reuse and texture survival through remounts. |
 | [rain.html](../frontend/tests/rain.html) | Continuous bends, representation switching, saturated reuse and texture-preserving remounts. |
 | [health.html](../frontend/tests/health.html) | HUD/Pixi full, half, odd-maximum, empty, fractional/numeric health; crop cleanup and atlas reuse across remounts. |
 | [classes.html](../frontend/tests/classes.html) | Companion orbit/line/shield positions and saturated ice pools/shared-atlas remounts. |

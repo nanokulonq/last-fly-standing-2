@@ -43,6 +43,15 @@ public final class Engine {
     enum HitBoss { TIMUR, BRUNO }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
     private final ArrayList<Impact> impacts = new ArrayList<>();
+    static final int PLAYER_HIT_HEADER_BYTES = 8, PLAYER_HIT_LIMIT = 256;
+    record PlayerHit(int player, double x, double y, double angle, double damage, int tick) { }
+    private final ArrayList<PlayerHit> playerHits = new ArrayList<>();
+    void playerHit(Player p, double damage, double sourceX, double sourceY) {
+        if (playerHits.size() >= PLAYER_HIT_LIMIT) return;
+        double dx = p.x - sourceX, dy = p.y - sourceY;
+        double angle = Math.hypot(dx, dy) > 1e-9 ? Math.atan2(dy, dx) : p.angle + Math.PI;
+        playerHits.add(new PlayerHit(p.id, p.x - Math.cos(angle) * 20, p.y - Math.sin(angle) * 20, angle, damage, tick));
+    }
     public final LinkedHashMap<Integer, Player> players = new LinkedHashMap<>();
     public final ArrayList<Bullet> bullets = new ArrayList<>(CAP);
     final ArrowRain rain = new ArrowRain();
@@ -95,13 +104,13 @@ public final class Engine {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
         for (Player p : players.values()) p.inRound = false;
-        clearBullets(); impacts.clear(); rain.reset(settings); resetTongue(); bruno.reset(settings); classes.reset(this); pickups.reset(this); state = State.LOBBY;
+        clearBullets(); impacts.clear(); playerHits.clear(); rain.reset(settings); resetTongue(); bruno.reset(settings); classes.reset(this); pickups.reset(this); state = State.LOBBY;
         resetEncounter();
     }
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
-        clearBullets(); impacts.clear(); epoch++; tick = motionTick = 0; nextBullet = 0; elapsed = 0; target = 0;
+        clearBullets(); impacts.clear(); playerHits.clear(); epoch++; tick = motionTick = 0; nextBullet = 0; elapsed = 0; target = 0;
         encodedBulletScale = 1;
         bossX = 960; bossY = 540; bossHp = round(settings.bossHp()); bossCooldown = settings.tongueCooldown(); bossAngle = 0;
         resetTongue(); rain.reset(settings); bruno.reset(settings); classes.reset(this); pickups.reset(this); attackId = 0;
@@ -235,7 +244,7 @@ public final class Engine {
             if (b.team == 0) hit = hitBoss(b, nx, ny, oldBossX, oldBossY, oldBrunoX);
             else for (Player p : players.values()) {
                 if (vulnerable(p) && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
-                    Classes.hurt(this, p, b.damage); hit = true; break;
+                    Classes.hurt(this, p, b.damage, p.x - b.vx, p.y - b.vy); hit = true; break;
                 }
             }
             // The outro and absorption discard all shots, including the triggering shot.
@@ -445,7 +454,7 @@ public final class Engine {
                 }
             }
             if (hit) {
-                Classes.hurt(this, p, settings.tongueDamage()); p.tongueHitTick = tick; tongueHits.add(p.id);
+                Classes.hurt(this, p, settings.tongueDamage(), mx, my); p.tongueHitTick = tick; tongueHits.add(p.id);
                 // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
                 if (vulnerable(p)) displace(p, mx - p.x, my - p.y);
             }
@@ -479,7 +488,7 @@ public final class Engine {
     /** Binary delta: actors + new projectiles + removed IDs; no repeated projectile snapshots. */
     public byte[] frame() {
         byte[] frame = encodeFrame(false);
-        impacts.clear();
+        impacts.clear(); playerHits.clear();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
         return frame;
     }
@@ -494,12 +503,14 @@ public final class Engine {
         }
         List<Integer> removedIds = snapshot ? List.of() : removed;
         List<Impact> hits = snapshot ? List.of() : impacts;
+        List<PlayerHit> hurts = snapshot ? List.of() : playerHits;
         int actorCount = 0;
         for (Player p : players.values()) if (p.inRound) actorCount++;
         ByteBuffer b = ByteBuffer.allocate(96 + Bruno.FRAME_BYTES + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28 + rain.frameBytes(snapshot)
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
-                + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+                + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES
+                + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
         int playerBullets = 0;
@@ -533,6 +544,9 @@ public final class Engine {
         turnstiles.frame(this, b, snapshot);
         b.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1));
         b.putInt(kickLeft ? 1 : 0);
+        b.putInt(0x48555231).putInt(hurts.size());
+        for (PlayerHit hit : hurts) b.putInt(hit.player).putFloat((float)hit.x).putFloat((float)hit.y)
+                .putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
         pickups.frame(this, b);
         if (!snapshot) encodedBulletScale = pickups.timeScale(this);
         return b.array();

@@ -106,23 +106,23 @@ class TimurDisplacementTest {
         assertEquals(p.forcedUntil, frame.getInt(80 + 48));
         assertEquals(p.forcedVx, frame.getFloat(80 + 52), 1e-5);
         assertEquals(p.forcedVy, frame.getFloat(80 + 56), 1e-5);
-        assertEquals(0, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+        assertEquals(0, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES));
     }
     @Test void kickAnimationClockUsesBossTimeAndClearsOnCutscenes() {
         Engine e = arena(300); contact(e);
         ByteBuffer frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES));
         e.step(); steps(e, 3);
         assertEquals(.95, e.kickCooldown, 1e-9);
         e.classes.timur.freezeUntil = e.motionTick + 100; e.classes.timur.freezePower = 1;
         steps(e, 10);
         frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(.05, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES), 1e-6);
+        assertEquals(.05, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES), 1e-6);
         e.damageBoss(Engine.HitBoss.TIMUR, 100, 0, e.bossX, e.bossY, 0, 0);
         assertTrue(e.cinematic());
         frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
         // The confirmed boss impact precedes the kick clock; pickups are still empty.
-        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES));
+        assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES));
     }
     @Test void kickSelectsAndLocksTheLegFromTheNearestKickedFly() {
         for (boolean left : new boolean[]{true, false}) {
@@ -130,7 +130,7 @@ class TimurDisplacementTest {
             p.x = e.bossX + (left ? -80 : 80); p.y = e.bossY; e.step();
             assertEquals(left, e.kickLeft);
             ByteBuffer frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-            assertEquals(left ? 1 : 0, frame.getInt(frame.limit() - 4));
+            assertEquals(left ? 1 : 0, frame.getInt(frame.limit() - Engine.PLAYER_HIT_HEADER_BYTES - 4));
             p.x = e.bossX + (left ? 80 : -80); e.step();
             assertEquals(left, e.kickLeft, "Crossing the boss must not change an ongoing animation");
         }

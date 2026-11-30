@@ -49,7 +49,7 @@ export class PickupVfx {
       const b=state.buffs.find(b=>b.id===id);
       v.fly.visible=!!b && tick<b.decoyUntil; v.ring.visible=!!b && b.decoyUntil>0 && tick>=b.decoyUntil && tick<b.decoyUntil+30;
       if (b) {
-        v.fly.update(dt,-Math.PI/2,true,0,0,0); v.fly.position.x+=b.decoyX; v.fly.position.y+=b.decoyY;
+        v.fly.update(dt,-Math.PI/2,true,0,0,0,0xffc56c); v.fly.position.x+=b.decoyX; v.fly.position.y+=b.decoyY;
         v.ring.position.set(b.decoyX,b.decoyY); const age=(tick-b.decoyUntil)/30; v.ring.scale.set(Math.max(.01,age)); v.ring.alpha=1-age;
       }
       for (let i=0;i<6;i++) { const s=v.trails[i];s.visible=!!b && i<b.trailCount && tick>=b.rewindTick && tick<b.rewindTick+45;

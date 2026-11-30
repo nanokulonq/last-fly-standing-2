@@ -1,5 +1,6 @@
 import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { FlyMotion } from './flyMotion.mjs';
+import { HitStagger, hitDefaults } from './hitStagger.mjs';
 
 // Shared across players, epochs and Arena remounts; never destroy these textures.
 type FlyTextures = { body: Texture; wing: Texture };
@@ -15,10 +16,16 @@ export function flyTextures() {
 }
 
 const SCALE = .34;
+function hitTint(base: number, flash: number) {
+  if (flash === 0) return base;
+  const channel = (shift: number) => Math.round((base >> shift & 255) * (1 - flash) + (0xff5555 >> shift & 255) * flash);
+  return channel(16) << 16 | channel(8) << 8 | channel(0);
+}
 
 /** Three sprites only. Parent stays at the player's simulation/prediction center. */
 export class Fly extends Container {
   readonly motion = new FlyMotion();
+  readonly stagger = new HitStagger();
   readonly body: Sprite;
   readonly leftWing: Sprite;
   readonly rightWing: Sprite;
@@ -51,17 +58,32 @@ export class Fly extends Container {
     return wing;
   }
 
-  update(dt: number, aimAngle: number, flying: boolean, recoil = 0, recoilDistance = 0, recoilDegrees = 0) {
+  hit(angle: number, age = 0) { this.stagger.hit(angle, age); }
+
+  update(dt: number, aimAngle: number, flying: boolean, recoil = 0, recoilDistance = 0, recoilDegrees = 0, bodyTint = 0xffffff, hitDt = dt) {
+    this.stagger.update(hitDt);
     this.motion.update(dt, flying);
-    this.leftWing.rotation = this.motion.flap;
+    const flap = flying || this.stagger.age < hitDefaults.duration ? .55 + Math.sin(this.motion.time * 6 * Math.PI * 2 + this.stagger.wingPhase) * .57 : this.motion.flap;
+    this.leftWing.rotation = flap;
     // Canvas reference mirrors BEFORE rotating; Pixi rotates the mirrored sprite.
-    this.rightWing.rotation = -this.motion.flap;
-    this.rotation = aimAngle + Math.PI / 2 - recoilDegrees * Math.PI / 180 * recoil;
-    this.position.set(-Math.cos(aimAngle) * recoilDistance * recoil, this.motion.bob - Math.sin(aimAngle) * recoilDistance * recoil);
+    this.rightWing.rotation = -flap;
+    this.rotation = aimAngle + Math.PI / 2 - recoilDegrees * Math.PI / 180 * recoil + this.stagger.rotation;
+    this.position.set(-Math.cos(aimAngle) * recoilDistance * recoil + this.stagger.x, this.motion.bob - Math.sin(aimAngle) * recoilDistance * recoil + this.stagger.y);
+    // Deform the three sprites so a caller's rig scale (e.g. companions) survives.
+    const sx = 1 - this.stagger.squash, sy = 1 + this.stagger.squash;
+    this.body.scale.set(SCALE * sx, SCALE * sy);
+    this.leftWing.scale.set(SCALE * sx, SCALE * sy);
+    this.rightWing.scale.set(-SCALE * sx, SCALE * sy);
+    this.leftWing.position.set(-13 * SCALE * sx, -5 * SCALE * sy);
+    this.rightWing.position.set(13 * SCALE * sx, -5 * SCALE * sy);
+    const flash = this.stagger.flash;
+    this.body.tint = hitTint(bodyTint, flash);
+    this.leftWing.tint = this.rightWing.tint = hitTint(0xffffff, flash);
   }
 
   reset() {
     this.motion.time = 0;
+    this.stagger.reset();
     this.update(0, -Math.PI / 2, true);
   }
 }

@@ -143,7 +143,7 @@ class EngineTest {
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(80); assertEquals(1, b.getInt()); b.position(144); assertEquals(1, b.getInt());
-        assertEquals(369, frame.length); assertEquals(332, e.frame().length);
+        assertEquals(377, frame.length); assertEquals(340, e.frame().length);
     }
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
         Engine e = engine(1); e.start(1); e.bossCooldown = 100;
@@ -159,7 +159,7 @@ class EngineTest {
                 (y - oldY - (e.bossY - oldY) * entry) / 105), .00001);
         assertEquals(540, y, .001);
         assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt()); assertEquals(0, b.getInt());
-        assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES), b.position()); assertEquals(332, e.frame().length);
+        assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES), b.position()); assertEquals(340, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesVictoryButNotRestartOrLobby() {
         Engine e = engine(1); e.start(1); e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = 0; e.bossHp = 3;
@@ -168,10 +168,10 @@ class EngineTest {
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.start(1); assertEquals(332, e.frame().length);
+        e.start(1); assertEquals(340, e.frame().length);
         e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = 0; e.bossHp = 1;
         e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        e.lobby(1); assertEquals(224, e.frame().length);
+        e.lobby(1); assertEquals(232, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);

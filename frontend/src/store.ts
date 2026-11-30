@@ -17,7 +17,8 @@ type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];
 export type Turnstile = TurnstileSample & { previous?: TurnstileSample };
 export const turnstileState = new Map<number, Turnstile>();
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.
-export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[] };
+export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
+export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[] };
 export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0 };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() { world.kickTime = -1; world.kickLeft = false; world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear(); world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0; }
@@ -85,6 +86,8 @@ export function connect(name: string, code?: string) {
         if (!shot.team && shot.born > snapshotTick && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
       for (const hit of frame.impacts)
         if (hit.tick > snapshotTick && combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
+      for (const hit of frame.playerHits)
+        if (hit.tick > snapshotTick && combatEvents.playerHits.length < 256) combatEvents.playerHits.push(hit);
       useGame.setState(s => ({ revision: s.revision + 1 })); return;
     }
     metrics.incoming += new TextEncoder().encode(event.data).length;
@@ -100,7 +103,7 @@ export function connect(name: string, code?: string) {
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
         snapshotTick = -1;
         world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.settings.bossHp; world.epoch = message.epoch;
-        combatEvents.shots.length = combatEvents.impacts.length = 0;
+        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
         world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
@@ -113,12 +116,13 @@ export function connect(name: string, code?: string) {
   ws.onclose = () => {
     if (socket !== ws) return;
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
+    combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
-  combatEvents.shots.length = combatEvents.impacts.length = 0;
+  combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
   if (reset) history.replaceState(null, '', '/');

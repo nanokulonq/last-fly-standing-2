@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { decodeFrame, idlePickups } from '../src/protocol.mjs';
 
 function fixture() {
-  const data=new ArrayBuffer(484),v=new DataView(data);let at=0;
+  const data=new ArrayBuffer(492),v=new DataView(data);let at=0;
   const i=n=>{v.setInt32(at,n,true);at+=4;},f=n=>{v.setFloat32(at,n,true);at+=4;};
   // Valid baseline with one actor and the class extension.
   v.setInt32(76,1,true);v.setInt32(80,7,true);v.setInt32(216,0x434c5331,true);v.setInt32(220,1,true);v.setInt32(224,7,true);
-  at=332;i(0x50555031);i(420);i(1);i(11);i(4);f(400);f(600);i(1800);
+  at=332;i(0x48555231);i(0);i(0x50555031);i(420);i(1);i(11);i(4);f(400);f(600);i(1800);
   i(1);i(7);i(7);i(720);i(480);i(360);f(300);f(400);i(120);i(6);i(9);i(125);
   for(let n=0;n<12;n++) f(n*50);
   i(1);i(12);i(1);f(960);f(190);i(165);
@@ -21,12 +21,12 @@ test('pickup extension decodes all persistent buffs, drops, rewind trail and pen
 });
 test('pickup extension rejects invalid lengths, counts, kinds, actor identity and non-finite positions',()=>{
   for(const [offset,value] of [[292,0],[300,49],[308,10],[324,9],[328,8],[332,8],[360,7],[364,10],[420,17],[428,2]]) {
-    const data=fixture();new DataView(data).setInt32(offset+40,value,true);assert.throws(()=>decodeFrame(data),undefined,`offset ${offset}`);
+    const data=fixture();new DataView(data).setInt32(offset+48,value,true);assert.throws(()=>decodeFrame(data),undefined,`offset ${offset}`);
   }
-  const data=fixture();new DataView(data).setFloat32(352,NaN,true);assert.throws(()=>decodeFrame(data));
-  for(const length of [333,360,400,480,483]) assert.throws(()=>decodeFrame(fixture().slice(0,length)));
-  const extra=new Uint8Array(488);extra.set(new Uint8Array(fixture()));assert.throws(()=>decodeFrame(extra.buffer));
+  const data=fixture();new DataView(data).setFloat32(360,NaN,true);assert.throws(()=>decodeFrame(data));
+  for(const length of [341,368,408,488,491]) assert.throws(()=>decodeFrame(fixture().slice(0,length)));
+  const extra=new Uint8Array(496);extra.set(new Uint8Array(fixture()));assert.throws(()=>decodeFrame(extra.buffer));
 });
 test('frames without active drops or buffs clear pickup presentation',()=>{
-  const data=fixture().slice(0,332);assert.deepEqual(decodeFrame(data).pickups,idlePickups());
+  const data=fixture().slice(0,340);assert.deepEqual(decodeFrame(data).pickups,idlePickups());
 });

@@ -134,7 +134,7 @@ final class Bruno {
         for (Engine.Player p : e.players.values()) {
             if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
-                Classes.hurt(e, p, 1);
+                Classes.hurt(e, p, 1, x, Y);
                 p.nextLaserHitTick = e.tick + DAMAGE_INTERVAL;
             }
         }

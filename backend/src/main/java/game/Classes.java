@@ -74,9 +74,13 @@ final class Classes {
         }
     }
     static void hurt(Engine e, Engine.Player p, double amount) {
+        hurt(e, p, amount, e.bossX, e.bossY);
+    }
+    static void hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {
         double damage = Math.min(p.hp, Engine.round(amount));
         if (Pickups.rewind(e,p,damage)) return;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
+        if (damage > 0) e.playerHit(p, damage, sourceX, sourceY);
         if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + 180; }
         if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; Engine.clearDisplacement(p); }
     }

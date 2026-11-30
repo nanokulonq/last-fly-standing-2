@@ -53,6 +53,7 @@ function bake(ice = false) {
     if (ice) { ctx.globalAlpha=.8; ellipse(12,12,'#e9fbff'); ctx.globalAlpha=1; ellipse(6,6,'#ffffff'); }
     else path('M-12 0L0 -12 12 0 0 12Z', '#ecfeff');
   });
+  const hitStar = tile(74, 74, () => path('M-29 -13L-8 -7 -14 -31 2 -12 19 -23 12 -4 32 3 12 10 20 29 0 14 -18 27 -12 9 -33 12Z', '#ffad47', '#d84c32'));
   const particle = tile(ice ? 26 : 16, ice ? 26 : 8, () => {
     if (!ice) { path('M-4 0L0 -2 7 0 0 2Z', '#ffffff'); return; }
     for (const [color,width] of [['#55b6df',2.5],['#effcff',1.25]] as const) {
@@ -79,6 +80,12 @@ function bake(ice = false) {
     ctx.strokeStyle = ice ? '#255b7c' : '#493219'; ctx.lineWidth = 3; ctx.fillStyle = ice ? '#eafcff' : '#f0a52e';
     ctx.strokeText(char, 0, 9); ctx.fillText(char, 0, 9);
   }));
+  const hurtGlyphs = new Map<string, Tile>();
+  for (const char of '0123456789−.') hurtGlyphs.set(char, tile(26, 34, () => {
+    ctx.font = '900 24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.strokeStyle = '#301c24'; ctx.lineWidth = 3; ctx.fillStyle = '#ff6868';
+    ctx.strokeText(char, 0, 9); ctx.fillText(char, 0, 9);
+  }));
   source.update();
-  return { bolt, charge, star, core, particle, frostParticle, rings, glyphs, timurFlash };
+  return { bolt, charge, star, core, hitStar, particle, frostParticle, rings, glyphs, hurtGlyphs, timurFlash };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BrunoPhase, FightPhase, decodeFrame, movement, dashDirection, idleKit } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
-  const buffer = new ArrayBuffer(541), v = new DataView(buffer); let p = 0;
+  const buffer = new ArrayBuffer(549), v = new DataView(buffer); let p = 0;
   const i = n => { v.setInt32(p, n, true); p += 4; }, f = n => { v.setFloat32(p, n, true); p += 4; };
   i(2); i(60); i(1); f(1); f(960); f(540); f(.5); f(4990); f(.12); i(10); i(20); i(3); f(.25); i(7); i(2); f(900); f(500); f(880); f(490); i(1);
   i(7); f(900); f(500); f(1); f(90); i(12); i(59); f(150); i(72); i(102); f(0); f(-1); i(75); f(-2000); f(100); i(1); i(25); v.setUint8(p++, 1); f(100); f(200); f(350); f(0); i(60); i(7); i(58); i(1); i(24);
@@ -16,6 +16,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   i(5); i(0); f(0); f(.85); i(0); i(300); f(1); f(0); i(2); i(2);
   i(FightPhase.absorption); f(2); i(1); i(1);
   i(13); i(42); f(120); f(350); f(0); f(0); f(1.25); f(.75); i(1); i(12); f(.25); i(1);
+  i(0x48555231); i(0);
   const frame = decodeFrame(buffer); assert.equal(frame.epoch, 2); assert.equal(frame.bossHp, 4990);
   assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59, stamina: 150, dashUntil: 72, invulnerableUntil: 102, dashX: 0, dashY: -1, forcedUntil: 75, forcedVx: -2000, forcedVy: 100,
     kit: { ...idleKit(), kind: 2, qReady: 720, eReady: 1500, qUntil: 360, eUntil: 300, mistX: 1000, mistY: 500, mistUntil: 360 } });
@@ -36,7 +37,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
 test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(12)));
   assert.throws(() => decodeFrame(new ArrayBuffer(155)));
-  const trailing = new ArrayBuffer(225), view = new DataView(trailing); view.setInt32(156,0x434c5331,true);
+  const trailing = new ArrayBuffer(233), view = new DataView(trailing); view.setInt32(156,0x434c5331,true); view.setInt32(224,0x48555231,true);
   assert.throws(() => decodeFrame(trailing), /frame length/);
 });
 
@@ -47,8 +48,8 @@ test('binary frame rejects an unknown Bruno phase', () => {
 });
 
 test('kick clock rejects non-finite, negative and out-of-range values', () => {
-  const buffer = new ArrayBuffer(224), view = new DataView(buffer);
-  view.setInt32(156, 0x434c5331, true);
+  const buffer = new ArrayBuffer(232), view = new DataView(buffer);
+  view.setInt32(156, 0x434c5331, true); view.setInt32(224, 0x48555231, true);
   for (const invalid of [NaN, Infinity, -2, -.5, 1.01]) {
     view.setFloat32(216, invalid, true);
     assert.throws(() => decodeFrame(buffer), /kick time/);
@@ -66,17 +67,17 @@ test('class extension rejects unknown versions, unmatched actors, out-of-range k
   assert.throws(()=>decodeFrame(empty),/class section/);
   v.setInt32(156,0x434c5331,true);v.setInt32(160,1,true);
   assert.throws(()=>decodeFrame(empty),/class section/);
-  const actor=new ArrayBuffer(332), a=new DataView(actor);
+  const actor=new ArrayBuffer(340), a=new DataView(actor);
   a.setInt32(76,1,true);a.setInt32(80,7,true);a.setInt32(216,0x434c5331,true);a.setInt32(220,1,true);a.setInt32(224,8,true);
   assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(224,7,true);a.setInt32(228,3,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(228,1,true);a.setInt32(240,10,true);assert.throws(()=>decodeFrame(actor),/class state/);
-  a.setInt32(240,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
+  a.setInt32(332,0x48555231,true); a.setInt32(240,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
   assert.throws(()=>decodeFrame(actor.slice(0,303)));
 });
 
 test('turnstile section rejects impossible counts and an unknown encounter phase', () => {
-  const buffer = new ArrayBuffer(224), v = new DataView(buffer);
+  const buffer = new ArrayBuffer(232), v = new DataView(buffer);
   v.setInt32(156, 0x434c5331, true);
   v.setInt32(196, 5, true); assert.throws(() => decodeFrame(buffer), /fight phase/);
   v.setInt32(196, FightPhase.turnstiles, true);

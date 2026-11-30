@@ -4,6 +4,8 @@ import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, isCutscene, movement, d
 import { arrowState, combatEvents, metrics, send, turnstileState, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
+import { PlayerHitVfx } from './PlayerHitVfx';
+import { hitDefaults } from './hitStagger.mjs';
 import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
 import { Turnstiles, turnstileTexture } from './Turnstiles';
@@ -18,7 +20,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
   useEffect(() => {
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
-    let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
+    let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, localRoom = '', previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined, lastRewind = -100;
     const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx; aura:Graphics }>();
     const shots = new Map<number, { sprite: Sprite; team: number; kind: number }>(); const unused: Sprite[][] = [[], [], []];
@@ -101,6 +103,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
       const ice = iceVfx = new CombatVfx({}, true); app.stage.addChild(ice.layer);
+      const playerHits = new PlayerHitVfx(); app.stage.addChild(playerHits.layer);
       const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
@@ -109,10 +112,10 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const now = performance.now(), frameMs = now - previousFrame, dt = Math.min(.05, frameMs / 1000); previousFrame = now;
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
         const { room, id, ping } = useGame.getState(); if (!room) return;
-        if (localEpoch !== room.epoch) {
-          localEpoch = room.epoch; lastTick = -1; predictedDash = undefined; lastRewind = -100; keys.clear(); fire = false;
+        if (localEpoch !== room.epoch || localRoom !== room.code) {
+          localEpoch = room.epoch; localRoom = room.code; lastTick = -1; predictedDash = undefined; lastRewind = -100; keys.clear(); fire = false;
           for (const { sprite, team, kind } of shots.values()) { sprite.visible = false; unused[team ? 1 : kind === 2 ? 2 : 0].push(sprite); } shots.clear();
-          effects.reset(); ice.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
+          effects.reset(); ice.reset(); playerHits.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
           rain.reset();
           for (const entity of actors.values()) entity.visual.reset();
         }
@@ -126,12 +129,13 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         if (cinematic !== frozen) {
           frozen = cinematic;
           if (frozen) { keys.clear(); fire = false; predictedDash = undefined; }
-          if (clearingCombat) { effects.reset(); ice.reset(); bossHitAt = brunoHitAt = -Infinity; }
+          if (clearingCombat) { effects.reset(); ice.reset(); playerHits.reset(); for (const e of actors.values()) e.visual.stagger.reset(); bossHitAt = brunoHitAt = -Infinity; }
           lastTick = -1;
         }
         const input = movement(keys);
         const displayMotion = world.motionTick + (cinematic ? 0 : Math.min(.15, (now-world.received)/1000)*60);
         pickups.update(displayMotion,cinematic?0:dt);
+        playerHits.update(cinematic ? 0 : frameMs / 1000);
         for (const player of world.actors) {
           // Room membership can update before the next combat snapshot.
           if (!room.players.some(p => p.id === player.id)) continue;
@@ -174,14 +178,26 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           const ghost = living && !!buff && world.motionTick<buff.ghostUntil;
           const lastChance = living && player.hp>0 && player.hp<=2 && !!buff && !!(buff.flags&2);
           entity.visual.alpha = ghost ? .2+.5*Math.sin(displayMotion*.35)**2 : protectedNow ? .55 + .25 * Math.sin(now / 45) ** 2 : 1;
-          entity.visual.body.tint = ghost ? 0xa8d5ff : protectedNow ? 0x80ffae : lastChance ? 0xff7885 : 0xffffff;
+          const bodyTint = ghost ? 0xa8d5ff : protectedNow ? 0x80ffae : lastChance ? 0xff7885 : 0xffffff;
           entity.aura.visible=lastChance;entity.aura.alpha=.6+.4*Math.sin(displayMotion*.15)**2;
           entity.aura.scale.set(1+.08*Math.sin(displayMotion*.15));
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const playerEffects = player.kit.kind === 2 ? ice : effects;
           const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
           entity.visual.setKind(player.kit.kind);
-          entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees);
+          let hitThisFrame = false;
+          // Events retain every actual hit, including several between rendered frames.
+          if (!clearingCombat) for (const hit of combatEvents.playerHits) if (hit.player === player.id) {
+            const age = Math.max(0, (world.tick - hit.tick) / 60 + (now - world.received) / 1000);
+            if (age < hitDefaults.duration) {
+              hitThisFrame = true;
+              entity.visual.hit(hit.angle, age);
+              // Attach to the displayed center, preserving the authoritative surface offset.
+              playerHits.hit({ ...hit, x: x + hit.x - player.x, y: y + hit.y - player.y }, age, x, y);
+            }
+          }
+          entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees, bodyTint,
+            cinematic || hitThisFrame ? 0 : frameMs / 1000);
           entity.health.update(player.hp, room.settings.playerHp);
           entity.classVfx.update(player, displayMotion, cinematic ? 0 : dt, angle, living);
         }
@@ -203,7 +219,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, now - age * 1000);
           }
         }
-        combatEvents.shots.length = combatEvents.impacts.length = 0;
+        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
         // Late joins know the room's maximum HP before they receive the boss's current HP.
         boss.visible = world.tick >= 0 && (!finale || world.bossHp > 0);
         const phaseTime = world.bruno.time + extrapolate;
@@ -221,15 +237,6 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, timurFighting);
         brunoFrost.update(world.frost.bruno, world.motionTick, world.bruno.x, BRUNO_Y, living && gemActive);
         bruno.update(world.bruno, world.previousBruno, alpha, actors.get(world.bruno.target)?.body.position, now - brunoHitAt < 85);
-        if (living) for (const player of world.actors) {
-          const age = (world.tick - player.tongueHitTick) / 60 + extrapolate - .05;
-          const entity = actors.get(player.id); if (!entity) continue;
-          const angle = Math.atan2(entity.body.y - (bossY - 26.4), entity.body.x - (bossX + 1.2));
-          if (age >= 0 && age < .1) {
-            const kick = 6 * (1 - age / .1); entity.visual.x += Math.cos(angle) * kick; entity.visual.y += Math.sin(angle) * kick;
-            boss.impact(entity.body.x, entity.body.y, angle, age);
-          }
-        }
         effects.update(cinematic ? 0 : frameMs / 1000, actors); ice.update(cinematic ? 0 : frameMs / 1000, actors);
         for (const [key, shot] of world.shots) {
           let entry = shots.get(key);

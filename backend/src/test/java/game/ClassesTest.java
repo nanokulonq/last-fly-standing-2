@@ -155,7 +155,7 @@ class ClassesTest {
     @Test void classSnapshotCarriesTimersZonesFrostAndImmutableProjectileStyles() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); hit(e);
         e.spawnOwned(p,100,100,1); ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        int end=b.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES), extension=end-e.classes.frameBytes(1,e.bullets.size(),0);
+        int end=b.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES), extension=end-e.classes.frameBytes(1,e.bullets.size(),0);
         assertEquals(Classes.FRAME_MAGIC,b.getInt(extension)); assertEquals(1,b.getInt(extension+4));
         assertEquals(1,b.getInt(extension+8)); assertEquals(2,b.getInt(extension+12));
         assertEquals(720,b.getInt(extension+8+20)); assertEquals(360,b.getInt(extension+8+44));
@@ -175,7 +175,7 @@ class ClassesTest {
         cast(e,"E"); assertEquals(Engine.State.VICTORY,e.state); assertEquals(0,e.bossHp);
         ByteBuffer b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1,b.getInt(148)); assertEquals(9.3,b.getFloat(168),1e-5);
-        assertEquals(2,b.getInt(b.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES)-4)); assertEquals(332,e.frame().length);
+        assertEquals(2,b.getInt(b.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4)); assertEquals(340,e.frame().length);
     }
     @Test void deepFreezeTargetsEitherBossAndKeepsTheirAttackClocksIndependent() {
         for (boolean gem : new boolean[] {false, true}) {
@@ -199,6 +199,6 @@ class ClassesTest {
         Engine e=new Engine(); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().kind);
         e.leave(1);e.step();assertEquals(1,e.classes.timur.stacks);
-        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES)-4));
+        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4));
     }
 }

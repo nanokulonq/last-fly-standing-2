@@ -46,6 +46,7 @@ When changing settings, inspect constructors, JSON deserialization, UI field bou
 | Incoming application messages | 150 per second per connection; at most 4,096 bytes each. |
 | Outgoing queue | 32 messages per connection; disconnect a slow peer rather than buffering indefinitely. |
 | Connection timeouts | 15 seconds to join; 20 seconds of inactivity. |
-| Client combat-event queues | 2,048 events per kind; drain once per render, clear on lifecycle resets. |
+| Client combat-event queues | 2,048 shots/boss impacts per kind; 256 player hits. Drain once per render, clear on lifecycle resets. |
+| Pending player-hit decoration | `Engine.PLAYER_HIT_LIMIT` events per broadcast; saturation drops decoration without changing damage. |
 
 Keep pooling, swap-and-pop removal and sparse updates. Objects referenced by pending deltas stay retired until encoding completes; snapshots must not consume those deltas. Arena-owned buffers, sprites, listeners/subscriptions/timers and WebGL contexts must be released on teardown, while shared textures survive remounts. Details belong to [networking](networking.md#join-and-delta-lifecycle) and [rendering](rendering.md#ownership-and-cleanup).
