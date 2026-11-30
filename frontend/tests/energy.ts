@@ -9,7 +9,7 @@ const vfx = new CombatVfx(), bolt = vfx.createProjectile();
 app.stage.addChild(bolt, vfx.layer);
 const actor = new Container(); actor.position.set(64, 106);
 const actors = new Map([[1, { body: actor }]]);
-const hit = { id: 1, x: 251, y: 106, angle: 0, damage: 125, tick: 0 };
+const hit = { id: 1, x: 251, y: 106, angle: 0, damage: 125, tick: 0, boss: 0 };
 const result = document.getElementById('result')!;
 let started = 0, running = false, impacted = false, previous = 0;
 function replay() { vfx.reset(); started = performance.now(); previous = started; impacted = false; running = true; vfx.fire(1, 99, 106, 0); }

@@ -8,7 +8,7 @@ try {
   guest.send({ type: 'join', name: 'Rain Guest', code: host.room.code }); await guest.wait(c => c.room);
   assert.equal(host.room.settings.rainStartInterval, .42); assert.equal(host.room.settings.rainEndInterval, .16);
   assert.equal(host.room.settings.rainRampDuration, 120); assert.equal(host.room.settings.rainDamage, 1);
-  const settings = { ...host.room.settings, bossSpeed: 0, bossHp: 1, playerDamage: 100, playerHp: 1000000,
+  const settings = { ...host.room.settings, bossSpeed: 0, bossHp: 1, brunoHp: 1, playerDamage: 100, playerHp: 1000000, playerBulletSpeed: 3000,
     rainStartInterval: .05, rainEndInterval: .04, rainStartSpeed: 900, rainEndSpeed: 1200, rainRampDuration: 1, rainDamage: 7 };
   host.send({ type: 'settings', settings: { ...settings, rainEndSpeed: 100 } });
   await host.wait(c => c.messages.some(m => m.type === 'error'));
@@ -39,8 +39,8 @@ try {
     }
   }
   assert.ok(compared > 10 && births.size > 5 && curved);
-  timer = setInterval(() => host.input(), 33);
-  await host.wait(c => c.room.state === 'VICTORY', 5000); clearInterval(timer);
+  timer = setInterval(() => host.shootBoss(), 33);
+  await host.wait(c => c.room.state === 'VICTORY', 18000); clearInterval(timer);
   await guest.wait(c => c.room.state === 'VICTORY');
   assert.equal(host.frame.arrowCount, 0); assert.equal(host.frame.mouthOpenUntil, -1);
   host.send({ type: 'start' }); await guest.wait(c => c.frame?.epoch === 2);

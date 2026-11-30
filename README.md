@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-A playable cooperative, top-down browser bullet hell for 1–8 players. Create a private room, share its invite link, and fight the Fly King together. No accounts, database, external game service, or paid assets are required.
+A playable cooperative, top-down browser bullet hell for 1–8 players. Create a private room, share its invite link, and fight Timur and Bruno together. No accounts, database, external game service, or paid assets are required.
 
 ## Quick start on Windows
 
@@ -86,11 +86,15 @@ During a match, the arena fills the entire browser viewport with the page header
 
 Player health uses the same hearts in the HUD and above each fly. One HP fills half a heart, with up to five hearts including empty slots. A configured maximum above 10 HP switches to one heart and current/maximum numbers, such as `12/14 HP`; this mode remains active when current health drops below 10. Heart sprites share one cached atlas and update only when health changes. Boss health retains its numeric value and bar.
 
-Cyan player shots hurt Timur. His targeted attack is a curved tongue, while flypaper arrows cross the arena throughout the fight. There is no friendly fire, projectile collision, or contact damage. Dead players spectate.
+Cyan player shots hurt the active boss. Flypaper arrows cross the arena outside cutscenes. There is no friendly fire, projectile collision, or contact damage. Dead players spectate.
 
 Timur chooses the closest living connected fly to his mouth and stands still for the whole attack. A named blinking marker follows that fly during a 0.6-second warning, then turns solid red and locks to the strike point for the last 0.18 seconds. The tongue extends in 0.1 seconds by default, follows the chosen fly for 0.65 seconds at 600 units per second by default, independently of player movement speed, then retracts harmlessly in 0.25 seconds. The shaft and tip can damage each fly once per attack, including during extension. Dead or disconnected targets cancel the attack into retraction. Phase boundaries are quantized to the 60 Hz simulation.
 
 Timur pursues the nearest fly during the tongue cooldown. The cooldown runs at the start of every round and again after each full retraction. Timur keeps the same target during an attack.
+
+When Timur first reaches 50% HP or less, a three-second cutscene introduces Bruno. Timur stays put, writes with a pen and certificate, and shatters shots that hit him. Bruno takes over the boss health bar, moves horizontally near the top of the arena and lets flies pass through his body. The phase cannot be skipped with a lethal opening shot. Timur returns with his remaining HP after Bruno's three-second defeat cutscene. Movement, shooting, damage and projectile flight pause during both cutscenes.
+
+Bruno moves to the center and warns the closest living fly for 0.6 seconds. He fires from both eyes to the edge of the arena for three seconds. The beams start downward and turn toward the marked fly's center at a configurable speed. Either beam can deal one HP on contact, with a half-second interval between hits on each fly. Brief crossings count as contact. After a five-second cooldown, Bruno moves back to the center to repeat the attack.
 
 Background arrows enter from outside a random compatible edge, in one of eight compass directions, without targeting players. Birth lanes avoid nearby living flies and their immediate approach corridor. Each arrow flies straight at its own constant speed, pierces players and deals damage only once to each fly. Swept shaft collision accounts for the arrow's full length and player movement. The default stream ramps from a 0.42-second interval and speed 450 to a 0.16-second interval and speed 900 over 120 seconds, using cubic ease-out and ±10% jitter capped at the configured final intensity. Existing arrows keep their birth speed.
 
@@ -116,6 +120,11 @@ Every player uses the same player settings. Changes are applied when a numeric f
 | Tongue lunge duration seconds (lower is faster) | — | 0.1 | — / 0.05–2 |
 | Tongue chase units per second (independent of player speed) | — | 600 | — / 1–5000 |
 
+| Bruno parameter | Default | Allowed range |
+| --- | ---: | --- |
+| Max HP | 150 | 1–10,000,000 |
+| Laser tracking speed (units/second) | 600 | 1–5000 |
+
 | Arrow rain parameter | Default | Allowed range |
 | --- | ---: | --- |
 | Start interval (seconds) | 0.42 | 0.04–10 |
@@ -131,7 +140,7 @@ Every player uses the same player settings. Changes are applied when a numeric f
 
 The client uses React for menus/HUD, Zustand for shared UI state, PixiJS v8/WebGL for the arena, and native WebSocket. Actors are sent at 20 Hz and remote players interpolate across snapshots. The local fly predicts movement immediately, then smoothly corrects toward authoritative positions with a bounded latency estimate. Prediction never determines hits or damage.
 
-Lobby/control messages are JSON. Combat frames are little-endian binary deltas: actor snapshots (including tongue-hit ticks), a 32-byte tongue phase/target/strike/tip record, projectile creation records, removed IDs, confirmed player-impact events and arrow-rain deltas. A 33-byte projectile record contains ID, team, position, velocity, baseline tick, owner and birth tick. Each 24-byte impact contains projectile ID, surface position, angle, actual damage and hit tick. An appended rain section carries mouth-open/swallow ticks, active count, 96-byte arrow upserts (ID, mode, tick, speed, original velocity and nine x/y centerline nodes), and removed IDs. Regular frames send each straight arrow once and captured arrows at 20 Hz. Clients retain one previous arrow sample and interpolate captured nodes. Clients extrapolate straight projectile positions between frames, capped during stalls, and consume each impact once, including the lethal hit.
+Lobby/control messages are JSON. Combat frames are little-endian binary deltas: actor snapshots (including tongue-hit ticks), a 32-byte tongue phase/target/strike/tip record, projectile creation records, removed IDs, confirmed player-impact events and arrow-rain deltas. A 33-byte projectile record contains ID, team, position, velocity, motion baseline tick, owner and birth tick. Each 28-byte impact contains projectile ID, surface position, angle, actual damage, hit tick and boss ID. The rain section carries mouth-open/swallow ticks, active count, 96-byte arrow upserts (ID, mode, motion tick, speed, original velocity and nine x/y centerline nodes), and removed IDs. The final 32 bytes carry Bruno's phase, phase time, X, HP, target, left/right beam angles and the motion tick. The motion tick pauses during cutscenes so projectile positions and rain intensity stay frozen while the network tick continues. Regular frames send each straight arrow once and captured arrows at 20 Hz. Clients retain one previous arrow sample and interpolate captured nodes. Clients extrapolate straight projectile positions between frames, capped during stalls, and consume each impact once, including the lethal hit.
 
 For a late join, the server sends room data and a one-time binary snapshot of the current actors, projectiles and arrows using the same record layout. Only the joining client receives this snapshot. TCP/WebSocket ordering preserves subsequent deltas. Every restart has a new epoch, and stale frames and input are rejected. Only living participants in the current round can move and fire. Input sequences remain monotonic on the client across direct restarts.
 

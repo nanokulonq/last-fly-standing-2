@@ -4,6 +4,7 @@ import { Arena } from './Arena';
 import { HealthHearts } from './HealthHearts';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
+import { BrunoPhase, isBrunoActive, isBrunoCutscene } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
 
@@ -19,6 +20,8 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
   { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
   { key: 'tongueChaseSpeed', label: 'Chase speed', unit: 'u / sec', min: 1, max: 5000 },
+  { key: 'brunoHp', label: 'Max health', unit: 'HP', min: 1, max: 10000000 },
+  { key: 'brunoLaserSpeed', label: 'Laser tracking speed', unit: 'u / sec', min: 1, max: 5000 },
   { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
   { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
@@ -41,8 +44,8 @@ function GameSettings() {
     }
     if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
-  return <div className="settings-grid">{['player', 'boss', 'rain'].map((group, i) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{['Your squad', 'Timur', 'Arrow rain'][i]}</div>
+  return <div className="settings-grid">{['player', 'boss', 'bruno', 'rain'].map((group, i) => <section className={`settings-column settings-${group}`} key={group}>
+    <div className="section-label"><span className={`tiny-icon ${group}`}>{i ? '◆' : '✦'}</span>{['Your squad', 'Timur', 'Bruno', 'Arrow rain'][i]}</div>
     {fields.filter(f => group === 'boss' ? f.key.startsWith('boss') || f.key.startsWith('tongue') : f.key.startsWith(group)).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={id !== room.host || room.state === 'PLAYING'} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
@@ -92,6 +95,12 @@ function Match(music: MusicVolumeProps) {
   const fighters = room.players.filter(p => p.inRound);
   const alive = world.actors.filter(p => p.hp > 0 && fighters.some(fighter => fighter.id === p.id)).length;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
+  const brunoPhase = world.bruno.phase;
+  const showBruno = !ended && (isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
+  const inCutscene = !ended && isBrunoCutscene(brunoPhase);
+  const bossName = showBruno ? 'Bruno' : 'Timur';
+  const bossHp = showBruno ? world.bruno.hp : world.bossHp;
+  const maxBossHp = showBruno ? room.settings.brunoHp : room.settings.bossHp;
   const time = `${Math.floor(room.elapsed / 60).toString().padStart(2, '0')}:${Math.floor(room.elapsed % 60).toString().padStart(2, '0')}`;
   return (
     <main className="match">
@@ -99,18 +108,24 @@ function Match(music: MusicVolumeProps) {
         <Arena spectator={waiting || me?.hp === 0 || ended}/>
 
         <div className="match-top">
-          <section className="boss-status" aria-label="Boss health">
+          <section className={`boss-status${showBruno ? ' boss-status--bruno' : ''}`} aria-label="Boss health">
             <div className="boss-heading">
-              <div className="boss-label"><strong>TIMUR</strong></div>
+              <div className="boss-label"><strong>{bossName.toUpperCase()}</strong></div>
               <strong className="boss-health-value">
-                {Math.ceil(world.bossHp).toLocaleString()} <small>/ {room.settings.bossHp.toLocaleString()}</small>
+                {Math.ceil(bossHp).toLocaleString()} <small>/ {maxBossHp.toLocaleString()}</small>
               </strong>
             </div>
-            <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={room.settings.bossHp} aria-valuenow={world.bossHp}>
-              <i style={{ width: `${world.bossHp / room.settings.bossHp * 100}%` }}/>
+            <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={maxBossHp} aria-valuenow={bossHp}>
+              <i style={{ width: `${bossHp / maxBossHp * 100}%` }}/>
             </div>
           </section>
         </div>
+
+        {inCutscene && <div className={`bruno-cutscene${world.bossY < 330 ? ' bruno-cutscene--lower' : ''}`}
+          data-scene={brunoPhase === BrunoPhase.intro ? 'bruno_intro' : 'bruno_outro'}>
+          <p role="status" lang="ru">{brunoPhase === BrunoPhase.intro
+            ? 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.' : 'Кто будет отвечать на мои ВОПРОСЫ??? ААААААА!!!'}</p>
+        </div>}
 
         {!ended && (waiting || me?.hp === 0) && <div className="spectating" role="status">{waiting ? 'Spectating · You’ll play next round' : 'Spectating'}</div>}
         {debug && (
@@ -119,6 +134,7 @@ function Match(music: MusicVolumeProps) {
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
             Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
+            {showBruno && <>Bruno {['', '', 'approach', 'warning', 'firing', 'cooldown', 'outro'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
             Rain arrows {world.arrowCount}<br/>
@@ -133,7 +149,7 @@ function Match(music: MusicVolumeProps) {
             <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
           </div>}
           <span className="alive-count">{alive} / {fighters.length} alive</span>
-          {!waiting && <Controls compact/>}
+          {!waiting && !inCutscene && <Controls compact/>}
           <div className="match-actions">
             {!ended && <MusicVolume {...music}/>}
             <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>

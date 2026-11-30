@@ -4,14 +4,14 @@ import { Arena } from '../src/Arena';
 import { metrics, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
-const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, bossSpeed: 100, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1 };
+const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, bossSpeed: 100, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1, brunoHp: 150, brunoLaserSpeed: 600 };
 const players = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Benchmark ${i + 1}`, inRound: true }));
 const room: Room = { code: 'RENDER', host: 1, state: 'PLAYING', epoch: 1, elapsed: 0, settings, players };
 useGame.setState({ id: 1, room }); world.epoch = 1; world.bossHp = 5000;
 world.actors = players.map((p, i) => ({ ...p, x: 960 + Math.cos(i * Math.PI / 4) * 400, y: 540 + Math.sin(i * Math.PI / 4) * 400, hp: 100, angle: i, seq: 0, tongueHitTick: -100 })); world.previous = world.actors;
 for (let i = 1; i <= 10000; i++) world.shots.set(i, { id: i, team: i % 2, x: i * 137 % 1920, y: i * 89 % 1080, vx: Math.cos(i) * 60, vy: Math.sin(i) * 60, tick: 0, owner: 0, born: 0 });
 setInterval(() => {
-  world.tick += 3; world.received = performance.now();
+  world.tick += 3; world.motionTick = world.tick; world.received = performance.now();
   for (const shot of world.shots.values()) { shot.x = (shot.x + shot.vx * .05 + 1920) % 1920; shot.y = (shot.y + shot.vy * .05 + 1080) % 1080; shot.tick = world.tick; }
 }, 50);
 createRoot(document.getElementById('root')!).render(<div style={{ padding: 20 }}><h1 style={{ fontSize: 24 }}>Production Arena · 10,000 moving projectiles · 8 players</h1><p>5 s warmup + 20 s measurement. Keep this tab in the foreground.</p><div className="arena-frame" style={{ maxHeight: 'none', maxWidth: 1280, marginTop: 15 }}><Arena/></div><pre id="result" style={{ padding: 15 }}>Warming up…</pre></div>);

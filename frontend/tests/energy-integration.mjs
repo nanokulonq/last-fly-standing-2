@@ -6,7 +6,7 @@ let timer;
 try {
   host.send({ type: 'create', name: 'Energy Host' }); await host.wait(c => c.room);
   guest.send({ type: 'join', name: 'Energy Guest', code: host.room.code }); await guest.wait(c => c.room);
-  host.send({ type: 'settings', settings: { ...host.room.settings, bossSpeed: 0, bossHp: 15, playerDamage: 10, playerRate: 1 } });
+  host.send({ type: 'settings', settings: { ...host.room.settings, bossSpeed: 0, bossHp: 15, brunoHp: 7, playerDamage: 10, playerRate: 1, playerBulletSpeed: 3000 } });
   await guest.wait(c => c.room.settings.bossHp === 15);
   const received = [[], []], spawned = [];
   for (const [index, client] of [host, guest].entries()) {
@@ -18,14 +18,14 @@ try {
     });
   }
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
-  timer = setInterval(() => host.input(), 33);
-  await guest.wait(c => c.room.state === 'VICTORY', 6000);
+  timer = setInterval(() => host.shootBoss(), 33);
+  await guest.wait(c => c.room.state === 'VICTORY', 18000);
   await host.wait(c => c.room.state === 'VICTORY');
   clearInterval(timer);
   const hits = received.map(frames => frames.flatMap(f => f.impacts));
-  assert.equal(hits[0].length, 2); assert.deepEqual(hits[0], hits[1]);
-  assert.deepEqual(hits[0].map(h => h.damage), [10, 5]);
-  assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= s.tick));
+  assert.deepEqual(hits[0], hits[1]);
+  assert.deepEqual(hits[0].filter(h => h.damage > 0).map(h => [h.boss, h.damage]), [[0, 10], [1, 7], [0, 5]]);
+  assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= host.frame.tick));
   assert.equal(hits[0].at(-1).tick, host.frame.tick);
   assert.ok(received[0].some(f => f.state === 2 && f.impacts.length === 1));
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 2);

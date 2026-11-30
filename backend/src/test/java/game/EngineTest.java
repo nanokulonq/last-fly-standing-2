@@ -67,6 +67,7 @@ class EngineTest {
     @Test void victoryAndRestartClearAllResources() {
         Engine e = engine(2); e.start(1); int epoch = e.epoch;
         for (int i = 0; i < 100; i++) {
+            e.bruno.phase = Bruno.Phase.COMPLETE;
             e.spawn(0, e.bossX, e.bossY, 0, 0, 10, 0); e.bossHp = 1; e.step(); assertEquals(Engine.State.VICTORY, e.state);
             assertTrue(e.bullets.isEmpty()); e.frame(); e.start(1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
         }
@@ -126,7 +127,7 @@ class EngineTest {
         assertEquals(1, delta.getInt());
         assertEquals(2, delta.getInt());
         assertEquals(1, delta.getInt());
-        assertEquals(1, delta.getInt(delta.position() + 24 + 12));
+        assertEquals(1, delta.getInt(delta.position() + 28 + 12));
         assertTrue(fresh.announced);
     }
     @Test void lifetimeBoundsAndCap() {
@@ -142,7 +143,7 @@ class EngineTest {
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(80); assertEquals(1, b.getInt()); b.position(112); assertEquals(1, b.getInt());
-        assertEquals(173, frame.length); assertEquals(140, e.frame().length);
+        assertEquals(205, frame.length); assertEquals(172, e.frame().length);
     }
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
         Engine e = engine(1); e.start(1); e.bossCooldown = 100;
@@ -154,19 +155,19 @@ class EngineTest {
         double x = b.getFloat(), y = b.getFloat();
         assertEquals(1, Math.hypot((x - e.bossX) / 53, (y - e.bossY) / 105), .00001);
         assertEquals(540, y, .001);
-        assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt());
-        assertEquals(b.limit() - 20, b.position()); assertEquals(140, e.frame().length);
+        assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt()); assertEquals(0, b.getInt());
+        assertEquals(b.limit() - 52, b.position()); assertEquals(172, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesVictoryButNotRestartOrLobby() {
-        Engine e = engine(1); e.start(1); e.bossHp = 3;
+        Engine e = engine(1); e.start(1); e.bruno.phase = Bruno.Phase.COMPLETE; e.bossHp = 3;
         e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
         assertEquals(Engine.State.VICTORY, e.state);
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(108); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.start(1); assertEquals(140, e.frame().length);
-        e.bossHp = 1; e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        e.lobby(1); assertEquals(112, e.frame().length);
+        e.start(1); assertEquals(172, e.frame().length);
+        e.bruno.phase = Bruno.Phase.COMPLETE; e.bossHp = 1; e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
+        e.lobby(1); assertEquals(144, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);
@@ -176,6 +177,8 @@ class EngineTest {
         b.position(137); assertEquals(1, b.getInt()); assertEquals(1, b.getInt());
         e.spawn(0, 1910, 100, 0, 3000, 1, 0); e.step();
         b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0, b.getInt(b.limit() - 4), "Boundary expiry has no impact event");
+        b.position(108 + 4 + 33);
+        int removals = b.getInt(); b.position(b.position() + removals * 4);
+        assertEquals(0, b.getInt(), "Boundary expiry has no impact event");
     }
 }

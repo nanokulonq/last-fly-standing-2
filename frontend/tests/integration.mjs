@@ -18,7 +18,7 @@ async function roomWasDeleted(code) {
 async function verifyLateJoins() {
   const host = await open(); host.send({ type: 'create', name: 'Round Host' }); await host.wait(c => c.room);
   const code = host.room.code;
-  const settings = { ...host.room.settings, playerHp: 100, bossHp: 1, playerDamage: 100, bossSpeed: 0, rainStartSpeed: 100, rainEndSpeed: 100 };
+  const settings = { ...host.room.settings, playerHp: 100, bossHp: 1, brunoHp: 1, playerDamage: 100, bossSpeed: 0, rainStartSpeed: 100, rainEndSpeed: 100 };
   host.send({ type: 'settings', settings }); await host.wait(c => c.room.settings.rainStartSpeed === 100);
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
   host.input(0, 0, 0, 940);
@@ -36,8 +36,8 @@ async function verifyLateJoins() {
   await observer.wait(c => c.frame.tick >= snapshot.tick + 6);
   check(observer.frame.actors.length === 1 && observer.spawned === snapshot.spawned.length, 'observer input does not spawn shots or change the fighters');
 
-  const timer = setInterval(() => host.input(), 33);
-  try { await observer.wait(c => c.room.state === 'VICTORY'); } finally { clearInterval(timer); }
+  const timer = setInterval(() => host.shootBoss(), 33);
+  try { await observer.wait(c => c.room.state === 'VICTORY', 18000); } finally { clearInterval(timer); }
   const results = await open(); results.send({ type: 'join', code, name: 'Victory Guest' });
   const final = await results.wait(c => c.frame);
   check(results.room.state === 'VICTORY' && !member(results, results).inRound && final.state === 2 && final.actors.length === 1, 'new guest can enter on victory');
@@ -70,7 +70,7 @@ try {
   const b = await open(); b.send({ type: 'join', code, name: 'Guest Fly' }); await b.wait(c => c.room?.players.length === 2); await a.wait(c => c.room.players.length === 2);
   check(a.room.players.map(p => p.id).join() === b.room.players.map(p => p.id).join(), 'synchronized lobby roster');
   b.send({ type: 'start' }); await b.wait(c => c.messages.some(m => m.type === 'error')); check(b.room.state === 'LOBBY', 'guest cannot start');
-  const settings = { ...a.room.settings, bossHp: 1, playerDamage: 100, bossSpeed: 0 };
+  const settings = { ...a.room.settings, bossHp: 1, brunoHp: 1, playerBulletSpeed: 3000, playerDamage: 100, bossSpeed: 0 };
   a.send({ type: 'settings', settings }); await b.wait(c => c.room.settings.bossHp === 1); check(true, 'settings synchronized');
   for (let i = 2; i < 8; i++) { const c = await open(); c.send({ type: 'join', code, name: `Fly ${i}` }); await c.wait(c => c.room); }
   await a.wait(c => c.room.players.length === 8); check(true, 'eight-player room');
@@ -84,8 +84,8 @@ try {
       const x = a.frame.actors.find(p => p.id === a.id).x; a.input(1, 0, 960, 540, false);
       await a.wait(c => c.frame.actors.find(p => p.id === c.id).x > x + 20); check(true, 'authoritative movement');
     }
-    const timer = setInterval(() => a.input(), 33);
-    try { await a.wait(c => c.room.state === 'VICTORY', 5000); await b.wait(c => c.room.state === 'VICTORY'); } finally { clearInterval(timer); }
+    const timer = setInterval(() => a.shootBoss(), 33);
+    try { await a.wait(c => c.room.state === 'VICTORY', 18000); await b.wait(c => c.room.state === 'VICTORY'); } finally { clearInterval(timer); }
     check(a.room.epoch === b.room.epoch, `round ${round + 1}: synchronized victory and restart`);
     check(a.frame.playerBullets === 0 && a.frame.bossBullets === 0, 'finished match clears projectiles');
   }
