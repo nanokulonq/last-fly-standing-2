@@ -10,10 +10,6 @@ try {
   assert.equal(host.room.encounter, 'TIMUR');
   guest.send({ type: 'join', code: host.room.code, name: 'Kirill guest' });
   await guest.wait(c => c.room);
-  guest.send({ type: 'encounter', encounter: 'KIRILL' });
-  await guest.wait(c => c.messages.some(m => m.type === 'error' && /host/i.test(m.message)));
-  host.send({ type: 'encounter', encounter: 'KIRILL' });
-  await guest.wait(c => c.room.encounter === 'KIRILL');
   const { kirill: defaults, ...base } = host.room.settings;
   assert.equal(defaults.stunDuration, .75);
   host.send({ type: 'settings', settings: { ...base, bossHp: 12, bossSpeed: 0, playerHp: 100,
@@ -33,7 +29,7 @@ try {
   assert.equal(guest.room.settings.kirill.bookImpactDuration, defaults.bookImpactDuration);
   assert.equal(guest.room.settings.kirill.stunDuration, tuned.stunDuration);
   assert.equal(guest.room.settings.bossHp, 12);
-  host.send({ type: 'start' });
+  await host.startEncounter('KIRILL', [guest]);
   await host.wait(c => c.frame?.kirill?.count >= 2);
   assert.equal(host.frame.kirill.phase, KirillPhase.preparation);
   assert.equal(host.frame.bruno.phase, BrunoPhase.dormant);
@@ -77,16 +73,18 @@ try {
   assert.ok(burst.kirill.removed.length > 0);
 
   fire = setInterval(() => host.shootBoss(), 80);
-  await host.wait(c => c.room.state === 'VICTORY');
+  const completed = await host.wait(c => c.frame?.bossHp === 0 && c.frame.impacts.some(h => h.boss === 2) && c.frame);
   clearInterval(fire);
-  assert.equal(host.frame.bossHp, 0);
-  assert.ok(host.frame.impacts.some(impact => impact.boss === 2 && impact.damage > 0));
-  const epoch = host.room.epoch;
-  host.send({ type: 'start' });
-  await spectator.wait(c => c.frame?.epoch === epoch + 1 && c.frame.kirill.phase === KirillPhase.preparation);
-  assert.equal(spectator.room.players.find(p => p.id === spectator.id).inRound, true);
-  assert.deepEqual(spectator.frame.kirill.statuses.get(host.id), { stunnedUntil: 0, pullUntil: 0 });
-  console.log('Kirill integration: settings, body collision, stun, late snapshot, ricochet, revival, coconut burst and restart passed.');
+  assert.ok(completed.impacts.some(impact => impact.boss === 2 && impact.damage > 0));
+  const epoch = completed.epoch;
+  await spectator.wait(c => c.frame?.epoch === epoch + 1);
+  assert.equal(spectator.room.wave, 2);
+  assert.equal(spectator.room.encounter, 'TIMUR');
+  assert.equal(spectator.room.players.find(p => p.id === spectator.id).inRound, false);
+  assert.equal(spectator.frame.kirill, null);
+  assert.equal(spectator.frame.actors.length, 2);
+  assert.ok(spectator.frame.actors.every(a => a.hp === 100));
+  console.log('Kirill integration: settings, body collision, stun, late snapshot, ricochet, revival, coconut burst and next-wave cleanup passed.');
 } finally {
   clearInterval(approach);
   clearInterval(fire);

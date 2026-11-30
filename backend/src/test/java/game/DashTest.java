@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DashTest {
     Engine arena() {
-        Engine e = new Engine(); e.join(1, "Fly"); e.start(1);
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Fly"); e.start(1);
         e.bossCooldown = 100; e.rain.nextSpawn = 100;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         return e;

@@ -30,10 +30,15 @@ final class Pickups {
     double nextHeart, nextUpgrade;
     Pickups() { this(new Random()); }
     Pickups(RandomGenerator random) { this.random = random; }
-    void reset(Engine e) {
+    void reset(Engine e) { reset(e, false); }
+    void reset(Engine e, boolean preserveUpgrades) {
         drops.clear(); nukes.clear(); nextId = slowUntil = 0;
         nextHeart = e.settings.pickupHeartInterval(); nextUpgrade = upgradeInterval(e.settings);
-        for (Engine.Player p : e.players.values()) p.buff.reset();
+        for (Engine.Player p : e.players.values()) {
+            int flags = preserveUpgrades ? p.buff.flags : 0;
+            p.buff.reset();
+            p.buff.flags = flags;
+        }
     }
     double upgradeInterval(Settings s) {
         return s.pickupUpgradeMinInterval() + random.nextDouble() * (s.pickupUpgradeMaxInterval() - s.pickupUpgradeMinInterval());

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PickupsTest {
     Engine arena(int count) {
-        Engine e=new Engine(); for(int i=1;i<=count;i++) e.join(i,"Fly "+i);e.start(1);
+        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); for(int i=1;i<=count;i++) e.join(i,"Fly "+i);e.start(1);
         e.rain.nextSpawn=e.pickups.nextHeart=e.pickups.nextUpgrade=1e9;e.bossCooldown=1e9;
         return e;
     }
@@ -51,7 +51,7 @@ class PickupsTest {
         e.bossHp=80;give(e,Pickups.Kind.NUKE);steps(e,45);assertEquals(50,e.bossHp);assertEquals(Bruno.Phase.INTRO,e.bruno.phase);
         e.bruno.phase=Bruno.Phase.COOLDOWN;e.bruno.started=e.tick;give(e,Pickups.Kind.NUKE);steps(e,45);assertEquals(120,e.bruno.hp);assertEquals(50,e.bossHp);
         e.bruno.hp=1;give(e,Pickups.Kind.NUKE);steps(e,45);assertEquals(Bruno.Phase.OUTRO,e.bruno.phase);assertEquals(50,e.bossHp);
-        e.phase=Engine.Phase.FINAL;e.bruno.phase=Bruno.Phase.COMPLETE;e.bruno.hp=0;e.bossHp=1;give(e,Pickups.Kind.NUKE);steps(e,45);assertEquals(Engine.State.VICTORY,e.state);
+        e.phase=Engine.Phase.FINAL;e.bruno.phase=Bruno.Phase.COMPLETE;e.bruno.hp=0;e.bossHp=1;give(e,Pickups.Kind.NUKE);steps(e,45);assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared);
     }
     @Test void timeSlowHalvesHazardsButKeepsPlayerMovementAndCombinesWithFrost() {
         Engine e=arena(1);Engine.Player p=e.players.get(1);give(e,Pickups.Kind.SLOW_TIME);
@@ -129,11 +129,11 @@ class PickupsTest {
         steps(e,180);assertEquals(Engine.Phase.FINAL,e.phase);assertEquals(motion,e.motionTick);
         assertEquals(history,e.players.get(1).buff.history);assertEquals(coffee,e.players.get(1).buff.coffeeUntil);assertEquals(ghost,e.players.get(1).buff.ghostUntil);assertEquals(next,e.pickups.nextHeart);
     }
-    @Test void finaleNukesChooseNearestLivingBossAndVictoryRequiresBoth() {
+    @Test void finaleNukesChooseNearestLivingBossAndWaveClearRequiresBoth() {
         Engine e=arena(1);Engine.Player p=e.players.get(1);e.phase=Engine.Phase.FINAL;e.bruno.phase=Bruno.Phase.COOLDOWN;e.bruno.started=e.tick;
         e.bossHp=e.bruno.hp=1;p.x=e.bossX;p.y=e.bossY+130;give(e,Pickups.Kind.NUKE);
         assertEquals(Engine.HitBoss.TIMUR,e.pickups.nukes.getFirst().boss);steps(e,45);assertEquals(0,e.bossHp);assertEquals(1,e.bruno.hp);assertEquals(Engine.State.PLAYING,e.state);
-        give(e,Pickups.Kind.NUKE);assertEquals(Engine.HitBoss.BRUNO,e.pickups.nukes.getLast().boss);steps(e,45);assertEquals(Engine.State.VICTORY,e.state);
+        give(e,Pickups.Kind.NUKE);assertEquals(Engine.HitBoss.BRUNO,e.pickups.nukes.getLast().boss);steps(e,45);assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared);
     }
     @Test void oldBombCannotDamageARevivedBossInANewEncounterPhase() {
         Engine e=arena(1);give(e,Pickups.Kind.NUKE);e.phase=Engine.Phase.FINAL;steps(e,45);assertEquals(150,e.bossHp);

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ClassesTest {
     Engine arena(String kind) {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(1000, 1, 2, 400, 500, 1000, 150, 1, 60, .1, 480);
         e.join(1, "First fly"); e.selectClass(1, kind); e.start(1);
         e.rain.nextSpawn = 1e9; e.bossCooldown = 1000;
@@ -19,7 +19,7 @@ class ClassesTest {
     void hit(Engine e) { e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); e.step(); }
 
     @Test void classChoiceIsPersonalAndCryoReservationIsAtomicAndReleasedOnLeave() {
-        Engine e=new Engine(); e.join(1,"First"); e.join(2,"Second");
+        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"First"); e.join(2,"Second");
         e.selectClass(2,"CRYO"); assertEquals(Classes.Kind.CRYO,e.players.get(2).kit.kind);
         assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"CRYO"));
         e.selectClass(1,"QUEEN"); assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"unknown"));
@@ -172,7 +172,7 @@ class ClassesTest {
     }
     @Test void instantFreezeCanFinishTheFinalPhaseAndRetainsOneActualDamageEvent() {
         Engine e=arena("CRYO"); e.phase=Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp=0; e.bossHp=9.3; e.classes.timur.stacks=10;
-        cast(e,"E"); assertEquals(Engine.State.VICTORY,e.state); assertEquals(0,e.bossHp);
+        cast(e,"E"); assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared); assertEquals(0,e.bossHp);
         ByteBuffer b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1,b.getInt(148)); assertEquals(9.3,b.getFloat(168),1e-5);
         assertEquals(2,b.getInt(b.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4)); assertEquals(340,e.frame().length);
@@ -196,7 +196,7 @@ class ClassesTest {
         }
     }
     @Test void anAlreadyFiredIceShotKeepsItsStyleAndFrostAfterItsOwnerLeaves() {
-        Engine e=new Engine(); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
+        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().kind);
         e.leave(1);e.step();assertEquals(1,e.classes.timur.stacks);
         ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4));

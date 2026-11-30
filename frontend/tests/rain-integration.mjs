@@ -18,7 +18,7 @@ try {
   for (const [index, client] of [host, guest].entries()) client.waiters.add(() => {
     if (client.frame) frames[index].set(`${client.frame.epoch}:${client.frame.tick}`, client.frame);
   });
-  host.send({ type: 'start' }); await guest.wait(c => c.frame?.epoch === 1 && c.frame.arrows.length > 0);
+  await host.startEncounter('TIMUR', [guest]); await guest.wait(c => c.frame?.epoch === 1 && c.frame.arrows.length > 0);
   await host.wait(c => c.frame?.swallowedTick > 0, 15000);
   assert.ok([...frames[0].values()].some(f => f.mouthOpenUntil > f.tick && f.arrows.every(a => a.mode === 0)));
   assert.ok([...frames[0].values()].some(f => f.arrows.some(a => a.mode === 1)));
@@ -40,12 +40,12 @@ try {
   }
   assert.ok(compared > 10 && births.size > 5 && curved);
   timer = setInterval(() => host.shootBoss(), 33);
-  await host.wait(c => c.room.state === 'VICTORY', 30000); clearInterval(timer);
-  await guest.wait(c => c.room.state === 'VICTORY');
+  await host.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4, 30000); clearInterval(timer);
+  await guest.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4);
   assert.equal(host.frame.arrowCount, 0); assert.equal(host.frame.mouthOpenUntil, -1);
-  host.send({ type: 'start' }); await guest.wait(c => c.frame?.epoch === 2);
-  assert.equal(guest.frame.swallowedTick, -100); assert.ok(guest.frame.elapsed < .42);
+  await guest.wait(c => c.frame?.epoch === 2);
+  assert.equal(guest.frame.swallowedTick, -100); assert.ok(guest.frame.tick < 25);
   assert.equal(guest.frame.arrowCount, guest.frame.arrows.length);
   assert.ok(guest.frame.arrows.every((arrow, i) => arrow.id === i + 1 && arrow.mode === 0), 'only new-epoch births can appear in the first frame');
-  console.log('Rain integration: settings validation, synchronized eight-direction births/bends, anticipation, swallowing, sparse deltas, victory and restart cleanup passed.');
+  console.log('Rain integration: settings validation, synchronized eight-direction births/bends, anticipation, swallowing, sparse deltas, wave clear and transition cleanup passed.');
 } finally { clearInterval(timer); await Promise.all([host.close(), guest.close()]); }

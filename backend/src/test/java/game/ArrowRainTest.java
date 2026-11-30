@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ArrowRainTest {
     Engine arena(int count) {
-        Engine e = new Engine(); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1); e.rain.nextSpawn = 1e9; e.bossCooldown = 1e9;
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 100; p.y = p.beforeY = 1000; }
         return e;

@@ -106,7 +106,7 @@ final class Classes {
                 e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
                         Engine.round((gem ? e.settings.brunoHp() : e.settings.bossHp()) * .01 * stacks),
                         -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal());
-                e.checkVictory();
+                e.checkWaveClear();
             }
         }
     }

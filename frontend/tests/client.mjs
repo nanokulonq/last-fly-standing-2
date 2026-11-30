@@ -18,6 +18,37 @@ export class Client {
     return this;
   }
   send(m) { this.ws.send(JSON.stringify(m)); }
+  // Encounter-specific regressions use real random matches and retry room setup
+  // until the desired boss is first; production has no boss-selection override.
+  async startEncounter(encounter, peers = []) {
+    const barrier = performance.now();
+    this.send({ type: 'ping', time: barrier });
+    await this.wait(c => c.messages.some(m => m.type === 'pong' && m.time === barrier));
+    const clients = [this, ...peers];
+    const settings = this.room.settings;
+    const members = clients.map(c => c.room.players.find(p => p.id === c.id));
+    for (let attempt = 0; attempt < 30; attempt++) {
+      this.send({ type: 'start' });
+      await Promise.all(clients.map(c => c.wait(v => v.frame?.epoch === v.room.epoch)));
+      if (this.room.encounter === encounter) return this.frame;
+      await Promise.all(clients.map(c => c.close()));
+      for (const c of clients) {
+        c.messages = []; c.frame = c.previousFrame = c.room = null; c.id = c.seq = c.spawned = 0;
+        await c.open();
+      }
+      this.send({ type: 'create', name: members[0].name }); await this.wait(c => c.room);
+      for (let i = 1; i < clients.length; i++) {
+        clients[i].send({ type: 'join', name: members[i].name, code: this.room.code });
+        await clients[i].wait(c => c.room);
+      }
+      await this.wait(c => c.room.players.length === clients.length);
+      this.send({ type: 'settings', settings });
+      for (let i = 0; i < clients.length; i++) clients[i].send({ type: 'class', class: members[i].class });
+      await this.wait(c => JSON.stringify(c.room.settings) === JSON.stringify(settings)
+        && clients.every((peer, i) => c.room.players.some(p => p.id === peer.id && p.class === members[i].class)));
+    }
+    throw new Error(`Could not create a match starting with ${encounter}`);
+  }
   wait(predicate, timeout = 6000) {
     const timeoutError = new Error('Timed out waiting for server state');
     return new Promise((resolve, reject) => {

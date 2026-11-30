@@ -1,6 +1,6 @@
-# Items and round upgrades
+# Items and match upgrades
 
-Owns world collection, round upgrades and temporary effects. Implementation: [Pickups.java](../backend/src/main/java/game/Pickups.java), UI in [Pickups.tsx](../frontend/src/Pickups.tsx), world effects in [PickupVfx.ts](../frontend/src/PickupVfx.ts). Spawn intervals and nuke damage defaults/bounds are host settings in [Settings.java](../backend/src/main/java/game/Settings.java).
+Owns world collection, match upgrades and temporary effects. Implementation: [Pickups.java](../backend/src/main/java/game/Pickups.java), UI in [Pickups.tsx](../frontend/src/Pickups.tsx), world effects in [PickupVfx.ts](../frontend/src/PickupVfx.ts). Spawn intervals and nuke damage defaults/bounds are host settings in [Settings.java](../backend/src/main/java/game/Settings.java).
 
 ## Drops and collection
 
@@ -8,9 +8,9 @@ Hearts use the configured periodic interval; upgrades use a uniform random inter
 
 Swept player movement collects a drop once. Only living combatants collect; full-health players leave hearts for others. A heart heals 1 HP without overhealing. Eight ordinary upgrades have weight six each; Revival has weight one and is eligible only with a connected dead current-round actor. Remove an uncollected Revival when nobody remains eligible.
 
-Different effects combine. Timed effects refresh rather than stack; round flags and the single Rewind charge do not stack. Round/lobby/end clears drops, effects, nukes and history. Cutscenes pause all item clocks/effects. World icons and effect HUD follow [UI](ui.md#items-and-feedback).
+Different effects combine. Timed effects refresh rather than stack; match flags and the single Rewind charge do not stack. Match/lobby/end clears drops, effects, nukes and history. [Wave transitions](waves.md#transition-and-recovery) preserve permanent match flags while clearing temporary effects, drops, nukes and history. Cutscenes pause all item clocks/effects. World icons and effect HUD follow [UI](ui.md#items-and-feedback).
 
-## Round effects
+## Match effects
 
 | Effect | Current contract |
 | --- | --- |

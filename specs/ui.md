@@ -6,7 +6,7 @@ Owns user-facing layout, input affordances, health display and audio. Implementa
 
 Use a dark, readable cartoon UI with concise factual copy, without marketing slogans, decorative captions or promotional footer. The header pairs the title with [the angled fly emblem](../frontend/public/assets/last-fly-mark.svg). Occupied slots use the menu fly on the existing colored backgrounds; empty slots show a plus.
 
-Invite pages allow both joining and creating a new room using the entered nickname. A missing-room error must not prevent creation with a fresh invite. Keep the invite field selectable when clipboard access is unavailable. The lobby shows the roster, encounter picker, personal class selection/descriptions, host settings and start controls. Guests see the host's encounter choice. Settings apply on blur/Enter and are validated by the server. The settings headings and available fields follow the selected encounter.
+Invite pages allow both joining and creating a new room using the entered nickname. A missing-room error must not prevent creation with a fresh invite. Keep the invite field selectable when clipboard access is unavailable. The lobby shows the roster, an endless-waves explanation, personal class selection/descriptions, host settings and start controls. Boss ordering is automatic under [waves](waves.md). Settings apply on blur/Enter and are validated by the server. Settings for both encounters remain available; primary boss HP/movement are shared, with separate Timur/Bruno attack and Kirill timing/radius controls.
 
 ## Controls
 
@@ -25,11 +25,11 @@ Focus loss clears gameplay input; action eligibility belongs to [player](player.
 
 The arena fills the entire browser content area in both dimensions during play/results, hiding the ordinary header/footer. Scale the complete logical world independently to width and height: no fixed 16:9 CSS constraint, letterboxing, black bars or cropping. Map cursor coordinates through the actual canvas bounding rectangle back to world coordinates after every resize.
 
-HUD floats over the arena. Aim and fire pass through informational elements. Buttons remain clickable. Each boss entry shows name, numeric current/maximum HP and a health bar. Show Timur in Bruno's intro, Bruno from his first fight through outro, Timur through absorption and both from revival through the finale. Preserve [cutscene dialogue and attribution](encounters.md#presentation-contract). Kirill's HUD also shows the current combat phase in Russian.
+HUD floats over the arena and shows the authoritative current wave above boss health. Aim and fire pass through informational elements. Buttons remain clickable. Each boss entry shows name, numeric current/maximum HP and a health bar. Show Timur in Bruno's intro, Bruno from his first fight through outro, Timur through absorption and both from revival through the finale. Preserve [cutscene dialogue and attribution](encounters.md#presentation-contract). Kirill's HUD also shows the current combat phase in Russian.
 
 The bottom HUD shows local HP, green authoritative stamina, centered ability icons with cooldown/active timers and tooltips, and an unlabeled accessible music slider. Keep controls inside narrow viewports. Waiting-member spectator status sits below the boss HUD. Class descriptions are available in lobby and after defeat.
 
-Results show authoritative outcome/duration and expandable settings. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
+Results show authoritative outcome/duration, reached wave, number of completed waves and expandable settings. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
 
 ## Health display
 

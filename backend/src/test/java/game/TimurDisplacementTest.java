@@ -16,7 +16,7 @@ class TimurDisplacementTest {
                 s.pickupUpgradeMinInterval(), s.pickupUpgradeMaxInterval(), s.pickupNukePercent(), distance);
     }
     Engine arena(double distance) {
-        Engine e = new Engine(); e.settings = settings(distance); e.join(1, "Fly 1"); e.start(1);
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = settings(distance); e.join(1, "Fly 1"); e.start(1);
         e.rain.nextSpawn = e.bossCooldown = 1e9;
         return e;
     }

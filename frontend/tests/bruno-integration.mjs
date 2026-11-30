@@ -19,7 +19,7 @@ try {
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
     rainStartInterval: 10, rainEndInterval: 10, turnstileInterval: .1, turnstileSpeed: 600 } });
   await guest.wait(c => c.room.settings.brunoLaserSpeed === 300);
-  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
+  await host.startEncounter('TIMUR', [guest]); await host.wait(c => c.frame?.epoch === 1);
   host.input();
   const intro = await waitPhase(host, BrunoPhase.intro);
   assert.equal(intro.bossHp, 8);
@@ -103,15 +103,16 @@ try {
   finally { clearInterval(fireAtTimur); host.input(0, 0, 960, 540, false); }
   assert.equal(host.room.state, 'PLAYING'); assert.equal(host.frame.bruno.hp, 11);
   const fireAtBruno = setInterval(() => guest.shootBoss(), 33);
-  try { await observer.wait(c => c.room.state === 'VICTORY'); }
+  try { await observer.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4); }
   finally { clearInterval(fireAtBruno); }
   assert.equal(observer.frame.bossHp, 0); assert.equal(observer.frame.bruno.hp, 0);
-  host.send({ type: 'start' });
+
   await observer.wait(c => c.frame.epoch === 2);
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
   assert.equal(observer.frame.bruno.locked, false);
   assert.equal(observer.frame.bossHp, 20);
-  assert.equal(observer.frame.actors.length, 4);
+  assert.equal(observer.room.wave, 2); assert.equal(observer.room.encounter, 'KIRILL');
+  assert.equal(observer.frame.actors.length, 2);
   assert.equal(observer.frame.fightPhase, FightPhase.opening); assert.equal(observer.frame.turnstileCount, 0);
-  console.log('Bruno integration: synchronized lasers, frozen cutscenes, turnstile settings and late snapshot, absorption healing, revival, dual-boss victory and restart passed.');
+  console.log('Bruno integration: synchronized lasers, frozen cutscenes, turnstile settings and late snapshot, absorption healing, revival, dual-boss wave clear and transition passed.');
 } finally { await Promise.all([host, guest, observer, late].filter(c => c.ws).map(c => c.close())); }

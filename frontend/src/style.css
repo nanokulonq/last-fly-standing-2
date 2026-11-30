@@ -175,18 +175,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 
 .encounter-picker { margin: 0 26px 18px; }
 .encounter-picker h2 { font-size: 16px; margin-bottom: 10px; }
-.encounter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.encounter-option {
-  display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; padding: 8px 10px;
-  color: #e5eddf; background: #172017; border: 1px solid #384536; border-radius: 7px;
-}
-.encounter-option[aria-pressed=true] { background: #263427; border-color: #aacd82; }
-.encounter-option:hover:enabled { border-color: #c8ed83; }
-.encounter-option:disabled { opacity: 1; cursor: default; }
-.encounter-option img { width: 32px; height: 44px; object-fit: contain; flex: none; }
-.encounter-option strong, .encounter-option small { display: block; }
-.encounter-option strong { font-size: 13px; }
-.encounter-option small { color: #a6b49e; font-size: 11px; margin-top: 3px; }
 .kirill-settings { margin: 0 26px 18px; border: 1px solid var(--line); border-radius: 7px; }
 .kirill-settings > summary { padding: 12px 14px; color: #c1d3b2; font-size: 14px; cursor: pointer; }
 .kirill-settings .settings-grid { padding: 0 14px 12px; }
@@ -198,10 +186,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   .kirill-settings .number-wrap { width: auto; }
 }
 @media (max-width: 700px) { .encounter-picker { margin-inline: 14px; } }
-@media (max-width: 380px) {
-  .encounter-option { align-items: flex-start; gap: 5px; padding: 7px; }
-  .encounter-option img { width: 21px; height: 34px; }
-}
+
 .bruno-cutscene {
   position: absolute;
   inset: 0;
@@ -303,3 +288,9 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .pickup-tooltip p { margin: 5px 0 0; }
 .pickup-effect:hover .pickup-tooltip,.pickup-effect:focus .pickup-tooltip { display: block; }
 @media(max-width:600px) { .pickup-status { top: 96px; right: 8px; width: calc(100% - 16px); } .pickup-effect { padding: 2px 5px; } .pickup-effect img { width: 24px; height: 24px; } }
+
+.wave-counter { width: fit-content; margin: 0 auto 8px; padding: 4px 12px; color: #e4efc6; background: #192016ed; border: 1px solid #6b7747; border-radius: 20px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.encounter-picker p { color: #aab9a3; font-size: 13px; line-height: 1.6; }
+
+.pickup-status { top: 140px; }
+@media (max-width: 700px), (max-height: 500px) { .pickup-status { top: 128px; } }

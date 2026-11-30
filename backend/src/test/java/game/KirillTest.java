@@ -12,10 +12,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class KirillTest {
     private static final KirillSettings DEFAULTS = KirillSettings.defaults();
     private static Engine match() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
         e.join(1, "Host");
         e.join(2, "Guest");
-        e.selectEncounter(1, "KIRILL");
         e.start(1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
@@ -36,15 +35,10 @@ class KirillTest {
     }
 
     @Test void timedTransitionsIgnoreBossSlowAndThrowAtTheFarthestLivingFly() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
         Engine.Player host = e.join(1, "Host"), guest = e.join(2, "Guest");
-        assertEquals(Engine.Encounter.TIMUR, e.encounter);
-        assertThrows(IllegalArgumentException.class, () -> e.selectEncounter(2, "KIRILL"));
-        assertThrows(IllegalArgumentException.class, () -> e.selectEncounter(1, "unknown"));
-        e.selectEncounter(1, "KIRILL");
         e.start(1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
-        assertThrows(IllegalArgumentException.class, () -> e.selectEncounter(1, "TIMUR"));
         freezeBoss(e, 4000);
         host.invulnerableUntil = guest.invulnerableUntil = 4000;
         place(host, 800, 540);
@@ -236,7 +230,7 @@ class KirillTest {
         return question;
     }
 
-    @Test void firstZeroPausesAndRevivesButSecondZeroWinsAndOldNukesCannotCrossLives() {
+    @Test void firstZeroPausesAndRevivesButSecondZeroClearsTheWaveAndOldNukesCannotCrossLives() {
         Engine e = match();
         Engine.Player p = e.players.get(1);
         e.pickups.apply(e, p, Pickups.Kind.NUKE);
@@ -263,9 +257,9 @@ class KirillTest {
         assertEquals(150, e.bossHp);
         e.spawn(0, e.bossX, e.bossY, 0, 3000, 150, 0);
         e.step();
-        assertEquals(Engine.State.VICTORY, e.state);
+        assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         assertEquals(0, e.kirill.hazards.size());
-        e.start(1);
+        e.step();
         assertEquals(PREPARATION, e.kirill.phase);
         assertEquals(0, p.stunnedUntil + p.pullUntil + p.nextKirillContactTick);
     }

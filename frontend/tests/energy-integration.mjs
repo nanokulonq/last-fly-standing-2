@@ -17,10 +17,10 @@ try {
       }
     });
   }
-  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
+  await host.startEncounter('TIMUR', [guest]); await host.wait(c => c.frame?.epoch === 1);
   timer = setInterval(() => host.shootBoss(), 33);
-  await guest.wait(c => c.room.state === 'VICTORY', 30000);
-  await host.wait(c => c.room.state === 'VICTORY');
+  await guest.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4, 30000);
+  await host.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4);
   clearInterval(timer);
   const hits = received.map(frames => frames.flatMap(f => f.impacts));
   assert.deepEqual(hits[0], hits[1]);
@@ -30,8 +30,8 @@ try {
   assert.deepEqual(actual.slice(3).filter(([boss]) => boss === 1), [[1, 7]]);
   assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= host.frame.tick));
   assert.equal(hits[0].at(-1).tick, host.frame.tick);
-  assert.ok(received[0].some(f => f.state === 2 && f.impacts.length === 1));
-  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 2);
+  assert.ok(received[0].some(f => f.bossHp === 0 && f.bruno.hp === 0 && f.impacts.length === 1));
+  await host.wait(c => c.frame?.epoch === 2);
   assert.deepEqual(host.frame.impacts, []);
   console.log('Energy integration: ownership, synchronized surface hits, actual damage, lethal hit and epoch cleanup passed.');
 } finally { clearInterval(timer); await Promise.all([host.close(), guest.close()]); }

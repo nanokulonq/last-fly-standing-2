@@ -21,7 +21,7 @@ try {
   host.send({ type: 'settings', settings: { ...runner.room.settings, tongueExtendDuration: .06, tongueChaseSpeed: 540 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseSpeed === 540);
   check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
-  host.send({ type: 'start' });
+  await host.startEncounter('TIMUR', [runner]);
   await runner.wait(c => c.frame?.elapsed >= 2.7);
   check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 0 && runner.frame.bossY < 500,
     'Timur pursues the nearest fly before the first warning');
@@ -75,7 +75,7 @@ try {
   pulled.send({ type: 'settings', settings: { ...pulled.room.settings, playerHp: 100, bossSpeed: 0, tongueCooldown: .2,
     bossKickDistance: 300, rainStartInterval: 10, rainEndInterval: 10, pickupHeartInterval: 600 } });
   await pulled.wait(c => c.room.settings.bossKickDistance === 300 && c.room.settings.bossSpeed === 0);
-  pulled.send({ type: 'start' });
+  await pulled.startEncounter('TIMUR');
   await pulled.wait(c => {
     const p = c.frame?.actors.find(p => p.id === c.id);
     return p && p.tongueHitTick > 0 && p.forcedUntil > c.frame.motionTick && p.forcedVy < 0;

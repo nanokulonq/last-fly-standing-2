@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TurnstilesTest {
     private static Engine arena() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100, 10, 2, 400, 500, 150, 0, 1, 3, .1, 480,
                 8, .25, 50, 800, 600, 1, 150, 300, 200, 50, 10, 800, .2, 600, 2.4);
         e.join(1, "Test Fly"); e.start(1);
@@ -120,7 +120,7 @@ class TurnstilesTest {
             assertEquals(Engine.State.PLAYING, e.state);
             assertEquals(timurFirst ? 0 : 10, e.bossHp); assertEquals(timurFirst ? 10 : 0, e.bruno.hp);
             e.spawn(0, 960, y, direction, 30000, 10, 0); e.step();
-            assertEquals(Engine.State.VICTORY, e.state);
+            assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
             assertEquals(0, e.bossHp); assertEquals(0, e.bruno.hp);
         }
     }

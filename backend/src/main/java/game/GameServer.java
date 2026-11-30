@@ -97,13 +97,13 @@ public class GameServer implements WebSocketHandler {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
                 case "settings" -> { e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room); }
-                case "encounter" -> { e.selectEncounter(p.id, m.path("encounter").asText()); broadcast(p.room); }
                 case "class" -> { e.selectClass(p.id, m.path("class").asText()); broadcast(p.room); }
                 case "skill" -> {
                     Engine.State before = e.state;
+                    boolean clearedBefore = e.waveCleared;
                     e.skill(p.id, m.path("epoch").asInt(), m.path("slot").asText(), m.path("x").asDouble(), m.path("y").asDouble());
-                    // An instant skill can end a round between simulation ticks.
-                    if (before != e.state) {
+                    // An instant skill can clear a wave between simulation ticks.
+                    if (before != e.state || !clearedBefore && e.waveCleared) {
                         byte[] frame = e.frame(); p.room.peers.values().forEach(peer -> peer.send(frame)); broadcast(p.room);
                     }
                 }
@@ -148,9 +148,10 @@ public class GameServer implements WebSocketHandler {
             while (accumulator >= Engine.DT && steps++ < 5) {
                 for (Room room : rooms.values()) {
                     Engine e = room.engine; if (e.state != Engine.State.PLAYING) continue;
-                    Engine.State before = e.state; long begin = System.nanoTime(); e.step();
+                    Engine.State before = e.state; int previousEpoch = e.epoch; long begin = System.nanoTime(); e.step();
                     e.tickMs = (System.nanoTime() - begin) / 1e6;
-                    if (e.tick % 3 == 0 || before != e.state) { byte[] frame = e.frame(); room.peers.values().forEach(p -> p.send(frame)); }
+                    if (previousEpoch != e.epoch) broadcast(room);
+                    if (e.tick % 3 == 0 || before != e.state || e.waveCleared || previousEpoch != e.epoch) { byte[] frame = e.frame(); room.peers.values().forEach(p -> p.send(frame)); }
                     if (before != e.state) broadcast(room);
                 }
                 accumulator -= Engine.DT;
@@ -161,9 +162,11 @@ public class GameServer implements WebSocketHandler {
     void broadcast(Room r) {
         try {
             Engine e = r.engine;
-            String message = json.writeValueAsString(Map.of("type", "room", "code", r.code, "host", e.host,
-                    "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.name(),
+            Map<String, Object> info = new LinkedHashMap<>(Map.of("type", "room", "code", r.code, "host", e.host,
+                    "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
+            info.put("wave", e.wave);
+            String message = json.writeValueAsString(info);
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }
     }

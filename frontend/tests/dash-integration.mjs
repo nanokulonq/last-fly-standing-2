@@ -10,7 +10,7 @@ try {
   host.send({ type: 'settings', settings }); await host.wait(c => c.room.settings.playerStamina === 100);
   const peer = await new Client().open(); clients.push(peer);
   peer.send({ type: 'join', name: 'Dash peer', code: host.room.code }); await peer.wait(c => c.room);
-  host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1); await peer.wait(c => c.frame?.epoch === 1);
+  await host.startEncounter('TIMUR', [peer]); await host.wait(c => c.frame?.epoch === 1); await peer.wait(c => c.frame?.epoch === 1);
   const input = (dx, dy, x, y, dash) => host.send({ type: 'input', epoch: host.room.epoch,
     seq: ++host.seq, dx, dy, x, y, fire: false, dash });
   const start = { ...me(host) };

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TimurTest {
     Engine arena(int count) {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540);
         for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
         e.start(1);
@@ -51,7 +51,7 @@ class TimurTest {
         e.step(); assertEquals(Engine.TonguePhase.CHASING, e.tonguePhase);
     }
     @Test void firstWarningWaitsForTheDefaultCooldownWhileTimurPursues() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.join(1, "Fly 1"); e.start(1); e.rain.nextSpawn = 1e9;
         double startY = e.bossY;
         steps(e, 179);
@@ -63,7 +63,7 @@ class TimurTest {
         assertEquals(1, e.attackId);
     }
     @Test void zeroCooldownStartsTheWarningOnTheFirstStep() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.join(1, "Fly 1");
         e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 0, .06, 540));
         e.start(1); e.step();
@@ -157,7 +157,8 @@ class TimurTest {
     @Test void restartAndLobbyClearAttackState() {
         Engine e = arena(1); until(e, Engine.TonguePhase.CHASING); int epoch = e.epoch;
         e.phase = Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp = e.bossHp = 0;
-        e.step(); assertEquals(Engine.State.VICTORY, e.state); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        e.step(); assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
+        e.finish(Engine.State.DEFEAT);
         e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, .75, .06, 540));
         e.start(1); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.attackId); assertEquals(-100, e.players.get(1).tongueHitTick);
         steps(e, 44); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);

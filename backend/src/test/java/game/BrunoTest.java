@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BrunoTest {
     private static Engine arena() {
-        Engine e = new Engine();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100, 10, 2, 400, 500, 150, 0, 1, 3, .1, 600);
         e.join(1, "First fly"); e.join(2, "Second fly"); e.start(1);
         e.rain.nextSpawn = 1e9;
@@ -75,8 +75,8 @@ class BrunoTest {
         advance(e, 240 + 180);
         hit(e, e.bruno.x, Bruno.Y, 150);
         hit(e, e.bossX, e.bossY, 150);
-        assertEquals(Engine.State.VICTORY, e.state);
-        e.start(1);
+        assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
+        e.step();
         assertEquals(DORMANT, e.bruno.phase);
         assertEquals(150, e.bruno.hp);
         assertEquals(0, e.motionTick);

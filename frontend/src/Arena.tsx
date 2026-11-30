@@ -88,7 +88,6 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
       const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
       const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const inKirillEncounter = useGame.getState().room?.encounter === 'KIRILL';
       const [fly, timur, arrows, gem, gateTexture, pickupIcons, kirillArt] = await Promise.all([
         flyTextures(),
         timurTextures(),
@@ -96,7 +95,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         brunoTexture(),
         turnstileTexture(),
         pickupTextures(),
-        inKirillEncounter ? import('./Kirill').then(async ({ KirillView, kirillTextures }) => ({ KirillView, textures: await kirillTextures() })) : null,
+        import('./Kirill').then(async ({ KirillView, kirillTextures }) => ({ KirillView, textures: await kirillTextures() })),
       ]);
       if (disposed) return;
       const mistLayer = new Container(); app.stage.addChild(mistLayer);
@@ -106,14 +105,14 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const turnstiles = gates = new Turnstiles(gateTexture); app.stage.addChild(turnstiles.layer);
       const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const bruno = new Bruno(gem); app.stage.addChild(bruno);
-      const kirill = kirillArt ? new kirillArt.KirillView(kirillArt.textures) : null;
-      if (kirill) app.stage.addChild(kirill.flights, kirill.fighter);
+      const kirillView = kirillArt ? new kirillArt.KirillView(kirillArt.textures) : null;
+      if (kirillView) app.stage.addChild(kirillView.flights, kirillView.fighter);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
       const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
       const ice = iceVfx = new CombatVfx({}, true); app.stage.addChild(ice.layer);
       const playerHits = new PlayerHitVfx(); app.stage.addChild(playerHits.layer);
       const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
-      if (kirill) app.stage.addChild(kirill.effects);
+      if (kirillView) app.stage.addChild(kirillView.effects);
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
@@ -121,12 +120,13 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const now = performance.now(), frameMs = now - previousFrame, dt = Math.min(.05, frameMs / 1000); previousFrame = now;
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
         const { room, id, ping } = useGame.getState(); if (!room) return;
+        const kirill = room.encounter === 'KIRILL' ? kirillView : null;
         if (localEpoch !== room.epoch || localRoom !== room.code) {
           localEpoch = room.epoch; localRoom = room.code; lastTick = -1; predictedDash = undefined; lastRewind = -100; keys.clear(); fire = false;
           for (const { sprite, team, kind } of shots.values()) { sprite.visible = false; unused[team ? 1 : kind === 2 ? 2 : 0].push(sprite); } shots.clear();
           effects.reset(); ice.reset(); playerHits.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
           rain.reset();
-          kirill?.reset();
+          kirillView?.reset();
           for (const entity of actors.values()) entity.visual.reset();
         }
         const alpha = Math.min(1, (now - world.received) / 50);
@@ -255,7 +255,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = 0;
         // Late joins know the room's maximum HP before they receive the boss's current HP.
         boss.visible = !kirill && world.tick >= 0 && (!finale || world.bossHp > 0);
-        kirill?.update(living ? world.kirill : null, kirillSettings, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
+        kirillView?.update(kirill && living ? world.kirill : null, kirillSettings, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
           world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60, dt);
         const phaseTime = world.bruno.time + extrapolate;
         const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving

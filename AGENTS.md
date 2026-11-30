@@ -4,7 +4,7 @@ Read this file before every task. It applies to the entire repository; explicit 
 
 ## Project and principles
 
-Cooperative top-down browser bullet hell for 1–8 players, with private rooms and an authoritative server. Players control flies fighting Timur and Bruno.
+Cooperative top-down browser bullet hell for 1–8 players, with private rooms and an authoritative server. Players control flies surviving endless boss waves.
 
 - Backend: Java 25, Spring Boot 4, WebFlux/Reactor Netty, raw WebSocket and the Gradle wrapper.
 - Frontend: TypeScript, React, PixiJS, Zustand, Vite and native WebSocket. Dependency manifests own exact versions.
@@ -35,6 +35,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 | Task | Read |
 | --- | --- |
 | Round start, restart, outcomes, pause/reset semantics | [Game loop](specs/game-loop.md) |
+| Endless waves, boss ordering, wave recovery, registering bosses | [Waves](specs/waves.md) |
 | Movement, aiming, dash, stamina, health, death | [Player](specs/player.md) |
 | Shooting, damage, protection, collision | [Combat](specs/combat.md) |
 | Selection, abilities, companions, boss slowing | [Classes](specs/classes.md) |

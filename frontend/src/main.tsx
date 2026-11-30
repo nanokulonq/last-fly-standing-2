@@ -8,7 +8,7 @@ import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
-import { connect, disconnect, metrics, send, useGame, world, type Encounter, type Settings } from './store';
+import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
 
 const KIRILL_NAME = 'Кирилл Жуков';
@@ -58,7 +58,6 @@ const fields: { key: NumericSetting; label: string; unit: string; min: number; m
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
-  const kirill = room.encounter === 'KIRILL';
   const [draft, setDraft] = useState(room.settings);
   useEffect(() => setDraft(room.settings), [room.settings]);
   function commit(key: NumericSetting, value: string) {
@@ -76,16 +75,15 @@ function GameSettings() {
     }
     if (n !== room.settings[key]) send({ type: 'settings', settings: next });
   }
-  const groups = kirill ? settingsGroups.filter(({ group }) => ['player', 'boss', 'pickup'].includes(group)) : settingsGroups;
+  const groups = settingsGroups;
   const disabled = id !== room.host || room.state === 'PLAYING';
   return <><div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{kirill && group === 'boss' ? <img src="/assets/kirill/character_idle.svg" alt=""/> : icon}</span>{kirill && group === 'boss' ? <span lang="ru">{KIRILL_NAME}</span> : label}</div>
-    {fields.filter(f => f.key.startsWith(group) && (!kirill || f.key !== 'bossKickDistance')
-      || group === 'boss' && !kirill && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
+    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{group === 'boss' ? 'Primary boss (Timur / Kirill)' : label}</div>
+    {fields.filter(f => f.key.startsWith(group) || group === 'boss' && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
       <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft({ ...draft, [f.key]: e.target.value === '' ? '' as unknown as number : Number(e.target.value) })} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
     </label>)}
   </section>)}<PickupGuide/></div>
-    {kirill && room.settings.kirill && <KirillOptions values={room.settings.kirill} disabled={disabled}/>}
+    {room.settings.kirill && <KirillOptions values={room.settings.kirill} disabled={disabled}/>}
   </>;
 }
 function Controls() {
@@ -126,19 +124,10 @@ function MusicVolume({ volume, onVolumeChange, sliderOnly = false }: MusicVolume
   </label>;
 }
 
-const encounters: { value: Encounter; name: string; art: string; detail: string; lang?: string }[] = [
-  { value: 'TIMUR', name: 'Timur & Bruno', art: '/assets/timur/character_idle.svg', detail: 'Flypaper, lasers & turnstiles' },
-  { value: 'KIRILL', name: KIRILL_NAME, art: '/assets/kirill/character_idle.svg', detail: 'Java questions & coconuts', lang: 'ru' },
-];
-function EncounterPicker({ selected, host }: { selected: Encounter; host: boolean }) {
-  return <section className="encounter-picker" aria-label="Encounter">
-    <h2>Encounter</h2>
-    <div className="encounter-options">
-      {encounters.map(({ value, name, art, detail, lang }) => <button key={value} type="button" disabled={!host}
-        aria-pressed={selected === value} className="encounter-option" onClick={() => send({ type: 'encounter', encounter: value })}>
-        <img src={art} alt=""/><span><strong lang={lang}>{name}</strong><small>{detail}</small></span>
-      </button>)}
-    </div>
+function WaveGuide() {
+  return <section className="encounter-picker" aria-label="Endless waves">
+    <h2>Endless waves</h2>
+    <p>Every boss appears once per shuffled cycle. Clear a wave to revive and fully heal your squad.</p>
   </section>;
 }
 
@@ -162,7 +151,7 @@ function Lobby(music: MusicVolumeProps) {
       })}
     </div>
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><EncounterPicker selected={room.encounter} host={host}/><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><WaveGuide/><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -214,12 +203,13 @@ function Match(music: MusicVolumeProps) {
         <Arena spectator={waiting || me?.hp === 0 || ended}/>
 
         <div className="match-top">
+          <div className="wave-counter" role="status">Wave {room.wave}</div>
           <div className={dual && !ended ? 'boss-status-pair' : undefined}>
             {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.settings.bossHp}
               phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.settings.brunoHp}/>}
           </div>
-          {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next round</div>}
+          {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next match</div>}
         </div>
 
         {!ended && <Cutscene/>}
@@ -265,9 +255,10 @@ function Match(music: MusicVolumeProps) {
           <div className="results-backdrop">
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
+              <p>Wave reached: <strong>{room.wave}</strong> · Waves cleared: {Math.max(0, room.wave - 1)}</p>
               <p>Duration: {time}</p>
               {room.state === 'DEFEAT' && <ClassPicker/>}
-              <details><summary>Game settings {room.host === id && '· Edit for next round'}</summary><GameSettings/></details>
+              <details><summary>Game settings {room.host === id && '· Edit for next match'}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>
                 <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Play again <span>↻</span></button>

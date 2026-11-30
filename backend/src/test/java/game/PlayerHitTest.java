@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerHitTest {
     private Engine arena() {
-        Engine e = new Engine(); e.join(1, "Hit Fly"); e.start(1); e.frame();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Hit Fly"); e.start(1); e.frame();
         return e;
     }
     // Fixtures here have no optional pickups, bullets or boss impacts.

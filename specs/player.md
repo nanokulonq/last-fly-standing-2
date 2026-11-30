@@ -26,6 +26,6 @@ Client dash/movement prediction is cosmetic. Stamina, protection and collisions 
 
 All HP settings, health mutations and actual damage round to one decimal. Healing cannot exceed configured maximum HP. Shared [combat protection](combat.md#damage-and-protection) precedes damage; Rewind intercepts an otherwise lethal hit before health is reduced.
 
-At zero HP, a player cannot move, shoot, cast or collect. The player remains a room member and watches the arena. Connected dead combatants can be revived; waiting spectators cannot. The round ends when nobody eligible is alive, so revival cannot rescue a round after defeat. Changing class after defeat applies to the next round. Health/stamina reset on round start.
+At zero HP, a player cannot move, shoot, cast or collect. The player remains a room member and watches the arena. Connected dead combatants can be revived; waiting spectators cannot. The match ends when nobody eligible is alive, so revival cannot rescue it after defeat. Changing class after defeat applies to the next match. Health/stamina reset on match start and between [waves](waves.md#transition-and-recovery), reviving dead match participants.
 
 Health presentation, accessible labels and the maximum-HP-based numeric threshold belong to [UI](ui.md#health-display); sprite geometry must not change the collision center, as specified in [rendering](rendering.md#flies).

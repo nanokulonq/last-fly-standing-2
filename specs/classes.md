@@ -4,9 +4,9 @@ Owns personal kits, selection, abilities and per-boss slowing. Implementation: [
 
 ## Selection and casting
 
-Members choose `ACE` (default), `QUEEN` or `CRYO` in `LOBBY` or `DEFEAT`; reject changes during play/victory. Choices persist across rounds. At most one connected member reserves CRYO, including waiting members. The simulation command queue resolves simultaneous selections. Changing class or leaving releases that reservation.
+Members choose `ACE` (default), `QUEEN` or `CRYO` in `LOBBY` or `DEFEAT`; reject changes during play/victory. Choices persist across waves and matches. At most one connected member reserves CRYO, including waiting members. The simulation command queue resolves simultaneous selections. Changing class or leaving releases that reservation.
 
-Q/E cast immediately toward the last arena cursor point, from keyboard or HUD. Reject dead/waiting actors, stale epochs, cutscenes and unavailable cooldowns. A failed conditional E consumes no cooldown. Zones, cooldowns, buffs, growth and Frost melting use motion time. Clear transient kit/Frost state at the lifecycle boundaries in [game loop](game-loop.md).
+Q/E cast immediately toward the last arena cursor point, from keyboard or HUD. Reject dead/waiting actors, stale epochs, cutscenes and unavailable cooldowns. A failed conditional E consumes no cooldown. Zones, cooldowns, buffs, growth and Frost melting use motion time. Reset transient kit/Frost state, including companion growth and cooldowns, at wave starts and the lifecycle boundaries in [game loop](game-loop.md).
 
 ## ACE — Ace Fly
 

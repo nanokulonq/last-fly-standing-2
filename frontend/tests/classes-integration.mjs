@@ -15,7 +15,7 @@ try {
   assert.equal(host.room.players.find(p=>p.id===host.id).class,'ACE');
   host.send({type:'settings',settings:{...host.room.settings,playerHp:1000,playerRate:100,playerBulletSpeed:3000,bossHp:100000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
   await cryo.wait(c=>c.room.settings.bossHp===100000);
-  host.send({type:'start'}); await Promise.all([host,queen,cryo].map(c=>c.wait(v=>v.frame?.epoch===1)));
+  await host.startEncounter('TIMUR',[queen,cryo]); await Promise.all([host,queen,cryo].map(c=>c.wait(v=>v.frame?.epoch===1)));
   assert.equal(me(host).kit.kind,0); assert.equal(me(queen).kit.brood,1); assert.equal(me(cryo).kit.kind,2);
   skill(host,'Q'); skill(host,'E'); skill(queen,'Q'); skill(queen,'E');
   await queen.wait(c=>me(c).kit.shield===3);
@@ -56,15 +56,15 @@ try {
   const finisher=await open(); finisher.send({type:'create',name:'Freeze finisher'}); await finisher.wait(c=>c.room);
   finisher.send({type:'class',class:'CRYO'});
   finisher.send({type:'settings',settings:{...finisher.room.settings,playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
-  await finisher.wait(c=>c.room.settings.bossHp===1000); finisher.send({type:'start'}); await finisher.wait(c=>c.frame);
+  await finisher.wait(c=>c.room.settings.bossHp===1000); await finisher.startEncounter('TIMUR'); await finisher.wait(c=>c.frame);
   const combat=setInterval(()=>{
     if(finisher.frame.fightPhase===FightPhase.final&&finisher.frame.bruno.hp===0&&finisher.frame.bossHp<=75) finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);
     else finisher.shootBoss(true);
   },33);timers.push(combat);
   await finisher.wait(c=>c.frame.fightPhase===FightPhase.final&&c.frame.bruno.hp===0&&c.frame.bossHp>0&&c.frame.bossHp<=75&&c.frame.playerBullets===0,35000);
   clearInterval(combat);assert.equal(finisher.frame.frost.timur.stacks,10);
-  const remaining=finisher.frame.bossHp;skill(finisher,'E');await finisher.wait(c=>c.room.state==='VICTORY');
-  assert.equal(finisher.frame.state,2);assert.equal(finisher.frame.bossHp,0);
+  const remaining=finisher.frame.bossHp;skill(finisher,'E');await finisher.wait(c=>c.frame?.bossHp===0&&c.frame.bruno.hp===0&&c.frame.fightPhase===FightPhase.final);
+  assert.equal(finisher.frame.state,1);assert.equal(finisher.frame.bossHp,0);
   assert.ok(finisher.frame.impacts.some(h=>h.id===-finisher.id&&h.kind===2&&Math.abs(h.damage-remaining)<.01));
-  console.log('Classes integration: unique Cryofly, personal selection, three kits, cooldown rejection, synchronized frost/mist/freeze, late snapshot, defeat selection, clean restart and instant-skill victory broadcast passed.');
+  console.log('Classes integration: unique Cryofly, personal selection, three kits, cooldown rejection, synchronized frost/mist/freeze, late snapshot, defeat selection, clean restart and instant-skill wave-clear broadcast passed.');
 } finally { for(const t of timers) clearInterval(t); await Promise.all(clients.map(c=>c.close())); }

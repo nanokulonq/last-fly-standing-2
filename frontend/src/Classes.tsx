@@ -9,7 +9,7 @@ export const kits = {
     q: { name: 'Afterburner', icon: 'afterburner', cooldown: 12, description: 'For 4 s: movement speed ×1.6, dash cost ×0.5 and stamina regeneration +50%.' },
     e: { name: 'Overload', icon: 'overload', cooldown: 20, description: 'For 4 s: fire rate ×3 and 10 Inertia stacks that cannot expire. Each boss hit adds 0.2 s, up to 8 s total from activation. Fire rate is capped at 100 shots/s.' } },
   QUEEN: { name: 'Broodmother', role: 'Swarm & firepower', passive: 'Brood',
-    description: 'Start each round with one companion. Gain one every 3 s without taking damage, up to three. Damage removes one companion. Each copies your weapon at ×0.5 damage.',
+    description: 'Start each wave with one companion. Gain one every 3 s without taking damage, up to three. Damage removes one companion. Each copies your weapon at ×0.5 damage.',
     q: { name: 'On Target!', icon: 'focus', cooldown: 12, description: 'For 6 s: companions form a line across your aim direction and deal ×2 damage.' },
     e: { name: 'Defensive Swarm', icon: 'swarm', cooldown: 40, description: 'Gain 3 charges per companion, up to 9, for up to 15 s. Companions stop shooting and destroy nearby flypaper arrows, spending one charge each. Tongue and lasers pass through. Requires a companion.' } },
   CRYO: { name: 'Cryofly', role: 'Frost & control · one per room', passive: 'Frost',
@@ -26,7 +26,7 @@ export function ClassPicker() {
   const selected = room.players.find(p => p.id === id)?.class ?? 'ACE', kit = kits[selected];
   const cryoOwner = room.players.find(p => p.class === 'CRYO' && p.id !== id);
   return <section className="class-picker panel" aria-label="Choose your class">
-    <div className="class-picker-heading"><h2>Your class</h2><small>Choose before the next round</small></div>
+    <div className="class-picker-heading"><h2>Your class</h2><small>Choose before the next match</small></div>
     <div className="class-options">{classNames.map(kind => <button key={kind} type="button" aria-pressed={kind === selected}
       className={`class-option class-option--${kind.toLowerCase()}${kind === selected ? ' selected' : ''}`} disabled={kind === 'CRYO' && !!cryoOwner}
       onClick={() => { useGame.setState({ error: '' }); send({ type: 'class', class: kind }); }}>

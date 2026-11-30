@@ -7,6 +7,7 @@ These documents describe the current agreed behavior and architectural contracts
 | Specification | Scope and when to read |
 | --- | --- |
 | [Game loop](game-loop.md) | Room states, round boundaries, outcomes, cutscene clocks and reset obligations. |
+| [Endless waves](waves.md) | Shuffled boss cycles, wave counters, recovery and registering new bosses. |
 | [Player](player.md) | Movement, aiming, dash, stamina, health, death and input edge cases. |
 | [Combat](combat.md) | Weapons, authoritative hits, damage, protection and collision ordering. |
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |
@@ -21,6 +22,6 @@ These documents describe the current agreed behavior and architectural contracts
 | [Rendering](rendering.md) | Artwork contracts, rigs, VFX, interpolation and resource cleanup. |
 | [Verification](verification.md) | Selecting automated/browser checks and interpreting performance evidence. |
 
-The current game has no separate waves or card-draft progression. Round upgrades belong to [items](items.md). Arena intensity belongs to [hazards](hazards.md) and the selected encounter.
+Matches use [endless waves](waves.md). There is no card-draft progression. Match upgrades belong to [items](items.md); arena intensity belongs to [hazards](hazards.md) and the active encounter.
 
 Setup belongs to the [root README](../README.md); operational instructions belong to [deployment](../docs/DEPLOYMENT.md). [Ability art prompts](../docs/SKILL_ART.md) are asset provenance. [Performance results](../docs/PERFORMANCE.md) and adjacent raw measurements are historical evidence, not specifications or proof of current verification.

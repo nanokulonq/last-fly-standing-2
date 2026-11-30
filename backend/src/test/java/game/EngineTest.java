@@ -6,9 +6,9 @@ import java.nio.ByteOrder;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
-    Engine engine(int count) { Engine e = new Engine(); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
+    Engine engine(int count) { Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i); return e; }
     @Test void roomDefaultsUseTheRequestedBalance() {
-        Engine e = new Engine(); Settings s = e.settings;
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); Settings s = e.settings;
         assertEquals(10,s.playerHp()); assertEquals(1,s.playerDamage()); assertEquals(2,s.playerRate());
         assertEquals(400,s.playerSpeed()); assertEquals(500,s.playerBulletSpeed());
         assertEquals(150,s.bossHp()); assertEquals(150,s.bossSpeed());
@@ -64,12 +64,12 @@ class EngineTest {
         double x = p.x; e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step();
         assertEquals(x, p.x); assertTrue(e.bullets.isEmpty());
     }
-    @Test void victoryAndRestartClearAllResources() {
+    @Test void waveClearAndRestartReuseAllResources() {
         Engine e = engine(2); e.start(1); int epoch = e.epoch;
         for (int i = 0; i < 100; i++) {
             e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = 0;
-            e.spawn(0, e.bossX, e.bossY, 0, 0, 10, 0); e.bossHp = 1; e.step(); assertEquals(Engine.State.VICTORY, e.state);
-            assertTrue(e.bullets.isEmpty()); e.frame(); e.start(1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
+            e.spawn(0, e.bossX, e.bossY, 0, 0, 10, 0); e.bossHp = 1; e.step(); assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
+            assertTrue(e.bullets.isEmpty()); e.frame(); e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
         }
         assertTrue(e.allocatedBullets <= 2, "Repeated matches reuse pooled projectiles");
     }
@@ -161,17 +161,17 @@ class EngineTest {
         assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt()); assertEquals(0, b.getInt());
         assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES), b.position()); assertEquals(340, e.frame().length);
     }
-    @Test void finalEnergyImpactSurvivesVictoryButNotRestartOrLobby() {
+    @Test void finalEnergyImpactSurvivesWaveClearButNotRestartOrLobby() {
         Engine e = engine(1); e.start(1); e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = 0; e.bossHp = 3;
         e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        assertEquals(Engine.State.VICTORY, e.state);
+        assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.start(1); assertEquals(340, e.frame().length);
+        e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(340, e.frame().length);
         e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = 0; e.bossHp = 1;
         e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        e.lobby(1); assertEquals(232, e.frame().length);
+        e.finish(Engine.State.DEFEAT); e.lobby(1); assertEquals(232, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);
