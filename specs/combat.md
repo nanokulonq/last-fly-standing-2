@@ -1,0 +1,29 @@
+# Combat
+
+Owns authoritative shooting, hits, damage and protection. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), shared player damage in [Classes.java](../backend/src/main/java/game/Classes.java). Configurable weapon/damage values and bounds are in [Settings.java](../backend/src/main/java/game/Settings.java).
+
+## Shooting and projectile lifetime
+
+Living participants hold fire toward their latest arena cursor point. The server schedules volleys at fixed-step cadence, retaining the 100 shots/s limit per emitter after modifiers. Shots carry immutable owner, birth tick and class style, including after their owner leaves. [Class](classes.md) and [item](items.md) modifiers are applied at their defined sampling points.
+
+Player projectiles expire at the arena boundary or their lifetime limit. Preserve the shared active-projectile/hazard budget in [architecture](architecture.md#resource-bounds). Swap-and-pop removal and pooling avoid growing allocation; objects referenced by pending birth deltas cannot be recycled before encoding.
+
+There is no friendly fire or projectile/projectile collision. Timur does not emit aimed enemy shots; synthetic fixtures may inject both projectile teams. Cyan energy/ice charge is cosmetic and overlaps flight, never delaying a shot or replacing its configured velocity; see [rendering](rendering.md#energy-and-ice).
+
+## Boss intersections
+
+Sweep each shot along its movement segment against moving boss hitboxes: Timur's upright ellipse and Bruno's gem silhouette. Use the first intersection in the path, not iteration order. Defeated bosses do not block shots. During Bruno's solo fight, shots hitting Timur shatter with zero damage rather than passing through him. Boss bodies are passable and cause no contact damage.
+
+Apply [encounter](encounters.md) protections and phase transitions before declaring victory. Opening lethal damage cannot skip Bruno. Direct skill/nuke damage must use the same authoritative transition path as shots. An instant skill can finish a round between ordinary simulation ticks and must trigger the final frame/state broadcast.
+
+## Damage and protection
+
+All damage sources respect death/waiting status, dash/revival/rewind immunity and Ghost Fly. Queen's shield intercepts whole flypaper arrows only; it is not general damage immunity. Rewind handles lethal damage before HP is reduced. Only actual damage removes a Queen companion or changes hit-based class state. HP/damage use the rounding contract in [player](player.md).
+
+Player projectiles use swept boss intersections; enemy projectiles use segment/circle checks. Tongue shafts/tips, beams, arrows and rotating bars require their own moving-player sweeps so brief crossings and fast movement count. Per-attack/per-hazard hit limits belong to [encounters](encounters.md) and [hazards](hazards.md).
+
+Preserve [independent boss time and contact handling](classes.md#independent-boss-time) when changing collision scheduling. Team Slow Time also scales hostile flight, as described in [items](items.md#timed-and-immediate-effects).
+
+## Confirmed impacts
+
+Every boss shot hit records surface position, angle, actual damage, tick, boss and immutable style. Deflections carry zero damage. Retain the lethal impact through round cleanup, deliver each impact once, then clear pending events. Boundary/lifetime removal is not a boss hit. A shot born and removed between rendered frames still produces its confirmed effect. See [networking](networking.md) for the event/delta contract.

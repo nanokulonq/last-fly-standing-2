@@ -1,5 +1,7 @@
 # Ability icon sources
 
+This document records asset provenance. Current ability behavior belongs to [classes](../specs/classes.md); runtime asset ownership and effects belong to [rendering](../specs/rendering.md).
+
 Generated with the built-in imagegen tool, then resized to 256 × 256 PNG for the game. The six final assets are in `frontend/public/assets/skills/`.
 
 Each request used this shared prompt, inserting the subject below:

@@ -1,0 +1,45 @@
+# Rendering and asset contracts
+
+Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates all views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
+
+## Flies
+
+[Fly.ts](../frontend/src/Fly.ts) uses a Container with exactly three Sprites: supplied body and two mirrored wings over the thorax. Cache [body](../frontend/public/assets/fly/fly_body.svg) and [wing](../frontend/public/assets/fly/fly_wing.svg) SVG textures across players/remounts. Keep explicit SVG width/height equal to viewBox dimensions to avoid cross-browser raster-size differences.
+
+Preserve reference geometry: body texture 240 × 240, wing 120 × 150; wing hinge (108,12), body-space attachments (±13,−5), body scale .34 and logical wing size 40.8 × 51. [flyMotion.mjs](../frontend/src/flyMotion.mjs) owns six-cycle-per-second flap and sinusoidal bob reference math, including stopped/dead behavior. Animate transforms only; do not redraw geometry per frame.
+
+Local facing follows mouse immediately; remote facing uses authoritative aim. Bob, recoil and tongue-hit kick move the visual child, never actor/collision centers or labels. Muzzle effects follow that visual offset. Preserve mirrored wing rotation/hinges when composing recoil.
+
+## Energy and ice
+
+[CombatVfx.ts](../frontend/src/CombatVfx.ts), [EnergyTextures.ts](../frontend/src/EnergyTextures.ts) and [energyMotion.mjs](../frontend/src/energyMotion.mjs) retain the supplied cyan/blue energy paths, pale cores and normal alpha blending. `energyDefaults` is the canonical source for charge/ramp/recoil/impact timing, shard count, scale, number toggle and pool limits. Preserve the reference choreography; charge is cosmetic and overlaps authoritative flight rather than imposing the reference demo's flight duration.
+
+Generate the raster atlas once across arena remounts. Prebake rings and damage glyphs; animate pooled sprites rather than generating geometry. Show confirmed actual damage, including lethal hits. Coalesce overlapping muzzle charges per player, dropping decoration at saturation. Hit shake/torso flash compose with Timur's active pose without moving tongue origin or hitbox. Pool options may customize presentation without changing server settings.
+
+Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../frontend/src/ClassVfx.ts), preserving supplied ice-shot/snowflake paths and authoritative flight. Companion views reuse fly rigs for orbit, aim-line and shield formations. Generated HUD ability icons live in [skills assets](../frontend/public/assets/skills/); prompts/provenance are in [SKILL_ART.md](../docs/SKILL_ART.md).
+
+## Bosses
+
+[Timur.ts](../frontend/src/Timur.ts) caches SVG Idle/Attack poses and draws the curved pink tongue with dark outline and golden sparks. Original references remain in [timur](../timur). Waddle uses a foot pivot, ±5° sway, ten-unit hop at reference scale and a 400 ms cycle at 100 movement units/s; frequency follows movement speed and eases out when stopped. Warning transitions into attack without moving the mouth during dangerous phases. Writing props and revival mouth animation compose with the encounter.
+
+[timurCostume.mjs](../frontend/src/timurCostume.mjs) selects clean plus four dirt levels at inclusive 80/60/40/20% configured maximum HP, using authoritative HP. Cache both matching closed/open 400 × 720 poses per level; swap the existing sprite texture, including during swallowing. Each round starts clean; late spectators render the boss after the first combat snapshot.
+
+[Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Keep warnings and beam geometry aligned to the authoritative [encounter](encounters.md).
+
+## Health
+
+Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text when HP or maximum HP changes. Destroy owned crop textures without destroying their shared source. Keep fractional/numeric behavior shared with the React HUD under [UI](ui.md#health-display).
+
+## Hazards
+
+[ArrowRain.ts](../frontend/src/ArrowRain.ts) shares a north-facing [flypaper texture](../frontend/public/assets/flypaper.svg). Render at 80 × 120 logical units including margins, about 52 visible width. Pool one straight sprite and an 18-vertex bending mesh per view; update existing buffers from nine centerline nodes with fixed UVs/indices, without per-frame allocation/tessellation. Switch representations continuously; release owned mesh buffers on teardown while retaining texture cache.
+
+[Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Settings use the separate [tripod artwork](../frontend/public/assets/turnstile.svg). Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
+
+[PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
+
+## Ownership and cleanup
+
+Preserve dark brown arena `#160e0a`, subtle warm grid/boundary marks and readable cartoon graphics. [Art.tsx](../frontend/src/Art.tsx) supplies menu SVG/CSS artwork; optional fonts fall back to system fonts. [generate-assets.ps1](../scripts/generate-assets.ps1) regenerates procedural PNGs; legacy player art remains available and missing projectile textures have runtime fallbacks.
+
+Pool sprites and bounded effects; drop cosmetic decoration on saturation without affecting simulation. Clear round/room/epoch event state as specified in [networking](networking.md). Arena teardown releases owned meshes/buffers, sprites, subscriptions, listeners, timers and WebGL contexts. Shared PNG/SVG textures and atlases survive later arenas. Skip departed actors/impact owners when membership and snapshots arrive at different times. [Verification](verification.md) lists production-renderer remount/saturation harnesses.

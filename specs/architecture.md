@@ -1,0 +1,51 @@
+# Architecture
+
+Owns subsystem boundaries, clocks, settings and resource budgets. [Networking](networking.md) owns wire layout; [rendering](rendering.md) owns Pixi resources. Launch/build commands belong to [README](../README.md), deployment to [the operations guide](../docs/DEPLOYMENT.md).
+
+## Runtime model
+
+The backend is a single Java process using Spring WebFlux/Reactor Netty and raw WebSocket. One simulation thread owns mutable rooms/game state. Netty callbacks enqueue bounded commands; never mutate simulation state from network threads. State is in memory with no external persistence or game services.
+
+The monotonic-clock accumulator advances a 60 Hz fixed-step simulation with bounded catch-up. Overload slows simulated time instead of creating an unbounded catch-up spiral. Actor/delta broadcasts normally run at 20 Hz, with immediate state-transition broadcasts. Client input is approximately 30 Hz. Simulation and paused motion-clock semantics belong to [game loop](game-loop.md#clocks-and-cutscenes).
+
+React owns menus/HUD, Zustand owns UI/connection state, and a mutable render state avoids React reconciliation for every projectile update. PixiJS owns the arena. The client interpolates remote actors, extrapolates projectile flight and predicts local movement with authoritative reconciliation; it never decides gameplay outcomes. With at most eight players, direct projectile/target loops are simpler than a spatial index.
+
+## Source map
+
+| Boundary | Implementation |
+| --- | --- |
+| Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
+| Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
+| Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
+| Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
+| Kits, companion fire, Frost, boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java) |
+| Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
+| Hazard ownership and sparse deltas | [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java) |
+| Entry/lobby/settings/match/results | [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Art.tsx](../frontend/src/Art.tsx) |
+| Socket, shared types, mutable world and event queues | [store.ts](../frontend/src/store.ts) |
+| Binary decoder and shared input math | [protocol.mjs](../frontend/src/protocol.mjs) |
+| Pixi lifecycle, input, prediction/interpolation | [Arena.tsx](../frontend/src/Arena.tsx) |
+| Subsystem views, art and texture ownership | [Rendering source map](rendering.md) |
+| Tests and development harnesses | [Verification](verification.md) |
+
+## Settings contract
+
+`Settings.java` owns configurable defaults, allowed ranges, finite-value checks and HP/damage rounding. UI fields/types mirror it but do not establish authority. Every player uses the same player settings. Validate coupled fields: final rain cannot be slower/less frequent than its start, and upgrade minimum interval cannot exceed maximum. Preserve absolute `tongueChaseSpeed` rather than the obsolete speed multiplier.
+
+When changing settings, inspect constructors, JSON deserialization, UI field bounds/types, test clients and dependent mechanics. `GameServer.readSettings` preserves previous turnstile settings when those fields are omitted; do not assume omitted fields generically inherit previous values. Gameplay-specific sampling rules belong to the relevant specification.
+
+## Resource bounds
+
+| Resource | Contract |
+| --- | --- |
+| Active projectiles and hazards | Shared 10,000 cap per room; individual hazard limits belong to [hazards](hazards.md#bounds-and-lifecycle). |
+| Player projectile lifetime | 12 seconds, with arena-boundary expiry. |
+| Drops / bombs / Rewind history | Bounded independently under [items](items.md). |
+| Rooms / connections | 64 rooms, 128 connections. |
+| Command queue / work per pulse | 8,192 queued commands; at most 2,048 drained per pulse. |
+| Incoming application messages | 150 per second per connection; at most 4,096 bytes each. |
+| Outgoing queue | 32 messages per connection; disconnect a slow peer rather than buffering indefinitely. |
+| Connection timeouts | 15 seconds to join; 20 seconds of inactivity. |
+| Client combat-event queues | 2,048 events per kind; drain once per render, clear on lifecycle resets. |
+
+Keep pooling, swap-and-pop removal and sparse updates. Objects referenced by pending deltas stay retired until encoding completes; snapshots must not consume those deltas. Arena-owned buffers, sprites, listeners/subscriptions/timers and WebGL contexts must be released on teardown, while shared textures survive remounts. Details belong to [networking](networking.md#join-and-delta-lifecycle) and [rendering](rendering.md#ownership-and-cleanup).

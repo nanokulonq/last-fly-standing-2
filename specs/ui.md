@@ -1,0 +1,48 @@
+# Interface and audio
+
+Owns user-facing layout, input affordances, health display and audio. Implementation: [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Classes.tsx](../frontend/src/Classes.tsx), [Pickups.tsx](../frontend/src/Pickups.tsx). Later scoped CSS overrides compact base rules; review the full cascade when changing selectors.
+
+## Entry and lobby
+
+Use a dark, readable cartoon UI with concise factual copy, without marketing slogans, decorative captions or promotional footer. The header pairs the title with [the angled fly emblem](../frontend/public/assets/last-fly-mark.svg). Occupied slots use the menu fly on the existing colored backgrounds; empty slots show a plus.
+
+Invite pages allow both joining and creating a new room using the entered nickname. A missing-room error must not prevent creation with a fresh invite. Keep the invite field selectable when clipboard access is unavailable. The lobby shows roster, personal class selection/descriptions, host settings and start controls. Settings apply on blur/Enter and are validated by the server. Use fly, Timur, Bruno-gem, flypaper and tripod-turnstile artwork for corresponding settings headings.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD or arrow keys | Move |
+| Mouse | Aim independently of movement |
+| Hold left mouse button | Fire |
+| Shift | Fresh-press dash |
+| Q / E or HUD buttons | Immediate class abilities toward last arena cursor point |
+| F3 | Toggle diagnostics |
+
+Focus loss clears gameplay input; action eligibility belongs to [player](player.md). Tooltips must work on hover/focus, and labels/controls must remain accessible.
+
+## Match and results
+
+The arena fills the entire browser content area in both dimensions during play/results, hiding the ordinary header/footer. Scale the complete logical world independently to width and height: no fixed 16:9 CSS constraint, letterboxing, black bars or cropping. Map cursor coordinates through the actual canvas bounding rectangle back to world coordinates after every resize.
+
+HUD floats over the arena. Non-interactive elements must not intercept aiming/shooting; buttons remain clickable. Boss entries contain only name, numeric current/maximum HP and a health bar, without a surrounding panel or live timer. Show Timur in Bruno's intro, Bruno from his first fight through outro, Timur through absorption and both from revival through the finale. Preserve [cutscene dialogue/attribution](encounters.md#presentation-contract).
+
+The bottom HUD shows local HP, green authoritative stamina, centered passive/Q/E icons with cooldown/active timers and tooltips, and an unlabeled accessible music slider. Keep controls inside narrow viewports. Waiting-member spectator status sits below the boss HUD; eliminated combatants continue watching without that waiting-player notice. Class descriptions are available in lobby and after defeat.
+
+Results show authoritative outcome/duration and expandable settings. Host-only restart/lobby controls remain permission-aware; Leave room is available to all members in lobby/results. Returning to lobby restores ordinary page layout.
+
+## Health display
+
+HUD and overhead player health share [healthDisplay.mjs](../frontend/src/healthDisplay.mjs), [HealthHearts.tsx](../frontend/src/HealthHearts.tsx) and [PlayerHealth.ts](../frontend/src/PlayerHealth.ts). Each heart represents 2 HP; 1 HP is half. Show at most five slots, including empty slots. If configured maximum HP exceeds 10, always show one heart plus current/maximum numbers, even after current HP falls below 10. Keep fractional health truthful and labels accessible; boss health remains numeric with a bar.
+
+Use one decimal in numeric HP/damage values. Keep the tongue warning's target label above name/hearts, or below the target near the top boundary. Overhead rendering caches/crop cleanup belong to [rendering](rendering.md#health).
+
+## Items and feedback
+
+Collectible world drops show only their supplied icons: no surrounding bubbles, ground labels, healing labels or pickup-name toasts. Provide the Hearts & upgrades guide and accessible effect HUD descriptions/timers. Effect overlays let aiming/shooting pass through. World decoy/nuke/trail views are bounded under [rendering](rendering.md#hazards). Mechanics belong to [items](items.md).
+
+## Music
+
+[useBackgroundMusic.ts](../frontend/src/useBackgroundMusic.ts) discovers root `music/` recursively at build time; [music.mjs](../frontend/src/music.mjs) owns shuffled playback. Recognize MP3, Ogg, Opus, WAV, WebM, FLAC, M4A and AAC. With no readable tracks, remain silent. Skip unreadable files and retry blocked playback on interaction. Avoid immediate repetition across shuffle-cycle boundaries when alternatives exist.
+
+Play only during a connected active match, including cutscenes. Pause in menus/results/disconnect. Retain the playlist between rounds; defeat rewinds the current track, victory preserves position. Per-tab volume starts at 5%, permits 0–100%, and is available at the top of lobby, on results and in the arena. Dispose listeners/audio on teardown. Playlist build/restart instructions belong to [README](../README.md#development).

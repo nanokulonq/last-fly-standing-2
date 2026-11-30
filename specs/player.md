@@ -1,0 +1,27 @@
+# Player
+
+Owns movement, input, dash, stamina, health and death. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), input/prediction in [Arena.tsx](../frontend/src/Arena.tsx) and [protocol.mjs](../frontend/src/protocol.mjs). Configurable values and validation belong to [Settings.java](../backend/src/main/java/game/Settings.java); do not maintain a second balance table here.
+
+## Movement and input
+
+The logical world is 1920 × 1080. The server normalizes diagonal input and clamps player centers inside its collision-radius margins. WASD/arrow keys move independently of mouse aim. Aim changes facing immediately on the local client; remote facing follows authoritative aim. Holding fire emits according to [combat](combat.md).
+
+Only living current-round actors may act. Reject stale epochs/sequences and non-finite input. Focus loss sends neutral input immediately; the server also clears movement/fire/pending dash after 500 ms without updates. Late joiners have membership but no active combat participation; see [multiplayer](multiplayer.md).
+
+## Dash and stamina
+
+- A fresh Shift press locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.
+- Dash movement lasts 30 motion ticks; immunity to every damage source lasts 60 motion ticks from dash start. Hitting an arena boundary does not cancel protection.
+- Use the configured absolute dash speed, stamina capacity/cost and continuous regeneration. Regeneration clamps at capacity and composes with [class](classes.md) and [item](items.md) multipliers.
+- Reject a press during an active dash or without enough stamina. Do not queue it for later. Holding Shift cannot repeat; a cost above capacity disables dashing, while a zero cost is allowed.
+- Cutscenes pause dash, immunity and regeneration. Rounds reset dash state and refill stamina. Rewind/revival can also change protection and dash state under [items](items.md).
+
+Client dash/movement prediction is cosmetic. Stamina, protection and collisions remain authoritative. Keep input rising-edge handling and stale-input handling consistent so a rejected or held press does not become a delayed dash.
+
+## Health and death
+
+All HP settings, health mutations and actual damage round to one decimal. Healing cannot exceed configured maximum HP. Shared [combat protection](combat.md#damage-and-protection) precedes damage; Rewind intercepts an otherwise lethal hit before health is reduced.
+
+At zero HP, a player cannot move, shoot, cast or collect. The player remains a room member and watches the arena. Connected dead combatants can be revived; waiting spectators cannot. The round ends when nobody eligible is alive, so revival cannot rescue a round after defeat. Changing class after defeat applies to the next round. Health/stamina reset on round start.
+
+Health presentation, accessible labels and the maximum-HP-based numeric threshold belong to [UI](ui.md#health-display); sprite geometry must not change the collision center, as specified in [rendering](rendering.md#flies).

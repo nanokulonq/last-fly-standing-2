@@ -1,6 +1,6 @@
-# Verification and performance report
+# Historical verification and performance report
 
-Measured locally on **2026-11-29**, Windows amd64, 12 logical processors, Temurin Java **25.0.5.1**, Node **24.13.0**, embedded Chromium **158**. These are measurements from this workstation, not estimates or guarantees for other hardware. All tests use the production simulation or arena component.
+Historical measurements from **2026-11-29** for the implementation and workloads described below. They are not a verification report for the current checkout or a capacity guarantee. Some tested behavior has since changed, including late joining and boss attacks; current contracts belong to [specs/](../specs/README.md), and current check selection to [verification](../specs/verification.md). Adjacent raw output files can be overwritten by later runs; inspect their workload before comparing them with these historical tables.
 
 ## Automated checks
 
