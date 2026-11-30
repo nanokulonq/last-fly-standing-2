@@ -73,7 +73,7 @@ final class Bruno {
                 }
             }
             case COOLDOWN -> {
-                move(side);
+                patrol(age);
                 if (age >= COOLDOWN) enter(Phase.APPROACH, e.tick);
             }
             default -> { }
@@ -85,6 +85,14 @@ final class Bruno {
     private void move(double destination) {
         double step = SPEED * Engine.DT;
         x += Engine.clamp(destination - x, -step, step);
+    }
+
+    private void patrol(int age) {
+        double laneWidth = RIGHT - LEFT;
+        double travel = (laneWidth / 2 + age * SPEED * Engine.DT) % (2 * laneWidth);
+        // Start at center and reflect the distance at each edge so Bruno keeps moving.
+        double fromEdge = Math.min(travel, 2 * laneWidth - travel);
+        x = side == RIGHT ? LEFT + fromEdge : RIGHT - fromEdge;
     }
 
     private void fire(Engine e) {

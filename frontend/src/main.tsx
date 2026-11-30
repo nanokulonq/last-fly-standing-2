@@ -51,8 +51,8 @@ function GameSettings() {
     </label>)}
   </section>)}</div>;
 }
-function Controls({ compact = false }: { compact?: boolean }) {
-  return <div className={`controls ${compact ? 'compact' : ''}`}><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span>{!compact && <span><kbd>F3</kbd> Diagnostics</span>}</div>;
+function Controls() {
+  return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>F3</kbd> Diagnostics</span></div>;
 }
 function Entry() {
   const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
@@ -67,11 +67,13 @@ function Entry() {
 }
 type MusicVolumeProps = { volume: number; onVolumeChange: (volume: number) => void };
 
-function MusicVolume({ volume, onVolumeChange }: MusicVolumeProps) {
+function MusicVolume({ volume, onVolumeChange, sliderOnly = false }: MusicVolumeProps & { sliderOnly?: boolean }) {
   return <label className="music-volume">
-    <span>Music volume</span>
-    <span aria-hidden="true" className="music-volume-value">{volume}%</span>
-    <input type="range" min={0} max={100} value={volume} aria-valuetext={`${volume}%`}
+    {!sliderOnly && <>
+      <span>Music volume</span>
+      <span aria-hidden="true" className="music-volume-value">{volume}%</span>
+    </>}
+    <input type="range" min={0} max={100} value={volume} aria-label="Music volume" aria-valuetext={`${volume}%`}
       onChange={event => onVolumeChange(event.currentTarget.valueAsNumber)}
       onKeyDown={event => { if (event.key.startsWith('Arrow')) event.stopPropagation(); }}/>
   </label>;
@@ -92,8 +94,6 @@ function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
   if (!room) return null;
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
-  const fighters = room.players.filter(p => p.inRound);
-  const alive = world.actors.filter(p => p.hp > 0 && fighters.some(fighter => fighter.id === p.id)).length;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const brunoPhase = world.bruno.phase;
   const showBruno = !ended && (isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
@@ -119,6 +119,7 @@ function Match(music: MusicVolumeProps) {
               <i style={{ width: `${bossHp / maxBossHp * 100}%` }}/>
             </div>
           </section>
+          {!ended && (waiting || me?.hp === 0) && <div className="spectating" role="status">{waiting ? 'Spectating · You’ll play next round' : 'Spectating'}</div>}
         </div>
 
         {inCutscene && <div className={`bruno-cutscene${world.bossY < 330 ? ' bruno-cutscene--lower' : ''}`}
@@ -127,7 +128,6 @@ function Match(music: MusicVolumeProps) {
             ? 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.' : 'Кто будет отвечать на мои ВОПРОСЫ??? ААААААА!!!'}</p>
         </div>}
 
-        {!ended && (waiting || me?.hp === 0) && <div className="spectating" role="status">{waiting ? 'Spectating · You’ll play next round' : 'Spectating'}</div>}
         {debug && (
           <div className="debug-overlay">
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
@@ -144,18 +144,14 @@ function Match(music: MusicVolumeProps) {
           </div>
         )}
 
-        <div className="match-bottom">
-          {!waiting && <div className="your-hp">
-            <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
-          </div>}
-          <span className="alive-count">{alive} / {fighters.length} alive</span>
-          {!waiting && !inCutscene && <Controls compact/>}
-          <div className="match-actions">
-            {!ended && <MusicVolume {...music}/>}
-            <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>
-            <button className="text-button" onClick={() => disconnect()}>Leave room</button>
+        {!ended && (
+          <div className="match-bottom">
+            {!waiting && <div className="your-hp">
+              <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
+            </div>}
+            <MusicVolume {...music} sliderOnly/>
           </div>
-        </div>
+        )}
 
         {ended && (
           <div className="results-backdrop">

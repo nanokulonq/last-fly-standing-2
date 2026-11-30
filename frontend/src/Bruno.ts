@@ -3,6 +3,7 @@ import { BrunoPhase, BRUNO_Y, isBrunoActive } from './protocol.mjs';
 import type { BrunoState } from './store';
 
 const SIZE = 180, EYE_X = 68 * SIZE / 512, EYE_Y = BRUNO_Y - 43 * SIZE / 512;
+const WARNING_RED = 0xff625c, BEAM_CORE = 0xffe0dc;
 let cachedTexture: Promise<Texture> | undefined;
 export function brunoTexture() {
   return cachedTexture ??= Assets.load<Texture>('/assets/bruno_blue_gem.svg');
@@ -32,9 +33,9 @@ export class Bruno extends Container {
     if (current.phase === BrunoPhase.warning) {
       const opacity = .45 + .5 * Math.pow(Math.sin(current.time * Math.PI * 6), 2);
       for (const eye of [x - EYE_X, x + EYE_X])
-        this.beams.circle(eye, EYE_Y, 13).fill({ color: 0x7deaff, alpha: opacity * .45 });
+        this.beams.circle(eye, EYE_Y, 13).fill({ color: WARNING_RED, alpha: opacity * .45 });
       if (target) {
-        this.beams.circle(target.x, target.y, 35).stroke({ color: 0x7deaff, width: 3, alpha: opacity });
+        this.beams.circle(target.x, target.y, 35).stroke({ color: WARNING_RED, width: 3, alpha: opacity });
       }
     } else if (current.phase === BrunoPhase.firing) {
       const blend = previous.phase === current.phase ? alpha : 1;
@@ -47,9 +48,9 @@ export class Bruno extends Container {
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const length = Math.min(Math.abs(((dx < 0 ? 0 : 1920) - x) / dx), Math.abs(((dy < 0 ? 0 : 1080) - EYE_Y) / dy));
     const endX = x + length * dx, endY = EYE_Y + length * dy;
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0x28b8ff, width: 26, alpha: .22 });
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0x57d8ff, width: 12 });
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xe7fcff, width: 4 });
-    this.beams.circle(x, EYE_Y, 5).fill(0xe7fcff);
+    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff2028, width: 26, alpha: .25 });
+    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff3a35, width: 12 });
+    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: BEAM_CORE, width: 4 });
+    this.beams.circle(x, EYE_Y, 5).fill(BEAM_CORE);
   }
 }
