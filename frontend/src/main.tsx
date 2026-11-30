@@ -75,13 +75,15 @@ function Lobby() {
 function Match() {
   const { room, id, revision, debug, ping } = useGame(); void revision;
   if (!room) return null;
-  const me = world.actors.find(p => p.id === id), alive = world.actors.filter(p => p.hp > 0).length;
+  const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
+  const fighters = room.players.filter(p => p.inRound);
+  const alive = world.actors.filter(p => p.hp > 0 && fighters.some(fighter => fighter.id === p.id)).length;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
-  const time = `${Math.floor(world.elapsed / 60).toString().padStart(2, '0')}:${Math.floor(world.elapsed % 60).toString().padStart(2, '0')}`;
+  const time = `${Math.floor(room.elapsed / 60).toString().padStart(2, '0')}:${Math.floor(room.elapsed % 60).toString().padStart(2, '0')}`;
   return (
     <main className="match">
       <div className="arena-frame">
-        <Arena/>
+        <Arena spectator={waiting || me?.hp === 0 || ended}/>
 
         <div className="match-top">
           <section className="boss-status" aria-label="Boss health">
@@ -97,7 +99,7 @@ function Match() {
           </section>
         </div>
 
-        {me?.hp === 0 && !ended && <div className="spectating">Spectating</div>}
+        {!ended && (waiting || me?.hp === 0) && <div className="spectating" role="status">{waiting ? 'Spectating · You’ll play next round' : 'Spectating'}</div>}
         {debug && (
           <div className="debug-overlay">
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
@@ -114,11 +116,11 @@ function Match() {
         )}
 
         <div className="match-bottom">
-          <div className="your-hp">
+          {!waiting && <div className="your-hp">
             <HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/>
-          </div>
-          <span className="alive-count">{alive} / {room.players.length} alive</span>
-          <Controls compact/>
+          </div>}
+          <span className="alive-count">{alive} / {fighters.length} alive</span>
+          {!waiting && <Controls compact/>}
           <div className="match-actions">
             <button className="text-button" aria-label="Toggle diagnostics (F3)" aria-pressed={debug} onClick={() => useGame.setState({ debug: !debug })}>F3</button>
             <button className="text-button" onClick={() => disconnect()}>Leave room</button>

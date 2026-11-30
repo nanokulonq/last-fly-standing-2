@@ -16,8 +16,10 @@ public final class Engine {
         public final int id; public final String name;
         public double x, y, angle, hp, dx, dy, aimX = 960, aimY = 540, cooldown;
         public boolean fire; public long inputAt; public int sequence, tongueHitTick = -100;
+        boolean inRound;
         double beforeX, beforeY;
         public Player(int id, String name) { this.id = id; this.name = name; }
+        boolean alive() { return inRound && hp > 0; }
     }
     public static final class Bullet {
         int id, team, born, owner; double x, y, vx, vy, damage, age;
@@ -41,11 +43,9 @@ public final class Engine {
     private double retractX, retractY;
     private boolean strikeLocked;
     private final Set<Integer> tongueHits = new HashSet<>();
-    public int playerBullets, bossBullets;
     int allocatedBullets;
 
     public Player join(int id, String name) {
-        if (state != State.LOBBY) throw new IllegalArgumentException("This match has already started.");
         if (players.size() >= 8) throw new IllegalArgumentException("This room is full (8 players).");
         if (name == null || name.strip().length() < 2 || name.strip().length() > 20)
             throw new IllegalArgumentException("Use a nickname with 2–20 characters.");
@@ -56,7 +56,7 @@ public final class Engine {
     public void leave(int id) {
         players.remove(id);
         if (host == id) host = players.keySet().stream().findFirst().orElse(0);
-        if (state == State.PLAYING && players.values().stream().noneMatch(p -> p.hp > 0)) finish(State.DEFEAT);
+        if (state == State.PLAYING && players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
     }
     public void authorize(int id) { if (id != host) throw new IllegalArgumentException("Only the host can do that."); }
     public void configure(int id, Settings s) {
@@ -67,6 +67,7 @@ public final class Engine {
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
+        for (Player p : players.values()) p.inRound = false;
         clearBullets(); impacts.clear(); rain.reset(settings); resetTongue(); state = State.LOBBY;
     }
     public void start(int id) {
@@ -77,6 +78,7 @@ public final class Engine {
         resetTongue(); rain.reset(settings); attackId = 0;
         int i = 0;
         for (Player p : players.values()) {
+            p.inRound = true;
             double angle = Math.PI / 2 + 2 * Math.PI * i++ / players.size();
             p.x = 960 + Math.cos(angle) * 400; p.y = 540 + Math.sin(angle) * 400;
             p.hp = settings.playerHp(); p.cooldown = 0; p.dx = p.dy = 0; p.fire = false; p.sequence = 0; p.tongueHitTick = -100;
@@ -84,12 +86,12 @@ public final class Engine {
         state = State.PLAYING;
     }
     private void clearBullets() {
-        pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear(); playerBullets = bossBullets = 0;
+        pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear();
     }
     private void finish(State result) { state = result; clearBullets(); rain.reset(settings); resetTongue(); }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire) {
         Player p = players.get(id);
-        if (p == null || state != State.PLAYING || inputEpoch != epoch || seq <= p.sequence) return;
+        if (p == null || !p.alive() || state != State.PLAYING || inputEpoch != epoch || seq <= p.sequence) return;
         if (!Double.isFinite(dx + dy + ax + ay)) return;
         p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, 0, 1920); p.aimY = clamp(ay, 0, 1080);
         p.fire = fire; p.sequence = seq; p.inputAt = System.nanoTime();
@@ -99,8 +101,8 @@ public final class Engine {
         tick++; elapsed = tick * DT;
         long now = System.nanoTime();
         for (Player p : players.values()) {
+            if (!p.alive()) continue;
             p.beforeX = p.x; p.beforeY = p.y;
-            if (p.hp <= 0) continue;
             if (now - p.inputAt > 500_000_000L) { p.dx = p.dy = 0; p.fire = false; }
             double length = Math.max(1, Math.hypot(p.dx, p.dy));
             p.x = clamp(p.x + p.dx / length * settings.playerSpeed() * DT, 20, 1900);
@@ -111,7 +113,7 @@ public final class Engine {
                 while (p.cooldown <= 0) { spawn(0, p.x, p.y, p.angle, settings.playerBulletSpeed(), settings.playerDamage(), 25, p.id); p.cooldown += 1 / settings.playerRate(); }
             } else p.cooldown = Math.max(0, p.cooldown);
         }
-        if (players.values().stream().noneMatch(p -> p.hp > 0)) { finish(State.DEFEAT); return; }
+        if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
         double oldBossX = bossX, oldBossY = bossY;
         stepTimur();
         rain.step(this, oldBossX, oldBossY);
@@ -128,7 +130,7 @@ public final class Engine {
                     bossHp = Math.max(0, bossHp - b.damage); hit = true;
                 }
             } else {
-                for (Player p : players.values()) if (p.hp > 0 && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
+                for (Player p : players.values()) if (p.alive() && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
                     p.hp = Math.max(0, p.hp - b.damage); hit = true; break;
                 }
             }
@@ -140,7 +142,7 @@ public final class Engine {
             }
         }
         if (bossHp <= 0) finish(State.VICTORY);
-        else if (players.values().stream().noneMatch(p -> p.hp > 0)) finish(State.DEFEAT);
+        else if (players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
     }
     private void resetTongue() {
         tonguePhase = TonguePhase.IDLE; tongueStarted = tick; target = 0;
@@ -149,7 +151,7 @@ public final class Engine {
     }
     private Player nearestToMouth() {
         Player nearest = null; double best = Double.POSITIVE_INFINITY;
-        for (Player p : players.values()) if (p.hp > 0) {
+        for (Player p : players.values()) if (p.alive()) {
             double d = Math.hypot(p.x - bossX - MOUTH_X, p.y - bossY - MOUTH_Y);
             if (d < best) { best = d; nearest = p; }
         }
@@ -181,7 +183,7 @@ public final class Engine {
             return;
         }
         Player victim = players.get(target);
-        if (tonguePhase != TonguePhase.RETRACTING && (victim == null || victim.hp <= 0)) {
+        if (tonguePhase != TonguePhase.RETRACTING && (victim == null || !victim.alive())) {
             // Do not transfer an in-progress attack to another fly.
             retract(); return;
         }
@@ -223,7 +225,7 @@ public final class Engine {
     }
     private void damageTongue(double oldTipX, double oldTipY) {
         double mx = bossX + MOUTH_X, my = bossY + MOUTH_Y;
-        for (Player p : players.values()) if (p.hp > 0 && !tongueHits.contains(p.id)) {
+        for (Player p : players.values()) if (p.alive() && !tongueHits.contains(p.id)) {
             // Substeps sweep both the curved shaft and the tip against a moving fly.
             double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
             int steps = Math.max(1, (int)Math.ceil(travel / 4));
@@ -258,25 +260,41 @@ public final class Engine {
     }
     /** Binary delta: actors + new projectiles + removed IDs; no repeated projectile snapshots. */
     public byte[] frame() {
-        ByteBuffer b = ByteBuffer.allocate(116 + players.size() * 28 + spawned.size() * 33 + removed.size() * 4 + impacts.size() * 24 + rain.frameBytes()).order(ByteOrder.LITTLE_ENDIAN);
-        b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
-        b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
-        playerBullets = 0; bossBullets = 0;
-        for (Bullet shot : bullets) { if (shot.team == 0) playerBullets++; else bossBullets++; }
-        b.putInt(playerBullets).putInt(bossBullets);
-        b.putInt(tonguePhase.ordinal()).putFloat((float)((tick - tongueStarted) * DT)).putInt(target).putInt(attackId);
-        b.putFloat((float)strikeX).putFloat((float)strikeY).putFloat((float)tipX).putFloat((float)tipY);
-        b.putInt(players.size());
-        for (Player p : players.values()) b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle).putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick);
-        b.putInt(spawned.size());
-        for (Bullet shot : spawned) b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)shot.vx).putFloat((float)shot.vy).putInt(tick).putInt(shot.owner).putInt(shot.born);
-        b.putInt(removed.size()); for (int id : removed) b.putInt(id);
-        b.putInt(impacts.size());
-        for (Impact hit : impacts) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
-        rain.frame(b, tick);
+        byte[] frame = encodeFrame(false);
         impacts.clear();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
-        return Arrays.copyOf(b.array(), b.position());
+        return frame;
+    }
+    /** Initial state for a new peer, leaving pending broadcast deltas intact. */
+    byte[] snapshotFrame() { return encodeFrame(true); }
+
+    private byte[] encodeFrame(boolean snapshot) {
+        List<Bullet> projectiles = snapshot ? bullets : spawned;
+        List<Integer> removedIds = snapshot ? List.of() : removed;
+        List<Impact> hits = snapshot ? List.of() : impacts;
+        int actorCount = 0;
+        for (Player p : players.values()) if (p.inRound) actorCount++;
+        ByteBuffer b = ByteBuffer.allocate(92 + actorCount * 28 + projectiles.size() * 33
+                + removedIds.size() * 4 + hits.size() * 24 + rain.frameBytes(snapshot)).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
+        b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
+        int playerBullets = 0;
+        for (Bullet shot : bullets) if (shot.team == 0) playerBullets++;
+        b.putInt(playerBullets).putInt(bullets.size() - playerBullets);
+        b.putInt(tonguePhase.ordinal()).putFloat((float)((tick - tongueStarted) * DT)).putInt(target).putInt(attackId);
+        b.putFloat((float)strikeX).putFloat((float)strikeY).putFloat((float)tipX).putFloat((float)tipY);
+        b.putInt(actorCount);
+        for (Player p : players.values()) if (p.inRound) {
+            b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle)
+                    .putFloat((float)p.hp).putInt(p.sequence).putInt(p.tongueHitTick);
+        }
+        b.putInt(projectiles.size());
+        for (Bullet shot : projectiles) b.putInt(shot.id).put((byte)shot.team).putFloat((float)shot.x).putFloat((float)shot.y).putFloat((float)shot.vx).putFloat((float)shot.vy).putInt(tick).putInt(shot.owner).putInt(shot.born);
+        b.putInt(removedIds.size()); for (int id : removedIds) b.putInt(id);
+        b.putInt(hits.size());
+        for (Impact hit : hits) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
+        rain.frame(b, tick, snapshot);
+        return b.array();
     }
     private static double ellipseEntry(double x, double y, double nx, double ny, double cx, double cy) {
         double ox = (x - cx) / 53, oy = (y - cy) / 105;

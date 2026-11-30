@@ -84,8 +84,11 @@ public class GameServer implements WebSocketHandler {
                 }
                 room.engine.join(p.id, m.path("name").asText());
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
-                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id)));
-                broadcast(room); return;
+                boolean snapshot = room.engine.state != Engine.State.LOBBY;
+                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot)));
+                broadcast(room);
+                if (snapshot) p.send(room.engine.snapshotFrame());
+                return;
             }
             if (p.room == null) throw new IllegalArgumentException("Create or join a room first.");
             Engine e = p.room.engine;
@@ -128,8 +131,8 @@ public class GameServer implements WebSocketHandler {
         try {
             Engine e = r.engine;
             String message = json.writeValueAsString(Map.of("type", "room", "code", r.code, "host", e.host,
-                    "state", e.state.name(), "epoch", e.epoch, "settings", e.settings,
-                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name)).toList()));
+                    "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings,
+                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound)).toList()));
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }
     }

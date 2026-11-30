@@ -76,6 +76,59 @@ class EngineTest {
         Engine e = engine(1); e.start(1); e.players.get(1).hp = 0; e.step(); assertEquals(Engine.State.DEFEAT, e.state);
         e.start(1); e.leave(1); assertEquals(Engine.State.DEFEAT, e.state); assertEquals(0, e.host);
     }
+    @Test void lateMembersSitOutUntilTheNextRound() {
+        Engine e = engine(1); e.start(1);
+        Engine.Player observer = e.join(2, "Observer");
+        e.input(2, e.epoch, 1, 1, 0, 960, 540, true); e.step();
+        assertFalse(observer.inRound);
+        assertEquals(0, observer.sequence);
+        assertFalse(observer.fire);
+        assertEquals(1, e.target);
+        ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(1, snapshot.getInt(76));
+        assertEquals(1, snapshot.getInt(80));
+
+        e.leave(1);
+        assertEquals(Engine.State.DEFEAT, e.state);
+        assertEquals(2, e.host);
+        Engine.Player resultsGuest = e.join(3, "Results Guest");
+        assertFalse(resultsGuest.inRound);
+        e.start(2);
+        assertTrue(observer.alive());
+        assertTrue(resultsGuest.alive());
+        assertEquals(e.settings.playerHp(), observer.hp);
+        assertEquals(e.settings.playerHp(), resultsGuest.hp);
+    }
+    @Test void joinSnapshotIncludesActiveProjectilesAndArrowsWithoutConsumingDeltas() {
+        Engine e = engine(1); e.start(1); e.bossCooldown = 100;
+        e.spawn(0, 100, 100, 0, 60, 1, 0);
+        e.rain.spawn(e, 100, 200, 0, 450);
+        e.frame();
+        e.spawn(0, 850, 540, 0, 12000, 10, 0);
+        e.spawn(0, 100, 150, 0, 60, 1, 0);
+        ArrowRain.Arrow fresh = e.rain.spawn(e, 100, 300, 0, 450);
+        e.step();
+
+        ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(2, snapshot.getInt(108));
+        assertEquals(1, snapshot.getInt(112));
+        assertEquals(3, snapshot.getInt(145));
+        snapshot.position(178);
+        assertEquals(0, snapshot.getInt());
+        assertEquals(0, snapshot.getInt());
+        assertEquals(2, snapshot.getInt(snapshot.position() + 12));
+        assertFalse(fresh.announced);
+
+        ByteBuffer delta = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(2, delta.getInt(108));
+        assertEquals(2, delta.getInt(112));
+        delta.position(178);
+        assertEquals(1, delta.getInt());
+        assertEquals(2, delta.getInt());
+        assertEquals(1, delta.getInt());
+        assertEquals(1, delta.getInt(delta.position() + 24 + 12));
+        assertTrue(fresh.announced);
+    }
     @Test void lifetimeBoundsAndCap() {
         Engine e = engine(1); e.start(1);
         for (int i = 0; i < 10010; i++) e.spawn(0, 100, 100, 0, 0, 0, 0);
@@ -113,7 +166,7 @@ class EngineTest {
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
         e.start(1); assertEquals(140, e.frame().length);
         e.bossHp = 1; e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
-        e.lobby(1); assertEquals(140, e.frame().length);
+        e.lobby(1); assertEquals(112, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);

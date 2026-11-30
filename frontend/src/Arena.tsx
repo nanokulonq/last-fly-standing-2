@@ -9,7 +9,7 @@ import { ArrowRain, arrowTextures } from './ArrowRain';
 import { PlayerHealth } from './PlayerHealth';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
-export function Arena() {
+export function Arena({ spectator = false }: { spectator?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const app = new Application(); let disposed = false, initialized = false;
@@ -21,6 +21,7 @@ export function Arena() {
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
+      if (!controlledRoom()) return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       keys.add(e.code);
     };
@@ -29,16 +30,20 @@ export function Arena() {
       const rect = app.canvas.getBoundingClientRect(); aimX = Math.max(0, Math.min(1920, (e.clientX - rect.left) / rect.width * 1920)); aimY = Math.max(0, Math.min(1080, (e.clientY - rect.top) / rect.height * 1080));
     };
     const down = (e: PointerEvent) => {
-      aim(e); if (e.button !== 0) return;
-      const { room, id } = useGame.getState(), actor = actors.get(id);
-      if (room?.state === 'PLAYING' && actor && world.actors.some(p => p.id === id && p.hp > 0))
-        vfx?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
+      if (e.button !== 0 || !controlledRoom()) return;
+      aim(e);
+      const { id } = useGame.getState(), actor = actors.get(id);
+      if (actor) vfx?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
       fire = true; transmit();
     };
     const up = () => { fire = false; transmit(); };
     const visibility = () => { if (document.hidden) reset(); };
+    function controlledRoom() {
+      const { room, id } = useGame.getState();
+      return room?.state === 'PLAYING' && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
+    }
     function transmit() {
-      const { room } = useGame.getState(); if (room?.state !== 'PLAYING') return;
+      const room = controlledRoom(); if (!room) return;
       send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire });
     }
     const interval = setInterval(transmit, 1000 / 30);
@@ -118,7 +123,7 @@ export function Arena() {
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         boss.update(bossX, bossY, dt, room.epoch, world.bossHp, living, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
           room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
-          living && world.mouthOpenUntil >= world.tick);
+          living && world.mouthOpenUntil >= 0 && world.mouthOpenUntil >= world.tick);
         boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
         if (living) for (const player of world.actors) {
           const age = (world.tick - player.tongueHitTick) / 60 + extrapolate - .05;
@@ -150,5 +155,5 @@ export function Arena() {
       if (initialized) app.destroy(true, { children: true, texture: false });
     };
   }, []);
-  return <div className="arena-canvas" ref={host} aria-label="Game arena. Move with WASD, aim with the mouse, hold left click to shoot."/>;
+  return <div className="arena-canvas" ref={host} aria-label={spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot.'}/>;
 }

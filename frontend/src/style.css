@@ -97,7 +97,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .match-actions button { pointer-events: auto; padding: 10px 8px; }
 .match .result-leave { display: block; margin: 14px auto 0; }
 .match .debug-overlay { top: 104px; z-index: 2; }
-.match .spectating { bottom: 90px; z-index: 2; }
+.match .spectating { bottom: 90px; z-index: 2; pointer-events: none; }
 .app--match > .error {
   position: fixed;
   top: 100px;

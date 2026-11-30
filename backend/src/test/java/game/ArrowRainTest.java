@@ -98,13 +98,13 @@ class ArrowRainTest {
     @Test void deltasSendStraightBirthOnceBendsRepeatedlyAndRecycleOnlyAfterEncoding() {
         Engine e = arena(1); ArrowRain r = e.rain;
         ArrowRain.Arrow a = r.spawn(e,100,200,0,450);
-        ByteBuffer b = ByteBuffer.allocate(r.frameBytes()).order(ByteOrder.LITTLE_ENDIAN); r.frame(b,0);
-        assertEquals(1,b.getInt(12)); assertEquals(20,r.frameBytes());
-        a.mode = 1; assertEquals(116,r.frameBytes());
+        ByteBuffer b = ByteBuffer.allocate(r.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN); r.frame(b,0,false);
+        assertEquals(1,b.getInt(12)); assertEquals(20,r.frameBytes(false));
+        a.mode = 1; assertEquals(116,r.frameBytes(false));
         r.reset(e.settings); r.nextSpawn = 1e9; a = r.spawn(e,1940,200,0,900); a.entered = true;
         for (int i=0;i<20;i++) step(r,e);
         ArrowRain.Arrow fresh = r.spawn(e,100,100,0,450); assertNotSame(a,fresh);
-        b = ByteBuffer.allocate(r.frameBytes()); r.frame(b,e.tick);
+        b = ByteBuffer.allocate(r.frameBytes(false)); r.frame(b,e.tick,false);
         ArrowRain.Arrow reused = r.spawn(e,100,100,0,450); assertSame(a,reused);
     }
     @Test void capsAndHundredRestartsReuseArrowsAndClearMouthAndDamageHistory() {
