@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
+import { FightPhase } from '../src/protocol.mjs';
 const clients = [], timers = [];
 const open = async () => { const c = await new Client().open(); clients.push(c); return c; };
 const me = c => c.frame?.actors.find(p => p.id === c.id);
@@ -54,13 +55,13 @@ try {
   await round.close();
   const finisher=await open(); finisher.send({type:'create',name:'Freeze finisher'}); await finisher.wait(c=>c.room);
   finisher.send({type:'class',class:'CRYO'});
-  finisher.send({type:'settings',settings:{...finisher.room.settings,playerHp:1000,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
+  finisher.send({type:'settings',settings:{...finisher.room.settings,playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
   await finisher.wait(c=>c.room.settings.bossHp===1000); finisher.send({type:'start'}); await finisher.wait(c=>c.frame);
   const combat=setInterval(()=>{
-    if(finisher.frame.bruno.phase===7&&finisher.frame.bossHp<=75) finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);
-    else finisher.shootBoss();
+    if(finisher.frame.fightPhase===FightPhase.final&&finisher.frame.bruno.hp===0&&finisher.frame.bossHp<=75) finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);
+    else finisher.shootBoss(true);
   },33);timers.push(combat);
-  await finisher.wait(c=>c.frame.bruno.phase===7&&c.frame.bossHp<=75&&c.frame.playerBullets===0,24000);
+  await finisher.wait(c=>c.frame.fightPhase===FightPhase.final&&c.frame.bruno.hp===0&&c.frame.bossHp>0&&c.frame.bossHp<=75&&c.frame.playerBullets===0,35000);
   clearInterval(combat);assert.equal(finisher.frame.frost.timur.stacks,10);
   const remaining=finisher.frame.bossHp;skill(finisher,'E');await finisher.wait(c=>c.room.state==='VICTORY');
   assert.equal(finisher.frame.state,2);assert.equal(finisher.frame.bossHp,0);

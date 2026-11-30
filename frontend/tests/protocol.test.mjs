@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrunoPhase, decodeFrame, movement, dashDirection, idleKit } from '../src/protocol.mjs';
+import { BrunoPhase, FightPhase, decodeFrame, movement, dashDirection, idleKit } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
-  const buffer = new ArrayBuffer(465), v = new DataView(buffer); let p = 0;
+  const buffer = new ArrayBuffer(521), v = new DataView(buffer); let p = 0;
   const i = n => { v.setInt32(p, n, true); p += 4; }, f = n => { v.setFloat32(p, n, true); p += 4; };
   i(2); i(60); i(1); f(1); f(960); f(540); f(.5); f(4990); f(.12); i(10); i(20); i(3); f(.25); i(7); i(2); f(900); f(500); f(880); f(490); i(1);
   i(7); f(900); f(500); f(1); f(90); i(12); i(59); f(150); i(72); i(102); f(0); f(-1); i(1); i(25); v.setUint8(p++, 1); f(100); f(200); f(350); f(0); i(60); i(7); i(58); i(1); i(24);
@@ -14,6 +14,8 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   i(BrunoPhase.firing); f(1.25); f(960); f(125); i(7); f(1.5); f(1.75); f(1300); f(700); i(1); i(42);
   i(0x434c5331); i(1); i(7); i(2); i(0); i(0); i(0); i(720); i(1500); i(360); i(300); f(1000); f(500); i(360);
   i(5); i(0); f(0); f(.85); i(0); i(300); f(1); f(0); i(2); i(2);
+  i(FightPhase.absorption); f(2); i(1); i(1);
+  i(13); i(42); f(120); f(350); f(0); f(0); f(1.25); f(.75); i(1); i(12);
   const frame = decodeFrame(buffer); assert.equal(frame.epoch, 2); assert.equal(frame.bossHp, 4990);
   assert.deepEqual(frame.actors[0], { id: 7, x: 900, y: 500, angle: 1, hp: 90, seq: 12, tongueHitTick: 59, stamina: 150, dashUntil: 72, invulnerableUntil: 102, dashX: 0, dashY: -1,
     kit: { ...idleKit(), kind: 2, qReady: 720, eReady: 1500, qUntil: 360, eUntil: 300, mistX: 1000, mistY: 500, mistUntil: 360 } });
@@ -27,17 +29,20 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75, strikeX: 1300, strikeY: 700, locked: true });
   assert.equal(frame.motionTick, 42);
   assert.equal(frame.spawned[0].kind,2); assert.equal(frame.frost.timur.stacks,5); assert.equal(frame.frost.bruno.freezePower,1); assert.equal(frame.frost.bruno.scale,0);
+  assert.equal(frame.fightPhase, FightPhase.absorption); assert.equal(frame.fightTime, 2); assert.equal(frame.turnstileCount, 1);
+  assert.deepEqual(frame.turnstiles, [{ id: 13, tick: 42, x: 120, y: 350, vx: 0, vy: 0, angle: 1.25, scale: .75 }]);
+  assert.deepEqual(frame.removedTurnstiles, [12]);
 });
 test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(12)));
   assert.throws(() => decodeFrame(new ArrayBuffer(155)));
-  const trailing = new ArrayBuffer(197), view = new DataView(trailing); view.setInt32(156,0x434c5331,true);
+  const trailing = new ArrayBuffer(217), view = new DataView(trailing); view.setInt32(156,0x434c5331,true);
   assert.throws(() => decodeFrame(trailing), /frame length/);
 });
 
 test('binary frame rejects an unknown Bruno phase', () => {
   const buffer = new ArrayBuffer(156);
-  new DataView(buffer).setInt32(112, 8, true);
+  new DataView(buffer).setInt32(112, 9, true);
   assert.throws(() => decodeFrame(buffer), /Bruno phase/);
 });
 
@@ -46,13 +51,23 @@ test('class extension rejects unknown versions, unmatched actors, out-of-range k
   assert.throws(()=>decodeFrame(empty),/class section/);
   v.setInt32(156,0x434c5331,true);v.setInt32(160,1,true);
   assert.throws(()=>decodeFrame(empty),/class section/);
-  const actor=new ArrayBuffer(292), a=new DataView(actor);
+  const actor=new ArrayBuffer(312), a=new DataView(actor);
   a.setInt32(76,1,true);a.setInt32(80,7,true);a.setInt32(204,0x434c5331,true);a.setInt32(208,1,true);a.setInt32(212,8,true);
   assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(212,7,true);a.setInt32(216,3,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(216,1,true);a.setInt32(228,10,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(228,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
   assert.throws(()=>decodeFrame(actor.slice(0,291)));
+});
+
+test('turnstile section rejects impossible counts and an unknown encounter phase', () => {
+  const buffer = new ArrayBuffer(216), v = new DataView(buffer);
+  v.setInt32(156, 0x434c5331, true);
+  v.setInt32(196, 5, true); assert.throws(() => decodeFrame(buffer), /fight phase/);
+  v.setInt32(196, FightPhase.turnstiles, true);
+  v.setInt32(204, 129, true); assert.throws(() => decodeFrame(buffer), /turnstile count/);
+  v.setInt32(204, 0, true); v.setInt32(208, 1, true); assert.throws(() => decodeFrame(buffer), /turnstile count/);
+  v.setInt32(208, 0, true); v.setInt32(212, -1, true); assert.throws(() => decodeFrame(buffer), /removal count/);
 });
 
 test('rain frame rejects impossible counts, modes and truncated node data', () => {

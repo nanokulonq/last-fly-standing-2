@@ -81,7 +81,7 @@ final class Classes {
     }
     void cast(Engine e, int id, int epoch, String slot, double x, double y) {
         Engine.Player p = e.players.get(id);
-        if (p == null || !p.alive() || e.state != Engine.State.PLAYING || e.bruno.cinematic() || epoch != e.epoch || !Double.isFinite(x + y)) return;
+        if (p == null || !p.alive() || e.state != Engine.State.PLAYING || e.cinematic() || epoch != e.epoch || !Double.isFinite(x + y)) return;
         Kit k = p.kit; int now = e.motionTick;
         if (slot.equals("Q")) {
             if (now < k.qReady) return;
@@ -92,14 +92,17 @@ final class Classes {
             if (k.kind == Kind.ACE) { k.eReady = now + 1200; k.overloadStart = now; k.eUntil = now + 240; k.stacks = 10; k.stackUntil = k.eUntil + 90; }
             else if (k.kind == Kind.QUEEN) { k.eReady = now + 2400; k.eUntil = now + 900; k.shield = 3 * k.brood; }
             else {
-                Frost f = e.bruno.active() ? bruno : timur;
-                if (f.stacks == 0) return;
+                boolean targetTimur = e.timurFighting() && timur.stacks > 0;
+                boolean targetBruno = e.bruno.active() && bruno.stacks > 0;
+                if (!targetTimur && !targetBruno) return;
+                boolean gem = targetBruno && (!targetTimur || Math.hypot(x - e.bruno.x, y - Bruno.Y) < Math.hypot(x - e.bossX, y - e.bossY));
+                Frost f = gem ? bruno : timur;
                 int stacks = f.stacks; f.stacks = 0; f.freezeUntil = now + 300; f.freezePower = stacks * .1;
                 k.eReady = now + 1500; k.eUntil = now + 300;
-                e.damageBoss(e.bruno.active() ? Engine.HitBoss.BRUNO : Engine.HitBoss.TIMUR,
-                        Engine.round((e.bruno.active() ? e.settings.brunoHp() : e.settings.bossHp()) * .01 * stacks),
-                        -id, e.bruno.active() ? e.bruno.x : e.bossX, e.bruno.active() ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal());
-                if (e.bossHp <= 0) e.finish(Engine.State.VICTORY);
+                e.damageBoss(gem ? Engine.HitBoss.BRUNO : Engine.HitBoss.TIMUR,
+                        Engine.round((gem ? e.settings.brunoHp() : e.settings.bossHp()) * .01 * stacks),
+                        -id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal());
+                e.checkVictory();
             }
         }
     }

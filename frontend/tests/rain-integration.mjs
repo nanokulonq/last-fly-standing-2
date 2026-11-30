@@ -40,11 +40,12 @@ try {
   }
   assert.ok(compared > 10 && births.size > 5 && curved);
   timer = setInterval(() => host.shootBoss(), 33);
-  await host.wait(c => c.room.state === 'VICTORY', 18000); clearInterval(timer);
+  await host.wait(c => c.room.state === 'VICTORY', 30000); clearInterval(timer);
   await guest.wait(c => c.room.state === 'VICTORY');
   assert.equal(host.frame.arrowCount, 0); assert.equal(host.frame.mouthOpenUntil, -1);
   host.send({ type: 'start' }); await guest.wait(c => c.frame?.epoch === 2);
-  assert.equal(guest.frame.arrowCount, 0); assert.equal(guest.frame.swallowedTick, -100);
-  assert.deepEqual(guest.frame.arrows, []); assert.ok(guest.frame.elapsed < .42);
+  assert.equal(guest.frame.swallowedTick, -100); assert.ok(guest.frame.elapsed < .42);
+  assert.equal(guest.frame.arrowCount, guest.frame.arrows.length);
+  assert.ok(guest.frame.arrows.every((arrow, i) => arrow.id === i + 1 && arrow.mode === 0), 'only new-epoch births can appear in the first frame');
   console.log('Rain integration: settings validation, synchronized eight-direction births/bends, anticipation, swallowing, sparse deltas, victory and restart cleanup passed.');
 } finally { clearInterval(timer); await Promise.all([host.close(), guest.close()]); }

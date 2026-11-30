@@ -5,7 +5,7 @@ import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
-import { BrunoPhase, isBrunoActive, isBrunoCutscene } from './protocol.mjs';
+import { BrunoPhase, FightPhase, isBrunoActive } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
 import './style.css';
 
@@ -14,6 +14,7 @@ const settingsGroups = [
   { group: 'boss', label: 'Timur', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
   { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
   { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
+  { group: 'turnstile', label: 'Turnstiles', icon: <img src="/assets/turnstile.svg" alt=""/> },
 ];
 
 const fields: { key: keyof Settings; label: string; unit: string; min: number; max: number; step?: number }[] = [
@@ -40,6 +41,9 @@ const fields: { key: keyof Settings; label: string; unit: string; min: number; m
   { key: 'rainEndSpeed', label: 'Final speed', unit: 'u / sec', min: 50, max: 3000 },
   { key: 'rainRampDuration', label: 'Ramp duration', unit: 'sec', min: 0, max: 600 },
   { key: 'rainDamage', label: 'Arrow damage', unit: 'HP', min: 1, max: 100000, step: .1 },
+  { key: 'turnstileInterval', label: 'Spawn interval', unit: 'sec', min: .04, max: 10, step: .01 },
+  { key: 'turnstileSpeed', label: 'Travel speed', unit: 'u / sec', min: 50, max: 3000 },
+  { key: 'turnstileDamage', label: 'Turnstile damage', unit: 'HP', min: 1, max: 100000, step: .1 },
 ];
 function GameSettings() {
   const room = useGame(s => s.room)!, id = useGame(s => s.id);
@@ -123,17 +127,46 @@ function Lobby(music: MusicVolumeProps) {
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
       <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
+function BossHealth({ name, hp, max }: { name: 'Timur' | 'Bruno'; hp: number; max: number }) {
+  const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return <section className={`boss-status${name === 'Bruno' ? ' boss-status--bruno' : ''}`} aria-label={`${name} health`}>
+    <div className="boss-heading">
+      <div className="boss-label"><strong>{name.toUpperCase()}</strong></div>
+      <strong className="boss-health-value">{format(hp)} <small>/ {format(max)}</small></strong>
+    </div>
+    <div className="boss-bar" role="progressbar" aria-label={`${name} health`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
+      <i style={{ width: `${hp / max * 100}%` }}/>
+    </div>
+  </section>;
+}
+
+function Cutscene() {
+  const { bruno, fightPhase, bossY } = world;
+  let scene, line;
+  if (bruno.phase === BrunoPhase.intro) {
+    scene = 'bruno_intro'; line = 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.';
+  } else if (bruno.phase === BrunoPhase.outro) {
+    scene = 'bruno_outro';
+    line = bruno.time < 2 ? <>Кто будет отвечать на мои ВОПРОСЫ??? <strong>ААААААА!!!</strong></> : 'НИКТО НЕ ПРОЙДЁТ ЧЕРЕЗ МОИ ТУРНИКЕТЫ!';
+  } else if (fightPhase === FightPhase.absorption) {
+    scene = 'timur_absorption'; line = <strong>ААААААА!!!</strong>;
+  } else if (bruno.phase === BrunoPhase.reviving) {
+    scene = 'bruno_revival'; line = 'НАКОНЕЦ-ТО ПРО МЕНЯ НЕ ЗАБЫЛИ';
+  } else return null;
+  const brunoSpeaking = bruno.phase === BrunoPhase.reviving;
+  return <div className={`bruno-cutscene${brunoSpeaking || bossY < 330 ? ' bruno-cutscene--lower' : ''}`} data-scene={scene}>
+    <p role="status"><small className="cutscene-speaker">{brunoSpeaking ? 'Bruno' : 'Timur'}</small><span lang="ru">{line}</span></p>
+  </div>;
+}
+
 function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
   if (!room) return null;
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const brunoPhase = world.bruno.phase;
-  const showBruno = !ended && (isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
-  const inCutscene = !ended && isBrunoCutscene(brunoPhase);
-  const bossName = showBruno ? 'Bruno' : 'Timur';
-  const bossHp = showBruno ? world.bruno.hp : world.bossHp;
-  const maxBossHp = showBruno ? room.settings.brunoHp : room.settings.bossHp;
+  const dual = world.fightPhase === FightPhase.revival || world.fightPhase === FightPhase.final;
+  const showBruno = !ended && (dual || isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
   const time = `${Math.floor(room.elapsed / 60).toString().padStart(2, '0')}:${Math.floor(room.elapsed % 60).toString().padStart(2, '0')}`;
   return (
     <main className="match">
@@ -141,25 +174,14 @@ function Match(music: MusicVolumeProps) {
         <Arena spectator={waiting || me?.hp === 0 || ended}/>
 
         <div className="match-top">
-          <section className={`boss-status${showBruno ? ' boss-status--bruno' : ''}`} aria-label="Boss health">
-            <div className="boss-heading">
-              <div className="boss-label"><strong>{bossName.toUpperCase()}</strong></div>
-              <strong className="boss-health-value">
-                {bossHp.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <small>/ {maxBossHp.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</small>
-              </strong>
-            </div>
-            <div className="boss-bar" role="progressbar" aria-label="Boss health" aria-valuemin={0} aria-valuemax={maxBossHp} aria-valuenow={bossHp}>
-              <i style={{ width: `${bossHp / maxBossHp * 100}%` }}/>
-            </div>
-          </section>
+          <div className={dual && !ended ? 'boss-status-pair' : undefined}>
+            {(!showBruno || dual) && <BossHealth name="Timur" hp={world.bossHp} max={room.settings.bossHp}/>}
+            {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.settings.brunoHp}/>}
+          </div>
           {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next round</div>}
         </div>
 
-        {inCutscene && <div className={`bruno-cutscene${world.bossY < 330 ? ' bruno-cutscene--lower' : ''}`}
-          data-scene={brunoPhase === BrunoPhase.intro ? 'bruno_intro' : 'bruno_outro'}>
-          <p role="status" lang="ru">{brunoPhase === BrunoPhase.intro
-            ? 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.' : 'Кто будет отвечать на мои ВОПРОСЫ??? ААААААА!!!'}</p>
-        </div>}
+        {!ended && <Cutscene/>}
 
         {debug && (
           <div className="debug-overlay">
@@ -167,11 +189,13 @@ function Match(music: MusicVolumeProps) {
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
             Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
-            {showBruno && <>Bruno {['', '', 'approach', 'warning', 'firing', 'cooldown', 'outro'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
+            {showBruno && <>Bruno {['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
+            Encounter {['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase]} · {world.fightTime.toFixed(2)} s<br/>
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
             Rain arrows {world.arrowCount}<br/>
-            Total {world.playerBullets + world.bossBullets + world.arrowCount} / 10,000<br/>
+            Turnstiles {world.turnstileCount}<br/>
+            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount} / 10,000<br/>
             In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
             Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
           </div>

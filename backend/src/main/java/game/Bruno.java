@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 
 /** Holds the encounter phase, gem hitbox and swept twin-eye attack. */
 final class Bruno {
-    enum Phase { DORMANT, INTRO, APPROACH, WARNING, FIRING, COOLDOWN, OUTRO, COMPLETE }
+    enum Phase { DORMANT, INTRO, APPROACH, WARNING, FIRING, COOLDOWN, OUTRO, COMPLETE, REVIVING }
     static final int FRAME_BYTES = 40;
     static final double Y = 190;
     // Eye centres and silhouette from the supplied 512 x 512 SVG displayed at 180 x 180.
@@ -13,7 +13,7 @@ final class Bruno {
     private static final double SLOPE = 84.0 / 148;
     private static final double CENTER = 960, LEFT = 160, RIGHT = 1760, SPEED = 300;
     private static final double HIT_RADIUS = 26; // 20-unit fly body plus a 6-unit beam radius.
-    private static final int CUTSCENE = 180, WARNING = 36, FIRING = 180, COOLDOWN = 300, DAMAGE_INTERVAL = 30;
+    private static final int INTRO_TICKS = 180, OUTRO_TICKS = 240, WARNING = 36, FIRING = 180, COOLDOWN = 300, DAMAGE_INTERVAL = 30;
 
     Phase phase = Phase.DORMANT;
     int started, target;
@@ -40,10 +40,18 @@ final class Bruno {
     void outro(Engine e) { enter(Phase.OUTRO, e.tick); }
 
     void advanceCutscene(Engine e) {
-        if (e.tick - started < CUTSCENE) return;
+        if (e.tick - started < (phase == Phase.INTRO ? INTRO_TICKS : OUTRO_TICKS)) return;
         if (phase == Phase.INTRO) enter(Phase.APPROACH, e.tick);
         else enter(Phase.COMPLETE, e.tick);
     }
+
+    void revive(Engine e) {
+        reset(e.settings);
+        enter(Phase.REVIVING, e.tick);
+    }
+
+    void resume(Engine e) { enter(Phase.APPROACH, e.tick); }
+    void defeat(Engine e) { target = 0; enter(Phase.COMPLETE, e.tick); }
 
     void step(Engine e) {
         int age = e.tick - started;

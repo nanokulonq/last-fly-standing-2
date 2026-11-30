@@ -2,6 +2,7 @@ package game;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PreDestroy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -95,7 +96,7 @@ public class GameServer implements WebSocketHandler {
             switch (type) {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
-                case "settings" -> { e.configure(p.id, json.treeToValue(m.path("settings"), Settings.class)); broadcast(p.room); }
+                case "settings" -> { e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room); }
                 case "class" -> { e.selectClass(p.id, m.path("class").asText()); broadcast(p.room); }
                 case "skill" -> {
                     Engine.State before = e.state;
@@ -113,6 +114,14 @@ public class GameServer implements WebSocketHandler {
             String message = ex instanceof IllegalArgumentException ? ex.getMessage() : "Invalid message or settings.";
             try { p.send(json.writeValueAsString(Map.of("type", "error", "message", message))); } catch (Exception ignored) { p.closed = true; }
         }
+    }
+    private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
+        if (node instanceof ObjectNode settings) {
+            if (!settings.has("turnstileInterval")) settings.put("turnstileInterval", previous.turnstileInterval());
+            if (!settings.has("turnstileSpeed")) settings.put("turnstileSpeed", previous.turnstileSpeed());
+            if (!settings.has("turnstileDamage")) settings.put("turnstileDamage", previous.turnstileDamage());
+        }
+        return json.treeToValue(node, Settings.class);
     }
     void pulse() {
         try {

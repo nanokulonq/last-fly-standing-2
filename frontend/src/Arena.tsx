@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, isBrunoActive, isBrunoCutscene, movement, dashDirection } from './protocol.mjs';
-import { arrowState, combatEvents, metrics, send, useGame, world } from './store';
+import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, isCutscene, movement, dashDirection } from './protocol.mjs';
+import { arrowState, combatEvents, metrics, send, turnstileState, useGame, world } from './store';
 import { Timur, timurTextures } from './Timur';
 import { CombatVfx } from './CombatVfx';
 import { Fly, flyTextures } from './Fly';
 import { ArrowRain, arrowTextures } from './ArrowRain';
+import { Turnstiles } from './Turnstiles';
 import { PlayerHealth } from './PlayerHealth';
 import { Bruno, brunoTexture } from './Bruno';
 import { ClassVfx, BossFrostVfx } from './ClassVfx';
@@ -21,6 +22,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx }>();
     const shots = new Map<number, { sprite: Sprite; team: number; kind: number }>(); const unused: Sprite[][] = [[], [], []];
     let vfx: CombatVfx | undefined, iceVfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
+    let gates: Turnstiles | undefined;
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
@@ -62,7 +64,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
     function controlledRoom() {
       const { room, id } = useGame.getState();
-      return room?.state === 'PLAYING' && !isBrunoCutscene(world.bruno.phase)
+      return room?.state === 'PLAYING' && !isCutscene(world.bruno.phase, world.fightPhase)
         && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
     }
     function transmit() {
@@ -89,6 +91,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const mistLayer = new Container(); app.stage.addChild(mistLayer);
       const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
       const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
+      const turnstiles = gates = new Turnstiles(); app.stage.addChild(turnstiles.layer);
       const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
       const bruno = new Bruno(gem); app.stage.addChild(bruno);
       const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
@@ -112,10 +115,14 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const alpha = Math.min(1, (now - world.received) / 50);
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
         const living = room.state === 'PLAYING';
-        const brunoPhase = world.bruno.phase, cinematic = isBrunoCutscene(brunoPhase), gemActive = isBrunoActive(brunoPhase);
+        const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
+        const cinematic = isCutscene(brunoPhase, fightPhase), gemActive = isBrunoActive(brunoPhase);
+        const absorbing = fightPhase === FightPhase.absorption, finale = fightPhase === FightPhase.final;
+        const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
           frozen = cinematic;
           if (frozen) { keys.clear(); fire = false; predictedDash = undefined; }
+          if (clearingCombat) { effects.reset(); ice.reset(); bossHitAt = brunoHitAt = -Infinity; }
           lastTick = -1;
         }
         const input = movement(keys);
@@ -165,9 +172,10 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
         const flightExtrapolation = cinematic ? 0 : extrapolate;
         rain.update(arrowState, world.motionTick, flightExtrapolation, alpha);
+        turnstiles.update(turnstileState, world.motionTick, flightExtrapolation, alpha, absorbing);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
           (shot.kind === 2 ? ice : effects).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
-        for (const hit of combatEvents.impacts) {
+        if (!clearingCombat) for (const hit of combatEvents.impacts) {
           const age = (world.tick - hit.tick) / 60 + extrapolate;
           const hitEffects = hit.kind === 2 ? ice : effects;
           if (hit.boss === 1) {
@@ -180,18 +188,19 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         }
         combatEvents.shots.length = combatEvents.impacts.length = 0;
         // Late joins know the room's maximum HP before they receive the boss's current HP.
-        boss.visible = world.tick >= 0;
+        boss.visible = world.tick >= 0 && (!finale || world.bossHp > 0);
         const phaseTime = world.bruno.time + extrapolate;
         const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;
-        const mouthOpen = speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick;
-        boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, living && !cinematic && !gemActive, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
+        const mouthOpen = absorbing || (speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick);
+        const timurFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
+        boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.settings.bossHp, timurFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
           room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
           mouthOpen);
         boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
-        const writing = gemActive ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
+        const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
         boss.write(writing, phaseTime);
-        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, living && !cinematic && !gemActive);
+        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, timurFighting);
         brunoFrost.update(world.frost.bruno, world.motionTick, world.bruno.x, BRUNO_Y, living && gemActive);
         bruno.update(world.bruno, world.previousBruno, alpha, actors.get(world.bruno.target)?.body.position, now - brunoHitAt < 85);
         if (living) for (const player of world.actors) {
@@ -222,6 +231,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     return () => {
       disposed = true; clearInterval(interval); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', reset); document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('cast-skill', castEvent);
+      gates?.destroy();
       if (initialized) app.destroy(true, { children: true, texture: false });
     };
   }, []);

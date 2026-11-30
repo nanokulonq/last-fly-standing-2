@@ -154,11 +154,11 @@ class ClassesTest {
     @Test void classSnapshotCarriesTimersZonesFrostAndImmutableProjectileStyles() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); hit(e);
         e.spawnOwned(p,100,100,1); ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        int extension=b.limit()-e.classes.frameBytes(1,e.bullets.size(),0);
+        int end=b.limit()-Turnstiles.HEADER_BYTES, extension=end-e.classes.frameBytes(1,e.bullets.size(),0);
         assertEquals(Classes.FRAME_MAGIC,b.getInt(extension)); assertEquals(1,b.getInt(extension+4));
         assertEquals(1,b.getInt(extension+8)); assertEquals(2,b.getInt(extension+12));
         assertEquals(720,b.getInt(extension+8+20)); assertEquals(360,b.getInt(extension+8+44));
-        assertEquals(1,b.getInt(extension+56)); assertEquals(2,b.getInt(b.limit()-4));
+        assertEquals(1,b.getInt(extension+56)); assertEquals(2,b.getInt(end-4));
     }
     @Test void everyHealthAndDamageMutationRoundsToOneDecimalWithoutFloatingPointDrift() {
         Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1);
@@ -170,16 +170,34 @@ class ClassesTest {
         assertEquals(10.2,s.playerHp()); assertEquals(1.3,s.playerDamage()); assertEquals(1000.2,s.bossHp()); assertEquals(1.3,s.tongueDamage());
     }
     @Test void instantFreezeCanFinishTheFinalPhaseAndRetainsOneActualDamageEvent() {
-        Engine e=arena("CRYO"); e.bruno.phase=Bruno.Phase.COMPLETE; e.bossHp=9.3; e.classes.timur.stacks=10;
+        Engine e=arena("CRYO"); e.phase=Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp=0; e.bossHp=9.3; e.classes.timur.stacks=10;
         cast(e,"E"); assertEquals(Engine.State.VICTORY,e.state); assertEquals(0,e.bossHp);
         ByteBuffer b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1,b.getInt(136)); assertEquals(9.3,b.getFloat(156),1e-5);
-        assertEquals(2,b.getInt(b.limit()-4)); assertEquals(292,e.frame().length);
+        assertEquals(2,b.getInt(b.limit()-Turnstiles.HEADER_BYTES-4)); assertEquals(312,e.frame().length);
+    }
+    @Test void deepFreezeTargetsEitherBossAndKeepsTheirAttackClocksIndependent() {
+        for (boolean gem : new boolean[] {false, true}) {
+            Engine e = arena("CRYO");
+            e.phase = Engine.Phase.FINAL;
+            e.bruno.hp = 150; e.bruno.phase = Bruno.Phase.WARNING;
+            e.tonguePhase = Engine.TonguePhase.WARNING; e.target = 1;
+            e.classes.timur.stacks = e.classes.bruno.stacks = 10;
+            e.classes.timur.meltAt = e.classes.bruno.meltAt = 60;
+            e.skill(1, e.epoch, "E", 960, gem ? Bruno.Y : e.bossY);
+            assertEquals(gem ? 135 : 150, e.bruno.hp);
+            assertEquals(gem ? 1000 : 900, e.bossHp);
+            assertEquals(gem ? 10 : 0, e.classes.timur.stacks);
+            assertEquals(gem ? 0 : 10, e.classes.bruno.stacks);
+            steps(e, 3);
+            assertEquals(gem ? 2 : 0, e.tick - e.tongueStarted);
+            assertEquals(gem ? 0 : 2, e.tick - e.bruno.started);
+        }
     }
     @Test void anAlreadyFiredIceShotKeepsItsStyleAndFrostAfterItsOwnerLeaves() {
         Engine e=new Engine(); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().kind);
         e.leave(1);e.step();assertEquals(1,e.classes.timur.stacks);
-        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-4));
+        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-Turnstiles.HEADER_BYTES-4));
     }
 }
