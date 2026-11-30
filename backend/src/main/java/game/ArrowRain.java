@@ -105,7 +105,7 @@ final class ArrowRain {
         }
     }
     private static void damage(Engine e, Arrow a) {
-        for (Engine.Player p : e.players.values()) if (p.alive()) {
+        for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {
             boolean already = false;
             for (int h = 0; h < a.hits; h++) if (a.hitIds[h] == p.id) { already = true; break; }
             if (already) continue;

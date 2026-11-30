@@ -20,7 +20,7 @@ class TimurTest {
     }
     @Test void defaultsAndTongueBounds() {
         assertEquals(1, Settings.defaults().tongueDamage()); assertEquals(3, Settings.defaults().tongueCooldown());
-        assertEquals(.1, Settings.defaults().tongueExtendDuration()); assertEquals(600, Settings.defaults().tongueChaseSpeed());
+        assertEquals(.1, Settings.defaults().tongueExtendDuration()); assertEquals(480, Settings.defaults().tongueChaseSpeed());
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 0, 3, .06, 540));
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, -1, .06, 540));
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, Double.NaN, .06, 540));

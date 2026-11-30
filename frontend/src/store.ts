@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import { BrunoPhase, decodeFrame } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number };
+export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; bossSpeed: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; settings: Settings; players: { id: number; name: string; inRound: boolean }[] };
-export type Actor = { id: number; x: number; y: number; hp: number; angle: number; seq: number; tongueHitTick: number };
+export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
 export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number; owner: number; born: number };
 export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number; boss: number };
 export type BrunoState = ReturnType<typeof decodeFrame>['bruno'];
-const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: 960, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2 });
+const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: 960, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: 960, strikeY: 540, locked: false });
 export type Arrow = { id: number; mode: number; tick: number; speed: number; vx: number; vy: number; points: number[]; previous?: Arrow };
 export const arrowState = new Map<number, Arrow>();
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.

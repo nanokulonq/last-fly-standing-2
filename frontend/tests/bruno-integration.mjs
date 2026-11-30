@@ -10,7 +10,8 @@ try {
   host.send({ type: 'create', name: 'Bruno Host' }); await host.wait(c => c.room);
   guest.send({ type: 'join', name: 'Bruno Guest', code: host.room.code }); await guest.wait(c => c.room);
   assert.equal(guest.room.settings.brunoHp, 150);
-  assert.equal(guest.room.settings.brunoLaserSpeed, 600);
+  assert.equal(guest.room.settings.brunoLaserSpeed, 300);
+  assert.equal(guest.room.settings.tongueChaseSpeed, 480);
   host.send({ type: 'settings', settings: { ...host.room.settings, brunoLaserSpeed: 5001 } });
   await host.wait(c => c.messages.some(m => m.type === 'error'));
 
@@ -40,8 +41,23 @@ try {
   assert.equal(warning.bruno.target, guest.id);
   assert.equal(warning.bruno.hp, 11);
   assert.equal(warning.tongue.phase, 0);
+  assert.equal(warning.bruno.locked, false);
+  guest.input(1, 0, 960, BRUNO_Y, false);
+  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.time >= .25);
+  assert.ok(guest.frame.bruno.strikeX > warning.bruno.strikeX + 40);
+  const lock = await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked && c.frame);
+  guest.input(0, 0, 960, BRUNO_Y, false);
+  await observer.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked);
+  assert.equal(observer.frame.bruno.strikeX, lock.bruno.strikeX);
+  assert.equal(observer.frame.bruno.strikeY, lock.bruno.strikeY);
+  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.time >= .55);
+  assert.equal(guest.frame.bruno.strikeX, lock.bruno.strikeX);
+  assert.equal(guest.frame.bruno.strikeY, lock.bruno.strikeY);
   const firing = await waitPhase(guest, BrunoPhase.firing);
-  await host.wait(c => c.frame.bruno.phase === BrunoPhase.firing && actor(c, c.id).hp === 99);
+  assert.equal(firing.bruno.locked, true);
+  assert.ok(firing.bruno.leftAngle < 0 && firing.bruno.rightAngle < 0, 'both eyes start toward the locked fly above Bruno');
+  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.firing && actor(c, c.id).hp === 99);
+  assert.equal(actor(host, host.id).hp, 100, 'no accidental downward opening beam');
   assert.ok(firing.tick - warning.tick >= 34 && firing.tick - warning.tick <= 38);
   await observer.wait(c => c.frame.bruno.phase === BrunoPhase.firing);
 
@@ -59,6 +75,7 @@ try {
   host.send({ type: 'start' });
   await observer.wait(c => c.frame.epoch === 2);
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
+  assert.equal(observer.frame.bruno.locked, false);
   assert.equal(observer.frame.bossHp, 20);
   assert.equal(observer.frame.actors.length, 3);
   console.log('Bruno integration: validated settings, frozen input, late-join scene, synchronized laser damage, boss handoff and restart passed.');
