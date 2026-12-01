@@ -40,6 +40,7 @@ try {
     assert.equal(observer.room.state, 'VICTORY'); assert.equal(observer.room.selectedBoss, boss);
     assert.deepEqual(observer.room.matchResults, results);
     assert.equal(observer.room.players.find(p => p.id === observer.id).inRound, false);
+    await host.wait(c => c.room.players.some(p => p.id === observer.id));
     await observer.close();
     await host.wait(c => c.room.players.length === 2);
     const epoch = host.room.epoch;

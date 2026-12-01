@@ -11,7 +11,7 @@ final class Bruno {
     static final double EYE_Y = Y - 43 * 180.0 / 512, EYE_X = 68 * 180.0 / 512;
     private static final double HALF_HEIGHT = 148 * 180.0 / 512, HALF_WIDTH = 199 * 180.0 / 512;
     private static final double SLOPE = 84.0 / 148;
-    private static final double CENTER = 960, LEFT = 160, RIGHT = 1760, SPEED = 300;
+    private static final double CENTER = ArenaBounds.CENTER_X, LEFT = 160, RIGHT = ArenaBounds.WIDTH - 160, SPEED = 300;
     private static final double HIT_RADIUS = 26; // 20-unit fly body plus a 6-unit beam radius.
     private static final int INTRO_TICKS = 180, OUTRO_TICKS = 240, WARNING = 36, FIRING = 180, COOLDOWN = 300, DAMAGE_INTERVAL = 30;
 
@@ -27,7 +27,7 @@ final class Bruno {
         interruptedCooldownUntil = 0;
         x = CENTER; hp = Engine.round(settings.brunoHp()); side = LEFT; patrolOffset = (RIGHT - LEFT) / 2;
         leftAngle = rightAngle = Math.PI / 2;
-        strikeX = CENTER; strikeY = 540; strikeLocked = false;
+        strikeX = CENTER; strikeY = ArenaBounds.CENTER_Y; strikeLocked = false;
     }
 
     boolean cinematic() { return phase == Phase.INTRO || phase == Phase.OUTRO; }
@@ -176,8 +176,8 @@ final class Bruno {
             double t = (double)s / steps, a = oldAngle + rotation * t;
             double rx = ox + dx * t, ry = oy + dy * t;
             double ux = Math.cos(a), uy = Math.sin(a);
-            double endX = Math.abs(((ux < 0 ? 0 : 1920) - eyeX) / ux);
-            double endY = Math.abs(((uy < 0 ? 0 : 1080) - EYE_Y) / uy);
+            double endX = Math.abs(((ux < 0 ? 0 : ArenaBounds.WIDTH) - eyeX) / ux);
+            double endY = Math.abs(((uy < 0 ? 0 : ArenaBounds.HEIGHT) - EYE_Y) / uy);
             double along = Engine.clamp(rx * ux + ry * uy, 0, Math.min(endX, endY));
             if (Math.hypot(rx - along * ux, ry - along * uy) <= radius) return true;
         }

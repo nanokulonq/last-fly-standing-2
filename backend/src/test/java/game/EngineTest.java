@@ -29,8 +29,8 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> e.configure(2, Settings.defaults())); e.leave(1); assertEquals(2, e.host); e.start(2);
     }
     @Test void spawnDistributionAndFullHealth() {
-        Engine e = engine(8); e.start(1); assertEquals(960, e.body().x); assertEquals(540, e.body().y);
-        for (Engine.Player p : e.players.values()) { assertEquals(400, Math.hypot(p.x - 960, p.y - 540), .0001); assertEquals(100, p.hp); }
+        Engine e = engine(8); e.start(1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);
+        for (Engine.Player p : e.players.values()) { assertEquals(400, Math.hypot(p.x - ArenaBounds.CENTER_X, p.y - ArenaBounds.CENTER_Y), .0001); assertEquals(100, p.hp); }
         assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
     }
     @Test void settingsAreBoundedAndLocked() {
@@ -45,8 +45,8 @@ class EngineTest {
         e.input(1, e.epoch, 1, 1, -1, 960, 540, false); e.step(); assertEquals(5, Math.hypot(p.x - x, p.y - y), 1e-6);
     }
     @Test void boundaryAndInputTimeout() {
-        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); p.x = 1900;
-        e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(1900, p.x);
+        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 20;
+        e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(ArenaBounds.WIDTH - 20, p.x);
         p.inputAt = 0; e.step(); assertFalse(p.fire); assertEquals(0, p.dx);
     }
     @Test void staleEpochAndOldSequencesAreIgnored() {
@@ -59,7 +59,7 @@ class EngineTest {
     }
     @Test void playerProjectileDamagesOnlyBossAndDisappears() {
         Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
-        e.spawn(0, 850, 540, 0, 12000, 10, 0); e.step(); assertEquals(4990, e.body().hp); assertEquals(100, e.players.get(1).hp); assertTrue(e.bullets.isEmpty());
+        e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 10, 0); e.step(); assertEquals(4990, e.body().hp); assertEquals(100, e.players.get(1).hp); assertTrue(e.bullets.isEmpty());
     }
     @Test void deadPlayersCannotAct() {
         Engine e = engine(2); e.start(1); Engine.Player p = e.players.get(1); p.hp = 0;
@@ -107,7 +107,7 @@ class EngineTest {
         e.spawn(0, 100, 100, 0, 60, 1, 0);
         timur(e).rain.spawn(e, 100, 200, 0, 450);
         e.frame();
-        e.spawn(0, 850, 540, 0, 12000, 10, 0);
+        e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 10, 0);
         e.spawn(0, 100, 150, 0, 60, 1, 0);
         ArrowRain.Arrow fresh = timur(e).rain.spawn(e, 100, 300, 0, 450);
         e.step();
@@ -138,7 +138,7 @@ class EngineTest {
         assertEquals(10000, e.bullets.size()); e.frame(); timur(e).bossCooldown = 100;
         for (int i = 0; i < 725; i++) { e.step(); if (i % 3 == 0) e.frame(); }
         assertTrue(e.bullets.isEmpty());
-        e.spawn(0, 1910, 100, 0, 3000, 1, 0); e.step(); assertTrue(e.bullets.isEmpty());
+        e.spawn(0, ArenaBounds.WIDTH - 10, 100, 0, 3000, 1, 0); e.step(); assertTrue(e.bullets.isEmpty());
     }
     @Test void binaryFramesContainActorAndSpawnDeltas() {
         Engine e = engine(1); e.start(1); e.spawn(0, 50, 50, 0, 700, 10, 0);
@@ -150,29 +150,29 @@ class EngineTest {
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
         Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
         double oldX = e.body().x, oldY = e.body().y;
-        e.spawn(0, 850, 540, 0, 12000, 10, 0); e.step();
+        e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 10, 0); e.step();
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(1, b.getInt());
         b.position(b.position() + 33); assertEquals(1, b.getInt()); assertEquals(1, b.getInt());
         assertEquals(1, b.getInt()); assertEquals(1, b.getInt());
         double x = b.getFloat(), y = b.getFloat();
-        double entry = (x - 850) / 200;
+        double entry = (x - (oldX - 110)) / 200;
         assertEquals(1, Math.hypot((x - oldX - (e.body().x - oldX) * entry) / 53,
                 (y - oldY - (e.body().y - oldY) * entry) / 105), .00001);
-        assertEquals(540, y, .001);
+        assertEquals(oldY, y, .001);
         assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt()); assertEquals(0, b.getInt());
         assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES), b.position()); assertEquals(340, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesWaveClearButNotRestartOrLobby() {
         Engine e = engine(1); e.start(1); timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 3;
-        e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
+        e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 100, 0); e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
         e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(340, e.frame().length);
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 1;
-        e.spawn(0, 850, 540, 0, 12000, 100, 0); e.step();
+        e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 100, 0); e.step();
         e.finish(Engine.State.DEFEAT); e.lobby(1); assertEquals(232, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
@@ -181,7 +181,7 @@ class EngineTest {
         assertEquals(1, e.bullets.size());
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(169); assertEquals(1, b.getInt()); assertEquals(1, b.getInt());
-        e.spawn(0, 1910, 100, 0, 3000, 1, 0); e.step();
+        e.spawn(0, ArenaBounds.WIDTH - 10, 100, 0, 3000, 1, 0); e.step();
         b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140 + 4 + 33);
         int removals = b.getInt(); b.position(b.position() + removals * 4);

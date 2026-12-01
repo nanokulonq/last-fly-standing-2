@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import { Client } from './client.mjs';
 
 const host=await new Client().open(), guest=await new Client().open();
@@ -14,7 +15,7 @@ try {
   await host.startEncounter('KIRILL',[guest]);
   const question=await host.wait(c=>c.frame.kirill?.flights.find(f=>f.kind===0));
   let lead=.6;
-  for(const [position,velocity,min,max] of [[question.x,question.vx,80,1840],[question.y,question.vy,80,1000]]) {
+  for(const [position,velocity,min,max] of [[question.x,question.vx,80,ARENA_WIDTH-80],[question.y,question.vy,80,ARENA_HEIGHT-80]]) {
     if(position<min&&velocity>0) lead=Math.max(lead,(min-position)/velocity);
     if(position>max&&velocity<0) lead=Math.max(lead,(max-position)/velocity);
   }

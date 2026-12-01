@@ -1,3 +1,4 @@
+import { ARENA_WIDTH, CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { WebSocket } from 'ws';
 import { BrunoPhase, BRUNO_Y, FightPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
 export const base = process.env.GAME_URL ?? 'http://localhost:8090';
@@ -52,7 +53,7 @@ export class Client {
     }
     throw new Error(`Could not create a match starting with ${encounter}`);
   }
-  wait(predicate, timeout = 6000) {
+  wait(predicate, timeout = 10000) {
     const timeoutError = new Error('Timed out waiting for server state');
     return new Promise((resolve, reject) => {
       const check = () => { const value = predicate(this); if (value) { clearTimeout(timer); this.waiters.delete(check); resolve(value); } };
@@ -60,7 +61,7 @@ export class Client {
       this.waiters.add(check); check();
     });
   }
-  input(dx = 0, dy = 0, x = 960, y = 540, fire = true) {
+  input(dx = 0, dy = 0, x = this.frame?.bossX ?? CENTER_X, y = this.frame?.bossY ?? CENTER_Y, fire = true) {
     this.send({ type: 'input', epoch: this.room.epoch, seq: ++this.seq, dx, dy, x, y, fire });
   }
   shootBoss(preferBruno = false) {
@@ -73,7 +74,7 @@ export class Client {
     const previous = this.previousFrame;
     const velocity = previous?.bruno.phase === bruno.phase ? (bruno.x - previous.bruno.x) * 60 / (tick - previous.tick) : 0;
     const predicted = bruno.x + travelTime * velocity;
-    const aimX = bruno.phase === BrunoPhase.approach && velocity ? (velocity > 0 ? Math.min(960, predicted) : Math.max(960, predicted)) : Math.max(160, Math.min(1760, predicted));
+    const aimX = bruno.phase === BrunoPhase.approach && velocity ? (velocity > 0 ? Math.min(CENTER_X, predicted) : Math.max(CENTER_X, predicted)) : Math.max(160, Math.min(ARENA_WIDTH - 160, predicted));
     // When Timur blocks the shot, sidestep to get a clear line to the gem.
     const cross = (bossY - fly.y) / (BRUNO_Y - fly.y);
     const blocked = bossHp > 0 && cross > 0 && cross < 1 && Math.abs(fly.x + (aimX - fly.x) * cross - bossX) < 90;

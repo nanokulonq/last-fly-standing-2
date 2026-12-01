@@ -5,11 +5,13 @@ import { timurDirtLevel } from './timurCostume.mjs';
 import { timurKickPose } from './timurKick.mjs';
 import { tongueSample } from './tongueMotion.mjs';
 import { BossGait } from './BossGait';
+import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
 const SCALE = 1.2, MOUTH_X = 1.2, MOUTH_Y = -26.4;
 const WARNING = 1, EXTENDING = 2, CHASING = 3, RETRACTING = 4;
+const arenaViewport = { left: 0, top: 0, right: ARENA_WIDTH, bottom: ARENA_HEIGHT };
 
 // Crop texture views once; all parts retain the original artwork and dirt.
 // SVG coordinates: split at y=129 under the jacket and x=71 between the legs.
@@ -103,7 +105,8 @@ export class Timur extends Container {
 
   update(x: number, y: number, dt: number, epoch: number, hp: number, maxHp: number, playing: boolean,
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
-    targetName: string, targetPosition?: { x: number; y: number }, eating = false, kickTime = -1, kickLeft = false) {
+    targetName: string, targetPosition?: { x: number; y: number }, eating = false, kickTime = -1, kickLeft = false,
+    viewport = arenaViewport) {
     if (epoch !== this.epoch) {
       this.epoch = epoch;
       this.gait.reset();
@@ -150,7 +153,8 @@ export class Timur extends Container {
       }
       this.targetLabel.visible = true; this.targetLabel.text = targetName; this.targetLabel.style.fill = color; this.targetLabel.alpha = opacity;
       const half = this.targetLabel.width / 2 + 6;
-      this.targetLabel.position.set(Math.max(half - x, Math.min(1920 - half - x, mx)), my + (my + y < 125 ? 76 : -110));
+      this.targetLabel.visible = mx + x >= viewport.left && mx + x <= viewport.right && my + y >= viewport.top && my + y <= viewport.bottom;
+      this.targetLabel.position.set(Math.max(viewport.left + half - x, Math.min(viewport.right - half - x, mx)), my + (my + y - viewport.top < 125 ? 76 : -110));
     }
     if (displayed.phase >= EXTENDING && displayed.phase <= RETRACTING) {
       const sameAttack = previous.attackId === current.attackId && previous.phase >= EXTENDING && previous.phase <= RETRACTING;

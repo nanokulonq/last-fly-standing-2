@@ -4,7 +4,7 @@ Owns movement, input, dash, stamina, health and death. Implementation: [Engine.j
 
 ## Movement and input
 
-The logical world is 1920 × 1080. The server normalizes diagonal input and clamps player centers inside its collision-radius margins. WASD/arrow keys move independently of mouse aim. Aim changes facing immediately on the local client; remote facing follows authoritative aim. Holding fire emits according to [combat](combat.md).
+World dimensions, camera following and screen-to-world aiming belong to [arena and camera](arena.md). The server normalizes diagonal input and clamps player centers inside its collision-radius margins. WASD/arrow keys move independently of mouse aim. Aim changes facing immediately on the local client; remote facing follows authoritative aim. Holding fire emits according to [combat](combat.md).
 
 Timur's [tongue pull and kick](encounters.md#timurs-kick) temporarily override ordinary movement with authoritative displacement; a successful dash breaks it.
 

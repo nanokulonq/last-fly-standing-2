@@ -64,9 +64,9 @@ class DashTest {
     }
     @Test void customStatsBoundsRegenerationAndRestart() {
         Engine e = arena(); e.state = Engine.State.VICTORY; e.configure(1, settings(80, 20, 0, 600)); e.start(1);
-        Engine.Player p = e.players.get(1); p.x = 1800; p.y = 700;
-        input(e, 0, 0, 1920, 700, true); steps(e, 60);
-        assertEquals(1900, p.x); assertEquals(60, p.stamina);
+        Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 120; p.y = 700;
+        input(e, 0, 0, ArenaBounds.WIDTH, 700, true); steps(e, 60);
+        assertEquals(ArenaBounds.WIDTH - 20, p.x); assertEquals(60, p.stamina);
         e.state = Engine.State.VICTORY; e.start(1);
         assertEquals(80, p.stamina); assertEquals(0, p.dashUntil); assertEquals(0, p.invulnerableUntil);
         assertFalse(p.dashHeld); assertFalse(p.dashRequested);
@@ -83,8 +83,8 @@ class DashTest {
         assertTrue(p.dashUntil > e.motionTick);
     }
     @Test void projectilesCannotDamageDuringDashOrForThirtyTicksAfterIt() {
-        Engine e = arena(); Engine.Player p = e.players.get(1); p.x = 1900;
-        input(e, 0, 0, 1920, 700, true);
+        Engine e = arena(); Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 20;
+        input(e, 0, 0, ArenaBounds.WIDTH, 700, true);
         for (int i = 0; i < 60; i++) {
             e.spawn(1, p.x, p.y, 0, 0, 1, 0); e.step();
             assertEquals(10, p.hp, "Protected tick " + e.motionTick);

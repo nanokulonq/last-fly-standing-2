@@ -83,13 +83,13 @@ final class KirillHazards implements ArenaHazards.Source {
         int edge = random.nextInt(4);
         double x = switch (edge) {
             case 0 -> -QUESTION_MARGIN;
-            case 1 -> 1920 + QUESTION_MARGIN;
-            default -> random.nextDouble(85, 1835);
+            case 1 -> ArenaBounds.WIDTH + QUESTION_MARGIN;
+            default -> random.nextDouble(85, ArenaBounds.WIDTH - 85);
         };
         double y = switch (edge) {
             case 2 -> -QUESTION_MARGIN;
-            case 3 -> 1080 + QUESTION_MARGIN;
-            default -> random.nextDouble(85, 995);
+            case 3 -> ArenaBounds.HEIGHT + QUESTION_MARGIN;
+            default -> random.nextDouble(85, ArenaBounds.HEIGHT - 85);
         };
         Flight f = spawn(e, Kind.QUESTION, x, y);
         if (f == null) return;
@@ -133,7 +133,7 @@ final class KirillHazards implements ArenaHazards.Source {
         }
         if (boss.phase == Kirill.Phase.FINAL && e.motionTick >= nextCoconut) {
             double margin = Math.max(72, settings.coconutRadius());
-            spawnCoconut(e, random.nextDouble(margin, 1920 - margin), random.nextDouble(160, Math.min(992, 1080 - margin)));
+            spawnCoconut(e, random.nextDouble(margin, ArenaBounds.WIDTH - margin), random.nextDouble(160, Math.min(ArenaBounds.HEIGHT - 88, ArenaBounds.HEIGHT - margin)));
             nextCoconut = e.motionTick + ticks(settings.coconutInterval());
         }
         double dt = Engine.DT * e.pickups.timeScale(e);
@@ -185,7 +185,7 @@ final class KirillHazards implements ArenaHazards.Source {
         } else damageQuestion(e, f, nx, ny, radius, Double.POSITIVE_INFINITY);
         f.x = nx;
         f.y = ny;
-        return nx < -QUESTION_MARGIN || nx > 1920 + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > 1080 + QUESTION_MARGIN;
+        return nx < -QUESTION_MARGIN || nx > ArenaBounds.WIDTH + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > ArenaBounds.HEIGHT + QUESTION_MARGIN;
     }
 
     private static void damageQuestion(Engine e, Flight f, double nx, double ny, double radius, double bossEntry) {

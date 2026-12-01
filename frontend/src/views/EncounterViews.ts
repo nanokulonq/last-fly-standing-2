@@ -5,7 +5,8 @@ import { KirillView, kirillTextures } from '../Kirill';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
-import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import type { CameraCue } from '../arenaGeometry.mjs';
 import { kirillEffects, kirillFlights, type Impact } from '../store';
 import type { Lifecycle, Registry, ViewFrame } from './types';
 import type { ProjectileViews } from './ProjectileViews';
@@ -14,10 +15,15 @@ import { energyDefaults } from '../energyMotion.mjs';
 
 export interface EncounterView extends Lifecycle<ViewFrame> {
   body: Container; afterActors: Container; overlay: Container;
+  camera(c: ViewFrame, cue: CameraCue): boolean;
   hit(hit: Impact, age: number, c: ViewFrame, projectiles: ProjectileViews): void;
   clip(x: number, y: number, nx: number, ny: number, c: ViewFrame): { x: number; y: number } | null;
 }
 type VoltArt = Awaited<ReturnType<typeof voltTextures>>;
+function cameraCue(cue: CameraCue, key: string, age: number, duration: number, x: number, y: number, hold = false) {
+  cue.key = key; cue.age = age; cue.duration = duration; cue.x = x; cue.y = y; cue.hold = hold;
+  return true;
+}
 /** Status rigs are owned by the encounter view, with independent target positions. */
 function status(art: VoltArt, overlay: Container) {
   const frost = new BossFrostVfx(), stun = new BossStunVfx(art);
@@ -42,6 +48,17 @@ const timurModule = {
     };
     reset();
     return { ...view, reset,
+      camera: (c, cue) => {
+        const w = c.world, phase = w.bruno.phase;
+        if (w.fightPhase === FightPhase.absorption)
+          return cameraCue(cue, 'absorption', w.fightTime + c.extrapolate, 4, c.bossX, c.bossY, true);
+        if (phase === BrunoPhase.reviving)
+          return cameraCue(cue, 'revival', w.bruno.time + c.extrapolate, 3, w.bruno.x, BRUNO_Y);
+        if (phase === BrunoPhase.intro || phase === BrunoPhase.outro)
+          return cameraCue(cue, phase === BrunoPhase.intro ? 'intro' : 'outro', w.bruno.time + c.extrapolate,
+            phase === BrunoPhase.intro ? 3 : 4, c.bossX, c.bossY);
+        return false;
+      },
       clip: () => null,
       hit: (hit, age, c, projectiles) => {
         const secondary = hit.boss === 1;
@@ -59,7 +76,7 @@ const timurModule = {
         const fighting = c.living && !c.cinematic && w.bossHp > 0 && (finale || !gemActive);
         boss.update(c.bossX, c.bossY, c.dt, c.room.epoch, w.bossHp, c.room.bossMaxHp, fighting, w.tongue, w.previousTongue, c.alpha, c.room.settings.tongueExtendDuration,
           w.tongue.target < 0 ? 'Decoy' : c.room.players.find(p => p.id === w.tongue.target)?.name ?? '', c.actors.get(w.tongue.target)?.body.position,
-          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * w.frost.timur.scale, w.kickLeft);
+          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * w.frost.timur.scale, w.kickLeft, c.viewport);
         boss.energyHit((c.now - bossHitAt) / 1000, energyDefaults.impactDuration);
         const writing = gemActive && !finale ? 1 : phase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : phase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
@@ -89,6 +106,11 @@ const kirillModule = {
     };
     reset();
     return { ...view, reset,
+      camera: (c, cue) => {
+        const k = c.world.kirill, settings = c.room.settings.kirill;
+        return !!settings && k?.phase === KirillPhase.transformation && cameraCue(cue, 'transformation',
+          (c.world.tick - k.started) / 60 + c.extrapolate, settings.transformationDuration, c.bossX, c.bossY);
+      },
       clip: (x, y, nx, ny, c) => {
         const settings = c.world.kirill ? c.room.settings.kirill : undefined;
         return settings ? clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY) : null;

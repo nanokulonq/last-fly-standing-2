@@ -2,6 +2,8 @@
 
 Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates registered views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
 
+World layers, including projectile muzzle/impact effects and encounter overlays, share one panning container under the [arena camera contract](arena.md). A single arena mask clips presentation to the floor; the boundary wall remains outside the masked content. Encounter views fill a reused camera cue with their scene focus/timing. View updates and server synchronization remain in world coordinates, including entities outside the viewport; panning does not remove simulation/network state. Arena teardown owns the container, floor, wall and mask, while view modules retain their normal reset/destroy responsibilities.
+
 ## View registries
 
 [views](../frontend/src/views) contains fixed in-process encounter, class, hazard and projectile presentation registries. Explicit IDs select definitions; duplicate registrations and unknown lookups fail. Each module loads shared resources before creating arena-owned views and supplies update, reset and destroy operations. Loading creates no display objects; an aborted arena mount can finish cached loads without attaching views to a destroyed renderer. Registries are extension points in the bundle, not downloaded plugins.

@@ -14,7 +14,7 @@ public final class Engine {
     public enum MatchMode { WAVES, BOSS }
     public static final class Player {
         public final int id; public final String name;
-        public double x, y, angle, hp, dx, dy, aimX = 960, aimY = 540, cooldown;
+        public double x, y, angle, hp, dx, dy, aimX = ArenaBounds.CENTER_X, aimY = ArenaBounds.CENTER_Y, cooldown;
         public boolean fire; public long inputAt; public int sequence, tongueHitTick = -100;
         boolean inRound;
         int nextLaserHitTick;
@@ -179,8 +179,8 @@ public final class Engine {
         for (Player p : players.values()) {
             if (!p.inRound) continue;
             double angle = Math.PI / 2 + 2 * Math.PI * i++ / count;
-            p.x = p.beforeX = 960 + Math.cos(angle) * 400; p.y = p.beforeY = 540 + Math.sin(angle) * 400;
-            p.angle = Math.atan2(540 - p.y, 960 - p.x); p.aimX = 960; p.aimY = 540;
+            p.x = p.beforeX = ArenaBounds.CENTER_X + Math.cos(angle) * 400; p.y = p.beforeY = ArenaBounds.CENTER_Y + Math.sin(angle) * 400;
+            p.angle = Math.atan2(ArenaBounds.CENTER_Y - p.y, ArenaBounds.CENTER_X - p.x); p.aimX = ArenaBounds.CENTER_X; p.aimY = ArenaBounds.CENTER_Y;
             p.hp = round(settings.playerHp()); p.cooldown = 0; p.dx = p.dy = 0; p.fire = false; p.sequence = 0; p.tongueHitTick = -100;
             p.stamina = settings.playerStamina(); p.dashUntil = p.invulnerableUntil = 0;
             p.dashX = p.dashY = 0; p.dashHeld = p.dashRequested = false; p.nextLaserHitTick = 0;
@@ -218,7 +218,7 @@ public final class Engine {
         Player p = players.get(id);
         if (p == null || !p.alive() || state != State.PLAYING || waveCleared || cinematic() || inputEpoch != epoch || seq <= p.sequence) return;
         if (!Double.isFinite(dx + dy + ax + ay)) return;
-        p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, 0, 1920); p.aimY = clamp(ay, 0, 1080);
+        p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, -ArenaBounds.WIDTH, 2 * ArenaBounds.WIDTH); p.aimY = clamp(ay, -ArenaBounds.HEIGHT, 2 * ArenaBounds.HEIGHT);
         p.fire = fire; p.sequence = seq; p.inputAt = System.nanoTime();
         if (dash && !p.dashHeld && !p.dashRequested && !p.stunned(motionTick) && !p.pulled(motionTick)
                 && motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
@@ -266,15 +266,15 @@ public final class Engine {
                 p.x += (p.pullX - p.x) / remaining;
                 p.y += (p.pullY - p.y) / remaining;
             } else if (motionTick < p.forcedUntil) {
-                p.x = clamp(p.x + p.forcedVx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
-                p.y = clamp(p.y + p.forcedVy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
+                p.x = clamp(p.x + p.forcedVx * DT, PLAYER_RADIUS, ArenaBounds.WIDTH - PLAYER_RADIUS);
+                p.y = clamp(p.y + p.forcedVy * DT, PLAYER_RADIUS, ArenaBounds.HEIGHT - PLAYER_RADIUS);
             } else if (!stunned) {
                 double length = Math.max(1, Math.hypot(p.dx, p.dy));
                 boolean dashing = motionTick < p.dashUntil;
                 double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
                 double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
-                p.x = clamp(p.x + vx * DT, PLAYER_RADIUS, 1920 - PLAYER_RADIUS);
-                p.y = clamp(p.y + vy * DT, PLAYER_RADIUS, 1080 - PLAYER_RADIUS);
+                p.x = clamp(p.x + vx * DT, PLAYER_RADIUS, ArenaBounds.WIDTH - PLAYER_RADIUS);
+                p.y = clamp(p.y + vy * DT, PLAYER_RADIUS, ArenaBounds.HEIGHT - PLAYER_RADIUS);
             }
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.cooldown -= DT;
@@ -305,7 +305,7 @@ public final class Engine {
             // These cutscenes discard all shots, including the triggering shot.
             if (bullets.isEmpty()) break;
             b.travelled += Math.hypot(nx-b.x,ny-b.y); b.x = nx; b.y = ny; b.age += DT * scale;
-            if (hit || nx < 0 || nx > 1920 || ny < 0 || ny > 1080 || b.age >= 12) {
+            if (hit || nx < 0 || nx > ArenaBounds.WIDTH || ny < 0 || ny > ArenaBounds.HEIGHT || b.age >= 12) {
                 removed.add(b.id); int last = bullets.size() - 1; bullets.set(i, bullets.get(last)); bullets.remove(last);
                 retired.add(b);
                 // Recycle only after a frame is encoded: spawned holds these objects until then.
@@ -395,8 +395,8 @@ public final class Engine {
         b.definition = definition;
         b.acceleration = player != null && (player.buff.flags & Pickups.ACCELERATION) != 0; b.travelled = 0;
         double ux = Math.cos(angle), uy = Math.sin(angle);
-        b.edgeDistance = Math.max(1, Math.min(Math.abs(ux) < 1e-9 ? Double.POSITIVE_INFINITY : ((ux > 0 ? 1920 : 0)-b.x)/ux,
-                Math.abs(uy) < 1e-9 ? Double.POSITIVE_INFINITY : ((uy > 0 ? 1080 : 0)-b.y)/uy));
+        b.edgeDistance = Math.max(1, Math.min(Math.abs(ux) < 1e-9 ? Double.POSITIVE_INFINITY : ((ux > 0 ? ArenaBounds.WIDTH : 0)-b.x)/ux,
+                Math.abs(uy) < 1e-9 ? Double.POSITIVE_INFINITY : ((uy > 0 ? ArenaBounds.HEIGHT : 0)-b.y)/uy));
         bullets.add(b); spawned.add(b);
     }
     private void clearEnemyProjectiles(double x, double y, double radius) {

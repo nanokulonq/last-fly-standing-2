@@ -12,6 +12,7 @@ import { encounterViews, type EncounterView } from './views/EncounterViews';
 import { hazardViews, type HazardView } from './views/HazardViews';
 import { classViews, classSpeed, classDashCost, type ClassView, type ClassModule } from './views/ClassViews';
 import type { ViewFrame } from './views/types';
+import { ARENA_WIDTH, ARENA_HEIGHT, CENTER_X, CENTER_Y, VIEW_WIDTH, VIEW_HEIGHT, ArenaCamera, cursorWorldX, cursorWorldY, type CameraCue } from './arenaGeometry.mjs';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena({ spectator = false, inputBlocked = false }: { spectator?: boolean; inputBlocked?: boolean }) {
@@ -20,7 +21,18 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
   blocked.current = inputBlocked;
   useEffect(() => {
     const app = new Application(); let disposed = false, initialized = false;
-    const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
+    const keys = new Set<string>(); let fire = false, aimX = CENTER_X, aimY = CENTER_Y, sequence = 0;
+    const camera = new ArenaCamera();
+    const cameraCue: CameraCue = { key: '', age: 0, duration: 1, x: CENTER_X, y: CENTER_Y, hold: false };
+    const viewport = { left: 0, top: 0, right: VIEW_WIDTH, bottom: VIEW_HEIGHT };
+    let pointerX: number | undefined, pointerY: number | undefined, resetCamera = true;
+    function refreshAim(x = camera.x, y = camera.y) {
+      if (!initialized || pointerX === undefined || pointerY === undefined) return;
+      const rect = app.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      aimX = cursorWorldX(pointerX, rect, x);
+      aimY = cursorWorldY(pointerY, rect, y);
+    }
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, localRoom = '', previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined, lastRewind = -100;
     const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classView: ClassView; aura: Graphics; stun: Graphics }>();
@@ -32,6 +44,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (blocked.current || !controlledRoom()) return;
+      refreshAim();
       if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
       const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
@@ -52,7 +65,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     };
     const keyup = (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') transmit(); };
     const aim = (e: PointerEvent) => {
-      const rect = app.canvas.getBoundingClientRect(); aimX = Math.max(0, Math.min(1920, (e.clientX - rect.left) / rect.width * 1920)); aimY = Math.max(0, Math.min(1080, (e.clientY - rect.top) / rect.height * 1080));
+      pointerX = e.clientX; pointerY = e.clientY; refreshAim();
     };
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || blocked.current || !controlledRoom()) return;
@@ -70,6 +83,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       if (blocked.current) return;
       const room = controlledRoom(); if (!room) return;
       if (world.motionTick < (world.kirill?.statuses.get(useGame.getState().id)?.stunnedUntil ?? 0)) return;
+      refreshAim();
       send({ type: 'skill', epoch: room.epoch, slot, x: aimX, y: aimY });
     }
     const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
@@ -81,42 +95,52 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     function transmit() {
       if (blocked.current) { keys.clear(); fire = false; }
       const room = controlledRoom(); if (!room) return;
+      refreshAim();
       send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire, dash: keys.has('ShiftLeft') || keys.has('ShiftRight') });
     }
     const interval = setInterval(transmit, 1000 / 30);
     async function initialize() {
-      await app.init({ width: 1920, height: 1080, background: '#160e0a', antialias: true, preference: 'webgl', resolution: 1 });
+      await app.init({ width: VIEW_WIDTH, height: VIEW_HEIGHT, background: '#080b10', antialias: true, preference: 'webgl', resolution: 1 });
       initialized = true; if (disposed) { app.destroy(true, { children: true, texture: false }); return; }
       host.current!.appendChild(app.canvas);
-      const grid = new Graphics();
-      for (let x = 0; x <= 1920; x += 120) for (let y = 0; y <= 1080; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x9e8068, alpha: .12 });
-      grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
+      const worldLayer = new Container(), arenaLayer = new Container();
+      worldLayer.label = 'arena-world'; arenaLayer.label = 'arena-content';
+      app.stage.addChild(worldLayer); worldLayer.addChild(arenaLayer);
+      // Hide hazard births/flight outside the wall without changing simulation.
+      const boundary = new Graphics().rect(0, 0, ARENA_WIDTH, ARENA_HEIGHT).fill(0xffffff);
+      worldLayer.addChild(boundary); arenaLayer.mask = boundary;
+      const grid = new Graphics().rect(0, 0, ARENA_WIDTH, ARENA_HEIGHT).fill(0x160e0a);
+      for (let x = 0; x <= ARENA_WIDTH; x += 120) for (let y = 0; y <= ARENA_HEIGHT; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x9e8068, alpha: .12 });
+      arenaLayer.addChild(grid);
+      const wall = new Graphics().rect(-14, -14, ARENA_WIDTH + 28, ARENA_HEIGHT + 28).stroke({ color: 0x49392f, width: 28 })
+        .rect(-3, -3, ARENA_WIDTH + 6, ARENA_HEIGHT + 6).stroke({ color: 0xba9470, width: 6 });
+      worldLayer.addChild(wall);
       const [createProjectiles, encounterFactories, hazardFactories, classFactories] = await Promise.all([
-        ProjectileViews.load(app), encounterViews.load(), hazardViews.load(), classViews.load(),
+        ProjectileViews.load(app, arenaLayer), encounterViews.load(), hazardViews.load(), classViews.load(),
       ]);
       if (disposed) return;
-      const mistLayer = new Container(); app.stage.addChild(mistLayer);
+      const mistLayer = new Container(); arenaLayer.addChild(mistLayer);
       const projectilesView = projectiles = createProjectiles();
       for (const factory of hazardFactories) {
         const view = factory.create(); hazards.push(view);
       }
-      for (const view of hazards) if (view.plane === 'ground') app.stage.addChild(view.layer);
-      app.stage.addChild(projectilesView.layer);
-      for (const view of hazards) if (view.plane === 'flight') app.stage.addChild(view.layer);
+      for (const view of hazards) if (view.plane === 'ground') arenaLayer.addChild(view.layer);
+      arenaLayer.addChild(projectilesView.layer);
+      for (const view of hazards) if (view.plane === 'flight') arenaLayer.addChild(view.layer);
       for (const factory of encounterFactories) {
-        const view = factory.create(); encounters.set(factory.id, view); app.stage.addChild(view.body);
+        const view = factory.create(); encounters.set(factory.id, view); arenaLayer.addChild(view.body);
       }
-      const actorLayer = new Container(); app.stage.addChild(actorLayer);
-      for (const view of encounters.values()) app.stage.addChild(view.afterActors);
+      const actorLayer = new Container(); arenaLayer.addChild(actorLayer);
+      for (const view of encounters.values()) arenaLayer.addChild(view.afterActors);
       projectilesView.mountEffects();
       const effectsFor = (style: number) => projectilesView.effects(style);
       for (const factory of classFactories) {
-        const view = factory.create(); classes.set(factory.id, view); app.stage.addChild(view.layer);
+        const view = factory.create(); classes.set(factory.id, view); arenaLayer.addChild(view.layer);
       }
-      const playerHits = new PlayerHitVfx(); app.stage.addChild(playerHits.layer);
-      for (const view of encounters.values()) app.stage.addChild(view.overlay);
+      const playerHits = new PlayerHitVfx(); arenaLayer.addChild(playerHits.layer);
+      for (const view of encounters.values()) arenaLayer.addChild(view.overlay);
       const frame: ViewFrame = { room: useGame.getState().room!, world, actors, now: 0, dt: 0, elapsed: 0, alpha: 0,
-        extrapolate: 0, flightExtrapolation: 0, displayMotion: 0, bossX: 0, bossY: 0, living: false, cinematic: false, clearingCombat: false };
+        extrapolate: 0, flightExtrapolation: 0, displayMotion: 0, bossX: 0, bossY: 0, living: false, cinematic: false, clearingCombat: false, viewport };
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
@@ -130,6 +154,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         if (localEpoch !== room.epoch || localRoom !== room.code) {
           localEpoch = room.epoch; localRoom = room.code; lastTick = -1; predictedDash = undefined; lastRewind = -100; keys.clear(); fire = false;
           projectilesView.reset(); playerHits.reset(); frozen = false;
+          resetCamera = true;
           for (const view of classes.values()) view.reset();
           for (const view of hazards) view.reset();
           for (const view of encounters.values()) view.reset();
@@ -184,7 +209,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           if (blinked && player.id === id) { lastTick = -1; predictedDash = undefined; localX = player.x; localY = player.y; }
           if (player.id === id && (stunned || pulled)) {
             lastTick = -1; predictedDash = undefined; localX = x; localY = y;
-          } else if (player.id === id && !cinematic) {
+          } else if (player.id === id && !cinematic && player.hp > 0) {
             if (buff && buff.rewindTick !== lastRewind && world.motionTick-buff.rewindTick<45) {
               lastRewind=buff.rewindTick;lastTick=-1;predictedDash=undefined;
             }
@@ -204,7 +229,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
               lastTick = world.tick;
             }
             if (living && player.hp > 0) { localX += vx * dt; localY += vy * dt; }
-            localX = Math.max(20, Math.min(1900, localX)); localY = Math.max(20, Math.min(1060, localY)); x = localX; y = localY;
+            localX = Math.max(20, Math.min(ARENA_WIDTH - 20, localX)); localY = Math.max(20, Math.min(ARENA_HEIGHT - 20, localY)); x = localX; y = localY;
           }
           if (living && !cinematic && player.hp > 0) {
             const predicted = player.id === id && !stunned && !pulled && !blinked;
@@ -215,6 +240,10 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
             }
           }
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
+          if (player.id === id) {
+            if (!cinematic) refreshAim(x, y);
+            if (player.hp <= 0) { lastTick = -1; predictedDash = undefined; keys.clear(); fire = false; }
+          }
           const protectedNow = living && player.hp > 0 && world.motionTick < player.invulnerableUntil;
           const ghost = living && !!buff && world.motionTick<buff.ghostUntil;
           const lastChance = living && player.hp>0 && player.hp<=2 && !!buff && !!(buff.flags&2);
@@ -244,6 +273,14 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
+        const followed = actors.get(id)?.body;
+        const followX = followed?.x ?? bossX, followY = followed?.y ?? bossY;
+        if (resetCamera) { camera.reset(followX, followY); resetCamera = false; }
+        camera.update(followX, followY, living && cinematic && encounter.camera(frame, cameraCue) ? cameraCue : null);
+        worldLayer.position.set(VIEW_WIDTH / 2 - camera.x, VIEW_HEIGHT / 2 - camera.y);
+        viewport.left = camera.x - VIEW_WIDTH / 2; viewport.right = camera.x + VIEW_WIDTH / 2;
+        viewport.top = camera.y - VIEW_HEIGHT / 2; viewport.bottom = camera.y + VIEW_HEIGHT / 2;
+        refreshAim();
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
           effectsFor(shot.kind).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);

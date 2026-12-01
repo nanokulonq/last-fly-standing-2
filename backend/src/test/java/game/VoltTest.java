@@ -71,7 +71,7 @@ class VoltTest {
         Engine e=arena(); var p=e.players.get(1); ((Volt)p.kit).stacks=3;
         p.dashUntil=100; p.dashRequested=true; p.forcedUntil=100; p.pullUntil=100; p.invulnerableUntil=100;
         e.skill(1,e.epoch,"Q",-100,3000);
-        assertEquals(20,p.x); assertEquals(1060,p.y); assertEquals(p.x,p.beforeX); assertEquals(p.y,p.beforeY);
+        assertEquals(20,p.x); assertEquals(ArenaBounds.HEIGHT - 20,p.y); assertEquals(p.x,p.beforeX); assertEquals(p.y,p.beforeY);
         assertEquals(1,((Volt)p.kit).blinkSerial); assertEquals(3,((Volt)p.kit).stacks); assertFalse(p.dashRequested);
         assertEquals(0,p.dashUntil); assertEquals(0,p.pullUntil); assertEquals(0,p.forcedUntil); assertEquals(100,p.invulnerableUntil);
         assertEquals(360,p.kit.qReady); assertEquals(1,e.classes.volt.effects.getFirst().kind());

@@ -19,7 +19,7 @@ final class Cryo extends FlyClass {
     }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 360;
-        mistX = Engine.clamp(x, 0, 1920); mistY = Engine.clamp(y, 0, 1080); mistUntil = e.motionTick + 360;
+        mistX = Engine.clamp(x, 0, ArenaBounds.WIDTH); mistY = Engine.clamp(y, 0, ArenaBounds.HEIGHT); mistUntil = e.motionTick + 360;
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         boolean affected = false;

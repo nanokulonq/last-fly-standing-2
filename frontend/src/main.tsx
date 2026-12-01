@@ -123,7 +123,7 @@ function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: n
 }
 
 function Cutscene() {
-  const { bruno, fightPhase, bossY } = world;
+  const { bruno, fightPhase } = world;
   let scene, line;
   if (bruno.phase === BrunoPhase.intro) {
     scene = 'bruno_intro'; line = 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.';
@@ -135,7 +135,7 @@ function Cutscene() {
   } else if (bruno.phase === BrunoPhase.reviving) {
     scene = 'bruno_revival'; line = 'НАКОНЕЦ-ТО ПРО МЕНЯ НЕ ЗАБЫЛИ';
   } else return null;
-  return <div className={`bruno-cutscene${scene === 'bruno_revival' || bossY < 330 ? ' bruno-cutscene--lower' : ''}`} data-scene={scene}>
+  return <div className="bruno-cutscene bruno-cutscene--lower" data-scene={scene}>
     <p role="status"><small className="cutscene-speaker">Timur</small><span lang="ru">{line}</span></p>
   </div>;
 }

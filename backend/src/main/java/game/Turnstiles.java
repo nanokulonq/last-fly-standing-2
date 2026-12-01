@@ -50,10 +50,10 @@ final class Turnstiles implements ArenaHazards.Source {
     private void spawnFromEdge(Engine e) {
         double speed = e.settings.turnstileSpeed(), angle = random.nextDouble(Math.TAU);
         switch (random.nextInt(4)) {
-            case 0 -> spawn(e, -MARGIN, random.nextDouble(REACH, 1080 - REACH), speed, 0, angle);
-            case 1 -> spawn(e, 1920 + MARGIN, random.nextDouble(REACH, 1080 - REACH), -speed, 0, angle);
-            case 2 -> spawn(e, random.nextDouble(REACH, 1920 - REACH), -MARGIN, 0, speed, angle);
-            case 3 -> spawn(e, random.nextDouble(REACH, 1920 - REACH), 1080 + MARGIN, 0, -speed, angle);
+            case 0 -> spawn(e, -MARGIN, random.nextDouble(REACH, ArenaBounds.HEIGHT - REACH), speed, 0, angle);
+            case 1 -> spawn(e, ArenaBounds.WIDTH + MARGIN, random.nextDouble(REACH, ArenaBounds.HEIGHT - REACH), -speed, 0, angle);
+            case 2 -> spawn(e, random.nextDouble(REACH, ArenaBounds.WIDTH - REACH), -MARGIN, 0, speed, angle);
+            case 3 -> spawn(e, random.nextDouble(REACH, ArenaBounds.WIDTH - REACH), ArenaBounds.HEIGHT + MARGIN, 0, -speed, angle);
         }
     }
 
@@ -71,7 +71,7 @@ final class Turnstiles implements ArenaHazards.Source {
                 g.hitIds[g.hits++] = p.id;
             }
             g.x += g.vx * Engine.DT * timeScale; g.y += g.vy * Engine.DT * timeScale; g.angle += SPIN * Engine.DT;
-            if (g.x < -MARGIN || g.x > 1920 + MARGIN || g.y < -MARGIN || g.y > 1080 + MARGIN) remove(i);
+            if (g.x < -MARGIN || g.x > ArenaBounds.WIDTH + MARGIN || g.y < -MARGIN || g.y > ArenaBounds.HEIGHT + MARGIN) remove(i);
         }
     }
 

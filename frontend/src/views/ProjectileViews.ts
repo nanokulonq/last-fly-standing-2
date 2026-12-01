@@ -56,10 +56,10 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
       const sprite = new Sprite(texture); sprite.anchor.set(.5); sprite.tint = 0xff6c62; sprite.width = sprite.height = 14; return sprite;
     }, place: noop, update: noop, reset: noop, destroy: noop };
   }
-  static async load(app: Application) {
+  static async load(app: Application, stage: Container = app.stage) {
     const [definitions, texture] = await Promise.all([projectileViews.load(), hostileTexture()]);
     return () => {
-      const session = new ProjectileViews(app.stage, texture);
+      const session = new ProjectileViews(stage, texture);
       for (const definition of definitions) session.modules.push(definition.create(app));
       for (const style of Object.values(ProjectileStyle)) {
         const family = projectileDefinition(style);

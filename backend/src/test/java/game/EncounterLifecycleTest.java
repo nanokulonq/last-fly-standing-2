@@ -34,7 +34,7 @@ class EncounterLifecycleTest {
                 kirill(a).hazards.spawnCoconut(a, 100, 100);
                 assertEquals(Kirill.Phase.PREPARATION, kirill(b).phase);
             }
-            assertEquals(960, b.body().x); assertEquals(b.bossMaxHp(), b.body().hp);
+            assertEquals(ArenaBounds.CENTER_X, b.body().x); assertEquals(b.bossMaxHp(), b.body().hp);
             assertEquals(0, b.projectileCount());
             a.finish(Engine.State.DEFEAT); a.start(1);
             assertSame(fight, a.encounter); assertSame(source, a.encounter.hazards().getFirst());

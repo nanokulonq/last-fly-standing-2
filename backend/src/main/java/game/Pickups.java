@@ -52,12 +52,12 @@ final class Pickups {
     }
     Drop spawn(Engine e, Kind kind, double x, double y) {
         if (drops.size() >= CAP || kind == Kind.REVIVE && dead(e).isEmpty()) return null;
-        Drop d = new Drop(++nextId, kind, Engine.clamp(x, 48, 1872), Engine.clamp(y, 48, 1032), e.motionTick + (kind == Kind.HEART ? 300 : 1800));
+        Drop d = new Drop(++nextId, kind, Engine.clamp(x, 48, ArenaBounds.WIDTH - 48), Engine.clamp(y, 48, ArenaBounds.HEIGHT - 48), e.motionTick + (kind == Kind.HEART ? 300 : 1800));
         drops.add(d); return d;
     }
     private void randomSpawn(Engine e, Kind kind) {
         for (int i = 0; i < 24; i++) {
-            double x = random.nextDouble(60, 1860), y = random.nextDouble(60, 1020);
+            double x = random.nextDouble(60, ArenaBounds.WIDTH - 60), y = random.nextDouble(60, ArenaBounds.HEIGHT - 60);
             if (e.encounter.pickupBlocked(e, x, y)) continue;
             if (drops.stream().anyMatch(d -> Math.hypot(x-d.x,y-d.y) < 64)) continue;
             spawn(e, kind, x, y); return;

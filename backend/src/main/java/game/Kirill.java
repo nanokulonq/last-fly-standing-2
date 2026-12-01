@@ -132,8 +132,8 @@ final class Kirill {
         // Leave enough room to separate a fly on every side of the ellipse.
         double marginX = settings.bodyRadiusX() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
         double marginY = settings.bodyRadiusY() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
-        e.body().x = Engine.clamp(e.body().x + dx / distance * move, marginX, 1920 - marginX);
-        e.body().y = Engine.clamp(e.body().y + dy / distance * move, marginY, 1080 - marginY);
+        e.body().x = Engine.clamp(e.body().x + dx / distance * move, marginX, ArenaBounds.WIDTH - marginX);
+        e.body().y = Engine.clamp(e.body().y + dy / distance * move, marginY, ArenaBounds.HEIGHT - marginY);
     }
 
     static Engine.Player target(Engine e, boolean farthest) {
@@ -203,8 +203,8 @@ final class Kirill {
         cx /= length;
         cy /= length;
         double push = Math.max(0, 1 + BODY_CLEARANCE / Math.min(rx, ry) - cx * nx - cy * ny);
-        p.x = Engine.clamp(e.body().x + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, 1920 - Engine.PLAYER_RADIUS);
-        p.y = Engine.clamp(e.body().y + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, 1080 - Engine.PLAYER_RADIUS);
+        p.x = Engine.clamp(e.body().x + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, ArenaBounds.WIDTH - Engine.PLAYER_RADIUS);
+        p.y = Engine.clamp(e.body().y + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, ArenaBounds.HEIGHT - Engine.PLAYER_RADIUS);
         return true;
     }
 

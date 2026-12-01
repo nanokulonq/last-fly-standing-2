@@ -48,3 +48,5 @@ HP pools and attack damage use [wave scaling](waves.md#hp-and-damage-scaling), i
 ## Presentation contract
 
 Preserve the Russian cutscene dialogue and Timur speaker attribution, including the revival line. Canonical text is in [Cutscene in main.tsx](../frontend/src/main.tsx). Timur animates his mouth for that line. Boss HUD visibility belongs to [UI](ui.md#match-and-results); art/animation belongs to [rendering](rendering.md#bosses).
+
+Scene focus and camera transfer/return rules belong to [arena and camera](arena.md#cutscenes); encounter phases and pause durations above remain unchanged.

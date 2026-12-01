@@ -37,6 +37,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 | Round start, restart, outcomes, pause/reset semantics | [Game loop](specs/game-loop.md) |
 | Endless waves, boss ordering, wave recovery, registering bosses | [Waves](specs/waves.md) |
 | Movement, aiming, dash, stamina, health, death | [Player](specs/player.md) |
+| Arena dimensions, walls, viewport, camera | [Arena and camera](specs/arena.md) |
 | Shooting, damage, protection, collision | [Combat](specs/combat.md) |
 | Selection, abilities, companions, boss slowing | [Classes](specs/classes.md) |
 | Boss AI, phases, cutscenes, vulnerability | [Encounters](specs/encounters.md) |

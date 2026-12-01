@@ -64,7 +64,7 @@ class TurnstilesTest {
 
     @Test void gateSeenByASnapshotIsRemovedEvenBeforeItsFirstBroadcast() {
         Engine e = arena();
-        Turnstiles.Gate gate = timur(e).turnstiles.spawn(e, 2019, 500, 600, 0, 0);
+        Turnstiles.Gate gate = timur(e).turnstiles.spawn(e, ArenaBounds.WIDTH + 99, 500, 600, 0, 0);
         byte[] snapshot = e.snapshotFrame();
         assertEquals(gate.id, ByteBuffer.wrap(snapshot).order(ByteOrder.LITTLE_ENDIAN).getInt(snapshot.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Turnstiles.RECORD_BYTES - 4));
         e.step(); assertEquals(0, timur(e).turnstiles.size());
@@ -95,7 +95,7 @@ class TurnstilesTest {
         assertTrue(Math.hypot(gate.x-e.body().x, gate.y-e.body().y) < Math.hypot(x+65-e.body().x, y-e.body().y)); assertEquals(angle + Math.PI, gate.angle, 1e-9);
         advance(e, 119); assertEquals(TimurEncounter.Phase.ABSORPTION, timur(e).phase);
         e.step(); assertEquals(TimurEncounter.Phase.REVIVAL, timur(e).phase); assertEquals(150, e.body().hp);
-        assertEquals(0, timur(e).turnstiles.size()); assertEquals(150, timur(e).bruno.hp); assertEquals(960, timur(e).bruno.x);
+        assertEquals(0, timur(e).turnstiles.size()); assertEquals(150, timur(e).bruno.hp); assertEquals(ArenaBounds.CENTER_X, timur(e).bruno.x);
         advance(e, 179); assertEquals(TimurEncounter.Phase.REVIVAL, timur(e).phase);
         e.step(); assertEquals(TimurEncounter.Phase.FINAL, timur(e).phase); assertEquals(motion, e.motionTick);
         assertEquals(e.settings.tongueCooldown(), timur(e).bossCooldown);

@@ -1,3 +1,4 @@
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
 
@@ -31,7 +32,7 @@ try {
         const heading = Math.atan2(a.vy, a.vx) / (Math.PI / 4);
         assert.ok(Math.abs(heading - Math.round(heading)) < .00001);
         assert.ok(a.speed >= 810 && a.speed <= 1200);
-        assert.ok(a.points[0] < 0 || a.points[0] > 1920 || a.points[1] < 0 || a.points[1] > 1080);
+        assert.ok(a.points[0] < 0 || a.points[0] > ARENA_WIDTH || a.points[1] < 0 || a.points[1] > ARENA_HEIGHT);
       } else {
         const dx = a.points[2] - a.points[0], dy = a.points[3] - a.points[1];
         curved ||= Math.abs(dx * (a.points[17] - a.points[1]) - dy * (a.points[16] - a.points[0])) > 1;

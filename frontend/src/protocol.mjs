@@ -1,3 +1,4 @@
+import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { frameReader, FrameSection } from './frameSections.mjs';
 import { isClassId } from './classDefinitions.mjs';
 import { isProjectileStyle } from './projectiles.mjs';
@@ -152,7 +153,7 @@ export function decodeFrame(buffer) {
     const drops = int(); if (drops < 0 || drops > 48) throw new Error('Invalid pickup count');
     for (let n=0;n<drops;n++) {
       const d = { id:int(),kind:int(),x:float(),y:float(),until:int() };
-      if (d.kind < 0 || d.kind > 9 || !Number.isFinite(d.x+d.y) || d.x < 0 || d.x > 1920 || d.y < 0 || d.y > 1080) throw new Error('Invalid pickup');
+      if (d.kind < 0 || d.kind > 9 || !Number.isFinite(d.x+d.y) || d.x < 0 || d.x > ARENA_WIDTH || d.y < 0 || d.y > ARENA_HEIGHT) throw new Error('Invalid pickup');
       pickups.drops.push(d);
     }
     const buffs = int(), seenBuffs = new Set(); if (buffs < 0 || buffs > 8) throw new Error('Invalid pickup actors');
@@ -195,8 +196,8 @@ export function decodeFrame(buffer) {
       const event = { owner: int(), kind: int(), tick: int(), x: float(), y: float(), fromX: float(), fromY: float(), radius: float() };
       if (event.owner <= 0 || event.kind < 0 || event.kind > 2 || event.tick < 0 || event.tick > frame.tick
           || ![event.x,event.y,event.fromX,event.fromY,event.radius].every(Number.isFinite)
-          || event.x < 0 || event.x > 1920 || event.y < 0 || event.y > 1080 || event.fromX < 0 || event.fromX > 1920
-          || event.fromY < 0 || event.fromY > 1080 || event.radius < 0 || event.radius > 1000) throw new Error('Invalid Volt effect');
+          || event.x < 0 || event.x > ARENA_WIDTH || event.y < 0 || event.y > ARENA_HEIGHT || event.fromX < 0 || event.fromX > ARENA_WIDTH
+          || event.fromY < 0 || event.fromY > ARENA_HEIGHT || event.radius < 0 || event.radius > 1000) throw new Error('Invalid Volt effect');
       volt.effects.push(event);
     }
   }
@@ -235,6 +236,6 @@ export function clipKirillMovement(x, y, nx, ny, bossX, bossY, radiusX, radiusY)
   cx /= length;
   cy /= length;
   const push = Math.max(0, 1 + .01 / Math.min(rx, ry) - cx * endX - cy * endY);
-  return { x: Math.max(20, Math.min(1900, bossX + (endX + cx * push) * rx)),
-    y: Math.max(20, Math.min(1060, bossY + (endY + cy * push) * ry)) };
+  return { x: Math.max(20, Math.min(ARENA_WIDTH - 20, bossX + (endX + cx * push) * rx)),
+    y: Math.max(20, Math.min(ARENA_HEIGHT - 20, bossY + (endY + cy * push) * ry)) };
 }

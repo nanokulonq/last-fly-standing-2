@@ -1,3 +1,4 @@
+import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BrunoPhase, BRUNO_Y, isBrunoActive } from './protocol.mjs';
 import type { BrunoState } from './store';
@@ -55,7 +56,7 @@ export class Bruno extends Container {
 
   private beam(x: number, angle: number) {
     const dx = Math.cos(angle), dy = Math.sin(angle);
-    const length = Math.min(Math.abs(((dx < 0 ? 0 : 1920) - x) / dx), Math.abs(((dy < 0 ? 0 : 1080) - EYE_Y) / dy));
+    const length = Math.min(Math.abs(((dx < 0 ? 0 : ARENA_WIDTH) - x) / dx), Math.abs(((dy < 0 ? 0 : ARENA_HEIGHT) - EYE_Y) / dy));
     const endX = x + length * dx, endY = EYE_Y + length * dy;
     this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff2028, width: 26, alpha: .25 });
     this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff3a35, width: 12 });

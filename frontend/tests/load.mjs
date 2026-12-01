@@ -1,3 +1,4 @@
+import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { Client } from './client.mjs';
 const clients = []; let timer;
@@ -10,7 +11,7 @@ try {
   await host.wait(c => c.room.settings.playerRate === 100); host.send({ type: 'start' }); await host.wait(c => c.frame?.tick > 0);
   const ticks = []; let maxProjectiles = 0, inputMessages = 0, maxTick = 0;
   timer = setInterval(() => {
-    for (const c of clients) { const p = c.frame?.actors.find(p => p.id === c.id); if (p) { c.input(0, 0, p.x + (p.x - 960), p.y + (p.y - 540)); inputMessages++; } }
+    for (const c of clients) { const p = c.frame?.actors.find(p => p.id === c.id); if (p) { c.input(0, 0, p.x + (p.x - CENTER_X), p.y + (p.y - CENTER_Y)); inputMessages++; } }
     const f = host.frame; ticks.push(f.tickMs); maxProjectiles = Math.max(maxProjectiles, f.playerBullets + f.bossBullets); maxTick = Math.max(maxTick, f.tick);
   }, 1000 / 30);
   const startTick = host.frame.tick, begin = performance.now(), startBytes = clients.map(c => c.bytes), startFrames = host.frames, startSpawned = host.spawned;

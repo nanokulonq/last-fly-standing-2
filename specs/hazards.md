@@ -4,7 +4,7 @@ Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: 
 
 ## Flypaper rain
 
-Rain runs independently of tongue/lasers outside cutscenes. Spawn fully offscreen from a compatible random edge in one of eight compass directions. Birth lanes avoid living flies and their immediate approach corridor; skip a birth if bounded safe-placement attempts fail. Arrows do not aim at players.
+Rain runs independently of tongue/lasers outside cutscenes. Spawn fully outside the arena from a compatible random edge in one of eight compass directions; [boundary clipping](arena.md#boundaries-and-aiming) hides births in the external void. Birth lanes avoid living flies and their immediate approach corridor; skip a birth if bounded safe-placement attempts fail. Arrows do not aim at players.
 
 Use cubic ease-out over the configured ramp, with ±10% jitter capped at final intensity. A zero ramp begins at final intensity. In the finale, use final speed/interval immediately without ramp or jitter. Stop new rain when Timur is defeated in the finale.
 

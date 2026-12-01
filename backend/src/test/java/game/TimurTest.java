@@ -13,7 +13,7 @@ class TimurTest {
         e.start(1);
         timur(e).kickCooldown = 1e9; // Isolate tongue timing/damage from the separately tested kick.
         timur(e).rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
-        for (Engine.Player p : e.players.values()) { p.x = 1400 + p.id * 20; p.y = 514; }
+        for (Engine.Player p : e.players.values()) { p.x = e.body().x + 440 + p.id * 20; p.y = e.body().y - 26; }
         return e;
     }
     void steps(Engine e, int n) { for (int i = 0; i < n; i++) e.step(); }
@@ -73,7 +73,7 @@ class TimurTest {
     }
     @Test void selectsNearestToMouthAndKeepsSelectedTarget() {
         Engine e = arena(3); Engine.Player a = e.players.get(1), b = e.players.get(2);
-        a.x = b.x = e.body().x + TimurEncounter.MOUTH_X; a.y = 550; b.y = 480;
+        a.x = b.x = e.body().x + TimurEncounter.MOUTH_X; a.y = e.body().y + 10; b.y = e.body().y - 60;
         e.players.get(3).hp = 0; until(e, TimurEncounter.TonguePhase.WARNING); assertEquals(2, timur(e).target);
         a.y = e.body().y + TimurEncounter.MOUTH_Y; e.step(); assertEquals(2, timur(e).target);
         until(e, TimurEncounter.TonguePhase.CHASING); assertEquals(2, timur(e).target);
@@ -88,7 +88,7 @@ class TimurTest {
     }
     @Test void lungeAndShaftDamageEachFlyOnlyOncePerAttack() {
         Engine e = arena(2); Engine.Player victim = e.players.get(1), crossing = e.players.get(2);
-        crossing.x = 1850; until(e, TimurEncounter.TonguePhase.EXTENDING);
+        crossing.x = e.body().x + 890; until(e, TimurEncounter.TonguePhase.EXTENDING);
         crossing.x = e.body().x + 35; crossing.y = e.body().y + TimurEncounter.MOUTH_Y;
         steps(e, 1); assertEquals(99, crossing.hp); assertEquals(100, victim.hp);
         until(e, TimurEncounter.TonguePhase.RETRACTING);
@@ -114,7 +114,7 @@ class TimurTest {
         }
     }
     @Test void retractionCannotDamageANewFly() {
-        Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = 1850;
+        Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = e.body().x + 890;
         until(e, TimurEncounter.TonguePhase.RETRACTING); p.x = e.body().x + 45; p.y = e.body().y + TimurEncounter.MOUTH_Y;
         until(e, TimurEncounter.TonguePhase.IDLE); assertEquals(100, p.hp);
         assertEquals(e.body().x + TimurEncounter.MOUTH_X, timur(e).tipX, 1e-8);
@@ -148,7 +148,7 @@ class TimurTest {
         }
     }
     @Test void movingFlyCannotTunnelThroughTheExtendedShaft() {
-        Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = 1850;
+        Engine e = arena(2); Engine.Player p = e.players.get(2); p.x = e.body().x + 890;
         e.settings = new Settings(100, 10, 10, 1000, 700, 5000, 0, 1, 3, .06, 540);
         until(e, TimurEncounter.TonguePhase.CHASING);
         // At u=.5, the horizontal tongue bends upward by .046875 of its length.

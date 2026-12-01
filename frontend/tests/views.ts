@@ -8,7 +8,8 @@ import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room
 import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
-import { idleKit } from '../src/protocol.mjs';
+import { idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
+import type { CameraCue } from '../src/arenaGeometry.mjs';
 
 const check = (condition: boolean, message: string) => { if (!condition) throw new Error(message); };
 async function run() {
@@ -35,7 +36,9 @@ async function run() {
     const app = new Application();
     await app.init({ width: 1920, height: 1080, preference: 'webgl', background: '#160e0a' });
     document.getElementById('canvas')!.appendChild(app.canvas);
-    const projectiles = (await ProjectileViews.load(app))(); app.stage.addChild(projectiles.layer); projectiles.mountEffects();
+    const worldLayer = new Container(); app.stage.addChild(worldLayer);
+    const projectiles = (await ProjectileViews.load(app, worldLayer))(); worldLayer.addChild(projectiles.layer); projectiles.mountEffects();
+    for (const style of [0, 1, 2, 3, 4]) check(projectiles.effects(style).layer.parent === worldLayer, 'Projectile effects escaped the camera container');
     const encounters = encounterFactories.map(f => f.create()), hazards = hazardFactories.map(f => f.create()), classes = classFactories.map(f => f.create());
     for (const view of encounters) app.stage.addChild(view.body, view.afterActors, view.overlay);
     for (const view of hazards) app.stage.addChild(view.layer);
@@ -49,6 +52,17 @@ async function run() {
     const frame: ViewFrame = { room, world, actors, now: 0, dt: 1 / 60, elapsed: 1 / 60, alpha: .5,
       extrapolate: .05, flightExtrapolation: .05, displayMotion: 3, bossX: 960, bossY: 540,
       living: true, cinematic: false, clearingCombat: false };
+    const cue: CameraCue = { key: '', age: 0, duration: 0, x: 0, y: 0, hold: false };
+    world.bruno.phase = BrunoPhase.intro; world.bruno.time = 1;
+    check(encounters[0].camera(frame, cue) && cue.x === frame.bossX && cue.duration === 3 && !cue.hold, 'Intro camera focus/timing changed');
+    world.fightPhase = FightPhase.absorption; world.fightTime = 3.9;
+    check(encounters[0].camera(frame, cue) && cue.hold && cue.duration === 4, 'Absorption returned before revival');
+    world.fightPhase = FightPhase.revival; world.bruno.phase = BrunoPhase.reviving;
+    check(encounters[0].camera(frame, cue) && cue.y === BRUNO_Y && cue.duration === 3 && !cue.hold, 'Revival did not focus Bruno and return');
+    world.kirill!.phase = KirillPhase.transformation;
+    check(encounters[1].camera(frame, cue) && cue.x === frame.bossX && cue.duration === 1 && !cue.hold, 'Kirill camera ignored transformation timing');
+    world.kirill!.phase = KirillPhase.preparation; world.bruno.phase = BrunoPhase.dormant; world.fightPhase = FightPhase.opening;
+    check(!encounters[0].camera(frame, cue) && !encounters[1].camera(frame, cue), 'Combat retained a cinematic camera');
     let shotViews = 0;
     for (let wave = 0; wave < 4; wave++) {
       for (const view of encounters) view.reset();
@@ -102,6 +116,6 @@ async function run() {
     check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  document.getElementById('result')!.textContent = 'PASS: cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

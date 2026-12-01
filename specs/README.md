@@ -9,6 +9,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Game loop](game-loop.md) | Room states, round boundaries, outcomes, cutscene clocks and reset obligations. |
 | [Endless waves](waves.md) | Shuffled boss cycles, wave counters, recovery and registering new bosses. |
 | [Player](player.md) | Movement, aiming, dash, stamina, health, death and input edge cases. |
+| [Arena and camera](arena.md) | World bounds, fixed viewport, walls/void, per-player camera, aiming and cinematic pans. |
 | [Combat](combat.md) | Weapons, authoritative hits, damage, protection and collision ordering. |
 | [Combat targets](combat-targets.md) | Shared Cryo/Volt/nuke targets, identity/life binding, geometry, independent effects and bounded damage batches. |
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |

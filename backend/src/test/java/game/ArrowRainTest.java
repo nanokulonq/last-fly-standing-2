@@ -49,9 +49,9 @@ class ArrowRainTest {
             r.reset(e.settings); r.nextSpawn = 0; step(r,e); assertEquals(1,r.arrows.size());
             ArrowRain.Arrow a = r.arrows.getFirst(); directions.add((int)Math.round(a.angle / (Math.PI/4)));
             double x = a.x[0] - a.vx * Engine.DT, y = a.y[0] - a.vy * Engine.DT;
-            assertTrue(x < 0 || x > 1920 || y < 0 || y > 1080);
+            assertTrue(x < 0 || x > ArenaBounds.WIDTH || y < 0 || y > ArenaBounds.HEIGHT);
             assertFalse(Engine.intersects(x,y,x+a.vx*(.35+64/a.speed),y+a.vy*(.35+64/a.speed),p.x,p.y,82));
-            for (int n = 0; n < 9; n++) assertTrue(a.x[n] < -22 || a.x[n] > 1942 || a.y[n] < -22 || a.y[n] > 1102);
+            for (int n = 0; n < 9; n++) assertTrue(a.x[n] < -22 || a.x[n] > ArenaBounds.WIDTH + 22 || a.y[n] < -22 || a.y[n] > ArenaBounds.HEIGHT + 22);
         }
         assertEquals(8,directions.size());
     }
@@ -75,7 +75,7 @@ class ArrowRainTest {
         timur(e).rain.spawn(e,550,150,0,0); step(timur(e).rain,e); assertEquals(99,p.hp);
     }
     @Test void arrowSurvivesUntilItsEntireTailLeavesTheArena() {
-        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,1940,200,0,900); a.entered = true;
+        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,ArenaBounds.WIDTH + 20,200,0,900); a.entered = true;
         step(timur(e).rain,e); assertTrue(timur(e).rain.arrows.contains(a));
         for (int i = 0; i < 20; i++) step(timur(e).rain,e);
         assertTrue(timur(e).rain.arrows.isEmpty());
@@ -103,7 +103,7 @@ class ArrowRainTest {
         ByteBuffer b = ByteBuffer.allocate(r.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN); r.frame(b,0,false);
         assertEquals(1,b.getInt(12)); assertEquals(20,r.frameBytes(false));
         a.mode = 1; assertEquals(116,r.frameBytes(false));
-        r.reset(e.settings); r.nextSpawn = 1e9; a = r.spawn(e,1940,200,0,900); a.entered = true;
+        r.reset(e.settings); r.nextSpawn = 1e9; a = r.spawn(e,ArenaBounds.WIDTH + 20,200,0,900); a.entered = true;
         for (int i=0;i<20;i++) step(r,e);
         ArrowRain.Arrow fresh = r.spawn(e,100,100,0,450); assertNotSame(a,fresh);
         b = ByteBuffer.allocate(r.frameBytes(false)); r.frame(b,e.tick,false);

@@ -1,3 +1,4 @@
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
 const clients=[]; let timer;
@@ -60,7 +61,7 @@ try {
   const removedByHost=[],removedByPeer=[];
   for(const [client,removed] of [[clearHost,removedByHost],[clearPeer,removedByPeer]])
     client.ws.on('message',(_,binary)=>{if(binary)removed.push(...(client.frame.kirill?.removed??[]));});
-  skill(clearHost,'Q',Math.max(20,Math.min(1900,question.x)),Math.max(20,Math.min(1060,question.y)));
+  skill(clearHost,'Q',Math.max(20,Math.min(ARENA_WIDTH - 20,question.x)),Math.max(20,Math.min(ARENA_HEIGHT - 20,question.y)));
   await clearHost.wait(()=>removedByHost.includes(question.id));
   await clearPeer.wait(()=>removedByPeer.includes(question.id));
   const observer=await open();observer.send({type:'join',name:'Late cleanup',code:clearHost.room.code});await observer.wait(c=>c.frame?.kirill);

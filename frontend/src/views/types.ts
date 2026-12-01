@@ -14,6 +14,7 @@ export type ViewFrame = {
   now: number; dt: number; elapsed: number; alpha: number; extrapolate: number;
   flightExtrapolation: number; displayMotion: number; bossX: number; bossY: number;
   living: boolean; cinematic: boolean; clearingCombat: boolean;
+  viewport?: { left: number; top: number; right: number; bottom: number };
 };
 export type Registry<K, E, V> = {
   get(id: K): { readonly id: K }; has(id: K): boolean;

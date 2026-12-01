@@ -39,8 +39,8 @@ final class Volt extends FlyClass {
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         ClassSettings settings = e.settings.classes(); int now = e.motionTick;
         double fromX = p.x, fromY = p.y;
-        p.x = p.beforeX = Engine.clamp(x, Engine.PLAYER_RADIUS, 1920 - Engine.PLAYER_RADIUS);
-        p.y = p.beforeY = Engine.clamp(y, Engine.PLAYER_RADIUS, 1080 - Engine.PLAYER_RADIUS);
+        p.x = p.beforeX = Engine.clamp(x, Engine.PLAYER_RADIUS, ArenaBounds.WIDTH - Engine.PLAYER_RADIUS);
+        p.y = p.beforeY = Engine.clamp(y, Engine.PLAYER_RADIUS, ArenaBounds.HEIGHT - Engine.PLAYER_RADIUS);
         p.dashUntil = now; p.dashRequested = false; p.pullUntil = now; Engine.clearDisplacement(p);
         e.encounter.separateTeleport(e, p);
         p.beforeX = p.x; p.beforeY = p.y;

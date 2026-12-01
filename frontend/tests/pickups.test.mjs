@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import { decodeFrame, idlePickups } from '../src/protocol.mjs';
 
 function fixture() {
@@ -13,6 +14,17 @@ function fixture() {
   i(1);i(12);i(1);f(960);f(190);i(165);
   assert.equal(at,data.byteLength);return data;
 }
+
+test('pickups in the expanded area decode while outside-wall drops are rejected', () => {
+  const buffer = fixture(), view = new DataView(buffer);
+  view.setFloat32(360, ARENA_WIDTH - 48, true); view.setFloat32(364, ARENA_HEIGHT - 48, true);
+  assert.equal(decodeFrame(buffer).pickups.drops[0].x, ARENA_WIDTH - 48);
+  assert.equal(decodeFrame(buffer).pickups.drops[0].y, ARENA_HEIGHT - 48);
+  for (const [offset, value] of [[360, ARENA_WIDTH + 1], [364, ARENA_HEIGHT + 1]]) {
+    const invalid = buffer.slice(0); new DataView(invalid).setFloat32(offset, value, true);
+    assert.throws(() => decodeFrame(invalid), /pickup/i);
+  }
+});
 test('pickup extension decodes all persistent buffs, drops, rewind trail and pending nuke',()=>{
   const f=decodeFrame(fixture());assert.equal(f.pickups.slowUntil,420);
   assert.deepEqual(f.pickups.drops,[{id:11,kind:4,x:400,y:600,until:1800}]);

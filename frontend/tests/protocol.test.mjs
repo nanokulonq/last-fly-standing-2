@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import { BrunoPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
@@ -67,10 +68,21 @@ test('Volt extension rejects malformed actors, future events, non-finite positio
   for(const [offset,value] of [[344,-1],[348,-1],[352,9],[356,8],[360,-1],[364,129],[368,0],[372,3],[376,43]]) {
     const b=voltFrame();new DataView(b).setInt32(offset,value,true);assert.throws(()=>decodeFrame(b),/Volt/);
   }
-  for(const [offset,value] of [[380,NaN],[384,1081],[388,-1],[392,Infinity],[396,1001]]) {
+  for(const [offset,value] of [[380,NaN],[384,ARENA_HEIGHT + 1],[388,-1],[392,Infinity],[396,1001]]) {
     const b=voltFrame();new DataView(b).setFloat32(offset,value,true);assert.throws(()=>decodeFrame(b),/Volt/);
   }
   assert.throws(()=>decodeFrame(voltFrame().slice(0,399)));
+});
+
+test('Volt events accept the expanded arena and reject points outside its new walls', () => {
+  const buffer = voltFrame(), view = new DataView(buffer);
+  for (const [offset, value] of [[380, ARENA_WIDTH], [384, ARENA_HEIGHT], [388, 3200], [392, 1800]]) view.setFloat32(offset, value, true);
+  const frame = decodeFrame(buffer);
+  assert.equal(frame.volt.effects[0].x, ARENA_WIDTH); assert.equal(frame.volt.effects[0].y, ARENA_HEIGHT);
+  for (const [offset, value] of [[380, ARENA_WIDTH + 1], [392, ARENA_HEIGHT + 1]]) {
+    const invalid = buffer.slice(0); new DataView(invalid).setFloat32(offset, value, true);
+    assert.throws(() => decodeFrame(invalid), /Volt/);
+  }
 });
 test('invalid truncated and trailing frames are rejected', () => {
   assert.throws(() => decodeFrame(new ArrayBuffer(12)));

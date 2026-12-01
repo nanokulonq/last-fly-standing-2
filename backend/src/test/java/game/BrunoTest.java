@@ -101,14 +101,15 @@ class BrunoTest {
     @Test void laserCycleUsesExactDurationsAndIndependentFlyCooldowns() {
         Engine e = arena();
         Engine.Player first = e.players.get(1), second = e.players.get(2);
-        first.x = second.x = 960; first.y = second.y = 900;
+        first.x = second.x = ArenaBounds.CENTER_X; first.y = second.y = 900;
         hit(e, e.body().x, e.body().y, 75);
-        advance(e, 180 + 159);
+        int approachTicks = (ArenaBounds.CENTER_X - 160) / 5;
+        advance(e, 180 + approachTicks - 1);
         assertEquals(APPROACH, timur(e).bruno.phase);
-        assertEquals(955, timur(e).bruno.x);
+        assertEquals(ArenaBounds.CENTER_X - 5, timur(e).bruno.x);
         e.step();
         assertEquals(WARNING, timur(e).bruno.phase);
-        assertEquals(960, timur(e).bruno.x);
+        assertEquals(ArenaBounds.CENTER_X, timur(e).bruno.x);
         assertEquals(first.id, timur(e).bruno.target);
         advance(e, 35);
         assertEquals(WARNING, timur(e).bruno.phase);
@@ -128,28 +129,27 @@ class BrunoTest {
         advance(e, 150);
         assertEquals(COOLDOWN, timur(e).bruno.phase);
         assertEquals(94, first.hp); assertEquals(94, second.hp);
-        advance(e, 159);
-        assertEquals(1755, timur(e).bruno.x);
-        e.step();
-        assertEquals(1760, timur(e).bruno.x);
-        e.step();
-        assertEquals(1755, timur(e).bruno.x);
-        advance(e, 138);
+        advance(e, 299);
+        assertEquals(ArenaBounds.CENTER_X + 1495, timur(e).bruno.x);
         assertEquals(COOLDOWN, timur(e).bruno.phase);
         e.step();
         assertEquals(APPROACH, timur(e).bruno.phase);
-        assertEquals(1060, timur(e).bruno.x);
-        advance(e, 20);
+        assertEquals(ArenaBounds.CENTER_X + 1500, timur(e).bruno.x);
+        advance(e, 300);
         assertEquals(WARNING, timur(e).bruno.phase);
-        assertEquals(960, timur(e).bruno.x);
+        assertEquals(ArenaBounds.CENTER_X, timur(e).bruno.x);
+    }
 
-        advance(e, 36 + 180 + 159);
-        assertEquals(COOLDOWN, timur(e).bruno.phase);
-        assertEquals(165, timur(e).bruno.x);
-        e.step();
-        assertEquals(160, timur(e).bruno.x);
-        e.step();
-        assertEquals(165, timur(e).bruno.x);
+    @Test void patrolReversesImmediatelyAtBothExpandedLaneEnds() {
+        Engine e = arena(); Bruno b = timur(e).bruno;
+        b.phase = FIRING; b.started = e.tick - 180; b.x = ArenaBounds.WIDTH - 165;
+        e.step(); assertEquals(COOLDOWN, b.phase);
+        e.step(); assertEquals(ArenaBounds.WIDTH - 160, b.x);
+        e.step(); assertEquals(ArenaBounds.WIDTH - 165, b.x);
+        b.phase = FIRING; b.started = e.tick - 180; b.x = 165;
+        e.step(); assertEquals(COOLDOWN, b.phase);
+        e.step(); assertEquals(160, b.x);
+        e.step(); assertEquals(165, b.x);
     }
 
     @Test void beamSweepsFastCrossingsAndStopsAtEdge() {
@@ -160,14 +160,14 @@ class BrunoTest {
         assertTrue(Bruno.sweptBeam(960, .8, 1.9, p));
         p.beforeY = p.y = 20;
         assertFalse(Bruno.sweptBeam(960, Math.PI / 2, Math.PI / 2, p));
-        p.beforeX = p.x = 1990; p.beforeY = p.y = Bruno.EYE_Y;
+        p.beforeX = p.x = ArenaBounds.WIDTH + 70; p.beforeY = p.y = Bruno.EYE_Y;
         assertFalse(Bruno.sweptBeam(960, 0, 0, p));
     }
 
     @Test void warningTracksThenLocksTheExactPointAndBothEyesStartThere() {
         Engine e = arena(); Engine.Player p = e.players.get(1), other = e.players.get(2);
-        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = 960;
-        p.x = 1350; p.y = 600; other.x = 100; other.y = 1000;
+        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = ArenaBounds.CENTER_X;
+        p.x = ArenaBounds.CENTER_X + 390; p.y = 600; other.x = 100; other.y = 1000;
         e.step(); int started = e.tick;
         assertEquals(WARNING, timur(e).bruno.phase); assertEquals(1, timur(e).bruno.target);
         e.input(1, e.epoch, 1, 1, 0, 100, 600, false);
@@ -175,7 +175,7 @@ class BrunoTest {
         assertFalse(timur(e).bruno.strikeLocked); assertEquals(p.x, timur(e).bruno.strikeX, 1e-8);
         e.step();
         assertTrue(timur(e).bruno.strikeLocked);
-        assertEquals(1350 + 400 * .42, timur(e).bruno.strikeX, 1e-8);
+        assertEquals(ArenaBounds.CENTER_X + 390 + 400 * .42, timur(e).bruno.strikeX, 1e-8);
         double locked = timur(e).bruno.strikeX;
         advance(e, 9); assertEquals(WARNING, timur(e).bruno.phase); assertEquals(locked, timur(e).bruno.strikeX);
         e.step(); assertEquals(started + 36, e.tick); assertEquals(FIRING, timur(e).bruno.phase);
@@ -190,8 +190,8 @@ class BrunoTest {
 
     @Test void openingBeamsDoNotSweepFromDownwardAndCanDamageImmediately() {
         Engine e = arena(); Engine.Player target = e.players.get(1), below = e.players.get(2);
-        target.x = 1500; target.y = 190; below.x = 960; below.y = 1000;
-        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = 960; e.step();
+        target.x = ArenaBounds.CENTER_X + 540; target.y = 190; below.x = ArenaBounds.CENTER_X; below.y = 1000;
+        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = ArenaBounds.CENTER_X; e.step();
         advance(e, 36);
         assertEquals(FIRING, timur(e).bruno.phase);
         assertEquals(99, target.hp); assertEquals(100, below.hp);
@@ -200,8 +200,8 @@ class BrunoTest {
 
     @Test void lostTargetKeepsItsLastPointAndDoesNotRetargetOrTurn() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
-        p.x = 1500; p.y = 190; e.players.get(2).y = 1000;
-        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = 960; e.step(); advance(e, 10);
+        p.x = ArenaBounds.CENTER_X + 540; p.y = 190; e.players.get(2).y = 1000;
+        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = ArenaBounds.CENTER_X; e.step(); advance(e, 10);
         double locked = timur(e).bruno.strikeX;
         e.leave(1); e.step(); assertTrue(timur(e).bruno.strikeLocked);
         advance(e, 25); assertEquals(FIRING, timur(e).bruno.phase);

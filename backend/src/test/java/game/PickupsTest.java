@@ -18,7 +18,7 @@ class PickupsTest {
     @Test void defaultCadenceUsesMotionClockAndBoundsKeepTheWorldFinite() {
         Engine e=arena(1); assertEquals(3,e.settings.pickupHeartInterval());assertEquals(7,e.settings.pickupUpgradeMinInterval());assertEquals(15,e.settings.pickupUpgradeMaxInterval());assertEquals(20,e.settings.pickupNukePercent());
         e.pickups.nextHeart=3;steps(e,179);assertTrue(e.pickups.drops.isEmpty());e.step();assertEquals(1,e.pickups.drops.size());
-        Pickups.Drop d=e.pickups.drops.getFirst();assertEquals(Pickups.Kind.HEART,d.kind());assertTrue(d.x()>=48&&d.x()<=1872&&d.y()>=48&&d.y()<=1032);
+        Pickups.Drop d=e.pickups.drops.getFirst();assertEquals(Pickups.Kind.HEART,d.kind());assertTrue(d.x()>=48&&d.x()<=ArenaBounds.WIDTH-48&&d.y()>=48&&d.y()<=ArenaBounds.HEIGHT-48);
         for(int i=0;i<100;i++) e.pickups.spawn(e,Pickups.Kind.HEART,100,100);assertEquals(48,e.pickups.drops.size());
         steps(e,1800);assertTrue(e.pickups.drops.stream().noneMatch(v->v.id()==d.id()));
         for(int i=0;i<100;i++){double gap=e.pickups.upgradeInterval(e.settings);assertTrue(gap>=7&&gap<=15);}
@@ -43,7 +43,7 @@ class PickupsTest {
     }
     @Test void accelerationUsesTravelAndDirectionToEdgeAndIsImmutableAtBirth() {
         Engine e=arena(1);Engine.Player p=e.players.get(1);give(e,Pickups.Kind.ACCELERATION);p.angle=0;
-        e.spawnOwned(p,100,540,10);Engine.Bullet b=e.bullets.getFirst();assertTrue(b.acceleration);assertEquals(1795,b.edgeDistance);
+        e.spawnOwned(p,100,540,10);Engine.Bullet b=e.bullets.getFirst();assertTrue(b.acceleration);assertEquals(ArenaBounds.WIDTH-125,b.edgeDistance);
         p.buff.flags=0;b.x=900;b.y=540;b.travelled=b.edgeDistance;e.body().x=960;e.body().y=540;e.body().hp=150;
         steps(e,2);assertEquals(130,e.body().hp);
         e.spawnOwned(p,100,100,10);assertFalse(e.bullets.getLast().acceleration);
@@ -95,7 +95,7 @@ class PickupsTest {
     }
     @Test void decoyDivertsNewTongueAndLaserTargetsThenExplodesOnlyEnemyHazards() {
         Engine e=arena(1);Engine.Player p=e.players.get(1);give(e,Pickups.Kind.DECOY);p.x=100;p.y=100;timur(e).bossCooldown=0;e.step();assertEquals(-1,timur(e).target);
-        timur(e).bruno.phase=Bruno.Phase.APPROACH;timur(e).bruno.x=960;e.step();assertEquals(-1,timur(e).bruno.target);
+        timur(e).bruno.phase=Bruno.Phase.APPROACH;timur(e).bruno.x=ArenaBounds.CENTER_X;e.step();assertEquals(-1,timur(e).bruno.target);
         timur(e).bruno.phase=Bruno.Phase.DORMANT;timur(e).bossCooldown=1e9;
         double x=p.buff.decoy.x,y=p.buff.decoy.y;e.spawn(1,x,y,0,0,1,0);e.spawn(0,x,y,0,0,1,0);timur(e).rain.spawn(e,x+100,y,0,0);
         e.motionTick=p.buff.decoyUntil-1;e.step();assertFalse(p.buff.decoy.inRound);assertNull(e.pickups.target(e,-1));assertTrue(timur(e).rain.arrows.isEmpty());assertEquals(1,e.bullets.size());assertEquals(0,e.bullets.getFirst().team);
@@ -210,7 +210,7 @@ class PickupsTest {
         p.buff.ghostUntil=0;p.hp=1;give(e,Pickups.Kind.REWIND);e.step();assertTrue(p.alive());assertEquals(0,p.buff.flags&Pickups.REWIND);
     }
     @Test void expiringDecoyClearsTurnstileBarsAndDistractsBothFinaleBosses() {
-        Engine e=arena(1);Engine.Player p=e.players.get(1);timur(e).phase=TimurEncounter.Phase.FINAL;timur(e).bruno.phase=Bruno.Phase.APPROACH;timur(e).bruno.x=960;timur(e).bossCooldown=0;
+        Engine e=arena(1);Engine.Player p=e.players.get(1);timur(e).phase=TimurEncounter.Phase.FINAL;timur(e).bruno.phase=Bruno.Phase.APPROACH;timur(e).bruno.x=ArenaBounds.CENTER_X;timur(e).bossCooldown=0;
         give(e,Pickups.Kind.DECOY);e.step();assertEquals(-1,timur(e).target);assertEquals(-1,timur(e).bruno.target);
         double x=p.buff.decoy.x,y=p.buff.decoy.y;timur(e).turnstiles.spawn(e,x+200,y,0,0,0);timur(e).turnstiles.spawn(e,100,100,0,0,0);
         e.motionTick=p.buff.decoyUntil-1;e.step();assertEquals(1,timur(e).turnstiles.size());

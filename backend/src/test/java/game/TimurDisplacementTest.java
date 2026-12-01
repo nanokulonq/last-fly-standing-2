@@ -67,8 +67,8 @@ class TimurDisplacementTest {
     }
     @Test void kickClampsToArenaAndExactOverlapStaysFinite() {
         Engine e = arena(500); Engine.Player p = e.players.get(1);
-        e.body().x = 1800; contact(e); e.step(); steps(e, TimurEncounter.DISPLACE_TICKS);
-        assertEquals(1900, p.x);
+        e.body().x = ArenaBounds.WIDTH - 120; contact(e); e.step(); steps(e, TimurEncounter.DISPLACE_TICKS);
+        assertEquals(ArenaBounds.WIDTH - 20, p.x);
         e = arena(500); p = e.players.get(1); p.x = e.body().x; p.y = e.body().y;
         e.step(); steps(e, TimurEncounter.DISPLACE_TICKS);
         assertTrue(Double.isFinite(p.x + p.y)); assertEquals(500, Math.hypot(p.x-e.body().x, p.y-e.body().y), 1e-8);

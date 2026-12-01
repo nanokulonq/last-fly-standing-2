@@ -45,8 +45,8 @@ class KirillTest {
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         slowBoss(e, 4000);
         host.invulnerableUntil = guest.invulnerableUntil = 4000;
-        place(host, 800, 540);
-        place(guest, 1500, 620);
+        place(host, e.body().x - 160, e.body().y);
+        place(guest, e.body().x + 540, e.body().y + 80);
         e.body().hp = 80;
 
         steps(e, ticks(DEFAULTS.preparationDuration()) - 1);
@@ -55,7 +55,7 @@ class KirillTest {
         e.step();
         assertEquals(INTERVIEW, kirill(e).phase);
         assertEquals(96, e.body().hp);
-        assertEquals(960, e.body().x);
+        assertEquals(ArenaBounds.CENTER_X, e.body().x);
         steps(e, ticks(DEFAULTS.interviewDuration()) - 1);
         assertEquals(INTERVIEW, kirill(e).phase);
         e.step();
@@ -122,7 +122,7 @@ class KirillTest {
     @Test void questionsEmbarrassOnContactAndOnlyInterviewReflectsThem() {
         Engine e = match();
         slowBoss(e, 4000);
-        place(e.players.get(1), 848, e.body().y);
+        place(e.players.get(1), e.body().x - 112, e.body().y);
         e.step();
         KirillHazards.Flight question = bringQuestionToBoss(e);
         int id = question.id;
@@ -283,8 +283,8 @@ class KirillTest {
     @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillReflects() {
         for(boolean bossFirst : new boolean[]{false,true}) {
             Engine e=match(); slowBoss(e,4000); kirill(e).phase=INTERVIEW;
-            place(e.players.get(1),bossFirst?1170:850,540); place(e.players.get(2),bossFirst?1600:750,540); e.step();
-            var question=incomingQuestion(e,600,540,36000,0);
+            place(e.players.get(1),e.body().x + (bossFirst?210:-110),e.body().y); place(e.players.get(2),e.body().x + (bossFirst?640:-210),e.body().y); e.step();
+            var question=incomingQuestion(e,e.body().x - 360,e.body().y,36000,0);
             e.step(); assertEquals(bossFirst?10:9,e.players.get(1).hp);
             assertEquals(bossFirst?10:9,e.players.get(2).hp);
             assertEquals(RICOCHET,question.kind);

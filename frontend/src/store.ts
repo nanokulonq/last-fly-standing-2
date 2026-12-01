@@ -1,3 +1,4 @@
+import { CENTER_X, CENTER_Y } from './arenaGeometry.mjs';
 import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
@@ -9,11 +10,11 @@ export type MatchResult = { id: number; name: string; damage: number; survivalSe
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
-const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: 961.2, strikeY: 513.6, tipX: 961.2, tipY: 513.6 });
+const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: CENTER_X + 1.2, strikeY: CENTER_Y - 26.4, tipX: CENTER_X + 1.2, tipY: CENTER_Y - 26.4 });
 export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number; owner: number; born: number; kind: number };
 export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number; boss: number; kind: number };
 export type BrunoState = ReturnType<typeof decodeFrame>['bruno'];
-const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: 960, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: 960, strikeY: 540, locked: false });
+const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: CENTER_X, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: CENTER_X, strikeY: CENTER_Y, locked: false });
 export type Arrow = { id: number; mode: number; tick: number; speed: number; vx: number; vy: number; points: number[]; previous?: Arrow };
 export const arrowState = new Map<number, Arrow>();
 type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];
@@ -29,7 +30,7 @@ export const kirillEffects: KirillEffectSample[] = [];
 export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][number];
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: 960, bossY: 540, bossAngle: 0, previousBossX: 960, previousBossY: 540, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
@@ -136,7 +137,7 @@ export function connect(name: string, code?: string) {
         snapshotTick = snapshotMotionTick = -1;
         world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.bossMaxHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
-        world.bossX = world.previousBossX = 960; world.bossY = world.previousBossY = 540; world.bossAngle = world.previousBossAngle = 0;
+        world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
       if (message.state !== 'PLAYING') { world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }

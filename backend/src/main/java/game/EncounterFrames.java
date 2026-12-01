@@ -13,9 +13,9 @@ final class EncounterFrames {
     }
     static void flight(ByteBuffer out) {
         out.putInt(-1).putInt(-100).putInt(0).putInt(0).putInt(0);
-        out.putInt(0).putFloat(0).putFloat(960).putFloat(0).putInt(0);
+        out.putInt(0).putFloat(0).putFloat(ArenaBounds.CENTER_X).putFloat(0).putInt(0);
         out.putFloat((float)(Math.PI / 2)).putFloat((float)(Math.PI / 2));
-        out.putFloat(960).putFloat(540).putInt(0);
+        out.putFloat(ArenaBounds.CENTER_X).putFloat(ArenaBounds.CENTER_Y).putInt(0);
     }
     static void phase(ByteBuffer out) {
         out.putInt(0).putFloat(0).putInt(0).putInt(0).putInt(0);

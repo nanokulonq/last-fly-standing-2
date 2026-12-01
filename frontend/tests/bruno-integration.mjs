@@ -1,3 +1,4 @@
+import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import assert from 'node:assert/strict';
 import { BrunoPhase, BRUNO_Y, FightPhase } from '../src/protocol.mjs';
 import { Client } from './client.mjs';
@@ -36,17 +37,22 @@ try {
   await host.wait(c => c.frame.bruno.time > .5);
   assert.deepEqual(actor(host, host.id), savedActor);
 
+  // Keep the opening-beam regression above Bruno after the world center moved.
+  await waitPhase(guest, BrunoPhase.approach);
+  const approach = setInterval(() => guest.input(0, -1, CENTER_X, BRUNO_Y, false), 60);
+  try { await guest.wait(c => actor(c, c.id).y <= 140); }
+  finally { clearInterval(approach); guest.input(0, 0, CENTER_X, BRUNO_Y, false); }
   const warning = await waitPhase(guest, BrunoPhase.warning);
-  assert.equal(warning.bruno.x, 960);
+  assert.equal(warning.bruno.x, CENTER_X);
   assert.equal(warning.bruno.target, guest.id);
   assert.equal(warning.bruno.hp, 11);
   assert.equal(warning.tongue.phase, 0);
   assert.equal(warning.bruno.locked, false);
-  guest.input(1, 0, 960, BRUNO_Y, false);
+  guest.input(1, 0, CENTER_X, BRUNO_Y, false);
   await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.time >= .25);
   assert.ok(guest.frame.bruno.strikeX > warning.bruno.strikeX + 40);
   const lock = await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked && c.frame);
-  guest.input(0, 0, 960, BRUNO_Y, false);
+  guest.input(0, 0, CENTER_X, BRUNO_Y, false);
   await observer.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked);
   assert.equal(observer.frame.bruno.strikeX, lock.bruno.strikeX);
   assert.equal(observer.frame.bruno.strikeY, lock.bruno.strikeY);
@@ -61,7 +67,7 @@ try {
   assert.ok(firing.tick - warning.tick >= 34 && firing.tick - warning.tick <= 38);
   await observer.wait(c => c.frame.bruno.phase === BrunoPhase.firing);
 
-  guest.input(0, 0, 960, BRUNO_Y);
+  guest.input(0, 0, CENTER_X, BRUNO_Y);
   const outro = await waitPhase(guest, BrunoPhase.outro);
   assert.equal(outro.bruno.hp, 0);
   assert.equal(outro.bossHp, 8);
@@ -83,8 +89,8 @@ try {
   assert.ok(absorption.turnstileCount > 0);
   assert.ok(absorption.turnstiles.every(g => g.vx === 0 && g.vy === 0));
   const frozen = actor(host, host.id);
-  host.send({ type: 'input', epoch: host.room.epoch, seq: ++host.seq, dx: 1, dy: 0, x: 960, y: 540, fire: true, dash: true });
-  host.send({ type: 'skill', epoch: host.room.epoch, slot: 'Q', x: 960, y: 540 });
+  host.send({ type: 'input', epoch: host.room.epoch, seq: ++host.seq, dx: 1, dy: 0, x: CENTER_X, y: CENTER_Y, fire: true, dash: true });
+  host.send({ type: 'skill', epoch: host.room.epoch, slot: 'Q', x: CENTER_X, y: CENTER_Y });
   await late.open(); late.send({ type: 'join', code: host.room.code, name: 'Absorption Observer' });
   const pullSnapshot = await late.wait(c => c.frame);
   assert.equal(pullSnapshot.fightPhase, FightPhase.absorption);
@@ -95,12 +101,12 @@ try {
   assert.deepEqual(actor(host, host.id), frozen);
   assert.equal(half.motionTick, absorption.motionTick);
   const revival = await waitPhase(host, BrunoPhase.reviving);
-  assert.equal(revival.bossHp, 20); assert.equal(revival.bruno.hp, 11); assert.equal(revival.bruno.x, 960);
+  assert.equal(revival.bossHp, 20); assert.equal(revival.bruno.hp, 11); assert.equal(revival.bruno.x, CENTER_X);
   assert.equal(revival.turnstileCount, 0); assert.equal(revival.motionTick, absorption.motionTick);
   await host.wait(c => c.frame.fightPhase === FightPhase.final);
   const fireAtTimur = setInterval(() => host.input(), 33);
   try { await host.wait(c => c.frame.bossHp === 0, 4000); }
-  finally { clearInterval(fireAtTimur); host.input(0, 0, 960, 540, false); }
+  finally { clearInterval(fireAtTimur); host.input(0, 0, CENTER_X, CENTER_Y, false); }
   assert.equal(host.room.state, 'PLAYING'); assert.equal(host.frame.bruno.hp, 11);
   const fireAtBruno = setInterval(() => guest.shootBoss(), 33);
   try { await observer.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4); }

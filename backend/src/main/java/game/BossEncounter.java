@@ -6,7 +6,7 @@ import java.nio.ByteBuffer;
 interface BossEncounter {
     final class Body {
         double x, y, angle, hp;
-        void reset(double maxHp) { x = 960; y = 540; angle = 0; hp = maxHp; }
+        void reset(double maxHp) { x = ArenaBounds.CENTER_X; y = ArenaBounds.CENTER_Y; angle = 0; hp = maxHp; }
     }
     record Contact(Engine.HitBoss boss, double entry, boolean absorbed) {
         Contact(Engine.HitBoss boss, double entry) { this(boss, entry, false); }

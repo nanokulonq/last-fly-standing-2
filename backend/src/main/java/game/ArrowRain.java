@@ -62,8 +62,8 @@ final class ArrowRain implements ArenaHazards.Source {
             double angle = random.nextInt(8) * Math.PI / 4, dx = Math.cos(angle), dy = Math.sin(angle);
             double x, y;
             if (Math.abs(dy) < .01 || Math.abs(dx) > .01 && random.nextBoolean()) {
-                x = dx > 0 ? -64 : 1984; y = random.nextDouble(60, 1020);
-            } else { x = random.nextDouble(60, 1860); y = dy > 0 ? -64 : 1144; }
+                x = dx > 0 ? -64 : ArenaBounds.WIDTH + 64; y = random.nextDouble(60, ArenaBounds.HEIGHT - 60);
+            } else { x = random.nextDouble(60, ArenaBounds.WIDTH - 60); y = dy > 0 ? -64 : ArenaBounds.HEIGHT + 64; }
             boolean safe = true;
             for (Engine.Player p : e.players.values()) if (p.alive() && Engine.intersects(x, y,
                     x + dx * (speed * .35 + 64), y + dy * (speed * .35 + 64), p.x, p.y, 20 + RADIUS + 40)) { safe = false; break; }
@@ -112,7 +112,7 @@ final class ArrowRain implements ArenaHazards.Source {
             if (a.mode == 2 && Math.hypot(a.x[NODES - 1] - mx, a.y[NODES - 1] - my) < .01) {
                 swallowedTick = e.motionTick; mouthOpenUntil = e.motionTick + 13; remove(index);
             } else if (a.mode == 0) {
-                if (segmentRect(a.x[0], a.y[0], a.x[NODES - 1], a.y[NODES - 1], -RADIUS, -RADIUS, 1920 + RADIUS, 1080 + RADIUS)) a.entered = true;
+                if (segmentRect(a.x[0], a.y[0], a.x[NODES - 1], a.y[NODES - 1], -RADIUS, -RADIUS, ArenaBounds.WIDTH + RADIUS, ArenaBounds.HEIGHT + RADIUS)) a.entered = true;
                 else if (a.entered) remove(index);
             }
         }

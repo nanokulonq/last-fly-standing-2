@@ -1,3 +1,4 @@
+import { CENTER_Y } from '../src/arenaGeometry.mjs';
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
 
@@ -23,7 +24,7 @@ try {
   check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
   await host.startEncounter('TIMUR', [runner]);
   await runner.wait(c => c.frame?.elapsed >= 2.7);
-  check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 0 && runner.frame.bossY < 500,
+  check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 0 && runner.frame.bossY < CENTER_Y - 40,
     'Timur pursues the nearest fly before the first warning');
   await runner.wait(c => c.frame?.tongue.phase === 1);
   check(Math.abs(runner.frame.elapsed - runner.frame.tongue.time - host.room.settings.tongueCooldown) < .001,
@@ -56,7 +57,7 @@ try {
   check(runner.frame.actors.find(p => p.id === runner.id).hp === 98 && runner.frame.actors.find(p => p.id === host.id).hp === 100, 'tongue hit followed by a kick deals one HP each');
   host.input(0, -1, 960, 140, false);
   movementTimer = setInterval(() => host.input(0, -1, 960, 140, false), 1000 / 30);
-  await host.wait(c => c.frame.actors.find(p => p.id === c.id).y <= 350);
+  await host.wait(c => c.frame.actors.find(p => p.id === c.id).y <= CENTER_Y - 190);
   clearInterval(movementTimer); host.input(0, 0, 960, 140, false);
   await runner.wait(c => c.frame.elapsed >= endedAt + 2.7);
   check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 1, 'cooldown is measured after retraction');
