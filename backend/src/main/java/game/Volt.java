@@ -5,7 +5,7 @@ import java.util.ArrayList;
 
 /** Authoritative capacitor, instantaneous blink, and independent boss stuns. */
 final class Volt {
-    static final int MAGIC = 0x564c5431, EMPOWERED_STYLE = 4, EFFECT_LIMIT = 128;
+    static final int MAGIC = 0x564c5431, EFFECT_LIMIT = 128;
     record Effect(int owner, int kind, int tick, double x, double y, double fromX, double fromY, double radius) { }
     final ArrayList<Effect> effects = new ArrayList<>();
     int primaryStunUntil, brunoStunUntil;
@@ -70,8 +70,8 @@ final class Volt {
                 if (primary) p.kit.reactivePrimaryDamage += damage;
                 if (gem) p.kit.reactiveBrunoDamage += damage;
             } else {
-                if (primary) e.damageBoss(e.primaryBoss(), damage, -p.id, e.bossX, e.bossY, 0, Classes.Kind.VOLT.ordinal(), p.id);
-                if (gem && !e.cinematic()) e.damageBoss(Engine.HitBoss.BRUNO, damage, -p.id, e.bruno.x, Bruno.Y, 0, Classes.Kind.VOLT.ordinal(), p.id);
+                if (primary) e.damageBoss(e.primaryBoss(), damage, -p.id, e.bossX, e.bossY, 0, Projectiles.VOLT.styleId(), p.id);
+                if (gem && !e.cinematic()) e.damageBoss(Engine.HitBoss.BRUNO, damage, -p.id, e.bruno.x, Bruno.Y, 0, Projectiles.VOLT.styleId(), p.id);
             }
         }
         // The enclosing simulation step resolves defeat/wave clear after reactive damage.
@@ -91,8 +91,8 @@ final class Volt {
             }
             double primary = p.kit.reactivePrimaryDamage, gem = p.kit.reactiveBrunoDamage;
             p.kit.reactivePrimaryDamage = p.kit.reactiveBrunoDamage = 0;
-            if (primary > 0 && !e.cinematic()) e.damageBoss(e.primaryBoss(), primary, -p.id, e.bossX, e.bossY, 0, Classes.Kind.VOLT.ordinal(), p.id);
-            if (gem > 0 && !e.cinematic()) e.damageBoss(Engine.HitBoss.BRUNO, gem, -p.id, e.bruno.x, Bruno.Y, 0, Classes.Kind.VOLT.ordinal(), p.id);
+            if (primary > 0 && !e.cinematic()) e.damageBoss(e.primaryBoss(), primary, -p.id, e.bossX, e.bossY, 0, Projectiles.VOLT.styleId(), p.id);
+            if (gem > 0 && !e.cinematic()) e.damageBoss(Engine.HitBoss.BRUNO, gem, -p.id, e.bruno.x, Bruno.Y, 0, Projectiles.VOLT.styleId(), p.id);
         }
     }
     private boolean present(Engine e, boolean snapshot) {

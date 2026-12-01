@@ -2,6 +2,7 @@ import { CanvasSource, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import { energyTextures } from './EnergyTextures';
 import { EffectPool, recoilAt } from './energyMotion.mjs';
 import type { Impact } from './store';
+import { projectileDefinition } from './projectiles.mjs';
 
 const assets = ['plasma_core', 'plasma_charge', 'electric_arc', 'impact_flash', 'shock_ring', 'spark'] as const;
 type Art = Record<typeof assets[number], Texture>;
@@ -88,7 +89,7 @@ export class VoltVfx {
   hit(hit: Impact, age = 0, bossX = hit.x, bossY = hit.y) {
     if (age >= .43) return;
     const b = this.bursts.acquire(); if (!b) return;
-    const power = hit.kind === 4 ? 1.3 : 1; b.root.scale.set(power);
+    const power = projectileDefinition(hit.kind).empowered ? 1.3 : 1; b.root.scale.set(power);
     b.age = Math.max(0, age); b.root.visible = true; b.root.position.set(hit.x, hit.y);
     b.label.position.set((bossX - hit.x) / power, (bossY - hit.y - 51) / power); b.label.visible = hit.damage > 0;
     const text = `−${hit.damage.toFixed(1)}`;

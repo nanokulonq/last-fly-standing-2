@@ -1,3 +1,5 @@
+import { isProjectileStyle } from './projectiles.mjs';
+
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
 export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
@@ -107,10 +109,10 @@ export function decodeFrame(buffer) {
     return f;
   };
   const frost = { timur: frostState(), bruno: frostState() };
-  for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 4) throw new Error('Invalid projectile class'); }
+  for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (hit.kind < 0 || hit.kind > 4 || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact class or boss');
+    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact style or boss');
   }
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
   /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,scale:number}>} */

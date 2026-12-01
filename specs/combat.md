@@ -4,7 +4,7 @@ Owns authoritative shooting, hits, damage and protection. Implementation: [Engin
 
 ## Shooting and projectile lifetime
 
-Living participants hold fire toward their latest arena cursor point. The server schedules volleys at fixed-step cadence, retaining the 100 shots/s limit per emitter after modifiers. Shots carry immutable owner, birth tick and class style, including after their owner leaves. [Class](classes.md) and [item](items.md) modifiers are applied at their defined sampling points.
+Living participants hold fire toward their latest arena cursor point. The server schedules volleys at fixed-step cadence, retaining the 100 shots/s limit per emitter after modifiers. [Projectiles.java](../backend/src/main/java/game/Projectiles.java) owns immutable projectile definitions with explicit stable style IDs and hit behaviors, independent of class enum order. Each class explicitly selects its default definition; full-charge Volt selects its empowered definition at birth. Shots retain that definition, owner, birth tick, sampled damage and Acceleration flag through owner state/class changes or departure. Frost follows the birth definition; Inertia requires both an Inertia-eligible birth definition and a living owner still using Ace. [Class](classes.md) and [item](items.md) modifiers are applied at their defined sampling points.
 
 Player projectiles expire at the arena boundary or their lifetime limit. Preserve the shared active-projectile/hazard budget in [architecture](architecture.md#resource-bounds). Swap-and-pop removal and pooling avoid growing allocation; objects referenced by pending birth deltas cannot be recycled before encoding.
 

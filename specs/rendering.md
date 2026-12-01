@@ -18,6 +18,8 @@ Local facing follows mouse immediately; remote facing uses authoritative aim. Mo
 
 ## Energy and ice
 
+[projectiles.mjs](../frontend/src/projectiles.mjs) maps the independent [wire style IDs](networking.md#combat-frame-layout) to effect families, compatible sprite pools and empowered appearance. Confirmed muzzle, flight and impact effects use the shot's birth style, including after its owner changes state or leaves; never infer a style from a class ordinal or a numeric range. Predicted muzzle/recoil presentation uses a separate explicit class-to-default-style mapping. Ordinary and empowered Volt share a pool, with the definition selecting power on every reuse.
+
 [CombatVfx.ts](../frontend/src/CombatVfx.ts), [EnergyTextures.ts](../frontend/src/EnergyTextures.ts) and [energyMotion.mjs](../frontend/src/energyMotion.mjs) retain the supplied cyan/blue energy paths, pale cores and normal alpha blending. `energyDefaults` is the canonical source for charge/ramp/recoil/impact timing, shard count, scale, number toggle and pool limits. Preserve the reference choreography; charge is cosmetic and overlaps authoritative flight rather than imposing the reference demo's flight duration.
 
 Generate the raster atlas once across arena remounts. Prebake rings and damage glyphs; animate pooled sprites rather than generating geometry. Show confirmed actual damage, including lethal hits. Coalesce overlapping muzzle charges per player, dropping decoration at saturation. Hit shake/torso flash compose with Timur's active pose without moving tongue origin or hitbox. Pool options may customize presentation without changing server settings.

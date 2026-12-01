@@ -4,7 +4,12 @@ import java.nio.ByteBuffer;
 
 /** Authoritative archetypes and timers, all measured on the paused motion clock. */
 final class Classes {
-    enum Kind { ACE, QUEEN, CRYO, VOLT }
+    enum Kind {
+        ACE(0, Projectiles.ACE), QUEEN(1, Projectiles.QUEEN), CRYO(2, Projectiles.ICE), VOLT(3, Projectiles.VOLT);
+        final int wireId;
+        final Projectiles.Definition projectile;
+        Kind(int wireId, Projectiles.Definition projectile) { this.wireId = wireId; this.projectile = projectile; }
+    }
     static final int FRAME_MAGIC = 0x434C5331, PLAYER_BYTES = 48;
     static final double MIST_RADIUS = 155, SHIELD_RADIUS = 85;
     static final class Kit {
@@ -71,13 +76,13 @@ final class Classes {
     }
     void hit(Engine e, Engine.Bullet shot, Engine.HitBoss boss, double actual) {
         if (actual <= 0) return;
-        if (shot.kind == Kind.CRYO.ordinal()) {
+        if (shot.definition.hitBehavior() == Projectiles.HitBehavior.FROST) {
             Frost f = boss == Engine.HitBoss.BRUNO ? bruno : timur;
             f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
         }
         Engine.Player p = e.players.get(shot.owner);
         if (p == null || !p.alive()) return;
-        if (p.kit.kind == Kind.ACE) {
+        if (shot.definition.hitBehavior() == Projectiles.HitBehavior.INERTIA && p.kit.kind == Kind.ACE) {
             addInertia(e, p);
             if (overload(e, p)) p.kit.eUntil = Math.min(p.kit.overloadStart + 480, p.kit.eUntil + 12);
         }
@@ -121,7 +126,7 @@ final class Classes {
         int stacks = f.stacks; f.stacks = 0; f.freezeUntil = e.motionTick + 300; f.freezePower = Math.min(1, stacks * .1);
         e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
                 Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.classes().cryoFreezeDamagePercent() / 100 * stacks),
-                -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal(), p.id);
+                -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Projectiles.ICE.styleId(), p.id);
     }
     /** Whole boss ticks preserve the fixed-step attack sweeps while scaling every boss timer. */
     boolean advance(Engine e, boolean gem) {
@@ -166,7 +171,7 @@ final class Classes {
         b.putInt(FRAME_MAGIC).putInt(count);
         for (Engine.Player p : e.players.values()) if (p.inRound) {
             Kit k = p.kit;
-            b.putInt(p.id).putInt(k.kind.ordinal()).putInt(k.stacks).putInt(k.brood).putInt(k.shield)
+            b.putInt(p.id).putInt(k.kind.wireId).putInt(k.stacks).putInt(k.brood).putInt(k.shield)
                     .putInt(k.qReady).putInt(k.eReady).putInt(k.qUntil).putInt(k.eUntil)
                     .putFloat((float)k.mistX).putFloat((float)k.mistY).putInt(k.mistUntil);
         }

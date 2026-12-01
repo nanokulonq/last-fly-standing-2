@@ -15,6 +15,7 @@ import { PlayerHealth } from './PlayerHealth';
 import { Bruno, brunoTexture } from './Bruno';
 import { ClassVfx, BossFrostVfx } from './ClassVfx';
 import { PickupVfx, pickupTextures } from './PickupVfx';
+import { classProjectileStyle, projectileDefinition, projectilePool } from './projectiles.mjs';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena({ spectator = false }: { spectator?: boolean }) {
@@ -28,7 +29,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const shots = new Map<number, { sprite: Container; team: number; kind: number }>(); const unused: Container[][] = [[], [], [], []];
     let vfx: CombatVfx | undefined, iceVfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
     let voltVfx: VoltVfx | undefined;
-    const poolIndex = (team: number, kind: number) => team ? 1 : kind === 2 ? 2 : kind >= 3 ? 3 : 0;
+    const poolIndex = projectilePool;
     let gates: Turnstiles | undefined;
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
@@ -61,7 +62,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       aim(e);
       const { id } = useGame.getState(), actor = actors.get(id);
       const kind = world.actors.find(p => p.id === id)?.kit.kind;
-      const effect = kind === 3 ? voltVfx : kind === 2 ? iceVfx : vfx;
+      const family = projectileDefinition(classProjectileStyle(kind)).effect;
+      const effect = family === 'volt' ? voltVfx : family === 'ice' ? iceVfx : vfx;
       if (actor && world.motionTick >= (world.kirill?.statuses.get(id)?.stunnedUntil ?? 0))
         effect?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
       fire = true; transmit();
@@ -119,7 +121,10 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const volt = voltVfx = new VoltVfx(voltArt); app.stage.addChild(volt.layer);
       const voltSkills = new VoltSkillVfx(voltArt); app.stage.addChild(voltSkills.layer);
       const primaryStun = new BossStunVfx(voltArt), gemStun = new BossStunVfx(voltArt); app.stage.addChild(primaryStun.root, gemStun.root);
-      const effectsFor = (kind: number) => kind >= 3 ? volt : kind === 2 ? ice : effects;
+      const effectsFor = (style: number) => {
+        const family = projectileDefinition(style).effect;
+        return family === 'volt' ? volt : family === 'ice' ? ice : effects;
+      };
       const playerHits = new PlayerHitVfx(); app.stage.addChild(playerHits.layer);
       const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
       if (kirillView) app.stage.addChild(kirillView.effects);
@@ -227,7 +232,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           entity.stun.visible = living && stunned && player.hp > 0;
           entity.stun.rotation = displayMotion * .17;
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
-          const playerEffects = effectsFor(player.kit.kind);
+          const playerEffects = effectsFor(classProjectileStyle(player.kit.kind));
           const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
           entity.visual.setKind(player.kit.kind);
           let hitThisFrame = false;
@@ -301,7 +306,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           }
           const { sprite } = entry; sprite.rotation = shot.team ? 0 : Math.atan2(shot.vy, shot.vx);
           const age = (world.motionTick - shot.tick) / 60 + flightExtrapolation; sprite.position.set(shot.x + shot.vx * age, shot.y + shot.vy * age);
-          if (!shot.team && shot.kind >= 3) volt.updateProjectile(sprite, (world.motionTick - shot.born) / 60 + flightExtrapolation, Math.hypot(shot.vx, shot.vy), shot.kind === 4);
+          const definition = projectileDefinition(shot.kind);
+          if (!shot.team && definition.effect === 'volt') volt.updateProjectile(sprite, (world.motionTick - shot.born) / 60 + flightExtrapolation, Math.hypot(shot.vx, shot.vy), definition.empowered);
         }
         for (const [key, { sprite, team, kind }] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused[poolIndex(team, kind)].push(sprite); shots.delete(key); }
       });

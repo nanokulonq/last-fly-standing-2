@@ -36,9 +36,9 @@ class VoltTest {
         p.kit.stacks=9; assertEquals(e.settings.playerDamage(),Classes.damage(e,p));
         Classes.dash(e,p); assertEquals(e.settings.playerDamage()*2,Classes.damage(e,p));
         assertEquals(e.settings.playerRate()*2,Classes.rate(e,p));
-        e.classes.shoot(e,p); var shot=e.bullets.getFirst(); assertEquals(4,shot.kind);
+        e.classes.shoot(e,p); var shot=e.bullets.getFirst(); assertEquals(4,shot.definition.styleId());
         double damage=shot.damage; Classes.hurt(e,p,1); assertEquals(8,p.kit.stacks);
-        assertEquals(4,shot.kind); assertEquals(damage,shot.damage);
+        assertEquals(4,shot.definition.styleId()); assertEquals(damage,shot.damage);
         e.leave(1); e.classes.hit(e,shot,Engine.HitBoss.TIMUR,damage); assertEquals(0,e.classes.timur.stacks);
     }
     @Test void reactiveDischargeRequiresActualDamageAndPaysEvenWithNoEnemyInRange() throws Exception {

@@ -41,7 +41,8 @@ public final class Engine {
         boolean pulled(int now) { return now < pullUntil; }
     }
     public static final class Bullet {
-        int id, team, born, owner, kind; double x, y, vx, vy, damage, age, travelled, edgeDistance;
+        int id, team, born, owner; double x, y, vx, vy, damage, age, travelled, edgeDistance;
+        Projectiles.Definition definition = Projectiles.ACE;
         boolean acceleration;
     }
     enum HitBoss { TIMUR, BRUNO, KIRILL }
@@ -314,7 +315,7 @@ public final class Engine {
 
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
         double damage = damageBoss(boss, shot.damage * growth, shot.id, shot.x + (nx - shot.x) * entry,
-                shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.kind, shot.owner);
+                shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.definition.styleId(), shot.owner);
         classes.hit(this, shot, boss, damage);
         return true;
     }
@@ -479,18 +480,21 @@ public final class Engine {
         }
     }
     void spawn(int team, double x, double y, double angle, double speed, double damage, double offset) {
-        spawn(team, x, y, angle, speed, damage, offset, 0);
+        spawn(team, x, y, angle, speed, damage, offset, null, Projectiles.ACE);
     }
     void spawnOwned(Player p, double x, double y, double damage) {
-        spawn(0, x, y, p.angle, settings.playerBulletSpeed(), damage, 25, p.id);
+        spawnOwned(p, x, y, damage, Projectiles.sample(this, p));
+    }
+    void spawnOwned(Player p, double x, double y, double damage, Projectiles.Definition definition) {
+        spawn(0, x, y, p.angle, settings.playerBulletSpeed(), damage, 25, p, definition);
     }
     int projectileCount() { return bullets.size() + rain.arrows.size() + turnstiles.size() + kirill.hazards.size(); }
-    private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, int owner) {
+    private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, Player player, Projectiles.Definition definition) {
         if (projectileCount() >= CAP) return;
         Bullet b = pool.pollFirst(); if (b == null) { b = new Bullet(); allocatedBullets++; }
-        b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = owner; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
+        b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = player == null ? 0 : player.id; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
-        Player player = players.get(owner); b.kind = player == null ? 0 : Volt.charged(this, player) ? Volt.EMPOWERED_STYLE : player.kit.kind.ordinal();
+        b.definition = definition;
         b.acceleration = player != null && (player.buff.flags & Pickups.ACCELERATION) != 0; b.travelled = 0;
         double ux = Math.cos(angle), uy = Math.sin(angle);
         b.edgeDistance = Math.max(1, Math.min(Math.abs(ux) < 1e-9 ? Double.POSITIVE_INFINITY : ((ux > 0 ? 1920 : 0)-b.x)/ux,
@@ -561,7 +565,7 @@ public final class Engine {
         bruno.frame(b, tick);
         b.putInt(motionTick);
         classes.frame(this, b, actorCount);
-        for (Bullet shot : projectiles) b.putInt(shot.kind);
+        for (Bullet shot : projectiles) b.putInt(shot.definition.styleId());
         for (Impact hit : hits) b.putInt(hit.kind);
         turnstiles.frame(this, b, snapshot);
         b.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1));

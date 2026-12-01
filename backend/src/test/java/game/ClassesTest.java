@@ -225,7 +225,7 @@ class ClassesTest {
     }
     @Test void anAlreadyFiredIceShotKeepsItsStyleAndFrostAfterItsOwnerLeaves() {
         Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
-        e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().kind);
+        e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().definition.styleId());
         e.leave(1);e.step();assertEquals(1,e.classes.timur.stacks);
         ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4));
     }
