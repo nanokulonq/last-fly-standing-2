@@ -1,6 +1,6 @@
 # Endless waves
 
-Owns boss sequencing, wave counters and recovery within a match. [Game loop](game-loop.md) owns room states, clocks and outcomes. Implementation: [Waves.java](../backend/src/main/java/game/Waves.java), [Encounters.java](../backend/src/main/java/game/Encounters.java) and [Engine.java](../backend/src/main/java/game/Engine.java).
+Owns boss sequencing, wave counters and recovery within an endless match. Single boss battles use the encounter registry and wave-1 balance without the scheduler; see [match modes](game-loop.md#states-and-outcomes). [Game loop](game-loop.md) owns room states, clocks and outcomes. Implementation: [Waves.java](../backend/src/main/java/game/Waves.java), [Encounters.java](../backend/src/main/java/game/Encounters.java) and [Engine.java](../backend/src/main/java/game/Engine.java).
 
 ## Sequence and counters
 

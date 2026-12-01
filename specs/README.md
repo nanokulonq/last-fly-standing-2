@@ -23,6 +23,6 @@ These documents describe the current agreed behavior and architectural contracts
 | [Rendering](rendering.md) | Artwork contracts, rigs, VFX, interpolation and resource cleanup. |
 | [Verification](verification.md) | Selecting automated/browser checks and interpreting performance evidence. |
 
-Matches use [endless waves](waves.md). There is no card-draft progression. Match upgrades belong to [items](items.md); arena intensity belongs to [hazards](hazards.md) and the active encounter.
+Matches offer [endless waves](waves.md) or a [single boss battle](game-loop.md#states-and-outcomes). There is no card-draft progression. Match upgrades belong to [items](items.md); arena intensity belongs to [hazards](hazards.md) and the active encounter.
 
 Setup belongs to the [root README](../README.md); operational instructions belong to [deployment](../docs/DEPLOYMENT.md). [Ability art prompts](../docs/SKILL_ART.md) are asset provenance. [Performance results](../docs/PERFORMANCE.md) and adjacent raw measurements are historical evidence, not specifications or proof of current verification.

@@ -53,9 +53,26 @@ function MusicVolume({ volume, onVolumeChange, sliderOnly = false }: MusicVolume
 }
 
 function WaveGuide() {
-  return <section className="encounter-picker" aria-label="Endless waves">
-    <h2>Endless waves</h2>
-    <p>Every boss appears once per shuffled cycle. Clear a wave to revive and fully heal your squad.</p>
+  return <section className="encounter-picker" aria-label="Match modes">
+    <h2>Match modes</h2>
+    <p>Endless waves: every boss appears once per shuffled cycle. Clear a wave to revive and fully heal your squad.</p>
+    <p>Boss battle: fight Timur or Kirill through every phase. Defeat the chosen boss to win. Timur includes Bruno and their shared finale.</p>
+  </section>;
+}
+
+function MatchPicker() {
+  const { room, id } = useGame();
+  if (!room) return null;
+  return <section className="match-picker" aria-label="Match selection">
+    <label htmlFor="match-mode">Match mode</label>
+    <select id="match-mode" value={room.mode} disabled={room.host !== id} onChange={event => send({ type: 'match', mode: event.target.value, boss: room.selectedBoss })}>
+      <option value="WAVES">Endless waves</option><option value="BOSS">Boss battle</option>
+    </select>
+    {room.mode === 'BOSS' && <><label htmlFor="match-boss">Boss</label>
+      <select id="match-boss" value={room.selectedBoss} disabled={room.host !== id} onChange={event => send({ type: 'match', mode: room.mode, boss: event.target.value })}>
+        <option value="TIMUR">Timur (with Bruno)</option><option value="KIRILL">Kirill</option>
+      </select>
+      <p>Complete all phases to win. Statistics are shown after victory or defeat.</p></>}
   </section>;
 }
 
@@ -81,12 +98,13 @@ function Lobby(music: MusicVolumeProps) {
     </div>
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
       <section className="setup-panel panel">
+        <MatchPicker/>
         <nav className="lobby-nav" aria-label="Lobby sections">{[['class', 'Your class'], ['settings', 'Match settings'], ['guide', 'How to play']].map(([key, label]) =>
           <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}</nav>
         <div hidden={section !== 'class'}><ClassPicker/></div>
         <div hidden={section !== 'settings'}><GameSettings/></div>
         <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>Controls</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> Cast class abilities. Aimed abilities use your cursor.</p><p>Each heart represents 2 HP. Half a heart represents 1 HP.</p></section><PickupGuide/></div>
-        <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>Endless shuffled boss waves · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+        <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>{room.mode === 'BOSS' ? `Boss battle · ${room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno'}` : 'Endless shuffled boss waves'} · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -164,7 +182,7 @@ function Match(music: MusicVolumeProps) {
         }}/>}
 
         <div className="match-top">
-          <div className="wave-counter" role="status">Wave {room.wave}</div>
+          <div className="wave-counter" role="status">{room.mode === 'BOSS' ? 'Boss battle' : `Wave ${room.wave}`}</div>
           <div className={dual && !ended ? 'boss-status-pair' : undefined}>
             {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
               phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
@@ -216,10 +234,10 @@ function Match(music: MusicVolumeProps) {
           <div className="results-backdrop">
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
-              <p>Waves reached: <strong>{room.wave}</strong></p>
+              {room.mode === 'BOSS' ? <p>Boss battle: <strong>{kirill ? 'Kirill' : 'Timur & Bruno'}</strong></p> : <p>Waves reached: <strong>{room.wave}</strong></p>}
               <p>Duration: {time}</p>
-              {room.state === 'DEFEAT' && <MatchResults results={room.matchResults} localId={id}/>}
-              {room.state === 'DEFEAT' && <ClassPicker/>}
+              <MatchResults results={room.matchResults} localId={id}/>
+              <ClassPicker/>
               <details><summary>Game settings {room.host === id && '· Edit for next match'}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>

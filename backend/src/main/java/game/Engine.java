@@ -11,6 +11,7 @@ public final class Engine {
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
     static final double PLAYER_RADIUS = 20;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
+    public enum MatchMode { WAVES, BOSS }
     public static final class Player {
         public final int id; public final String name;
         public double x, y, angle, hp, dx, dy, aimX = 960, aimY = 540, cooldown;
@@ -63,6 +64,8 @@ public final class Engine {
     private final ArrayList<Bullet> retired = new ArrayList<>();
     public Settings settings = Settings.defaults();
     public State state = State.LOBBY;
+    public MatchMode mode = MatchMode.WAVES;
+    public String selectedBoss;
     BossEncounter encounter;
     private final Map<String, BossEncounter> encounters = new LinkedHashMap<>();
     private final Waves waves;
@@ -91,6 +94,7 @@ public final class Engine {
         waves = new Waves(definitions, random);
         for (Encounters.Definition definition : definitions) encounters.put(definition.id(), definition.create());
         encounter = encounters.values().iterator().next();
+        selectedBoss = encounter.id();
         var sources = new ArrayList<ArenaHazards.Source>();
         for (BossEncounter fight : encounters.values()) sources.addAll(fight.hazards());
         sources.add(new ArenaHazards.Source() {
@@ -129,6 +133,16 @@ public final class Engine {
         if (state == State.PLAYING) throw new IllegalArgumentException("Settings are locked during a match.");
         settings = s;
     }
+    public void selectMatch(int id, String mode, String boss) {
+        authorize(id);
+        if (state != State.LOBBY) throw new IllegalArgumentException("Choose a match mode in the lobby.");
+        MatchMode selected;
+        try { selected = MatchMode.valueOf(mode); }
+        catch (IllegalArgumentException | NullPointerException ex) { throw new IllegalArgumentException("Unknown match mode."); }
+        if (!encounters.containsKey(boss)) throw new IllegalArgumentException("Unknown boss.");
+        this.mode = selected;
+        selectedBoss = boss;
+    }
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
@@ -155,7 +169,7 @@ public final class Engine {
         boolean continuing = wave > 0;
         hazards.endEncounter(this);
         encounter.clear(this);
-        encounter = encounters.get(waves.next().id()); wave++; waveCleared = false;
+        encounter = encounters.get(mode == MatchMode.BOSS ? selectedBoss : waves.next().id()); wave++; waveCleared = false;
         clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0;
         encodedBulletScale = 1;
         body().reset(bossMaxHp());
@@ -304,8 +318,9 @@ public final class Engine {
     }
 
     void checkWaveClear() {
-        if (waveCleared || !encounter.defeated(this)) return;
+        if (state != State.PLAYING || waveCleared || !encounter.defeated(this)) return;
         if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
+        if (mode == MatchMode.BOSS) { finish(State.VICTORY); return; }
         waveCleared = true;
         hazards.endEncounter(this);
         encounter.clear(this);

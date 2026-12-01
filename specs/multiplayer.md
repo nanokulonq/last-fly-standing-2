@@ -6,7 +6,7 @@ Owns invitations, room membership, host authority and joining/disconnecting. Imp
 
 Private rooms use six-character invite codes and accept up to eight connected members. Strip nicknames and require 2–20 characters. Reject missing/full rooms. The first member is host; disconnect transfers host to the next connected member, including a waiting member. Delete empty rooms. Rooms are in memory; server replacement loses them. Rejoining creates a new member rather than restoring identity.
 
-Only the host may configure, start/restart, [surrender a running match](game-loop.md#states-and-outcomes) or return results to the lobby. The server chooses each encounter through [endless waves](waves.md); the lobby exposes settings for all encounters. All players share one player settings record. Settings lock during play and the server validates them independently of UI limits. Personal [class selection](classes.md#selection-and-casting) is independent of host authority.
+Only the host may configure, start/restart, [surrender a running match](game-loop.md#states-and-outcomes) or return results to the lobby. The host chooses the [match mode](game-loop.md#states-and-outcomes) and boss in the lobby. In endless mode the server chooses each encounter through [endless waves](waves.md); the lobby exposes settings for all encounters. All players share one player settings record. Settings lock during play and the server validates them independently of UI limits. Personal [class selection](classes.md#selection-and-casting) is independent of host authority.
 
 There are no accounts or authenticated identities. Codes provide invitations, not authentication. Same-host WebSocket Origin validation is part of [networking](networking.md#transport-and-control-messages).
 

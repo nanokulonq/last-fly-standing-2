@@ -4,11 +4,11 @@ Owns match states, wave boundaries and shared pause/reset semantics. Implementat
 
 ## States and outcomes
 
-- A room begins in `LOBBY`. The host starts an endless match, moving it to `PLAYING`.
+- A room begins in `LOBBY`. The host chooses endless waves (default) or a single boss battle, then starts the match, moving it to `PLAYING`. Selection is shared room state, editable only by the host in the lobby; it survives results, restart, lobby entry and host migration. Unknown modes/boss IDs reject the entire selection.
 - Only the host may start/restart or return results to the lobby. Starting or returning to the lobby during play is rejected. Settings are locked while playing; see [multiplayer](multiplayer.md).
-- Defeating an encounter clears its wave and automatically starts the next wave. [Waves](waves.md) owns boss ordering, counters and recovery.
+- In endless mode, defeating an encounter clears its wave and automatically starts the next wave. [Waves](waves.md) owns boss ordering, counters and recovery.
 - `DEFEAT` occurs when no living connected match participant remains, including after a disconnect. Waiting members do not keep a match alive. If the last fly and boss die in the same step, defeat takes priority.
-- Endless matches have no final victory. The `VICTORY` ordinal remains reserved for wire compatibility.
+- Endless matches have no final victory. A boss battle runs the selected registered encounter at base (wave-1) balance, including all lives, transformations and cutscenes. Timur includes Bruno and the shared finale. Completing that encounter ends in `VICTORY`, using the same cleanup and frozen statistics as defeat, without scheduling another encounter or recovery. Elimination and surrender still end in `DEFEAT`.
 - During `PLAYING`, the current host may surrender for the whole room, including while dead, spectating or in a cutscene. Surrender uses the same defeat finalization, cleanup and frozen statistics as elimination; it does not inflict artificial damage or alter recorded HP. Reject surrender outside a running match or from a non-host. [UI](ui.md#match-and-results) owns confirmation.
 - Results retain the authoritative outcome, reached wave, total elapsed duration and [match statistics](#match-statistics). The host may start a new match or return to `LOBBY`. Waiting members enter combat at the next match start.
 

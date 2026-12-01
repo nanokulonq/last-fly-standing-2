@@ -22,7 +22,7 @@ export class Client {
     this.ws.send(JSON.stringify(m));
   }
   // Encounter-specific regressions use real random matches and retry room setup
-  // until the desired boss is first; production has no boss-selection override.
+  // until the desired boss is first; these suites exercise endless waves independently of boss-battle selection.
   async startEncounter(encounter, peers = []) {
     const barrier = performance.now();
     this.send({ type: 'ping', time: barrier });
