@@ -120,6 +120,19 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 }
 .match .result-leave { display: block; margin: 14px auto 0; }
 .match .debug-overlay { top: 104px; z-index: 2; }
+.surrender-button { padding: 10px 16px; border: 1px solid #a56a61; border-radius: 7px; color: #ffe0db; background: #482b28; font-weight: 600; }
+.surrender-button:hover { background: #603731; }
+.match-surrender { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.surrender-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; color: #e8ece2; overflow: auto; }
+.surrender-dialog::backdrop { background: #080b09b8; }
+.surrender-dialog h2 { font-size: 22px; margin: 0 0 12px; }
+.surrender-dialog p { color: #b7c1af; line-height: 1.6; margin: 0 0 24px; }
+.surrender-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+@media (max-width: 1150px) {
+  .match-surrender { top: 8px; right: 12px; padding: 8px 12px; font-size: 12px; }
+  .match:has(.match-surrender) .match-top { top: 52px; }
+  .match:has(.match-surrender) .debug-overlay { top: 155px; }
+}
 .match .spectating { width: fit-content; max-width: 100%; margin: 12px auto 0; }
 .app--match > .error {
   position: fixed;

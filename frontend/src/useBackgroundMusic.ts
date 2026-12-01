@@ -26,6 +26,5 @@ export function useBackgroundMusic(state: Room['state'] | undefined, volume: num
   useEffect(() => { player.current?.setVolume(volume / 100); }, [volume]);
   useEffect(() => {
     player.current?.setActive(state === 'PLAYING');
-    if (state === 'DEFEAT') player.current?.rewind();
   }, [state]);
 }

@@ -112,6 +112,7 @@ public class GameServer implements WebSocketHandler {
                     }
                 }
                 case "start" -> { e.start(p.id); broadcast(p.room); }
+                case "surrender" -> { e.surrender(p.id); sendFrame(p.room); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
                 default -> throw new IllegalArgumentException("Unknown message type.");
             }

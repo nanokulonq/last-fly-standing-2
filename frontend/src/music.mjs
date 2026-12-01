@@ -20,19 +20,22 @@ export function createMusicPlayer(audio, tracks, activationTarget) {
   let active = false;
   let queue = [];
   let current;
+  let previous;
   /** @type {Promise<void> | undefined} */
   let pending;
 
   function startNext() {
     if (!active) return;
     pending = undefined;
-    if (queue.length === 0) queue = shuffledCycle(available, current);
+    if (queue.length === 0) queue = shuffledCycle(available, previous);
     current = queue.pop();
     if (current === undefined) {
       dispose();
       return;
     }
+    previous = current;
     audio.src = current;
+    audio.currentTime = 0;
     play();
   }
 
@@ -79,10 +82,12 @@ export function createMusicPlayer(audio, tracks, activationTarget) {
       pending = undefined;
       listenForActivation(false);
       audio.pause();
-    } else if (current === undefined || audio.ended) {
-      startNext();
+      queue = [];
+      current = undefined;
+      audio.removeAttribute('src');
+      audio.load();
     } else {
-      play();
+      startNext();
     }
   }
 
@@ -95,11 +100,7 @@ export function createMusicPlayer(audio, tracks, activationTarget) {
     audio.load();
   }
 
-  function rewind() {
-    if (current !== undefined) audio.currentTime = 0;
-  }
-
   audio.addEventListener('ended', startNext);
   audio.addEventListener('error', skipTrack);
-  return { setActive, setVolume: volume => { audio.volume = volume; }, rewind, dispose };
+  return { setActive, setVolume: volume => { audio.volume = volume; }, dispose };
 }

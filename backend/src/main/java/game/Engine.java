@@ -146,6 +146,11 @@ public final class Engine {
         for (Player p : players.values()) p.inRound = true;
         beginWave();
     }
+    public void surrender(int id) {
+        authorize(id);
+        if (state != State.PLAYING) throw new IllegalArgumentException("No match is running.");
+        finish(State.DEFEAT);
+    }
     private void beginWave() {
         boolean continuing = wave > 0;
         hazards.endEncounter(this);

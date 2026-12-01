@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[SurrenderTest](../backend/src/test/java/game/SurrenderTest.java) covers running-match/host authorization, migrated/dead/waiting hosts, cutscenes, shared defeat cleanup, frozen statistics and final frame/results delivery. [integration.mjs](../frontend/tests/integration.mjs) also checks surrender rejection, synchronized defeat with living participants, frozen results and restart over real WebSockets. Browser checks cover host-only visibility, confirmation/cancel/Escape, blocked local controls and narrow-screen placement.
+
 | Area | Relevant checks |
 | --- | --- |
 | Wave balance | [WaveScalingTest](../backend/src/test/java/game/WaveScalingTest.java) covers independent boss/attack scaling, compounded growth, rounding, saturation, custom damage, healing/revival and percentage attacks, settings validation/patch preservation and new-match reset. |

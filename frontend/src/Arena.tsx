@@ -14,8 +14,10 @@ import { classViews, classSpeed, classDashCost, type ClassView, type ClassModule
 import type { ViewFrame } from './views/types';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
-export function Arena({ spectator = false }: { spectator?: boolean }) {
+export function Arena({ spectator = false, inputBlocked = false }: { spectator?: boolean; inputBlocked?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
+  const blocked = useRef(inputBlocked);
+  blocked.current = inputBlocked;
   useEffect(() => {
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
@@ -29,7 +31,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
-      if (!controlledRoom()) return;
+      if (blocked.current || !controlledRoom()) return;
       if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
       const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
@@ -53,7 +55,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const rect = app.canvas.getBoundingClientRect(); aimX = Math.max(0, Math.min(1920, (e.clientX - rect.left) / rect.width * 1920)); aimY = Math.max(0, Math.min(1080, (e.clientY - rect.top) / rect.height * 1080));
     };
     const down = (e: PointerEvent) => {
-      if (e.button !== 0 || !controlledRoom()) return;
+      if (e.button !== 0 || blocked.current || !controlledRoom()) return;
       aim(e);
       const { id } = useGame.getState(), actor = actors.get(id);
       const kind = world.actors.find(p => p.id === id)?.kit.kind;
@@ -65,6 +67,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const up = () => { fire = false; transmit(); };
     const visibility = () => { if (document.hidden) reset(); };
     function cast(slot: string) {
+      if (blocked.current) return;
       const room = controlledRoom(); if (!room) return;
       if (world.motionTick < (world.kirill?.statuses.get(useGame.getState().id)?.stunnedUntil ?? 0)) return;
       send({ type: 'skill', epoch: room.epoch, slot, x: aimX, y: aimY });
@@ -76,6 +79,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
     }
     function transmit() {
+      if (blocked.current) { keys.clear(); fire = false; }
       const room = controlledRoom(); if (!room) return;
       send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire, dash: keys.has('ShiftLeft') || keys.has('ShiftRight') });
     }

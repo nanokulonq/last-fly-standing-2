@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
@@ -122,8 +122,28 @@ function Cutscene() {
   </div>;
 }
 
+function SurrenderConfirmation({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return <dialog ref={dialog} className="surrender-dialog panel" aria-labelledby="surrender-title" aria-describedby="surrender-description" onCancel={onCancel}>
+    <h2 id="surrender-title">Surrender this match?</h2>
+    <p id="surrender-description">This will end the match in defeat for everyone. The match continues while you decide.</p>
+    <div className="surrender-actions">
+      <button type="button" className="secondary" autoFocus onClick={onCancel}>Keep playing</button>
+      <button type="button" className="surrender-button" onClick={onConfirm}>Surrender</button>
+    </div>
+  </dialog>;
+}
+
 function Match(music: MusicVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
+  const [confirmSurrender, setConfirmSurrender] = useState(false);
+  const canSurrender = room?.state === 'PLAYING' && room.host === id;
+  useEffect(() => { if (!canSurrender) setConfirmSurrender(false); }, [canSurrender]);
   if (!room) return null;
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
@@ -135,7 +155,13 @@ function Match(music: MusicVolumeProps) {
   return (
     <main className="match">
       <div className="arena-frame">
-        <Arena spectator={waiting || me?.hp === 0 || ended}/>
+        <Arena spectator={waiting || me?.hp === 0 || ended} inputBlocked={canSurrender && confirmSurrender}/>
+
+        {canSurrender && <button type="button" className="surrender-button match-surrender" onClick={() => setConfirmSurrender(true)}>Surrender</button>}
+        {canSurrender && confirmSurrender && <SurrenderConfirmation onCancel={() => setConfirmSurrender(false)} onConfirm={() => {
+          setConfirmSurrender(false);
+          send({ type: 'surrender' });
+        }}/>}
 
         <div className="match-top">
           <div className="wave-counter" role="status">Wave {room.wave}</div>

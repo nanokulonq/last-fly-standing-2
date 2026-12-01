@@ -14,6 +14,8 @@ try {
   guest.send({ type: 'start' }); await guest.wait(c => c.messages.some(m => /host/.test(m.message ?? '')));
   assert.equal(guest.room.state, 'LOBBY');
   assert.deepEqual(host.room.matchResults, []);
+  host.send({ type: 'surrender' }); await host.wait(c => c.messages.some(m => /No match/.test(m.message ?? '')));
+  assert.equal(host.room.state, 'LOBBY');
   host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000, bossHp: 1, kirillHp: 1, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);
@@ -72,6 +74,23 @@ try {
   assert.equal(results.room.wave, 1); assert.ok(results.frame.elapsed < .1);
   assert.deepEqual(results.room.matchResults, []);
   assert.ok(member(results, results).inRound); assert.equal(results.frame.actors.length, 2);
+  results.send({ type: 'surrender' }); await results.wait(c => c.messages.some(m => /host/.test(m.message ?? '')));
+  assert.equal(results.room.state, 'PLAYING');
+  const surrenderEpoch = observer.room.epoch;
+  observer.send({ type: 'surrender' });
+  await Promise.all([observer, results].map(c => c.wait(v => v.room.state === 'DEFEAT' && v.frame.state === 3)));
+  assert.equal(observer.room.epoch, surrenderEpoch); assert.equal(observer.room.wave, 1);
+  assert.ok(observer.frame.actors.every(a => a.hp > 0), 'Surrender ends the match without fake player deaths');
+  assert.deepEqual(observer.room.matchResults, results.room.matchResults);
+  assert.deepEqual(observer.room.matchResults.map(p => p.id), [observer.id, results.id]);
+  const surrenderedResults = observer.room.matchResults;
+  const errors = observer.messages.filter(m => m.type === 'error').length;
+  observer.send({ type: 'surrender' });
+  await observer.wait(c => c.messages.filter(m => m.type === 'error').length > errors);
+  assert.deepEqual(observer.room.matchResults, surrenderedResults);
+  observer.send({ type: 'start' });
+  await results.wait(c => c.room.state === 'PLAYING' && c.frame.epoch === surrenderEpoch + 1);
+  assert.deepEqual(results.room.matchResults, []);
   const waitingHost = await open(); waitingHost.send({ type: 'join', code, name: 'Next host' }); await waitingHost.wait(c => c.frame);
   await Promise.all([observer.close(), results.close()]); await waitingHost.wait(c => c.room.state === 'DEFEAT' && c.room.host === c.id);
   waitingHost.send({ type: 'lobby' }); await waitingHost.wait(c => c.room.state === 'LOBBY');

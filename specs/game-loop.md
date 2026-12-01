@@ -9,6 +9,7 @@ Owns match states, wave boundaries and shared pause/reset semantics. Implementat
 - Defeating an encounter clears its wave and automatically starts the next wave. [Waves](waves.md) owns boss ordering, counters and recovery.
 - `DEFEAT` occurs when no living connected match participant remains, including after a disconnect. Waiting members do not keep a match alive. If the last fly and boss die in the same step, defeat takes priority.
 - Endless matches have no final victory. The `VICTORY` ordinal remains reserved for wire compatibility.
+- During `PLAYING`, the current host may surrender for the whole room, including while dead, spectating or in a cutscene. Surrender uses the same defeat finalization, cleanup and frozen statistics as elimination; it does not inflict artificial damage or alter recorded HP. Reject surrender outside a running match or from a non-host. [UI](ui.md#match-and-results) owns confirmation.
 - Results retain the authoritative outcome, reached wave, total elapsed duration and [match statistics](#match-statistics). The host may start a new match or return to `LOBBY`. Waiting members enter combat at the next match start.
 
 ## Match statistics
