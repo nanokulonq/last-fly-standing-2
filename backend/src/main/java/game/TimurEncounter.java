@@ -1,115 +1,299 @@
 package game;
 
+import java.nio.ByteBuffer;
+import java.util.*;
+
 import static game.Engine.*;
 
 /** Timur's complete fight, including Bruno, absorption and the joint finale. */
 final class TimurEncounter implements BossEncounter {
+    enum Phase { OPENING, TURNSTILES, ABSORPTION, REVIVAL, FINAL }
+    enum TonguePhase { IDLE, WARNING, EXTENDING, CHASING, RETRACTING }
+    static final double WARNING = .6, LOCK_AT = .42, CHASE = .65, RETRACT = .25;
+    static final double MOUTH_X = 1.2, MOUTH_Y = -26.4, TONGUE_RADIUS = 9;
+    static final int DISPLACE_TICKS = 15, KICK_FRAME_BYTES = 8;
+    static final double KICK_RADIUS = 90, KICK_COOLDOWN = 1;
+    private final Body body = new Body();
+    final ArrowRain rain = new ArrowRain();
+    final Turnstiles turnstiles = new Turnstiles();
+    final Bruno bruno = new Bruno();
+    private final List<ArenaHazards.Source> sources = List.of(rain, turnstiles);
+    Phase phase = Phase.OPENING;
+    int phaseStarted, target, tongueStarted, attackId;
+    double bossCooldown, strikeX, strikeY, tipX, tipY, kickCooldown;
+    boolean kickLeft;
+    TonguePhase tonguePhase = TonguePhase.IDLE;
+    private double retractX, retractY, oldX, oldY, oldBrunoX;
+    private boolean strikeLocked;
+    private final Set<Integer> tongueHits = new HashSet<>();
+    public Body body() { return body; }
+    public List<ArenaHazards.Source> hazards() { return sources; }
+    double tongueCooldown(Engine e) { return phase == Phase.TURNSTILES ? .5 : e.settings.tongueCooldown(); }
+    void enter(Engine e, Phase next) { if (phase != next) e.targets.nextStage(); phase = next; phaseStarted = e.tick; }
+    public boolean pickupBlocked(Engine e, double x, double y) {
+        return BossEncounter.super.pickupBlocked(e, x, y) || bruno.active() && Math.hypot(x-bruno.x,y-Bruno.Y) < 130;
+    }
+    public void pause(Engine e, boolean clearShots) { resetTongue(e); if (clearShots) rain.clear(); }
     private static final int ABSORPTION_TICKS = 240, REVIVAL_TICKS = 180;
     public String id() { return "TIMUR"; }
     public HitBoss primaryBoss() { return HitBoss.TIMUR; }
+    public double maxHp(Engine e) { return e.combat().timurHp(); }
     public java.util.List<CombatTarget> createTargets(Engine e) {
         return java.util.List.of(new CombatTarget.Primary(e) {
-            boolean active() { return e.phase == Phase.FINAL || !e.bruno.active(); }
+            boolean active() { return phase == Phase.FINAL || !bruno.active(); }
         }, new CombatTarget("TIMUR/bruno", HitBoss.BRUNO) {
-            double x() { return e.bruno.x; }
+            double x() { return bruno.x; }
             double y() { return Bruno.Y; }
             double radiusX() { return 70; }
             double radiusY() { return 53; }
-            double hp() { return e.bruno.hp; }
-            double maxHp() { return e.brunoMaxHp(); }
-            boolean active() { return e.bruno.active(); }
-            boolean vulnerable() { return e.bruno.active(); }
+            double hp() { return bruno.hp; }
+            double maxHp() { return e.combat().brunoHp(); }
+            boolean active() { return bruno.active(); }
+            boolean vulnerable() { return bruno.active(); }
             double damage(double amount) { return e.encounter.damage(e, presentation, amount); }
         });
     }
     public void reset(Engine e) {
-        e.phase = Phase.OPENING; e.phaseStarted = 0;
-        e.rain.reset(e.settings); e.bruno.reset(e.settings); e.bruno.hp = e.brunoMaxHp(); e.turnstiles.reset();
+        phase = Phase.OPENING; phaseStarted = 0;
+        bossCooldown = e.settings.tongueCooldown(); attackId = 0; resetTongue(e);
+        rain.reset(e.settings); bruno.reset(e.settings); bruno.hp = e.combat().brunoHp(); turnstiles.reset();
     }
-    public void clear(Engine e) { e.rain.reset(e.settings); e.turnstiles.reset(); }
-    public boolean cinematic(Engine e) { return e.bruno.cinematic() || e.phase == Phase.ABSORPTION || e.phase == Phase.REVIVAL; }
-    public boolean vulnerable(Engine e) { return e.bossHp > 0 && (e.phase == Phase.FINAL || !e.bruno.active()); }
-    public boolean defeated(Engine e) { return e.bossHp <= 0 && e.phase == Phase.FINAL && e.bruno.hp <= 0; }
+    public void clear(Engine e) { rain.reset(e.settings); turnstiles.reset(); resetTongue(e); }
+    public boolean cinematic(Engine e) { return bruno.cinematic() || phase == Phase.ABSORPTION || phase == Phase.REVIVAL; }
+    public boolean vulnerable(Engine e) { return e.body().hp > 0 && (phase == Phase.FINAL || !bruno.active()); }
+    public boolean defeated(Engine e) { return e.body().hp <= 0 && phase == Phase.FINAL && bruno.hp <= 0; }
     public void advanceCutscene(Engine e) {
-        if (e.bruno.cinematic()) {
-            boolean outro = e.bruno.phase == Bruno.Phase.OUTRO;
-            e.bruno.advanceCutscene(e);
-            if (outro && !e.bruno.cinematic()) {
-                e.enter(Phase.TURNSTILES);
-                e.bossCooldown = e.tongueCooldown();
+        if (bruno.cinematic()) {
+            boolean outro = bruno.phase == Bruno.Phase.OUTRO;
+            bruno.advanceCutscene(e);
+            if (outro && !bruno.cinematic()) {
+                enter(e, Phase.TURNSTILES);
+                bossCooldown = tongueCooldown(e);
             }
-        } else if (e.phase == Phase.ABSORPTION) {
-            int age = e.tick - e.phaseStarted;
-            e.bossHp = round(e.bossMaxHp() * (age / (double) ABSORPTION_TICKS));
-            e.turnstiles.pull(e, age == ABSORPTION_TICKS);
+        } else if (phase == Phase.ABSORPTION) {
+            int age = e.tick - phaseStarted;
+            e.body().hp = round(e.bossMaxHp() * (age / (double) ABSORPTION_TICKS));
+            turnstiles.pull(e, age == ABSORPTION_TICKS);
             if (age == ABSORPTION_TICKS) {
                 for (CombatTarget target : e.targets.all()) target.effects.resetFrost();
-                e.bruno.revive(e);
-                e.enter(Phase.REVIVAL);
+                bruno.revive(e);
+                enter(e, Phase.REVIVAL);
             }
-        } else if (e.tick - e.phaseStarted >= REVIVAL_TICKS) {
-            e.enter(Phase.FINAL);
-            e.bossCooldown = e.tongueCooldown();
-            e.rain.nextSpawn = DT;
-            e.bruno.resume(e);
+        } else if (e.tick - phaseStarted >= REVIVAL_TICKS) {
+            enter(e, Phase.FINAL);
+            bossCooldown = tongueCooldown(e);
+            rain.nextSpawn = DT;
+            bruno.resume(e);
         }
     }
-    public void step(Engine e, double oldX, double oldY, double oldBrunoX) {
+    public void step(Engine e) {
+        oldX = body.x; oldY = body.y; oldBrunoX = bruno.x;
         if (vulnerable(e)) {
             if (e.classes.advance(e, e.targets.primary())) {
-                e.kickCooldown = Math.max(0, e.kickCooldown - DT);
-                e.stepTimur(); e.kick(oldX, oldY);
+                kickCooldown = Math.max(0, kickCooldown - DT);
+                stepTimur(e); kick(e, oldX, oldY);
             } else {
-                e.tongueStarted++;
+                tongueStarted++;
                 if (e.classes.scale(e, e.targets.primary()) > 0) {
-                    if (e.tonguePhase == TonguePhase.EXTENDING || e.tonguePhase == TonguePhase.CHASING) e.damageTongue(e.tipX, e.tipY);
-                    e.kick(e.bossX, e.bossY);
+                    if (tonguePhase == TonguePhase.EXTENDING || tonguePhase == TonguePhase.CHASING) damageTongue(e, tipX, tipY);
+                    kick(e, e.body().x, e.body().y);
                 }
             }
         }
-        if (e.bruno.active()) {
+        if (bruno.active()) {
             CombatTarget target = e.targets.get(HitBoss.BRUNO);
-            if (e.classes.advance(e, target)) e.bruno.step(e);
+            if (e.classes.advance(e, target)) bruno.step(e);
             else {
-                e.bruno.started++;
+                bruno.started++;
                 for (Player p : e.players.values()) if (p.nextLaserHitTick > e.tick) p.nextLaserHitTick++;
-                if (e.classes.scale(e, target) > 0) e.bruno.stationaryContact(e);
+                if (e.classes.scale(e, target) > 0) bruno.stationaryContact(e);
             }
         }
-        if (e.phase == Phase.TURNSTILES) e.turnstiles.step(e);
-        else e.rain.step(e, oldX, oldY);
+        if (phase == Phase.TURNSTILES) turnstiles.step(e);
+        else rain.step(e, oldX, oldY, phase == Phase.FINAL);
     }
-    public Contact contact(Engine e, Bullet shot, double nx, double ny, double oldX, double oldY, double oldBrunoX) {
-        double entry = e.bossHp > 0 ? ellipseEntry((shot.x - oldX) / 53, (shot.y - oldY) / 105,
-                (nx - e.bossX) / 53, (ny - e.bossY) / 105) : Double.POSITIVE_INFINITY;
-        double gem = e.bruno.active() ? e.bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX) : Double.POSITIVE_INFINITY;
+    public Contact contact(Engine e, Bullet shot, double nx, double ny) {
+        double entry = e.body().hp > 0 ? ellipseEntry((shot.x - oldX) / 53, (shot.y - oldY) / 105,
+                (nx - e.body().x) / 53, (ny - e.body().y) / 105) : Double.POSITIVE_INFINITY;
+        double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX) : Double.POSITIVE_INFINITY;
         return gem < entry ? new Contact(HitBoss.BRUNO, gem) : new Contact(primaryBoss(), entry);
     }
     public double damage(Engine e, HitBoss boss, double amount) {
         double damage;
         if (boss == HitBoss.BRUNO) {
-            damage = Math.min(e.bruno.hp, round(amount));
-            e.bruno.hp = round(e.bruno.hp - damage);
-            if (e.bruno.hp <= 0) {
-                if (e.phase == Phase.FINAL) e.bruno.defeat(e);
-                else { e.bruno.outro(e); e.beginCutscene(true); }
+            damage = Math.min(bruno.hp, round(amount));
+            bruno.hp = round(bruno.hp - damage);
+            if (bruno.hp <= 0) {
+                if (phase == Phase.FINAL) bruno.defeat(e);
+                else { bruno.outro(e); e.beginCutscene(true); }
             }
         } else if (boss != primaryBoss() || !vulnerable(e)) {
             damage = 0;
         } else {
-            boolean canSummon = e.bruno.phase == Bruno.Phase.DORMANT;
+            boolean canSummon = bruno.phase == Bruno.Phase.DORMANT;
             double threshold = e.bossMaxHp() / 2;
-            damage = Math.min(e.bossHp, round(amount));
+            damage = Math.min(e.body().hp, round(amount));
             // A lethal opening hit must still leave Timur alive for the final phase.
-            if (canSummon && damage >= e.bossHp) damage = round(Math.max(0, e.bossHp - Math.min(1, threshold)));
-            e.bossHp = round(e.bossHp - damage);
-            if (canSummon && e.bossHp > 0 && e.bossHp <= threshold) { e.bruno.intro(e); e.beginCutscene(false); }
-            if (e.bossHp <= 0) {
-                if (e.phase == Phase.TURNSTILES) {
-                    e.enter(Phase.ABSORPTION); e.turnstiles.beginPull(e); e.beginCutscene(true);
-                } else e.resetTongue();
+            if (canSummon && damage >= e.body().hp) damage = round(Math.max(0, e.body().hp - Math.min(1, threshold)));
+            e.body().hp = round(e.body().hp - damage);
+            if (canSummon && e.body().hp > 0 && e.body().hp <= threshold) { bruno.intro(e); e.beginCutscene(false); }
+            if (e.body().hp <= 0) {
+                if (phase == Phase.TURNSTILES) {
+                    enter(e, Phase.ABSORPTION); turnstiles.beginPull(e); e.beginCutscene(true);
+                } else resetTongue(e);
             }
         }
         return damage;
+    }
+    public int arenaFrameBytes(Engine e, boolean snapshot) {
+        return rain.frameBytes(snapshot) + Bruno.FRAME_BYTES
+                + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES;
+    }
+    public void attackFrame(Engine e, ByteBuffer out) {
+        out.putInt(tonguePhase.ordinal()).putFloat((float)((e.tick - tongueStarted) * DT)).putInt(target).putInt(attackId);
+        out.putFloat((float)strikeX).putFloat((float)strikeY).putFloat((float)tipX).putFloat((float)tipY);
+    }
+    public void flightFrame(Engine e, ByteBuffer out, boolean snapshot) { rain.frame(out, e.motionTick, snapshot); bruno.frame(out, e.tick); }
+    public void phaseFrame(Engine e, ByteBuffer out, boolean snapshot) {
+        turnstiles.frame(e, out, snapshot, phase, phaseStarted);
+        out.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1)).putInt(kickLeft ? 1 : 0);
+    }
+    void resetTongue(Engine e) {
+        tonguePhase = TonguePhase.IDLE; tongueStarted = e.tick; target = 0;
+        tipX = strikeX = body().x + MOUTH_X; tipY = strikeY = body().y + MOUTH_Y;
+        strikeLocked = false; tongueHits.clear();
+        kickCooldown = 0; kickLeft = false;
+        for (Player p : e.players.values()) clearDisplacement(p);
+    }
+    private void displace(Engine e, Player p, double dx, double dy) {
+        p.forcedVx = dx / (DISPLACE_TICKS * DT); p.forcedVy = dy / (DISPLACE_TICKS * DT);
+        p.forcedUntil = e.motionTick + DISPLACE_TICKS + 1;
+    }
+    void kick(Engine e, double oldBossX, double oldBossY) {
+        if (e.targets.stunned(e.targets.primary()) || kickCooldown > 1e-9 || e.settings.bossKickDistance() == 0) return;
+        boolean kicked = false;
+        double closest = Double.POSITIVE_INFINITY;
+        int closestId = Integer.MAX_VALUE;
+        for (Player p : e.players.values()) {
+            if (e.targets.stunned(e.targets.primary())) break;
+            if (!e.vulnerable(p) || e.motionTick < p.forcedUntil) continue;
+            if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
+                    p.x - body().x, p.y - body().y, 0, 0, KICK_RADIUS)) continue;
+            double dx = p.x - body().x, dy = p.y - body().y, distance = Math.hypot(dx, dy);
+            if (distance < closest || distance == closest && p.id < closestId) {
+                closest = distance; closestId = p.id; kickLeft = dx < 0;
+            }
+            if (distance < 1e-9) { dx = Math.cos(body().angle); dy = Math.sin(body().angle); distance = 1; }
+            Classes.hurt(e, p, e.combat().kick());
+            if (e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
+            kicked = true;
+        }
+        if (kicked) kickCooldown = KICK_COOLDOWN;
+    }
+    private Player nearestToMouth(Engine e) {
+        int decoy = e.pickups.decoyTarget(e, body().x + MOUTH_X, body().y + MOUTH_Y);
+        if (decoy != 0) return e.pickups.target(e, decoy);
+        Player nearest = null; double best = Double.POSITIVE_INFINITY;
+        for (Player p : e.players.values()) if (p.alive()) {
+            double d = Math.hypot(p.x - body().x - MOUTH_X, p.y - body().y - MOUTH_Y);
+            if (d < best) { best = d; nearest = p; }
+        }
+        return nearest;
+    }
+    private void phase(Engine e, TonguePhase next) { tonguePhase = next; tongueStarted = e.tick; }
+    private void retract(Engine e) {
+        retractX = tipX; retractY = tipY; phase(e, TonguePhase.RETRACTING);
+    }
+    void stepTimur(Engine e) {
+        double mouthX = body().x + MOUTH_X, mouthY = body().y + MOUTH_Y;
+        double age = (e.tick - tongueStarted) * DT;
+        if (tonguePhase == TonguePhase.IDLE) {
+            Player victim = nearestToMouth(e);
+            if (victim == null) return;
+            target = victim.id == 0 ? e.pickups.decoyTarget(e,mouthX,mouthY) : victim.id;
+            body().angle = Math.atan2(victim.y - mouthY, victim.x - mouthX);
+            bossCooldown = Math.max(0, bossCooldown - DT);
+            if (bossCooldown <= 1e-9) {
+                attackId++; tongueHits.clear(); strikeLocked = false;
+                strikeX = victim.x; strikeY = victim.y; tipX = mouthX; tipY = mouthY;
+                phase(e, TonguePhase.WARNING);
+            } else {
+                double move = Math.min(e.settings.bossSpeed() * DT, Math.max(0, Math.hypot(victim.x - body().x, victim.y - body().y) - 85));
+                body().x = clamp(body().x + Math.cos(body().angle) * move, 60, 1860);
+                body().y = clamp(body().y + Math.sin(body().angle) * move, 110, 970);
+                tipX = body().x + MOUTH_X; tipY = body().y + MOUTH_Y;
+            }
+            return;
+        }
+        Player victim = e.pickups.target(e, target);
+        if (tonguePhase != TonguePhase.RETRACTING && (victim == null || !victim.alive())) {
+            // Do not transfer an in-progress attack to another fly.
+            retract(e); return;
+        }
+        double oldX = tipX, oldY = tipY;
+        switch (tonguePhase) {
+            case WARNING -> {
+                if (!strikeLocked) {
+                    // Sample the exact lock instant inside the fixed step that crosses it.
+                    double t = clamp((LOCK_AT - (age - DT)) / DT, 0, 1);
+                    strikeX = victim.beforeX + (victim.x - victim.beforeX) * t;
+                    strikeY = victim.beforeY + (victim.y - victim.beforeY) * t;
+                    if (age + 1e-9 >= LOCK_AT) strikeLocked = true;
+                }
+                body().angle = Math.atan2(strikeY - mouthY, strikeX - mouthX);
+                if (age + 1e-9 >= WARNING) phase(e, TonguePhase.EXTENDING);
+            }
+            case EXTENDING -> {
+                double t = Math.min(1, age / e.settings.tongueExtendDuration());
+                tipX = mouthX + (strikeX - mouthX) * t; tipY = mouthY + (strikeY - mouthY) * t;
+                damageTongue(e, oldX, oldY);
+                if (age + 1e-9 >= e.settings.tongueExtendDuration()) phase(e, TonguePhase.CHASING);
+            }
+            case CHASING -> {
+                double dx = victim.x - tipX, dy = victim.y - tipY, distance = Math.hypot(dx, dy);
+                double move = Math.min(distance, e.settings.tongueChaseSpeed() * DT);
+                if (distance > 0) { tipX += dx / distance * move; tipY += dy / distance * move; }
+                damageTongue(e, oldX, oldY);
+                if (age + 1e-9 >= CHASE || victim.hp <= 0) retract(e);
+            }
+            case RETRACTING -> {
+                double t = Math.min(1, age / RETRACT);
+                tipX = retractX + (mouthX - retractX) * t; tipY = retractY + (mouthY - retractY) * t;
+                if (age + 1e-9 >= RETRACT) {
+                    phase(e, TonguePhase.IDLE); target = 0; bossCooldown = tongueCooldown(e);
+                }
+            }
+            default -> { }
+        }
+    }
+    void damageTongue(Engine e, double oldTipX, double oldTipY) {
+        double mx = body().x + MOUTH_X, my = body().y + MOUTH_Y;
+        for (Player p : e.players.values()) if (e.vulnerable(p) && !tongueHits.contains(p.id)) {
+            if (e.targets.stunned(e.targets.primary())) break;
+            // Substeps sweep both the curved shaft and the tip against a moving fly.
+            double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
+            int steps = Math.max(1, (int)Math.ceil(travel / 4));
+            boolean hit = false;
+            for (int s = 0; s <= steps && !hit; s++) {
+                double t = (double)s / steps, ex = oldTipX + (tipX - oldTipX) * t, ey = oldTipY + (tipY - oldTipY) * t;
+                double dx = ex - mx, dy = ey - my;
+                // Rotated version of the reference Q(96,12) for a (192,64) tongue.
+                double cx = mx + .46875 * dx + .09375 * dy, cy = my + .46875 * dy - .09375 * dx;
+                double px = p.beforeX + (p.x - p.beforeX) * t, py = p.beforeY + (p.y - p.beforeY) * t;
+                double x = mx, y = my;
+                for (int i = 1; i <= 24; i++) {
+                    double u = i / 24.0, v = 1 - u;
+                    double nx = v * v * mx + 2 * v * u * cx + u * u * ex;
+                    double ny = v * v * my + 2 * v * u * cy + u * u * ey;
+                    if (intersects(x, y, nx, ny, px, py, 20 + TONGUE_RADIUS + .5)) { hit = true; break; }
+                    x = nx; y = ny;
+                }
+            }
+            if (hit) {
+                Classes.hurt(e, p, e.combat().tongue(), mx, my); p.tongueHitTick = e.tick; tongueHits.add(p.id);
+                // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
+                if (e.vulnerable(p)) displace(e, p, mx - p.x, my - p.y);
+            }
+        }
     }
 }

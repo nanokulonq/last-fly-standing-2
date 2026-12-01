@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
@@ -31,7 +33,7 @@ class ArenaHazardsTest {
     private Engine arena(TestHazard hazard) {
         Engine e = new Engine(List.of(Encounters.TIMUR), new Random(1), hazard);
         e.join(1, "Volt"); e.selectClass(1, "VOLT"); e.start(1);
-        e.rain.nextSpawn = e.bossCooldown = e.kickCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
+        timur(e).rain.nextSpawn = timur(e).bossCooldown = timur(e).kickCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
 
@@ -64,7 +66,7 @@ class ArenaHazardsTest {
         e.finish(Engine.State.DEFEAT);
         assertFalse(hazard.active); assertEquals(ENCOUNTER_END, hazard.removedBy); assertEquals(0, e.projectileCount());
         e.start(1); hazard.spawn(100, 100);
-        e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COMPLETE; e.bruno.hp = e.bossHp = 0;
+        timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = e.body().hp = 0;
         e.checkWaveClear();
         assertTrue(e.waveCleared); assertFalse(hazard.active); assertEquals(ENCOUNTER_END, hazard.removedBy);
         hazard.spawn(100, 100); e.step(); assertFalse(hazard.active); // Fresh wave boundary.
@@ -81,7 +83,7 @@ class ArenaHazardsTest {
     @Test void encounterCleanupSilentlyRetiresEveryKirillKindWithoutCoconutOutcomes() {
         Engine e = new Engine(List.of(Encounters.KIRILL)); e.join(1, "Fly"); e.start(1);
         var p = e.players.get(1); p.x = 300; p.y = 800; double hp = p.hp;
-        var flights = e.kirill.hazards;
+        var flights = kirill(e).hazards;
         for (var kind : KirillHazards.Kind.values()) {
             var f = flights.spawnCoconut(e, p.x, p.y);
             f.kind = kind; f.y = f.oldY = p.y; f.variant = 1; f.mock = true;
@@ -114,16 +116,16 @@ class ArenaHazardsTest {
 
     @Test void areaRemovalRetainsBirthObjectsUntilDeltaEncodingAndSnapshotsDoNotConsumeIt() {
         TestHazard hazard = new TestHazard(); Engine e = arena(hazard);
-        var arrow = e.rain.spawn(e, 400, 800, 0, 0); int arrowId = arrow.id;
+        var arrow = timur(e).rain.spawn(e, 400, 800, 0, 0); int arrowId = arrow.id;
         e.spawn(1, 400, 800, 0, 0, 1, 0); var bullet = e.bullets.getLast(); int bulletId = bullet.id;
         e.hazards.affectArea(e, 400, 800, 200, DECOY);
-        var freshArrow = e.rain.spawn(e, 400, 800, 0, 0);
+        var freshArrow = timur(e).rain.spawn(e, 400, 800, 0, 0);
         e.spawn(1, 400, 800, 0, 0, 1, 0);
         assertNotSame(arrow, freshArrow); assertNotSame(bullet, e.bullets.getLast());
         e.snapshotFrame();
         assertEquals(arrowId, arrow.id); assertEquals(bulletId, bullet.id);
-        ByteBuffer rain = ByteBuffer.allocate(e.rain.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN);
-        e.rain.frame(rain, e.motionTick, false); rain.flip();
+        ByteBuffer rain = ByteBuffer.allocate(timur(e).rain.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN);
+        timur(e).rain.frame(rain, e.motionTick, false); rain.flip();
         rain.position(16 + rain.getInt(12) * ArrowRain.RECORD_BYTES);
         assertEquals(1, rain.getInt()); assertEquals(arrowId, rain.getInt());
         ByteBuffer frame = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);

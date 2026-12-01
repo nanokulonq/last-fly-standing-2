@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import org.junit.jupiter.api.Test;
@@ -43,42 +45,40 @@ class KirillTest {
         host.invulnerableUntil = guest.invulnerableUntil = 4000;
         place(host, 800, 540);
         place(guest, 1500, 620);
-        e.bossHp = 80;
+        e.body().hp = 80;
 
         steps(e, ticks(DEFAULTS.preparationDuration()) - 1);
-        assertEquals(PREPARATION, e.kirill.phase);
-        assertEquals(80, e.bossHp);
+        assertEquals(PREPARATION, kirill(e).phase);
+        assertEquals(80, e.body().hp);
         e.step();
-        assertEquals(INTERVIEW, e.kirill.phase);
-        assertEquals(96, e.bossHp);
-        assertEquals(960, e.bossX);
+        assertEquals(INTERVIEW, kirill(e).phase);
+        assertEquals(96, e.body().hp);
+        assertEquals(960, e.body().x);
         steps(e, ticks(DEFAULTS.interviewDuration()) - 1);
-        assertEquals(INTERVIEW, e.kirill.phase);
+        assertEquals(INTERVIEW, kirill(e).phase);
         e.step();
-        assertEquals(PREPARATION, e.kirill.phase);
-        KirillHazards.Flight keyboard = e.kirill.hazards.flights.stream().filter(f -> f.kind == KEYBOARD).findFirst().orElseThrow();
-        assertEquals((guest.y - e.bossY) / (guest.x - e.bossX), keyboard.vy / keyboard.vx, 1e-9);
+        assertEquals(PREPARATION, kirill(e).phase);
+        KirillHazards.Flight keyboard = kirill(e).hazards.flights.stream().filter(f -> f.kind == KEYBOARD).findFirst().orElseThrow();
+        assertEquals((guest.y - e.body().y) / (guest.x - e.body().x), keyboard.vy / keyboard.vx, 1e-9);
         assertTrue(keyboard.vx > 0);
-        assertEquals(Bruno.Phase.DORMANT, e.bruno.phase);
-        assertTrue(e.rain.arrows.isEmpty());
-        assertEquals(0, e.turnstiles.size());
+        assertEquals(java.util.List.of(kirill(e).hazards), e.encounter.hazards());
     }
 
     @Test void bookHitStunsForThreeQuartersOfASecondAndSelectsAnotherFly() {
         Engine e = match();
         Engine.Player near = e.players.get(1), far = e.players.get(2);
-        place(near, e.bossX + 125, e.bossY);
-        place(far, e.bossX - 210, e.bossY);
+        place(near, e.body().x + 125, e.body().y);
+        place(far, e.body().x - 210, e.body().y);
         steps(e, ticks(DEFAULTS.bookWindup()));
-        assertEquals(0, e.kirill.bookAngle);
+        assertEquals(0, kirill(e).bookAngle);
         assertEquals(10, near.hp);
         e.step();
         assertEquals(8, near.hp);
         int stun = ticks(DEFAULTS.stunDuration());
         assertEquals(45, stun);
         assertEquals(e.motionTick + stun, near.stunnedUntil);
-        assertEquals(2, e.kirill.chaseTarget);
-        assertEquals(Math.PI, e.bossAngle);
+        assertEquals(2, kirill(e).chaseTarget);
+        assertEquals(Math.PI, e.body().angle);
 
         // Two actors, no ordinary projectiles, impacts, rain or gates precede this section.
         ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
@@ -114,20 +114,20 @@ class KirillTest {
         assertTrue(near.x > x);
         assertEquals(1, e.bullets.size());
         assertEquals(0, near.dashUntil);
-        assertEquals(Math.PI, e.bossAngle);
+        assertEquals(Math.PI, e.body().angle);
     }
 
     @Test void questionsEmbarrassOnContactAndOnlyInterviewReflectsThem() {
         Engine e = match();
         freezeBoss(e, 4000);
-        place(e.players.get(1), 848, e.bossY);
+        place(e.players.get(1), 848, e.body().y);
         e.step();
         KirillHazards.Flight question = bringQuestionToBoss(e);
         int id = question.id;
         e.step();
-        assertFalse(e.kirill.hazards.flights.stream().anyMatch(f -> f.id == id));
-        assertTrue(e.kirill.embarrassedUntil > e.motionTick);
-        assertEquals(e.settings.bossHp(), e.bossHp);
+        assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id));
+        assertTrue(kirill(e).embarrassedUntil > e.motionTick);
+        assertEquals(e.settings.bossHp(), e.body().hp);
 
         e.tick = e.motionTick = ticks(DEFAULTS.preparationDuration()) - 1;
         e.step();
@@ -138,7 +138,7 @@ class KirillTest {
         assertEquals(variant, question.variant);
         assertEquals(-1095, question.vx);
         assertEquals(0, question.vy, 1e-9);
-        assertTrue(e.kirill.embarrassedUntil > e.motionTick);
+        assertTrue(kirill(e).embarrassedUntil > e.motionTick);
         assertEquals(10, e.players.get(1).hp);
         steps(e, 3);
         assertEquals(9, e.players.get(1).hp);
@@ -148,7 +148,7 @@ class KirillTest {
         for (boolean immune : new boolean[]{false, true}) {
             Engine e = match();
             Engine.Player fly = e.players.get(1);
-            place(fly, e.bossX + 6, e.bossY);
+            place(fly, e.body().x + 6, e.body().y);
             fly.invulnerableUntil = immune ? 60 : 0;
             steps(e, ticks(DEFAULTS.bookWindup()) + 1);
             assertEquals(immune ? 10 : 7, fly.hp);
@@ -159,13 +159,13 @@ class KirillTest {
     @Test void swingAlsoStunsAnotherFlyEnteringItsMarkedAreaDuringContact() {
         Engine e = match();
         Engine.Player target = e.players.get(1), other = e.players.get(2);
-        place(target, e.bossX + 125, e.bossY);
-        place(other, e.bossX + 159, e.bossY);
+        place(target, e.body().x + 125, e.body().y);
+        place(other, e.body().x + 159, e.body().y);
         steps(e, ticks(DEFAULTS.bookWindup()) + 1);
         assertEquals(8, target.hp);
         assertEquals(10, other.hp);
 
-        e.input(2, e.epoch, 1, -1, 0, e.bossX, e.bossY, false);
+        e.input(2, e.epoch, 1, -1, 0, e.body().x, e.body().y, false);
         steps(e, 2);
         assertEquals(8, other.hp);
         assertEquals(e.motionTick + ticks(DEFAULTS.stunDuration()), other.stunnedUntil);
@@ -177,7 +177,7 @@ class KirillTest {
     @Test void rewindRestoringLowerHpDoesNotCountAsABookHit() {
         Engine e = match();
         Engine.Player fly = e.players.get(1);
-        place(fly, e.bossX + 125, e.bossY);
+        place(fly, e.body().x + 125, e.body().y);
         fly.hp = 1;
         fly.buff.flags |= Pickups.REWIND;
         steps(e, ticks(DEFAULTS.bookWindup()));
@@ -191,18 +191,18 @@ class KirillTest {
     @Test void bodyBlocksAndDamagesOnItsOwnCooldownEvenWhileKirillIsFrozen() {
         Engine e = match();
         Engine.Player fly = e.players.get(1);
-        e.kirill.phase = INTERVIEW;
+        kirill(e).phase = INTERVIEW;
         freezeBoss(e, 90);
-        double edge = e.bossX + DEFAULTS.bodyRadiusX() + Engine.PLAYER_RADIUS;
-        place(fly, edge + 3, e.bossY);
-        e.input(1, e.epoch, 1, -1, 0, e.bossX, e.bossY, false);
+        double edge = e.body().x + DEFAULTS.bodyRadiusX() + Engine.PLAYER_RADIUS;
+        place(fly, edge + 3, e.body().y);
+        e.input(1, e.epoch, 1, -1, 0, e.body().x, e.body().y, false);
         e.step();
         assertTrue(fly.x > edge);
         assertEquals(9, fly.hp);
         int interval = ticks(DEFAULTS.bodyContactInterval());
         steps(e, interval - 1);
         assertEquals(9, fly.hp);
-        e.input(1, e.epoch, 2, -1, 0, e.bossX, e.bossY, false);
+        e.input(1, e.epoch, 2, -1, 0, e.body().x, e.body().y, false);
         e.step();
         assertEquals(8, fly.hp);
         assertTrue(fly.x > edge);
@@ -210,11 +210,11 @@ class KirillTest {
 
     @Test void bodyStopsADashCrossingWithoutUsingUpItsDamageProtection() {
         Engine e = match();
-        e.kirill.phase = INTERVIEW;
+        kirill(e).phase = INTERVIEW;
         Engine.Player fly = e.players.get(1);
-        double edge = e.bossX - DEFAULTS.bodyRadiusX() - Engine.PLAYER_RADIUS;
-        place(fly, edge - 2, e.bossY);
-        e.input(1, e.epoch, 1, 1, 0, e.bossX, e.bossY, false, true);
+        double edge = e.body().x - DEFAULTS.bodyRadiusX() - Engine.PLAYER_RADIUS;
+        place(fly, edge - 2, e.body().y);
+        e.input(1, e.epoch, 1, 1, 0, e.body().x, e.body().y, false, true);
         e.step();
         assertTrue(fly.x < edge);
         assertEquals(10, fly.hp);
@@ -222,28 +222,28 @@ class KirillTest {
     }
 
     private static KirillHazards.Flight bringQuestionToBoss(Engine e) {
-        KirillHazards.Flight question = e.kirill.hazards.flights.stream().filter(f -> f.kind == QUESTION).findFirst().orElseThrow();
-        question.x = e.bossX - DEFAULTS.bodyRadiusX() - DEFAULTS.questionBossPadding() - 2;
-        question.y = e.bossY;
+        KirillHazards.Flight question = kirill(e).hazards.flights.stream().filter(f -> f.kind == QUESTION).findFirst().orElseThrow();
+        question.x = e.body().x - DEFAULTS.bodyRadiusX() - DEFAULTS.questionBossPadding() - 2;
+        question.y = e.body().y;
         question.vx = 365;
         question.vy = 0;
         return question;
     }
 
     private static KirillHazards.Flight incomingQuestion(Engine e, double x, double y, double vx, double vy) {
-        var question=e.kirill.hazards.flights.stream().filter(f->f.kind==QUESTION).findFirst().orElseThrow();
+        var question=kirill(e).hazards.flights.stream().filter(f->f.kind==QUESTION).findFirst().orElseThrow();
         question.x=x; question.y=y; question.vx=vx; question.vy=vy;
         return question;
     }
 
     @Test void incomingQuestionsDealOneHpInEveryCombatPhaseAndSendConfirmedDamage() {
         for(var phase : new Kirill.Phase[]{PREPARATION,INTERVIEW,FINAL}) {
-            Engine e=match(); freezeBoss(e,4000); e.kirill.phase=phase;
+            Engine e=match(); freezeBoss(e,4000); kirill(e).phase=phase;
             place(e.players.get(1),300,800); place(e.players.get(2),1600,800); e.step(); e.frame();
             int id=incomingQuestion(e,200,800,12000,0).id;
             e.step(); assertEquals(9,e.players.get(1).hp); assertEquals(10,e.players.get(2).hp);
             assertEquals(0,e.players.get(1).stunnedUntil);
-            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f->f.id==id));
+            assertTrue(kirill(e).hazards.flights.stream().anyMatch(f->f.id==id));
             ByteBuffer snapshot=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
             assertEquals(0x48555231,snapshot.getInt(440)); assertEquals(0,snapshot.getInt(444));
             ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
@@ -266,20 +266,20 @@ class KirillTest {
             }
             e.step();
             assertEquals(protection==2?0:10,p.hp);
-            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f->f.id==id));
+            assertTrue(kirill(e).hazards.flights.stream().anyMatch(f->f.id==id));
             if(protection==4) assertEquals(e.motionTick,p.buff.rewindTick);
         }
     }
 
     @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillReflects() {
         for(boolean bossFirst : new boolean[]{false,true}) {
-            Engine e=match(); freezeBoss(e,4000); e.kirill.phase=INTERVIEW;
+            Engine e=match(); freezeBoss(e,4000); kirill(e).phase=INTERVIEW;
             place(e.players.get(1),bossFirst?1170:850,540); place(e.players.get(2),bossFirst?1600:750,540); e.step();
             var question=incomingQuestion(e,600,540,36000,0);
             e.step(); assertEquals(bossFirst?10:9,e.players.get(1).hp);
             assertEquals(bossFirst?10:9,e.players.get(2).hp);
             assertEquals(RICOCHET,question.kind);
-            assertTrue(e.kirill.embarrassedUntil>e.motionTick);
+            assertTrue(kirill(e).embarrassedUntil>e.motionTick);
         }
     }
 
@@ -291,13 +291,13 @@ class KirillTest {
             e.step();
             assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
             assertEquals(600,question.x); assertEquals(2,question.hits);
-            assertTrue(e.kirill.hazards.flights.contains(question));
+            assertTrue(kirill(e).hazards.flights.contains(question));
             question.x=200; question.kind=RICOCHET;
             e.step();
             assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
             assertEquals(2,question.hits);
 
-            e.kirill.hazards.clear();
+            kirill(e).hazards.clear();
             steps(e,ticks(DEFAULTS.questionInterval()));
             var reused=incomingQuestion(e,200,800,24000,0);
             assertSame(question,reused); assertEquals(0,reused.hits);
@@ -317,7 +317,7 @@ class KirillTest {
             p.invulnerableUntil=0; place(p,300,800);
             e.step(); assertEquals(rewind?10:9,p.hp);
             steps(e,5); assertEquals(rewind?10:9,p.hp);
-            assertTrue(e.kirill.hazards.flights.contains(question));
+            assertTrue(kirill(e).hazards.flights.contains(question));
         }
     }
 
@@ -327,14 +327,14 @@ class KirillTest {
         var keyboard=incomingQuestion(e,200,800,24000,0); keyboard.kind=KEYBOARD;
         e.step();
         assertEquals(10,e.players.get(1).hp); assertEquals(8,e.players.get(2).hp);
-        assertFalse(e.kirill.hazards.flights.contains(keyboard));
+        assertFalse(kirill(e).hazards.flights.contains(keyboard));
     }
 
     @Test void incomingQuestionsSweepMovingPlayersWithoutTextGeometry() {
         Engine e=match(); freezeBoss(e,4000);
         var p=e.players.get(1); place(p,250,800); place(e.players.get(2),1600,800); e.step();
         incomingQuestion(e,300,800,0,0); p.beforeX=250; p.x=350;
-        e.tick++; e.motionTick++; e.kirill.hazards.step(e,e.kirill,e.bossX,e.bossY);
+        e.tick++; e.motionTick++; kirill(e).hazards.step(e,kirill(e),e.body().x,e.body().y);
         assertEquals(9,p.hp);
     }
 
@@ -355,12 +355,12 @@ class KirillTest {
         Engine.Player p = e.players.get(1);
         e.pickups.apply(e, p, Pickups.Kind.NUKE);
         e.step();
-        e.spawn(0, e.bossX, e.bossY, 0, 3000, 150, 0);
+        e.spawn(0, e.body().x, e.body().y, 0, 3000, 150, 0);
         e.step();
-        assertEquals(TRANSFORMATION, e.kirill.phase);
+        assertEquals(TRANSFORMATION, kirill(e).phase);
         assertEquals(Engine.State.PLAYING, e.state);
-        assertEquals(0, e.bossHp);
-        assertEquals(0, e.kirill.hazards.size());
+        assertEquals(0, e.body().hp);
+        assertEquals(0, kirill(e).hazards.size());
         assertTrue(e.bullets.isEmpty());
         int motion = e.motionTick;
 
@@ -368,39 +368,39 @@ class KirillTest {
         assertTrue(e.cinematic());
         assertEquals(motion, e.motionTick);
         e.step();
-        assertEquals(FINAL, e.kirill.phase);
-        assertEquals(150, e.bossHp);
+        assertEquals(FINAL, kirill(e).phase);
+        assertEquals(150, e.body().hp);
         e.step();
-        assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.kind == COCONUT));
-        assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.kind == QUESTION));
+        assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == COCONUT));
+        assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == QUESTION));
         steps(e, 45);
-        assertEquals(150, e.bossHp);
-        e.spawn(0, e.bossX, e.bossY, 0, 3000, 150, 0);
+        assertEquals(150, e.body().hp);
+        e.spawn(0, e.body().x, e.body().y, 0, 3000, 150, 0);
         e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
-        assertEquals(0, e.kirill.hazards.size());
+        assertEquals(0, kirill(e).hazards.size());
         e.step();
-        assertEquals(PREPARATION, e.kirill.phase);
+        assertEquals(PREPARATION, kirill(e).phase);
         assertEquals(0, p.stunnedUntil + p.pullUntil + p.nextKirillContactTick);
     }
 
     @Test void coconutHealsWhenFallingOntoTheBossAndMockPullsAfterExactlyNinetyTicks() {
         Engine e = match();
-        e.kirill.phase = FINAL;
+        kirill(e).phase = FINAL;
         freezeBoss(e, 300);
-        e.bossHp = 50;
-        var falling = e.kirill.hazards.spawnCoconut(e, e.bossX, e.bossY + 100);
-        falling.y = e.bossY - DEFAULTS.bodyRadiusY() - DEFAULTS.coconutRadius() - 2;
+        e.body().hp = 50;
+        var falling = kirill(e).hazards.spawnCoconut(e, e.body().x, e.body().y + 100);
+        falling.y = e.body().y - DEFAULTS.bodyRadiusY() - DEFAULTS.coconutRadius() - 2;
         int fallingId = falling.id;
         e.step();
-        assertEquals(62, e.bossHp);
-        assertFalse(e.kirill.hazards.flights.stream().anyMatch(f -> f.id == fallingId));
+        assertEquals(62, e.body().hp);
+        assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == fallingId));
 
         Engine.Player near = e.players.get(1), far = e.players.get(2);
         near.invulnerableUntil = far.invulnerableUntil = 300;
         place(near, 430, 800);
         place(far, 650, 800);
-        var coconut = e.kirill.hazards.spawnCoconut(e, 300, 800);
+        var coconut = kirill(e).hazards.spawnCoconut(e, 300, 800);
         coconut.y = 797;
         coconut.mock = true;
         e.step();
@@ -414,7 +414,7 @@ class KirillTest {
         e.step();
         assertEquals(deadline + pull + 1, near.pullUntil);
         assertEquals(0, far.pullUntil);
-        assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.kind == KEYBOARD));
+        assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == KEYBOARD));
         steps(e, pull);
         assertEquals(300, near.x, 1e-9);
         assertEquals(800, near.y, 1e-9);
@@ -424,12 +424,12 @@ class KirillTest {
     @Test void shellsInterceptThreeToFiveShotsThenBlast() {
         for (int hits = 3; hits <= 5; hits++) {
             Engine e = match();
-            e.kirill.phase = FINAL;
+            kirill(e).phase = FINAL;
             freezeBoss(e, 300);
             Engine.Player host = e.players.get(1), guest = e.players.get(2);
             place(host, 575, 540);
             place(guest, 730, 575);
-            var coconut = e.kirill.hazards.spawnCoconut(e, 805, 540);
+            var coconut = kirill(e).hazards.spawnCoconut(e, 805, 540);
             coconut.y = 540;
             coconut.variant = hits;
             coconut.mock = true;
@@ -437,14 +437,14 @@ class KirillTest {
             for (int i = 1; i <= hits; i++) {
                 e.spawn(0, 744, 540, 0, 3000, 100_000, 0);
                 e.step();
-                assertEquals(150, e.bossHp);
+                assertEquals(150, e.body().hp);
                 if (i < hits) assertEquals(hits - i, coconut.variant);
             }
-            assertFalse(e.kirill.hazards.flights.stream().anyMatch(f -> f.id == id));
+            assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id));
             assertEquals(10, host.hp);
             assertEquals(6, guest.hp);
             assertEquals(0, guest.pullUntil);
-            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f -> f.kind == KEYBOARD));
+            assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == KEYBOARD));
         }
     }
 }

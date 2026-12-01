@@ -41,7 +41,7 @@ final class Kirill {
             if (phase == Phase.PREPARATION) {
                 phase = Phase.INTERVIEW;
                 resetBook();
-                e.bossHp = Math.min(e.bossMaxHp(), Engine.round(e.bossHp * 1.2));
+                e.body().hp = Math.min(e.bossMaxHp(), Engine.round(e.body().hp * 1.2));
             } else {
                 phase = Phase.PREPARATION;
                 hazards.throwKeyboard(e, target(e, true));
@@ -84,19 +84,19 @@ final class Kirill {
             chaseTarget = 0;
             bookTick = 1;
             bookHits.clear();
-            bookAngle = e.bossAngle;
+            bookAngle = e.body().angle;
         }
     }
 
     private void strike(Engine e, KirillSettings settings) {
-        double reachX = e.bossX + Math.cos(bookAngle) * settings.bookSwingOffset();
-        double reachY = e.bossY + Math.sin(bookAngle) * settings.bookSwingOffset();
+        double reachX = e.body().x + Math.cos(bookAngle) * settings.bookSwingOffset();
+        double reachY = e.body().y + Math.sin(bookAngle) * settings.bookSwingOffset();
         boolean hit = false;
         for (Engine.Player victim : e.players.values()) {
             if (e.targets.stunned(e.targets.primary())) break;
             if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
-                    && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.bossX, e.bossY, settings.bookCloseRadius())) continue;
+                    && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.body().x, e.body().y, settings.bookCloseRadius())) continue;
             bookHits.add(victim.id);
             if (!Classes.hurt(e, victim, e.combat().book())) continue;
             hit = true;
@@ -108,20 +108,20 @@ final class Kirill {
         if (!hit) return;
         Engine.Player next = target(e, false, bookHits);
         chaseTarget = next == null ? 0 : next.id;
-        if (next != null) e.bossAngle = Math.atan2(next.y - e.bossY, next.x - e.bossX);
+        if (next != null) e.body().angle = Math.atan2(next.y - e.body().y, next.x - e.body().x);
     }
 
     private static void chase(Engine e, Engine.Player victim, double gap, KirillSettings settings) {
         if (victim == null) return;
-        double dx = victim.x - e.bossX, dy = victim.y - e.bossY, distance = Math.hypot(dx, dy);
+        double dx = victim.x - e.body().x, dy = victim.y - e.body().y, distance = Math.hypot(dx, dy);
         if (distance == 0) return;
-        e.bossAngle = Math.atan2(dy, dx);
+        e.body().angle = Math.atan2(dy, dx);
         double move = Math.min(e.settings.bossSpeed() * Engine.DT, Math.max(0, distance - gap));
         // Leave enough room to separate a fly on every side of the ellipse.
         double marginX = settings.bodyRadiusX() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
         double marginY = settings.bodyRadiusY() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
-        e.bossX = Engine.clamp(e.bossX + dx / distance * move, marginX, 1920 - marginX);
-        e.bossY = Engine.clamp(e.bossY + dy / distance * move, marginY, 1080 - marginY);
+        e.body().x = Engine.clamp(e.body().x + dx / distance * move, marginX, 1920 - marginX);
+        e.body().y = Engine.clamp(e.body().y + dy / distance * move, marginY, 1080 - marginY);
     }
 
     static Engine.Player target(Engine e, boolean farthest) {
@@ -142,7 +142,7 @@ final class Kirill {
         return best;
     }
 
-    private static double distance(Engine e, Engine.Player p) { return Math.hypot(p.x - e.bossX, p.y - e.bossY); }
+    private static double distance(Engine e, Engine.Player p) { return Math.hypot(p.x - e.body().x, p.y - e.body().y); }
 
     void transform(Engine e) {
         e.targets.primary().nextStage();
@@ -157,7 +157,7 @@ final class Kirill {
         if (e.tick - started < ticks(e.settings.kirill().transformationDuration())) return;
         phase = Phase.FINAL;
         started = e.tick;
-        e.bossHp = e.bossMaxHp();
+        e.body().hp = e.bossMaxHp();
         e.targets.primary().effects.resetFrost();
         hazards.beginFinal(e.motionTick);
     }
@@ -181,7 +181,7 @@ final class Kirill {
         double rx = e.settings.kirill().bodyRadiusX() + Engine.PLAYER_RADIUS;
         double ry = e.settings.kirill().bodyRadiusY() + Engine.PLAYER_RADIUS;
         double sx = (p.beforeX - oldX) / rx, sy = (p.beforeY - oldY) / ry;
-        double nx = (p.x - e.bossX) / rx, ny = (p.y - e.bossY) / ry;
+        double nx = (p.x - e.body().x) / rx, ny = (p.y - e.body().y) / ry;
         double t = Engine.ellipseEntry(sx, sy, nx, ny);
         if (!Double.isFinite(t)) return false;
         double cx = sx + (nx - sx) * t, cy = sy + (ny - sy) * t;
@@ -191,8 +191,8 @@ final class Kirill {
         cx /= length;
         cy /= length;
         double push = Math.max(0, 1 + BODY_CLEARANCE / Math.min(rx, ry) - cx * nx - cy * ny);
-        p.x = Engine.clamp(e.bossX + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, 1920 - Engine.PLAYER_RADIUS);
-        p.y = Engine.clamp(e.bossY + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, 1080 - Engine.PLAYER_RADIUS);
+        p.x = Engine.clamp(e.body().x + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, 1920 - Engine.PLAYER_RADIUS);
+        p.y = Engine.clamp(e.body().y + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, 1080 - Engine.PLAYER_RADIUS);
         return true;
     }
 

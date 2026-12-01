@@ -100,7 +100,7 @@ final class Turnstiles implements ArenaHazards.Source {
 
     void beginPull(Engine e) {
         for (Gate g : gates) {
-            double distance = Math.hypot(e.bossX + Engine.MOUTH_X - g.x, e.bossY + Engine.MOUTH_Y - g.y);
+            double distance = Math.hypot(e.body().x + TimurEncounter.MOUTH_X - g.x, e.body().y + TimurEncounter.MOUTH_Y - g.y);
             g.pullSpeed = Math.max(90, distance / 3.8);
             g.vx = g.vy = 0;
         }
@@ -109,7 +109,7 @@ final class Turnstiles implements ArenaHazards.Source {
     void pull(Engine e, boolean ending) {
         for (int i = gates.size() - 1; i >= 0; i--) {
             Gate g = gates.get(i);
-            double dx = e.bossX + Engine.MOUTH_X - g.x, dy = e.bossY + Engine.MOUTH_Y - g.y;
+            double dx = e.body().x + TimurEncounter.MOUTH_X - g.x, dy = e.body().y + TimurEncounter.MOUTH_Y - g.y;
             double distance = Math.hypot(dx, dy), step = g.pullSpeed * Engine.DT;
             if (ending || distance <= MOUTH_RADIUS + step) { remove(i); continue; }
             g.x += dx / distance * step; g.y += dy / distance * step; g.angle += SPIN * Engine.DT;
@@ -135,9 +135,9 @@ final class Turnstiles implements ArenaHazards.Source {
         return HEADER_BYTES + updates(snapshot || pulling) * RECORD_BYTES + (snapshot ? 0 : removed.size() * 4);
     }
 
-    void frame(Engine e, ByteBuffer b, boolean snapshot) {
-        boolean full = snapshot || e.phase == Engine.Phase.ABSORPTION || timeScale != encodedScale;
-        b.putInt(e.phase.ordinal()).putFloat((float)((e.tick - e.phaseStarted) * Engine.DT));
+    void frame(Engine e, ByteBuffer b, boolean snapshot, TimurEncounter.Phase phase, int phaseStarted) {
+        boolean full = snapshot || phase == TimurEncounter.Phase.ABSORPTION || timeScale != encodedScale;
+        b.putInt(phase.ordinal()).putFloat((float)((e.tick - phaseStarted) * Engine.DT));
         b.putInt(size()).putInt(updates(full));
         for (Gate g : gates) if (full || !g.announced) {
             b.putInt(g.id).putInt(e.motionTick).putFloat((float) g.x).putFloat((float) g.y)

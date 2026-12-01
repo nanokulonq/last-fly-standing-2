@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,8 +17,8 @@ class WaveBroadcastTest {
         room.engine = new Engine(List.of(Encounters.TIMUR));
         Engine e = room.engine;
         e.join(1, "Host"); e.selectClass(1, "CRYO"); e.start(1);
-        e.phase = Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp = 0;
-        e.bossHp = 9.3; e.targets.primary().effects.stacks = 10;
+        timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
+        e.body().hp = 9.3; e.targets.primary().effects.stacks = 10;
         GameServer.Peer peer = new GameServer.Peer(); peer.id = 1; peer.room = room;
         room.peers.put(1, peer);
         List<Object> sent = new ArrayList<>();

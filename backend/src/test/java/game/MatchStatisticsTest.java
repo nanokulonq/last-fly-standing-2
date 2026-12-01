@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +12,7 @@ class MatchStatisticsTest {
     private Engine arena() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         e.join(1, "First fly"); e.join(2, "Second fly"); e.start(1);
-        e.rain.nextSpawn = 1e9; e.bossCooldown = 1e9; e.kickCooldown = 1e9;
+        timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9; timur(e).kickCooldown = 1e9;
         return e;
     }
     private void steps(Engine e, int count) { for (int i = 0; i < count; i++) e.step(); }
@@ -26,7 +28,7 @@ class MatchStatisticsTest {
         Classes.hurt(e, second, second.hp);
         steps(e, 6);
         e.pickups.apply(e, e.players.get(1), Pickups.Kind.REVIVE);
-        e.bruno.intro(e); e.beginCutscene(false);
+        timur(e).bruno.intro(e); e.beginCutscene(false);
         steps(e, 6);
         e.leave(2);
         e.join(3, "Waiting fly");
@@ -47,11 +49,11 @@ class MatchStatisticsTest {
     @Test void damageCreditsActualHpLossAcrossBothBossesAndIgnoresDeflectionsAndOverkill() {
         Engine e = arena();
         e.damageBoss(Engine.HitBoss.TIMUR, 1.26, 1, 960, 540, 0, 0, 1);
-        e.bruno.phase = Bruno.Phase.COOLDOWN; e.bruno.hp = 2.4;
+        timur(e).bruno.phase = Bruno.Phase.COOLDOWN; timur(e).bruno.hp = 2.4;
         assertEquals(0, e.damageBoss(Engine.HitBoss.TIMUR, 100, 2, 960, 540, 0, 0, 2));
-        e.phase = Engine.Phase.FINAL;
+        timur(e).phase = TimurEncounter.Phase.FINAL;
         e.damageBoss(Engine.HitBoss.BRUNO, 1000, 3, 960, Bruno.Y, 0, 0, 2);
-        e.bossHp = 3.2;
+        e.body().hp = 3.2;
         e.damageBoss(Engine.HitBoss.TIMUR, 1000, 4, 960, 540, 0, 0, 1);
         defeat(e);
         assertEquals(4.5, result(e, 1).damage());
@@ -64,7 +66,7 @@ class MatchStatisticsTest {
         e.classes.shoot(e, p);
         double expected = e.bullets.stream().mapToDouble(b -> b.damage).sum();
         // Place every emitted shot inside the boss to verify attribution independently of flight geometry.
-        for (Engine.Bullet shot : e.bullets) { shot.x = e.bossX; shot.y = e.bossY; }
+        for (Engine.Bullet shot : e.bullets) { shot.x = e.body().x; shot.y = e.body().y; }
         e.leave(1); e.step(); defeat(e);
         assertEquals(Engine.round(expected), result(e, 1).damage());
         assertEquals(0, result(e, 2).damage());
@@ -74,7 +76,7 @@ class MatchStatisticsTest {
         Engine e = arena(); Engine.Player first = e.players.get(1);
         first.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); e.targets.primary().effects.stacks = 2;
         double burst = Engine.round(e.bossMaxHp() * .02);
-        e.skill(1, e.epoch, "E", e.bossX, e.bossY);
+        e.skill(1, e.epoch, "E", e.body().x, e.body().y);
         e.pickups.apply(e, e.players.get(2), Pickups.Kind.NUKE);
         e.pickups.nukes.getFirst().land = e.motionTick;
         e.leave(2); e.pickups.step(e);
@@ -88,7 +90,7 @@ class MatchStatisticsTest {
         Engine e = arena();
         steps(e, 6); e.players.get(2).hp = 0;
         steps(e, 6);
-        e.phase = Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp = 0;
+        timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         e.damageBoss(Engine.HitBoss.TIMUR, 1e6, 1, 960, 540, 0, 0, 1);
         double damage = e.bossMaxHp();
         e.checkWaveClear(); e.frame();

@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 import java.nio.*;
 import java.util.*;
@@ -8,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArrowRainTest {
     Engine arena(int count) {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
-        e.start(1); e.rain.nextSpawn = 1e9; e.bossCooldown = 1e9;
+        e.start(1); timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9;
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 100; p.y = p.beforeY = 1000; }
         return e;
     }
-    void step(ArrowRain r, Engine e) { e.tick++; e.motionTick++; e.elapsed = e.tick * Engine.DT; r.step(e, e.bossX, e.bossY); }
+    void step(ArrowRain r, Engine e) { e.tick++; e.motionTick++; e.elapsed = e.tick * Engine.DT; r.step(e, e.body().x, e.body().y, timur(e).phase == TimurEncounter.Phase.FINAL); }
     Settings settings(double start, double end, double slow, double fast, double duration, double damage) {
         return new Settings(100,10,10,300,700,5000,100,1,3,.06,540,start,end,slow,fast,duration,damage);
     }
@@ -54,49 +56,49 @@ class ArrowRainTest {
         assertEquals(8,directions.size());
     }
     @Test void straightArrowsNeverSteerAtFliesOrChangeSpeed() {
-        Engine e = arena(1); ArrowRain.Arrow a = e.rain.spawn(e,100,200,0,450);
-        for (int i = 0; i < 10; i++) { e.players.get(1).x += 10; step(e.rain,e); }
+        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,100,200,0,450);
+        for (int i = 0; i < 10; i++) { e.players.get(1).x += 10; step(timur(e).rain,e); }
         assertEquals(175,a.x[0],1e-8); assertEquals(200,a.y[0],1e-8); assertEquals(450,a.vx); assertEquals(0,a.mode);
     }
     @Test void oneFastArrowPiercesMultiplePlayersOnlyOnceAndIgnoresDeadPlayers() {
         Engine e = arena(3);
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 300+p.id*200; p.y = p.beforeY = 200; }
         e.players.get(3).hp = 0;
-        ArrowRain.Arrow a = e.rain.spawn(e,300,200,0,30000);
-        step(e.rain,e); assertEquals(99,e.players.get(1).hp); assertEquals(99,e.players.get(2).hp); assertEquals(0,e.players.get(3).hp);
-        assertTrue(e.rain.arrows.contains(a)); assertEquals(2,a.hits);
-        step(e.rain,e); assertEquals(99,e.players.get(1).hp); assertEquals(99,e.players.get(2).hp);
+        ArrowRain.Arrow a = timur(e).rain.spawn(e,300,200,0,30000);
+        step(timur(e).rain,e); assertEquals(99,e.players.get(1).hp); assertEquals(99,e.players.get(2).hp); assertEquals(0,e.players.get(3).hp);
+        assertTrue(timur(e).rain.arrows.contains(a)); assertEquals(2,a.hits);
+        step(timur(e).rain,e); assertEquals(99,e.players.get(1).hp); assertEquals(99,e.players.get(2).hp);
     }
     @Test void movingFlyCannotTunnelThroughStationaryShaft() {
         Engine e = arena(1); Engine.Player p = e.players.get(1);
         p.beforeX = p.x = 500; p.beforeY = 0; p.y = 300;
-        e.rain.spawn(e,550,150,0,0); step(e.rain,e); assertEquals(99,p.hp);
+        timur(e).rain.spawn(e,550,150,0,0); step(timur(e).rain,e); assertEquals(99,p.hp);
     }
     @Test void arrowSurvivesUntilItsEntireTailLeavesTheArena() {
-        Engine e = arena(1); ArrowRain.Arrow a = e.rain.spawn(e,1940,200,0,900); a.entered = true;
-        step(e.rain,e); assertTrue(e.rain.arrows.contains(a));
-        for (int i = 0; i < 20; i++) step(e.rain,e);
-        assertTrue(e.rain.arrows.isEmpty());
-        a = e.rain.spawn(e,-64,200,0,450); step(e.rain,e); assertTrue(e.rain.arrows.contains(a));
+        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,1940,200,0,900); a.entered = true;
+        step(timur(e).rain,e); assertTrue(timur(e).rain.arrows.contains(a));
+        for (int i = 0; i < 20; i++) step(timur(e).rain,e);
+        assertTrue(timur(e).rain.arrows.isEmpty());
+        a = timur(e).rain.spawn(e,-64,200,0,450); step(timur(e).rain,e); assertTrue(timur(e).rain.arrows.contains(a));
     }
     @Test void tailContactCapturesAndBendsTowardMouthAtUnchangedHeadSpeed() {
-        Engine e = arena(1); ArrowRain.Arrow a = e.rain.spawn(e,e.bossX+140,e.bossY,0,450);
-        step(e.rain,e); assertEquals(1,a.mode); assertTrue(e.rain.mouthOpenUntil > e.tick);
-        double x = a.x[0], y = a.y[0]; step(e.rain,e);
+        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,e.body().x+140,e.body().y,0,450);
+        step(timur(e).rain,e); assertEquals(1,a.mode); assertTrue(timur(e).rain.mouthOpenUntil > e.tick);
+        double x = a.x[0], y = a.y[0]; step(timur(e).rain,e);
         assertEquals(450*Engine.DT,Math.hypot(a.x[0]-x,a.y[0]-y),1e-8);
-        assertNotEquals(0,a.y[0]-y); assertEquals(5000,e.bossHp);
-        for (int i = 0; i < 180 && !e.rain.arrows.isEmpty(); i++) step(e.rain,e);
-        assertTrue(e.rain.arrows.isEmpty(),"Entire curved tail must eventually be swallowed");
-        assertEquals(e.tick,e.rain.swallowedTick); assertTrue(e.rain.mouthOpenUntil > e.tick);
+        assertNotEquals(0,a.y[0]-y); assertEquals(5000,e.body().hp);
+        for (int i = 0; i < 180 && !timur(e).rain.arrows.isEmpty(); i++) step(timur(e).rain,e);
+        assertTrue(timur(e).rain.arrows.isEmpty(),"Entire curved tail must eventually be swallowed");
+        assertEquals(e.tick,timur(e).rain.swallowedTick); assertTrue(timur(e).rain.mouthOpenUntil > e.tick);
     }
     @Test void mouthOpensBeforeContactAndFastArrowsCannotTunnelThroughBoss() {
-        Engine e = arena(1); ArrowRain.Arrow a = e.rain.spawn(e,e.bossX-200,e.bossY,0,900);
-        step(e.rain,e); assertEquals(0,a.mode); assertTrue(e.rain.mouthOpenUntil > e.tick);
-        e.rain.reset(e.settings); e.rain.nextSpawn = 1e9;
-        a = e.rain.spawn(e,e.bossX-300,e.bossY,0,36000); step(e.rain,e); assertEquals(1,a.mode);
+        Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,e.body().x-200,e.body().y,0,900);
+        step(timur(e).rain,e); assertEquals(0,a.mode); assertTrue(timur(e).rain.mouthOpenUntil > e.tick);
+        timur(e).rain.reset(e.settings); timur(e).rain.nextSpawn = 1e9;
+        a = timur(e).rain.spawn(e,e.body().x-300,e.body().y,0,36000); step(timur(e).rain,e); assertEquals(1,a.mode);
     }
     @Test void deltasSendStraightBirthOnceBendsRepeatedlyAndRecycleOnlyAfterEncoding() {
-        Engine e = arena(1); ArrowRain r = e.rain;
+        Engine e = arena(1); ArrowRain r = timur(e).rain;
         ArrowRain.Arrow a = r.spawn(e,100,200,0,450);
         ByteBuffer b = ByteBuffer.allocate(r.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN); r.frame(b,0,false);
         assertEquals(1,b.getInt(12)); assertEquals(20,r.frameBytes(false));
@@ -108,7 +110,7 @@ class ArrowRainTest {
         ArrowRain.Arrow reused = r.spawn(e,100,100,0,450); assertSame(a,reused);
     }
     @Test void capsAndHundredRestartsReuseArrowsAndClearMouthAndDamageHistory() {
-        Engine e = arena(1); ArrowRain r = e.rain;
+        Engine e = arena(1); ArrowRain r = timur(e).rain;
         for (int i = 0; i < 140; i++) r.spawn(e,100,200,0,450);
         assertEquals(128,r.arrows.size()); int allocated = r.allocated;
         for (int round = 0; round < 100; round++) {

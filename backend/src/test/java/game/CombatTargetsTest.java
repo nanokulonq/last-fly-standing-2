@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -12,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CombatTargetsTest {
     private Engine arena(String kind, double dischargeDamage) throws Exception {
-        Engine e = new Engine(List.of(new TestEncounter(3)));
+        Engine e = new Engine(List.of(definition(3)));
         var json = new ObjectMapper();
         ObjectNode settings = json.valueToTree(Settings.defaults());
         ((ObjectNode) settings.get("classes")).put("voltDischargeDamage", dischargeDamage);
@@ -218,13 +220,13 @@ class CombatTargetsTest {
         Engine e = new Engine(List.of(Encounters.TIMUR)); e.join(1, "Tester"); e.start(1);
         e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);
         Pickups.Nuke n = e.pickups.nukes.getFirst();
-        e.enter(Engine.Phase.TURNSTILES); e.enter(Engine.Phase.OPENING);
+        timur(e).enter(e, TimurEncounter.Phase.TURNSTILES); timur(e).enter(e, TimurEncounter.Phase.OPENING);
         e.motionTick = n.land; e.pickups.step(e);
-        assertEquals(e.bossMaxHp(), e.bossHp);
+        assertEquals(e.bossMaxHp(), e.body().hp);
     }
 
     @Test void targetRegistryHasAFiniteCapacity() {
-        Engine e = new Engine(List.of(new TestEncounter(CombatTargets.LIMIT + 1))); e.join(1, "Tester");
+        Engine e = new Engine(List.of(definition(CombatTargets.LIMIT + 1))); e.join(1, "Tester");
         assertThrows(IllegalArgumentException.class, () -> e.start(1));
     }
 
@@ -252,7 +254,15 @@ class CombatTargetsTest {
         @Override public int hashCode() { return id.hashCode(); }
     }
 
-    private record TestEncounter(int count) implements BossEncounter {
+    private static Encounters.Definition definition(int count) {
+        return new Encounters.Definition("TEST", () -> new TestEncounter(count));
+    }
+    private static final class TestEncounter implements BossEncounter {
+        private final int count;
+        private final Body body = new Body();
+        TestEncounter(int count) { this.count = count; }
+        public Body body() { return body; }
+        public double maxHp(Engine e) { return e.combat().timurHp(); }
         public String id() { return "TEST"; }
         public Engine.HitBoss primaryBoss() { return Engine.HitBoss.TIMUR; }
         public List<CombatTarget> createTargets(Engine e) {
@@ -266,8 +276,8 @@ class CombatTargetsTest {
         public void advanceCutscene(Engine e) { }
         public boolean vulnerable(Engine e) { return true; }
         public boolean defeated(Engine e) { return e.targets.all().stream().allMatch(t -> t.hp() <= 0); }
-        public void step(Engine e, double oldX, double oldY, double oldBrunoX) { }
-        public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny, double oldX, double oldY, double oldBrunoX) {
+        public void step(Engine e) { }
+        public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny) {
             return new Contact(primaryBoss(), Double.POSITIVE_INFINITY);
         }
         public double damage(Engine e, Engine.HitBoss boss, double amount) { throw new AssertionError("Use the selected target."); }

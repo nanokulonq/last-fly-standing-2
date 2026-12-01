@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
@@ -59,7 +61,7 @@ class ClassRegistryTest {
     }
     private Engine arena() {
         Engine e = room(); e.start(1);
-        e.rain.nextSpawn = e.kickCooldown = e.bossCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
+        timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         var p = e.players.get(1); p.x = p.beforeX = 400; p.y = p.beforeY = 800;
         ((Probe)p.kit).events.clear();
         return e;
@@ -93,7 +95,7 @@ class ClassRegistryTest {
         assertEquals(List.of("Q", "E"), kit.events); assertEquals(6, kit.qReady); assertEquals(12, kit.eReady);
         e.motionTick = 6; e.skill(1, e.epoch, "Q", 0, 0);
         assertEquals(List.of("Q", "E", "Q"), kit.events);
-        e.bruno.phase = Bruno.Phase.INTRO; e.motionTick = 12;
+        timur(e).bruno.phase = Bruno.Phase.INTRO; e.motionTick = 12;
         e.skill(1, e.epoch, "E", 0, 0); e.step();
         assertEquals(List.of("Q", "E", "Q"), kit.events);
     }
@@ -112,11 +114,11 @@ class ClassRegistryTest {
 
     @Test void fifthClassFiresAndHitsThroughTheOrdinarySimulationAndKeepsItsBirthDefinitionAfterLeaving() {
         Engine e = arena(); var p = e.players.get(1); Probe kit = (Probe)p.kit;
-        e.spawnOwned(p, e.bossX, e.bossY, Classes.damage(e, p)); e.step();
-        assertTrue(kit.events.contains("hit")); assertEquals(979, e.bossHp);
-        e.spawnOwned(p, e.bossX, e.bossY, Classes.damage(e, p)); var shot = e.bullets.getLast();
+        e.spawnOwned(p, e.body().x, e.body().y, Classes.damage(e, p)); e.step();
+        assertTrue(kit.events.contains("hit")); assertEquals(979, e.body().hp);
+        e.spawnOwned(p, e.body().x, e.body().y, Classes.damage(e, p)); var shot = e.bullets.getLast();
         e.leave(1); e.step();
-        assertEquals(42, shot.definition.styleId()); assertEquals(958, e.bossHp);
+        assertEquals(42, shot.definition.styleId()); assertEquals(958, e.body().hp);
         e.statistics.finish(); assertEquals(42, e.statistics.results().getFirst().damage());
     }
 

@@ -3,6 +3,12 @@ package game;
 import java.nio.ByteBuffer;
 
 final class KirillEncounter implements BossEncounter {
+    private final Body body = new Body();
+    final Kirill kirill = new Kirill();
+    private final java.util.List<ArenaHazards.Source> sources = java.util.List.of(kirill.hazards);
+    private double oldX, oldY;
+    public Body body() { return body; }
+    public java.util.List<ArenaHazards.Source> hazards() { return sources; }
     public String id() { return "KIRILL"; }
     public Engine.HitBoss primaryBoss() { return Engine.HitBoss.KIRILL; }
     public java.util.List<CombatTarget> createTargets(Engine e) {
@@ -11,32 +17,32 @@ final class KirillEncounter implements BossEncounter {
             double radiusY() { return e.settings.kirill().bodyRadiusY(); }
         });
     }
-    public void separateTeleport(Engine e, Engine.Player p) { Kirill.separateFromBody(e, p, e.bossX, e.bossY); }
+    public void separateTeleport(Engine e, Engine.Player p) { Kirill.separateFromBody(e, p, e.body().x, e.body().y); }
     public double maxHp(Engine e) { return e.combat().kirillHp(); }
-    public void reset(Engine e) { e.kirill.reset(); }
-    public void clear(Engine e) { e.kirill.reset(); }
-    public boolean cinematic(Engine e) { return e.kirill.phase == Kirill.Phase.TRANSFORMATION; }
-    public void advanceCutscene(Engine e) { e.kirill.advanceCutscene(e); }
-    public boolean vulnerable(Engine e) { return e.bossHp > 0; }
-    public boolean defeated(Engine e) { return e.bossHp <= 0 && e.kirill.phase == Kirill.Phase.FINAL; }
-    public void step(Engine e, double oldX, double oldY, double oldBrunoX) { e.kirill.step(e, oldX, oldY); }
-    public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny, double oldX, double oldY, double oldBrunoX) {
-        double entry = e.bossHp <= 0 ? Double.POSITIVE_INFINITY
-                : Kirill.entry(e.settings.kirill(), shot.x, shot.y, nx, ny, oldX, oldY, e.bossX, e.bossY, 0);
-        if (e.kirill.phase == Kirill.Phase.FINAL && e.kirill.hazards.hitCoconut(e, shot.x, shot.y, nx, ny, entry))
+    public void reset(Engine e) { kirill.reset(); }
+    public void clear(Engine e) { kirill.reset(); }
+    public boolean cinematic(Engine e) { return kirill.phase == Kirill.Phase.TRANSFORMATION; }
+    public void advanceCutscene(Engine e) { kirill.advanceCutscene(e); }
+    public boolean vulnerable(Engine e) { return e.body().hp > 0; }
+    public boolean defeated(Engine e) { return e.body().hp <= 0 && kirill.phase == Kirill.Phase.FINAL; }
+    public void step(Engine e) { oldX = body.x; oldY = body.y; kirill.step(e, oldX, oldY); }
+    public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny) {
+        double entry = e.body().hp <= 0 ? Double.POSITIVE_INFINITY
+                : Kirill.entry(e.settings.kirill(), shot.x, shot.y, nx, ny, oldX, oldY, e.body().x, e.body().y, 0);
+        if (kirill.phase == Kirill.Phase.FINAL && kirill.hazards.hitCoconut(e, shot.x, shot.y, nx, ny, entry))
             return new Contact(primaryBoss(), 0, true);
         return new Contact(primaryBoss(), entry);
     }
     public double damage(Engine e, Engine.HitBoss boss, double amount) {
         if (boss != primaryBoss() || !vulnerable(e)) return 0;
-        double damage = Math.min(e.bossHp, Engine.round(amount));
-        e.bossHp = Engine.round(e.bossHp - damage);
-        if (e.bossHp <= 0 && e.kirill.phase != Kirill.Phase.FINAL) {
-            e.kirill.transform(e);
+        double damage = Math.min(e.body().hp, Engine.round(amount));
+        e.body().hp = Engine.round(e.body().hp - damage);
+        if (e.body().hp <= 0 && kirill.phase != Kirill.Phase.FINAL) {
+            kirill.transform(e);
             e.beginCutscene(true);
         }
         return damage;
     }
-    public int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return e.kirill.frameBytes(actors, snapshot, scale); }
-    public void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) { e.kirill.frame(e, out, actors, snapshot, scale); }
+    public int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return kirill.frameBytes(actors, snapshot, scale); }
+    public void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) { kirill.frame(e, out, actors, snapshot, scale); }
 }

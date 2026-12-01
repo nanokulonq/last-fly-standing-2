@@ -15,13 +15,13 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Boundary | Implementation |
 | --- | --- |
 | Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
-| Encounter registry, rules and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); extension contract in [waves](waves.md#adding-a-boss) |
+| Encounter registry factories, room-owned fight state and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); ownership and extension contract in [waves](waves.md#adding-a-boss) |
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
 | Combat target identities, geometry, effects and life-bound damage | [CombatTarget.java](../backend/src/main/java/game/CombatTarget.java), [CombatTargets.java](../backend/src/main/java/game/CombatTargets.java); [shared contract](combat-targets.md) |
 | In-memory current-match results | [MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java); counting and lifecycle in [game loop](game-loop.md#match-statistics) |
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
-| Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
-| Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
+| Timur's body, phases, tongue/kick, Bruno and rain/gates | [TimurEncounter.java](../backend/src/main/java/game/TimurEncounter.java), [Bruno.java](../backend/src/main/java/game/Bruno.java) |
+| Kirill's body, phases and encounter hazards | [KirillEncounter.java](../backend/src/main/java/game/KirillEncounter.java), [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
 | Class registry/dispatch, per-player kits and boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java), [ClassDefinition.java](../backend/src/main/java/game/ClassDefinition.java), [FlyClass.java](../backend/src/main/java/game/FlyClass.java); individual implementations and extension contract in [classes](classes.md#implementation-and-extension-contract) |
 | Projectile birth definitions and stable style IDs | [Projectiles.java](../backend/src/main/java/game/Projectiles.java); behavior in [combat](combat.md#shooting-and-projectile-lifetime), client presentation registry in [rendering](rendering.md#energy-and-ice) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |

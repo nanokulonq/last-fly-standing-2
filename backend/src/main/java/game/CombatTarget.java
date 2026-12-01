@@ -44,11 +44,11 @@ abstract class CombatTarget {
     static class Primary extends CombatTarget {
         final Engine engine;
         Primary(Engine e) { super(e.encounter.id() + "/body", e.primaryBoss()); engine = e; }
-        double x() { return engine.bossX; }
-        double y() { return engine.bossY; }
+        double x() { return engine.body().x; }
+        double y() { return engine.body().y; }
         double radiusX() { return 53; }
         double radiusY() { return 105; }
-        double hp() { return engine.bossHp; }
+        double hp() { return engine.body().hp; }
         double maxHp() { return engine.bossMaxHp(); }
         boolean active() { return true; }
         boolean vulnerable() { return engine.primaryVulnerable(); }

@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -16,7 +18,7 @@ class ClassSettingsTest {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         e.settings = json.treeToValue(settings, Settings.class);
         e.join(1, "Host"); e.selectClass(1, kind); e.start(1);
-        e.rain.nextSpawn = e.kickCooldown = e.bossCooldown = 1e9;
+        timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = 1e9;
         return e;
     }
     @Test void aceBalanceControlsWeaponPassiveAndBothCooldowns() throws Exception {
@@ -62,8 +64,8 @@ class ClassSettingsTest {
         for (int i = 0; i < 35; i++) e.classes.hit(e, shot, e.targets.primary(), 1);
         assertEquals(30, e.targets.primary().effects.stacks); assertEquals(.1, e.classes.scale(e, e.targets.primary()), 1e-9);
         assertEquals(3, Classes.damage(e, p)); e.classes.cast(e, p, "Q", 0, 0);
-        e.classes.cast(e, p, "E", e.bossX, e.bossY);
-        assertEquals(60, e.bossHp); assertEquals(1, e.targets.primary().effects.freezePower);
+        e.classes.cast(e, p, "E", e.body().x, e.body().y);
+        assertEquals(60, e.body().hp); assertEquals(1, e.targets.primary().effects.freezePower);
         assertEquals(180, p.kit.qReady); assertEquals(240, p.kit.eReady);
         assertEquals(0, e.classes.scale(e, e.targets.primary()));
     }

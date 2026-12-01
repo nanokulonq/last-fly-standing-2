@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -17,9 +19,9 @@ class WaveScalingTest {
         }
         return json.treeToValue(node, Settings.class);
     }
-    private static Engine arena(BossEncounter encounter, Settings settings, int wave) {
+    private static Engine arena(Encounters.Definition encounter, Settings settings, int wave) {
         Engine e = new Engine(List.of(encounter)); e.settings = settings;
-        e.join(1, "Host"); e.start(1); e.wave = wave; e.bossHp = e.bossMaxHp();
+        e.join(1, "Host"); e.start(1); e.wave = wave; e.body().hp = e.bossMaxHp();
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
     }
@@ -53,31 +55,31 @@ class WaveScalingTest {
 
     @Test void healthRestorationAndPercentDamageUseTheScaledMaximumWithoutRescalingPhases() throws Exception {
         Engine e = arena(Encounters.TIMUR, settings("{\"bossHp\":100,\"brunoHp\":50}"), 3);
-        assertEquals(121, e.bossHp);
-        e.phase = Engine.Phase.ABSORPTION; e.phaseStarted = 0; e.tick = 240;
+        assertEquals(121, e.body().hp);
+        timur(e).phase = TimurEncounter.Phase.ABSORPTION; timur(e).phaseStarted = 0; e.tick = 240;
         e.encounter.advanceCutscene(e);
-        assertEquals(121, e.bossHp); assertEquals(60.5, e.bruno.hp);
+        assertEquals(121, e.body().hp); assertEquals(60.5, timur(e).bruno.hp);
         e.tick = 420; e.encounter.advanceCutscene(e);
-        e.bruno.defeat(e); e.bruno.hp = 0;
+        timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         e.players.get(1).kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); e.targets.primary().effects.stacks = 10;
-        e.skill(1, e.epoch, "E", e.bossX, e.bossY);
-        assertEquals(108.9, e.bossHp, 1e-8);
+        e.skill(1, e.epoch, "E", e.body().x, e.body().y);
+        assertEquals(108.9, e.body().hp, 1e-8);
         e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);
         e.motionTick = 45; e.pickups.step(e);
-        assertEquals(84.7, e.bossHp, 1e-8);
+        assertEquals(84.7, e.body().hp, 1e-8);
 
         Engine kirill = arena(Encounters.KIRILL, settings("{\"kirillHp\":200}"), 3);
-        kirill.kirill.transform(kirill); kirill.bossHp = 0;
+        kirill(kirill).transform(kirill); kirill.body().hp = 0;
         kirill.tick = KirillSettings.ticks(kirill.settings.kirill().transformationDuration());
-        kirill.kirill.advanceCutscene(kirill);
-        assertEquals(242, kirill.bossHp);
-        kirill.bossHp = 240;
-        var coconut = kirill.kirill.hazards.spawnCoconut(kirill, kirill.bossX, kirill.bossY);
-        coconut.y = kirill.bossY;
-        kirill.kirill.hazards.step(kirill, kirill.kirill, kirill.bossX, kirill.bossY);
-        assertEquals(242, kirill.bossHp, "Coconut healing caps at the scaled maximum");
+        kirill(kirill).advanceCutscene(kirill);
+        assertEquals(242, kirill.body().hp);
+        kirill.body().hp = 240;
+        var coconut = kirill(kirill).hazards.spawnCoconut(kirill, kirill.body().x, kirill.body().y);
+        coconut.y = kirill.body().y;
+        kirill(kirill).hazards.step(kirill, kirill(kirill), kirill.body().x, kirill.body().y);
+        assertEquals(242, kirill.body().hp, "Coconut healing caps at the scaled maximum");
         kirill.finish(Engine.State.DEFEAT); kirill.start(1);
-        assertEquals(1, kirill.wave); assertEquals(200, kirill.bossHp);
+        assertEquals(1, kirill.wave); assertEquals(200, kirill.body().hp);
     }
 
     @Test void realKickBookContactAndCoconutDamageUseTheirOwnModifiers() throws Exception {
@@ -86,20 +88,20 @@ class WaveScalingTest {
                  "scaling":{"kick":20,"book":30,"contact":40,"coconut":50}}
                 """);
         Engine timur = arena(Encounters.TIMUR, settings, 2);
-        Engine.Player fly = timur.players.get(1); fly.x = timur.bossX + 40; fly.y = timur.bossY;
+        Engine.Player fly = timur.players.get(1); fly.x = timur.body().x + 40; fly.y = timur.body().y;
         fly.beforeX = fly.x; fly.beforeY = fly.y;
-        timur.kick(timur.bossX, timur.bossY); assertEquals(994, fly.hp);
+        timur(timur).kick(timur, timur.body().x, timur.body().y); assertEquals(994, fly.hp);
 
         Engine kirill = arena(Encounters.KIRILL, settings, 2);
-        fly = kirill.players.get(1); fly.x = fly.beforeX = kirill.bossX + 110; fly.y = fly.beforeY = kirill.bossY;
-        kirill.kirill.bookTick = KirillSettings.ticks(settings.kirill().bookWindup());
-        kirill.kirill.step(kirill, kirill.bossX, kirill.bossY); assertEquals(992.2, fly.hp);
-        fly.x = fly.beforeX = kirill.bossX + 70; fly.stunnedUntil = 0; kirill.kirill.bookTick = 0; kirill.kirill.bookCooldown = 100;
-        kirill.kirill.step(kirill, kirill.bossX, kirill.bossY); assertEquals(982.4, fly.hp);
+        fly = kirill.players.get(1); fly.x = fly.beforeX = kirill.body().x + 110; fly.y = fly.beforeY = kirill.body().y;
+        kirill(kirill).bookTick = KirillSettings.ticks(settings.kirill().bookWindup());
+        kirill(kirill).step(kirill, kirill.body().x, kirill.body().y); assertEquals(992.2, fly.hp);
+        fly.x = fly.beforeX = kirill.body().x + 70; fly.stunnedUntil = 0; kirill(kirill).bookTick = 0; kirill(kirill).bookCooldown = 100;
+        kirill(kirill).step(kirill, kirill.body().x, kirill.body().y); assertEquals(982.4, fly.hp);
         fly.x = fly.beforeX = 1500; fly.y = fly.beforeY = 900;
-        var coconut = kirill.kirill.hazards.spawnCoconut(kirill, fly.x, fly.y);
+        var coconut = kirill(kirill).hazards.spawnCoconut(kirill, fly.x, fly.y);
         coconut.kind = KirillHazards.Kind.CRACKING; coconut.y = fly.y; coconut.until = 0; coconut.mock = false;
-        kirill.kirill.hazards.step(kirill, kirill.kirill, kirill.bossX, kirill.bossY); assertEquals(970.4, fly.hp);
+        kirill(kirill).hazards.step(kirill, kirill(kirill), kirill.body().x, kirill.body().y); assertEquals(970.4, fly.hp);
     }
 
     @Test void settingsPatchesPreserveOtherValuesAndRejectInvalidDamageAndGrowth() throws Exception {

@@ -32,7 +32,7 @@ final class Bruno {
     boolean active() { return phase.ordinal() >= Phase.APPROACH.ordinal() && phase.ordinal() <= Phase.COOLDOWN.ordinal(); }
 
     void intro(Engine e) {
-        side = e.bossX <= CENTER ? LEFT : RIGHT;
+        side = e.body().x <= CENTER ? LEFT : RIGHT;
         x = side;
         enter(Phase.INTRO, e.tick);
     }
@@ -46,7 +46,7 @@ final class Bruno {
     }
 
     void revive(Engine e) {
-        reset(e.settings); hp = e.brunoMaxHp();
+        reset(e.settings); hp = e.combat().brunoHp();
         enter(Phase.REVIVING, e.tick);
     }
 
@@ -77,11 +77,11 @@ final class Bruno {
                     Engine.Player tracked = e.pickups.target(e,target);
                     if (tracked != null && tracked.alive()) {
                         // Sample the exact 0.42 s lock point inside the crossing fixed step.
-                        double t = Engine.clamp((Engine.LOCK_AT - (age - 1) * Engine.DT) / Engine.DT, 0, 1);
+                        double t = Engine.clamp((TimurEncounter.LOCK_AT - (age - 1) * Engine.DT) / Engine.DT, 0, 1);
                         strikeX = tracked.beforeX + (tracked.x - tracked.beforeX) * t;
                         strikeY = tracked.beforeY + (tracked.y - tracked.beforeY) * t;
                     }
-                    if (age * Engine.DT >= Engine.LOCK_AT || tracked == null || !tracked.alive()) strikeLocked = true;
+                    if (age * Engine.DT >= TimurEncounter.LOCK_AT || tracked == null || !tracked.alive()) strikeLocked = true;
                 }
                 if (age >= WARNING) {
                     leftAngle = Math.atan2(strikeY - EYE_Y, strikeX - (x - EYE_X));

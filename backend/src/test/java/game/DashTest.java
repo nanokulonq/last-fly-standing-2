@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -8,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DashTest {
     Engine arena() {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Fly"); e.start(1);
-        e.bossCooldown = 100; e.rain.nextSpawn = 100;
+        timur(e).bossCooldown = 100; timur(e).rain.nextSpawn = 100;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         return e;
     }
@@ -92,32 +94,32 @@ class DashTest {
     @Test void rainDoesNotConsumeTheHitWhileInvulnerable() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
         p.beforeX = p.x; p.beforeY = p.y; p.invulnerableUntil = 61;
-        ArrowRain.Arrow a = e.rain.spawn(e, p.x + 30, p.y, 0, 0);
-        e.motionTick = 60; e.rain.step(e, e.bossX, e.bossY);
+        ArrowRain.Arrow a = timur(e).rain.spawn(e, p.x + 30, p.y, 0, 0);
+        e.motionTick = 60; timur(e).rain.step(e, e.body().x, e.body().y, timur(e).phase == TimurEncounter.Phase.FINAL);
         assertEquals(10, p.hp); assertEquals(0, a.hits);
-        e.motionTick = 61; e.rain.step(e, e.bossX, e.bossY);
+        e.motionTick = 61; timur(e).rain.step(e, e.body().x, e.body().y, timur(e).phase == TimurEncounter.Phase.FINAL);
         assertEquals(9, p.hp); assertEquals(1, a.hits);
     }
     @Test void tongueCannotDamageOrConsumeHitDuringImmunity() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
-        p.x = e.bossX + 1.2; p.y = e.bossY - 26.4; p.invulnerableUntil = 3;
-        e.target = 1; e.tonguePhase = Engine.TonguePhase.CHASING; e.tongueStarted = 0;
-        e.tipX = p.x; e.tipY = p.y; steps(e, 2);
+        p.x = e.body().x + 1.2; p.y = e.body().y - 26.4; p.invulnerableUntil = 3;
+        timur(e).target = 1; timur(e).tonguePhase = TimurEncounter.TonguePhase.CHASING; timur(e).tongueStarted = 0;
+        timur(e).tipX = p.x; timur(e).tipY = p.y; steps(e, 2);
         assertEquals(10, p.hp); assertEquals(-100, p.tongueHitTick);
         e.step(); assertEquals(9, p.hp); assertEquals(3, p.tongueHitTick);
     }
     @Test void lasersResumeDamageImmediatelyAfterImmunity() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
-        e.bruno.phase = Bruno.Phase.FIRING; e.bruno.started = 0; e.bruno.x = 960;
-        e.bruno.leftAngle = e.bruno.rightAngle = Math.PI / 2;
-        p.x = e.bruno.x - Bruno.EYE_X; p.y = 700; p.invulnerableUntil = 3;
+        timur(e).bruno.phase = Bruno.Phase.FIRING; timur(e).bruno.started = 0; timur(e).bruno.x = 960;
+        timur(e).bruno.leftAngle = timur(e).bruno.rightAngle = Math.PI / 2;
+        p.x = timur(e).bruno.x - Bruno.EYE_X; p.y = 700; p.invulnerableUntil = 3;
         steps(e, 2); assertEquals(10, p.hp); assertEquals(0, p.nextLaserHitTick);
         e.step(); assertEquals(9, p.hp); assertEquals(33, p.nextLaserHitTick);
     }
     @Test void cutscenesPauseDashImmunityAndRegenerationAndIgnoreNewRequests() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
         input(e, 0, 0, 1500, 700, true); e.step();
-        e.bruno.intro(e); double x = p.x, stamina = p.stamina;
+        timur(e).bruno.intro(e); double x = p.x, stamina = p.stamina;
         input(e, 0, 1, 500, 1080, true); steps(e, 180);
         assertEquals(x, p.x); assertEquals(stamina, p.stamina); assertEquals(1, e.motionTick);
         e.step(); assertEquals(x + 800 * Engine.DT, p.x, 1e-8); assertFalse(e.vulnerable(p));

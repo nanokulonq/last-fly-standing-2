@@ -70,26 +70,25 @@ final class ArrowRain implements ArenaHazards.Source {
             if (safe) { spawn(e, x, y, angle, speed); return; }
         }
     }
-    void step(Engine e, double oldBossX, double oldBossY) {
+    void step(Engine e, double oldBossX, double oldBossY, boolean finalFight) {
         timeScale = e.pickups.timeScale(e);
-        boolean finalFight = e.phase == Engine.Phase.FINAL;
-        boolean timurAlive = e.bossHp > 0;
+        boolean timurAlive = e.body().hp > 0;
         double elapsed = e.motionTick * Engine.DT;
         if (timurAlive && (nextSpawn -= Engine.DT) <= 1e-9) {
             spawnRandom(e, finalFight ? e.settings.rainEndSpeed() : speed(elapsed, e.settings));
             nextSpawn += finalFight ? e.settings.rainEndInterval() : interval(elapsed, e.settings);
         }
-        double mx = e.bossX + Engine.MOUTH_X, my = e.bossY + Engine.MOUTH_Y;
+        double mx = e.body().x + TimurEncounter.MOUTH_X, my = e.body().y + TimurEncounter.MOUTH_Y;
         for (int index = arrows.size() - 1; index >= 0; index--) {
             Arrow a = arrows.get(index);
             if (!timurAlive && a.mode != 0) { remove(index); continue; }
             System.arraycopy(a.x, 0, a.oldX, 0, NODES); System.arraycopy(a.y, 0, a.oldY, 0, NODES);
             // Anticipate the complete shaft, including its tail, before contact.
-            if (timurAlive && (a.mode != 0 || touchesBoss(a, e.bossX, e.bossY, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
+            if (timurAlive && (a.mode != 0 || touchesBoss(a, e.body().x, e.body().y, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
             double distance = a.speed * Engine.DT * timeScale;
             if (a.mode == 0) {
                 for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT * timeScale; a.y[n] += a.vy * Engine.DT * timeScale; }
-                if (timurAlive && sweptBoss(a, oldBossX, oldBossY, e.bossX, e.bossY)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
+                if (timurAlive && sweptBoss(a, oldBossX, oldBossY, e.body().x, e.body().y)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
             } else {
                 if (a.mode == 1) {
                     double dx = mx - a.x[0], dy = my - a.y[0], length = Math.hypot(dx, dy);

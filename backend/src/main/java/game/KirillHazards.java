@@ -95,7 +95,7 @@ final class KirillHazards implements ArenaHazards.Source {
         if (f == null) return;
         f.variant = random.nextInt(Integer.MAX_VALUE);
         f.until = e.motionTick + ticks(e.settings.kirill().questionLifetime());
-        aim(f, e.bossX, e.bossY, QUESTION_SPEED);
+        aim(f, e.body().x, e.body().y, QUESTION_SPEED);
     }
 
     private static void aim(Flight f, double x, double y, double speed) {
@@ -116,9 +116,9 @@ final class KirillHazards implements ArenaHazards.Source {
     }
 
     void throwKeyboard(Engine e, Engine.Player target) {
-        double angle = target == null ? e.bossAngle : Math.atan2(target.y - e.bossY, target.x - e.bossX);
+        double angle = target == null ? e.body().angle : Math.atan2(target.y - e.body().y, target.x - e.body().x);
         double dx = Math.cos(angle), dy = Math.sin(angle);
-        Flight f = spawn(e, Kind.KEYBOARD, e.bossX + dx * 52, e.bossY + dy * 52);
+        Flight f = spawn(e, Kind.KEYBOARD, e.body().x + dx * 52, e.body().y + dy * 52);
         if (f == null) return;
         f.vx = dx * KEYBOARD_SPEED;
         f.vy = dy * KEYBOARD_SPEED;
@@ -150,7 +150,7 @@ final class KirillHazards implements ArenaHazards.Source {
     private static boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         if (e.motionTick >= f.until) return true;
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
-        double hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.bossX, e.bossY, settings.questionBossPadding());
+        double hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.body().x, e.body().y, settings.questionBossPadding());
         damageQuestion(e, f, nx, ny, settings.questionHitRadius(), hit);
         if (Double.isFinite(hit)) {
             boss.embarrassedUntil = e.motionTick + ticks(settings.embarrassmentDuration());
@@ -166,9 +166,9 @@ final class KirillHazards implements ArenaHazards.Source {
         f.x = nx;
         f.y = ny;
         if ((e.motionTick + f.id) % STEER_INTERVAL == 0) {
-            double dx = e.bossX - nx, dy = e.bossY - ny;
+            double dx = e.body().x - nx, dy = e.body().y - ny;
             double angle = Math.atan2(dy, dx) - Math.atan2(f.vy, f.vx);
-            if (Math.cos(angle) < .9998) aim(f, e.bossX, e.bossY, QUESTION_SPEED);
+            if (Math.cos(angle) < .9998) aim(f, e.body().x, e.body().y, QUESTION_SPEED);
         }
         return false;
     }
@@ -216,10 +216,10 @@ final class KirillHazards implements ArenaHazards.Source {
     private boolean fall(Engine e, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         f.oldY = f.y;
         double ny = Math.min(f.y + f.vy * dt, f.stopY);
-        double hit = Kirill.entry(settings, f.x, f.y, f.x, ny, oldX, oldY, e.bossX, e.bossY, settings.coconutRadius());
+        double hit = Kirill.entry(settings, f.x, f.y, f.x, ny, oldX, oldY, e.body().x, e.body().y, settings.coconutRadius());
         if (Double.isFinite(hit)) {
-            e.bossHp = Math.min(e.bossMaxHp(), Engine.round(e.bossHp + e.bossMaxHp() * MOTIVATION_HEAL));
-            effect(EffectKind.MOTIVATION, e.motionTick, e.bossX, e.bossY - 72);
+            e.body().hp = Math.min(e.bossMaxHp(), Engine.round(e.body().hp + e.bossMaxHp() * MOTIVATION_HEAL));
+            effect(EffectKind.MOTIVATION, e.motionTick, e.body().x, e.body().y - 72);
             return true;
         }
         f.y = ny;

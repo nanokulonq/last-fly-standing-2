@@ -10,14 +10,7 @@ public final class Engine {
     public static final int CAP = 10_000;
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
     static final double PLAYER_RADIUS = 20;
-    static final int DISPLACE_TICKS = 15;
-    static final int KICK_FRAME_BYTES = 8;
-    static final double KICK_RADIUS = 90, KICK_COOLDOWN = 1;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
-    enum Phase { OPENING, TURNSTILES, ABSORPTION, REVIVAL, FINAL }
-    public enum TonguePhase { IDLE, WARNING, EXTENDING, CHASING, RETRACTING }
-    public static final double WARNING = .6, LOCK_AT = .42, CHASE = .65, RETRACT = .25;
-    public static final double MOUTH_X = 1.2, MOUTH_Y = -26.4, TONGUE_RADIUS = 9;
     public static final class Player {
         public final int id; public final String name;
         public double x, y, angle, hp, dx, dy, aimX = 960, aimY = 540, cooldown;
@@ -59,10 +52,6 @@ public final class Engine {
     }
     public final LinkedHashMap<Integer, Player> players = new LinkedHashMap<>();
     public final ArrayList<Bullet> bullets = new ArrayList<>(CAP);
-    final ArrowRain rain = new ArrowRain();
-    final Turnstiles turnstiles = new Turnstiles();
-    final Bruno bruno = new Bruno();
-    final Kirill kirill = new Kirill();
     final ArenaHazards hazards;
     final Classes classes;
     final CombatTargets targets = new CombatTargets(this);
@@ -74,7 +63,8 @@ public final class Engine {
     private final ArrayList<Bullet> retired = new ArrayList<>();
     public Settings settings = Settings.defaults();
     public State state = State.LOBBY;
-    BossEncounter encounter = Encounters.TIMUR;
+    BossEncounter encounter;
+    private final Map<String, BossEncounter> encounters = new LinkedHashMap<>();
     private final Waves waves;
     public int wave;
     boolean waveCleared;
@@ -89,41 +79,35 @@ public final class Engine {
         return combat;
     }
     double bossMaxHp() { return encounter.maxHp(this); }
-    double brunoMaxHp() { return combat().brunoHp(); }
+    BossEncounter.Body body() { return encounter.body(); }
 
     public Engine() { this(Encounters.ALL, new Random()); }
-    Engine(List<BossEncounter> encounters) { this(encounters, new Random()); }
-    Engine(List<BossEncounter> encounters, Random random, ArenaHazards.Source... additionalHazards) {
-        this(encounters, random, new Classes(), additionalHazards);
+    Engine(List<Encounters.Definition> definitions) { this(definitions, new Random()); }
+    Engine(List<Encounters.Definition> definitions, Random random, ArenaHazards.Source... additionalHazards) {
+        this(definitions, random, new Classes(), additionalHazards);
     }
-    Engine(List<BossEncounter> encounters, Random random, Classes classes, ArenaHazards.Source... additionalHazards) {
+    Engine(List<Encounters.Definition> definitions, Random random, Classes classes, ArenaHazards.Source... additionalHazards) {
         this.classes = classes;
-        waves = new Waves(encounters, random);
-        var sources = new ArrayList<ArenaHazards.Source>(List.of(rain, turnstiles, kirill.hazards, new ArenaHazards.Source() {
+        waves = new Waves(definitions, random);
+        for (Encounters.Definition definition : definitions) encounters.put(definition.id(), definition.create());
+        encounter = encounters.values().iterator().next();
+        var sources = new ArrayList<ArenaHazards.Source>();
+        for (BossEncounter fight : encounters.values()) sources.addAll(fight.hazards());
+        sources.add(new ArenaHazards.Source() {
             @Override public int size() { return bullets.size(); }
             @Override public void affectArea(Engine e, double x, double y, double radius, ArenaHazards.RemovalCause cause) {
                 if (cause == ArenaHazards.RemovalCause.DISCHARGE || cause == ArenaHazards.RemovalCause.DECOY)
                     clearEnemyProjectiles(x, y, radius);
             }
             @Override public void endEncounter(Engine e) { clearBullets(); }
-        }));
+        });
         sources.addAll(List.of(additionalHazards));
         hazards = new ArenaHazards(sources);
     }
-    Phase phase = Phase.OPENING;
-    int phaseStarted;
-    public int host, epoch, tick, target, nextBullet;
+    public int host, epoch, tick, nextBullet;
     int motionTick;
     private double encodedBulletScale = 1;
-    public double bossX, bossY, bossAngle, bossHp, elapsed, bossCooldown, tickMs;
-    public TonguePhase tonguePhase = TonguePhase.IDLE;
-    public int tongueStarted, attackId;
-    public double strikeX, strikeY, tipX, tipY;
-    private double retractX, retractY;
-    private boolean strikeLocked;
-    private final Set<Integer> tongueHits = new HashSet<>();
-    double kickCooldown;
-    boolean kickLeft;
+    public double elapsed, tickMs;
     int allocatedBullets;
 
     public Player join(int id, String name) {
@@ -151,7 +135,7 @@ public final class Engine {
         statistics.clear();
         hazards.endEncounter(this);
         for (Player p : players.values()) p.inRound = false;
-        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); rain.reset(settings); resetTongue(); bruno.reset(settings); classes.reset(this); pickups.reset(this); state = State.LOBBY;
+        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); encounter.clear(this); classes.reset(this); pickups.reset(this); state = State.LOBBY;
         resetEncounter(); waveCleared = false;
     }
     public void start(int id) {
@@ -166,11 +150,11 @@ public final class Engine {
         boolean continuing = wave > 0;
         hazards.endEncounter(this);
         encounter.clear(this);
-        encounter = waves.next(); wave++; waveCleared = false;
-        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0; target = 0;
+        encounter = encounters.get(waves.next().id()); wave++; waveCleared = false;
+        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0;
         encodedBulletScale = 1;
-        bossX = 960; bossY = 540; bossHp = bossMaxHp(); bossCooldown = settings.tongueCooldown(); bossAngle = 0;
-        resetTongue(); rain.reset(settings); bruno.reset(settings); classes.reset(this); pickups.reset(this, continuing); attackId = 0;
+        body().reset(bossMaxHp());
+        classes.reset(this); pickups.reset(this, continuing);
         resetEncounter();
         int count = (int) players.values().stream().filter(p -> p.inRound).count(), i = 0;
         for (Player p : players.values()) {
@@ -187,23 +171,19 @@ public final class Engine {
     private void clearBullets() {
         pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear();
     }
-    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); encounter.reset(this); targets.beginEncounter(); }
-    private void resetKirill() {
-        kirill.reset();
-        for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0;
+    private void resetEncounter() {
+        resetPlayerEffects();
+        encounter.reset(this); targets.beginEncounter();
     }
     void finish(State result) {
         statistics.finish();
         hazards.endEncounter(this);
         waveCleared = false; encounter.clear(this);
-        state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
+        state = result; clearBullets(); classes.reset(this); pickups.reset(this); resetPlayerEffects();
     }
-    boolean kirillRound() { return encounter == Encounters.KIRILL; }
     HitBoss primaryBoss() { return encounter.primaryBoss(); }
     boolean cinematic() { return encounter.cinematic(this); }
     boolean primaryVulnerable() { return encounter.vulnerable(this); }
-    double tongueCooldown() { return phase == Phase.TURNSTILES ? .5 : settings.tongueCooldown(); }
-    void enter(Phase next) { if (phase != next) targets.nextStage(); phase = next; phaseStarted = tick; }
 
     public void selectClass(int id, String kind) { classes.select(this, id, kind); }
     public void skill(int id, int inputEpoch, String slot, double x, double y) {
@@ -287,8 +267,7 @@ public final class Engine {
         pickups.step(this);
         checkWaveClear();
         if (state != State.PLAYING || waveCleared || cinematic()) return;
-        double oldBossX = bossX, oldBossY = bossY, oldBrunoX = bruno.x;
-        encounter.step(this, oldBossX, oldBossY, oldBrunoX);
+        encounter.step(this);
         classes.flushReactions(this);
         checkWaveClear();
         if (state != State.PLAYING || waveCleared || cinematic()) {
@@ -298,14 +277,14 @@ public final class Engine {
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i); double scale = b.team == 0 ? 1 : pickups.timeScale(this);
             double nx = b.x + b.vx * DT * scale, ny = b.y + b.vy * DT * scale; boolean hit = false;
-            if (b.team == 0) hit = hitBoss(b, nx, ny, oldBossX, oldBossY, oldBrunoX);
+            if (b.team == 0) hit = hitBoss(b, nx, ny);
             else for (Player p : players.values()) {
                 if (vulnerable(p) && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
                     Classes.hurt(this, p, b.damage, p.x - b.vx, p.y - b.vy); hit = true; break;
                 }
             }
             // These cutscenes discard all shots, including the triggering shot.
-            if (cinematic() && bruno.phase != Bruno.Phase.INTRO) break;
+            if (bullets.isEmpty()) break;
             b.travelled += Math.hypot(nx-b.x,ny-b.y); b.x = nx; b.y = ny; b.age += DT * scale;
             if (hit || nx < 0 || nx > 1920 || ny < 0 || ny > 1080 || b.age >= 12) {
                 removed.add(b.id); int last = bullets.size() - 1; bullets.set(i, bullets.get(last)); bullets.remove(last);
@@ -325,11 +304,11 @@ public final class Engine {
         waveCleared = true;
         hazards.endEncounter(this);
         encounter.clear(this);
-        clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); resetKirill();
+        clearBullets(); resetPlayerEffects();
     }
 
-    private boolean hitBoss(Bullet shot, double nx, double ny, double oldBossX, double oldBossY, double oldBrunoX) {
-        BossEncounter.Contact contact = encounter.contact(this, shot, nx, ny, oldBossX, oldBossY, oldBrunoX);
+    private boolean hitBoss(Bullet shot, double nx, double ny) {
+        BossEncounter.Contact contact = encounter.contact(this, shot, nx, ny);
         if (contact.absorbed()) return true;
         double entry = contact.entry();
         HitBoss boss = contact.boss();
@@ -360,155 +339,24 @@ public final class Engine {
         return damage;
     }
 
-    void beginCutscene(boolean clearHazards) {
-        resetTongue();
-        if (clearHazards) {
+    void beginCutscene(boolean clearShots) {
+        encounter.pause(this, clearShots);
+        if (clearShots) {
             for (Bullet shot : bullets) removed.add(shot.id);
             retired.addAll(bullets); bullets.clear(); spawned.clear();
-            rain.clear();
         }
-        for (Player p : players.values()) { p.dx = p.dy = 0; p.fire = false; p.dashRequested = p.dashHeld = false; }
+        for (Player p : players.values()) {
+            p.dx = p.dy = 0; p.fire = false; p.dashRequested = p.dashHeld = false;
+            clearDisplacement(p);
+        }
+    }
+    private void resetPlayerEffects() {
+        for (Player p : players.values()) {
+            p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0; clearDisplacement(p);
+        }
     }
 
-    void resetTongue() {
-        tonguePhase = TonguePhase.IDLE; tongueStarted = tick; target = 0;
-        tipX = strikeX = bossX + MOUTH_X; tipY = strikeY = bossY + MOUTH_Y;
-        strikeLocked = false; tongueHits.clear();
-        kickCooldown = 0; kickLeft = false;
-        for (Player p : players.values()) clearDisplacement(p);
-    }
     static void clearDisplacement(Player p) { p.forcedUntil = 0; p.forcedVx = p.forcedVy = 0; }
-    private void displace(Player p, double dx, double dy) {
-        p.forcedVx = dx / (DISPLACE_TICKS * DT); p.forcedVy = dy / (DISPLACE_TICKS * DT);
-        p.forcedUntil = motionTick + DISPLACE_TICKS + 1;
-    }
-    void kick(double oldBossX, double oldBossY) {
-        if (targets.stunned(targets.primary()) || kickCooldown > 1e-9 || settings.bossKickDistance() == 0) return;
-        boolean kicked = false;
-        double closest = Double.POSITIVE_INFINITY;
-        int closestId = Integer.MAX_VALUE;
-        for (Player p : players.values()) {
-            if (targets.stunned(targets.primary())) break;
-            if (!vulnerable(p) || motionTick < p.forcedUntil) continue;
-            if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
-                    p.x - bossX, p.y - bossY, 0, 0, KICK_RADIUS)) continue;
-            double dx = p.x - bossX, dy = p.y - bossY, distance = Math.hypot(dx, dy);
-            if (distance < closest || distance == closest && p.id < closestId) {
-                closest = distance; closestId = p.id; kickLeft = dx < 0;
-            }
-            if (distance < 1e-9) { dx = Math.cos(bossAngle); dy = Math.sin(bossAngle); distance = 1; }
-            Classes.hurt(this, p, combat().kick());
-            if (vulnerable(p)) displace(p, dx / distance * settings.bossKickDistance(), dy / distance * settings.bossKickDistance());
-            kicked = true;
-        }
-        if (kicked) kickCooldown = KICK_COOLDOWN;
-    }
-    private Player nearestToMouth() {
-        int decoy = pickups.decoyTarget(this, bossX + MOUTH_X, bossY + MOUTH_Y);
-        if (decoy != 0) return pickups.target(this, decoy);
-        Player nearest = null; double best = Double.POSITIVE_INFINITY;
-        for (Player p : players.values()) if (p.alive()) {
-            double d = Math.hypot(p.x - bossX - MOUTH_X, p.y - bossY - MOUTH_Y);
-            if (d < best) { best = d; nearest = p; }
-        }
-        return nearest;
-    }
-    private void phase(TonguePhase next) { tonguePhase = next; tongueStarted = tick; }
-    private void retract() {
-        retractX = tipX; retractY = tipY; phase(TonguePhase.RETRACTING);
-    }
-    void stepTimur() {
-        double mouthX = bossX + MOUTH_X, mouthY = bossY + MOUTH_Y;
-        double age = (tick - tongueStarted) * DT;
-        if (tonguePhase == TonguePhase.IDLE) {
-            Player victim = nearestToMouth();
-            if (victim == null) return;
-            target = victim.id == 0 ? pickups.decoyTarget(this,mouthX,mouthY) : victim.id;
-            bossAngle = Math.atan2(victim.y - mouthY, victim.x - mouthX);
-            bossCooldown = Math.max(0, bossCooldown - DT);
-            if (bossCooldown <= 1e-9) {
-                attackId++; tongueHits.clear(); strikeLocked = false;
-                strikeX = victim.x; strikeY = victim.y; tipX = mouthX; tipY = mouthY;
-                phase(TonguePhase.WARNING);
-            } else {
-                double move = Math.min(settings.bossSpeed() * DT, Math.max(0, Math.hypot(victim.x - bossX, victim.y - bossY) - 85));
-                bossX = clamp(bossX + Math.cos(bossAngle) * move, 60, 1860);
-                bossY = clamp(bossY + Math.sin(bossAngle) * move, 110, 970);
-                tipX = bossX + MOUTH_X; tipY = bossY + MOUTH_Y;
-            }
-            return;
-        }
-        Player victim = pickups.target(this, target);
-        if (tonguePhase != TonguePhase.RETRACTING && (victim == null || !victim.alive())) {
-            // Do not transfer an in-progress attack to another fly.
-            retract(); return;
-        }
-        double oldX = tipX, oldY = tipY;
-        switch (tonguePhase) {
-            case WARNING -> {
-                if (!strikeLocked) {
-                    // Sample the exact lock instant inside the fixed step that crosses it.
-                    double t = clamp((LOCK_AT - (age - DT)) / DT, 0, 1);
-                    strikeX = victim.beforeX + (victim.x - victim.beforeX) * t;
-                    strikeY = victim.beforeY + (victim.y - victim.beforeY) * t;
-                    if (age + 1e-9 >= LOCK_AT) strikeLocked = true;
-                }
-                bossAngle = Math.atan2(strikeY - mouthY, strikeX - mouthX);
-                if (age + 1e-9 >= WARNING) phase(TonguePhase.EXTENDING);
-            }
-            case EXTENDING -> {
-                double t = Math.min(1, age / settings.tongueExtendDuration());
-                tipX = mouthX + (strikeX - mouthX) * t; tipY = mouthY + (strikeY - mouthY) * t;
-                damageTongue(oldX, oldY);
-                if (age + 1e-9 >= settings.tongueExtendDuration()) phase(TonguePhase.CHASING);
-            }
-            case CHASING -> {
-                double dx = victim.x - tipX, dy = victim.y - tipY, distance = Math.hypot(dx, dy);
-                double move = Math.min(distance, settings.tongueChaseSpeed() * DT);
-                if (distance > 0) { tipX += dx / distance * move; tipY += dy / distance * move; }
-                damageTongue(oldX, oldY);
-                if (age + 1e-9 >= CHASE || victim.hp <= 0) retract();
-            }
-            case RETRACTING -> {
-                double t = Math.min(1, age / RETRACT);
-                tipX = retractX + (mouthX - retractX) * t; tipY = retractY + (mouthY - retractY) * t;
-                if (age + 1e-9 >= RETRACT) {
-                    phase(TonguePhase.IDLE); target = 0; bossCooldown = tongueCooldown();
-                }
-            }
-            default -> { }
-        }
-    }
-    void damageTongue(double oldTipX, double oldTipY) {
-        double mx = bossX + MOUTH_X, my = bossY + MOUTH_Y;
-        for (Player p : players.values()) if (vulnerable(p) && !tongueHits.contains(p.id)) {
-            if (targets.stunned(targets.primary())) break;
-            // Substeps sweep both the curved shaft and the tip against a moving fly.
-            double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
-            int steps = Math.max(1, (int)Math.ceil(travel / 4));
-            boolean hit = false;
-            for (int s = 0; s <= steps && !hit; s++) {
-                double t = (double)s / steps, ex = oldTipX + (tipX - oldTipX) * t, ey = oldTipY + (tipY - oldTipY) * t;
-                double dx = ex - mx, dy = ey - my;
-                // Rotated version of the reference Q(96,12) for a (192,64) tongue.
-                double cx = mx + .46875 * dx + .09375 * dy, cy = my + .46875 * dy - .09375 * dx;
-                double px = p.beforeX + (p.x - p.beforeX) * t, py = p.beforeY + (p.y - p.beforeY) * t;
-                double x = mx, y = my;
-                for (int i = 1; i <= 24; i++) {
-                    double u = i / 24.0, v = 1 - u;
-                    double nx = v * v * mx + 2 * v * u * cx + u * u * ex;
-                    double ny = v * v * my + 2 * v * u * cy + u * u * ey;
-                    if (intersects(x, y, nx, ny, px, py, 20 + TONGUE_RADIUS + .5)) { hit = true; break; }
-                    x = nx; y = ny;
-                }
-            }
-            if (hit) {
-                Classes.hurt(this, p, combat().tongue(), mx, my); p.tongueHitTick = tick; tongueHits.add(p.id);
-                // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
-                if (vulnerable(p)) displace(p, mx - p.x, my - p.y);
-            }
-        }
-    }
     void spawn(int team, double x, double y, double angle, double speed, double damage, double offset) {
         spawn(team, x, y, angle, speed, damage, offset, null, Projectiles.ACE);
     }
@@ -560,20 +408,19 @@ public final class Engine {
         List<PlayerHit> hurts = snapshot ? List.of() : playerHits;
         int actorCount = 0;
         for (Player p : players.values()) if (p.inRound) actorCount++;
-        ByteBuffer b = ByteBuffer.allocate(96 + Bruno.FRAME_BYTES + actorCount * ACTOR_BYTES + projectiles.size() * 33
-                + removedIds.size() * 4 + hits.size() * 28 + rain.frameBytes(snapshot)
+        ByteBuffer b = ByteBuffer.allocate(96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
+                + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
-                + pickups.frameBytes(this) + turnstiles.frameBytes(snapshot, phase == Phase.ABSORPTION) + KICK_FRAME_BYTES
+                + pickups.frameBytes(this)
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
                 + classes.volt.frameBytes(this, snapshot)
                 + encounter.frameBytes(this, actorCount, snapshot, flightScale)).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
-        b.putFloat((float) bossX).putFloat((float) bossY).putFloat((float) bossAngle).putFloat((float) bossHp).putFloat((float) tickMs);
+        b.putFloat((float) body().x).putFloat((float) body().y).putFloat((float) body().angle).putFloat((float) body().hp).putFloat((float) tickMs);
         int playerBullets = 0;
         for (Bullet shot : bullets) if (shot.team == 0) playerBullets++;
         b.putInt(playerBullets).putInt(bullets.size() - playerBullets);
-        b.putInt(tonguePhase.ordinal()).putFloat((float)((tick - tongueStarted) * DT)).putInt(target).putInt(attackId);
-        b.putFloat((float)strikeX).putFloat((float)strikeY).putFloat((float)tipX).putFloat((float)tipY);
+        encounter.attackFrame(this, b);
         b.putInt(actorCount);
         for (Player p : players.values()) if (p.inRound) {
             b.putInt(p.id).putFloat((float)p.x).putFloat((float)p.y).putFloat((float)p.angle)
@@ -591,15 +438,12 @@ public final class Engine {
         b.putInt(hits.size());
         for (Impact hit : hits) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle)
                 .putFloat((float)hit.damage).putInt(hit.tick).putInt(hit.boss.ordinal());
-        rain.frame(b, motionTick, snapshot);
-        bruno.frame(b, tick);
+        encounter.flightFrame(this, b, snapshot);
         b.putInt(motionTick);
         classes.frame(this, b, actorCount);
         for (Bullet shot : projectiles) b.putInt(shot.definition.styleId());
         for (Impact hit : hits) b.putInt(hit.kind);
-        turnstiles.frame(this, b, snapshot);
-        b.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1));
-        b.putInt(kickLeft ? 1 : 0);
+        encounter.phaseFrame(this, b, snapshot);
         b.putInt(0x48555231).putInt(hurts.size());
         for (PlayerHit hit : hurts) b.putInt(hit.player).putFloat((float)hit.x).putFloat((float)hit.y)
                 .putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);

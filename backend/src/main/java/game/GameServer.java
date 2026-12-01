@@ -177,7 +177,7 @@ public class GameServer implements WebSocketHandler {
             info.put("wave", e.wave);
             info.put("matchResults", e.statistics.results());
             info.put("bossMaxHp", e.bossMaxHp());
-            info.put("brunoMaxHp", e.brunoMaxHp());
+            info.put("brunoMaxHp", e.combat().brunoHp());
             String message = json.writeValueAsString(info);
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }

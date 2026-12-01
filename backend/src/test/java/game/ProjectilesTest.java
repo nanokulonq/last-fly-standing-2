@@ -1,5 +1,7 @@
 package game;
 
+import static game.EncounterTestSupport.*;
+
 import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -20,7 +22,7 @@ class ProjectilesTest {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         e.settings = new Settings(1000, 1, 2, 400, 500, 1000, 150, 1, 60, .1, 480);
         e.join(1, "Shooter"); e.join(2, "Observer"); e.selectClass(1, kind); e.start(1);
-        e.rain.nextSpawn = e.kickCooldown = e.bossCooldown = 1e9;
+        timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = 1e9;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         e.frame();
         return e;
@@ -59,7 +61,7 @@ class ProjectilesTest {
     @Test void fifthTestClassUsesItsDefinitionForFlightAndImpactInsteadOfItsOrdinal() {
         assertEquals(4, TestClass.FIFTH.ordinal());
         Engine e = arena("VOLT"); var p = e.players.get(1); ((Volt)p.kit).stacks = 10;
-        e.spawnOwned(p, e.bossX, e.bossY, 1, TestClass.FIFTH.projectile);
+        e.spawnOwned(p, e.body().x, e.body().y, 1, TestClass.FIFTH.projectile);
         var shot = e.bullets.getFirst();
         assertEquals(42, shot.definition.styleId()); assertNotEquals(Projectiles.EMPOWERED_VOLT, shot.definition);
         assertEquals(List.of(42), styles(e.snapshotFrame()).shots());
@@ -72,13 +74,13 @@ class ProjectilesTest {
 
     @Test void frostAndInertiaEligibilityFollowBirthDefinitionAfterOwnerChangesClass() {
         Engine e = arena("CRYO"); var p = e.players.get(1);
-        e.spawnOwned(p, e.bossX, e.bossY, 1);
+        e.spawnOwned(p, e.body().x, e.body().y, 1);
         p.kit = Classes.ACE.create(e.settings.classes(), e.motionTick);
         e.step();
         assertEquals(1, e.targets.primary().effects.stacks); assertEquals(0, ((Ace)p.kit).stacks);
         assertEquals(List.of(2), styles(e.frame()).hits());
 
-        e.spawnOwned(p, e.bossX, e.bossY, 1);
+        e.spawnOwned(p, e.body().x, e.body().y, 1);
         p.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick);
         e.step();
         assertEquals(1, e.targets.primary().effects.stacks); assertEquals(List.of(0), styles(e.frame()).hits());
@@ -92,7 +94,7 @@ class ProjectilesTest {
         e.leave(1);
         assertEquals(Projectiles.EMPOWERED_VOLT, shot.definition); assertEquals(damage, shot.damage); assertTrue(shot.acceleration);
         assertEquals(List.of(4), styles(e.snapshotFrame()).shots());
-        shot.x = e.bossX; shot.y = e.bossY; e.step();
+        shot.x = e.body().x; shot.y = e.body().y; e.step();
         assertEquals(List.of(4), styles(e.frame()).hits());
         assertEquals(0, e.targets.primary().effects.stacks);
     }

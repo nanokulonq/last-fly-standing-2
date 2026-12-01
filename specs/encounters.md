@@ -1,6 +1,6 @@
 # Encounters
 
-Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](waves.md). [TimurEncounter.java](../backend/src/main/java/game/TimurEncounter.java), [Engine.java](../backend/src/main/java/game/Engine.java) and [Bruno.java](../backend/src/main/java/game/Bruno.java) implement its phases and attacks. Host-configurable HP, movement, tongue, kick distance and tracking values belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for his encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
+Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](waves.md). [TimurEncounter.java](../backend/src/main/java/game/TimurEncounter.java) owns Timur's body, phases, tongue, kick, [Bruno](../backend/src/main/java/game/Bruno.java), rain and gates, including their update/cleanup scheduling. Shared ownership and registration rules belong to [waves](waves.md#adding-a-boss). Host-configurable HP, movement, tongue, kick distance and tracking values belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for his encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
 
 ## Encounter sequence
 
@@ -15,7 +15,7 @@ Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](wa
 | Revival | Bruno returns at full HP at top center during a three-second pause. Both bosses have fresh Frost before the finale. |
 | Final | Both bosses are independently vulnerable and attack together. Timur uses the configured normal tongue cooldown and final rain intensity. Defeated bosses stop attacking/blocking shots; the wave clears when both reach zero. |
 
-Engine encounter phases (`OPENING`, `TURNSTILES`, `ABSORPTION`, `REVIVAL`, `FINAL`) coexist with Bruno's phases (`DORMANT`, `INTRO`, `APPROACH`, `WARNING`, `FIRING`, `COOLDOWN`, `OUTRO`, `COMPLETE`, `REVIVING`). Do not treat Bruno's first `COMPLETE` as wave completion. Rain/gate lifecycle is specified in [hazards](hazards.md).
+Timur encounter phases (`OPENING`, `TURNSTILES`, `ABSORPTION`, `REVIVAL`, `FINAL`) coexist with Bruno's phases (`DORMANT`, `INTRO`, `APPROACH`, `WARNING`, `FIRING`, `COOLDOWN`, `OUTRO`, `COMPLETE`, `REVIVING`). Do not treat Bruno's first `COMPLETE` as wave completion. Rain/gate lifecycle is specified in [hazards](hazards.md).
 
 ## Timur's tongue
 

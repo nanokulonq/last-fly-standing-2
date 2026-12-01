@@ -61,7 +61,7 @@ final class Classes {
         Engine.Player p = e.players.get(shot.owner);
         if (p != null && p.alive()) p.kit.hit(e, p, shot, target, actual);
     }
-    static boolean hurt(Engine e, Engine.Player p, double amount) { return hurt(e, p, amount, e.bossX, e.bossY); }
+    static boolean hurt(Engine e, Engine.Player p, double amount) { return hurt(e, p, amount, e.body().x, e.body().y); }
     static boolean hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {
         double damage = Math.min(p.hp, Engine.round(amount));
         if (Pickups.rewind(e, p, damage)) return false;

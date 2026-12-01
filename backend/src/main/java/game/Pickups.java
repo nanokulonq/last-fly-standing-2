@@ -58,7 +58,7 @@ final class Pickups {
     private void randomSpawn(Engine e, Kind kind) {
         for (int i = 0; i < 24; i++) {
             double x = random.nextDouble(60, 1860), y = random.nextDouble(60, 1020);
-            if (Math.abs(x-e.bossX) < 110 && Math.abs(y-e.bossY) < 160 || e.bruno.active() && Math.hypot(x-e.bruno.x,y-Bruno.Y) < 130) continue;
+            if (e.encounter.pickupBlocked(e, x, y)) continue;
             if (drops.stream().anyMatch(d -> Math.hypot(x-d.x,y-d.y) < 64)) continue;
             spawn(e, kind, x, y); return;
         }
@@ -156,10 +156,8 @@ final class Pickups {
         }
         b.trailCount = 6; b.rewindTick = e.motionTick;
         p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(e.settings.playerHp(), b.hp[index]));
-        if (e.kirillRound() && Kirill.separateFromBody(e, p, e.bossX, e.bossY)) {
-            p.beforeX = p.x;
-            p.beforeY = p.y;
-        }
+        e.encounter.separateTeleport(e, p);
+        p.beforeX = p.x; p.beforeY = p.y;
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
         p.stunnedUntil = p.pullUntil = 0;
         Engine.clearDisplacement(p);
