@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Random;
 
 /** Rotating, open-bottom gates. Each solid bar is a capsule swept against moving flies. */
-final class Turnstiles {
+final class Turnstiles implements ArenaHazards.Source {
     static final int CAP = 128, HEADER_BYTES = 20, RECORD_BYTES = 32;
     static final double HALF_WIDTH = 65, TOP = -54, BOTTOM = 58, BAR_RADIUS = 7;
     static final double SPIN = Math.PI / 2;
@@ -27,7 +27,10 @@ final class Turnstiles {
     double nextSpawn;
     private double timeScale = 1, encodedScale = 1;
 
-    int size() { return gates.size(); }
+    @Override public int size() { return gates.size(); }
+    @Override public void endEncounter(Engine e) {
+        for (int i = gates.size() - 1; i >= 0; i--) remove(i);
+    }
 
     void reset() {
         pool.addAll(gates); gates.clear(); removed.clear(); nextId = 0; nextSpawn = Engine.DT;
@@ -144,7 +147,8 @@ final class Turnstiles {
         b.putInt(snapshot ? 0 : removed.size());
         if (!snapshot) { for (int id : removed) b.putInt(id); removed.clear(); encodedScale = timeScale; }
     }
-    void clearNear(double x, double y, double radius) {
+    @Override public void affectArea(Engine e, double x, double y, double radius, ArenaHazards.RemovalCause cause) {
+        if (cause != ArenaHazards.RemovalCause.DISCHARGE && cause != ArenaHazards.RemovalCause.DECOY) return;
         for (int i=gates.size()-1;i>=0;i--) {
             Gate g=gates.get(i); double dx=x-g.x, dy=y-g.y, cos=Math.cos(g.angle), sin=Math.sin(g.angle);
             double localX=Math.abs(dx*cos+dy*sin), localY=dy*cos-dx*sin;

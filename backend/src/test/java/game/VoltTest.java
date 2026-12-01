@@ -236,7 +236,9 @@ class VoltTest {
     @Test void decoyCleanupStillLeavesIncomingQuestionsAndCoconutsAlone() throws Exception {
         Engine e=arena("{}",true); var h=e.kirill.hazards;
         for(var kind : KirillHazards.Kind.values()) { var f=h.spawnCoconut(e,300,300); f.kind=kind; f.y=300; }
-        h.clearNear(300,300,200);
+        e.pickups.apply(e,e.players.get(1),Pickups.Kind.DECOY);
+        var b=e.players.get(1).buff; b.decoy.x=b.decoy.y=300;
+        e.motionTick=b.decoyUntil; e.pickups.step(e);
         assertEquals(java.util.Set.of(KirillHazards.Kind.QUESTION,KirillHazards.Kind.COCONUT,KirillHazards.Kind.CRACKING),
                 new java.util.HashSet<>(h.flights.stream().map(f->f.kind).toList()));
     }

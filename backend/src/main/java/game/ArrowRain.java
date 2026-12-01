@@ -5,7 +5,7 @@ import java.util.*;
 import java.util.random.RandomGenerator;
 
 /** Background hazard owned by the simulation thread. Straight arrows need only birth/removal deltas. */
-final class ArrowRain {
+final class ArrowRain implements ArenaHazards.Source {
     static final int CAP = 128, NODES = 9, RECORD_BYTES = 96;
     static final double LENGTH = 120, SPACING = LENGTH / (NODES - 1), RADIUS = 22;
     static final class Arrow {
@@ -205,7 +205,10 @@ final class ArrowRain {
         b.putInt(removed.size()); for (int id : removed) b.putInt(id);
         removed.clear(); pool.addAll(retired); retired.clear();
     }
-    void clearNear(double x, double y, double radius) {
+    @Override public int size() { return arrows.size(); }
+    @Override public void endEncounter(Engine e) { clear(); }
+    @Override public void affectArea(Engine e, double x, double y, double radius, ArenaHazards.RemovalCause cause) {
+        if (cause != ArenaHazards.RemovalCause.DISCHARGE && cause != ArenaHazards.RemovalCause.DECOY) return;
         for (int i=arrows.size()-1;i>=0;i--) {
             Arrow a=arrows.get(i);
             for (int n=1;n<NODES;n++) if (Engine.intersects(a.x[n-1],a.y[n-1],a.x[n],a.y[n],x,y,radius+RADIUS)) { remove(i); break; }

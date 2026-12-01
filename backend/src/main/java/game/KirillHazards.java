@@ -8,7 +8,7 @@ import java.util.Random;
 import static game.KirillSettings.ticks;
 
 /** Bounded hazard simulation with sparse flight corrections and one-shot effects. */
-final class KirillHazards {
+final class KirillHazards implements ArenaHazards.Source {
     enum Kind { QUESTION, RICOCHET, KEYBOARD, COCONUT, CRACKING }
     enum EffectKind { BAN, MOCK, MOTIVATION }
 
@@ -38,7 +38,8 @@ final class KirillHazards {
     private int nextId, nextQuestion, nextCoconut;
     private double encodedScale = 1;
 
-    int size() { return flights.size(); }
+    @Override public int size() { return flights.size(); }
+    @Override public void endEncounter(Engine e) { clear(); }
 
     void reset() {
         clear();
@@ -49,7 +50,7 @@ final class KirillHazards {
     }
 
     void clear() {
-        for (int i = flights.size() - 1; i >= 0; i--) remove(i);
+        for (int i = flights.size() - 1; i >= 0; i--) destroy(null, i, ArenaHazards.RemovalCause.ENCOUNTER_END);
         effects.clear();
     }
 
@@ -261,7 +262,7 @@ final class KirillHazards {
         }
         if (hit < 0) return false;
         Flight f = flights.get(hit);
-        if (--f.variant == 0) burst(e, hit, false);
+        if (--f.variant == 0) destroy(e, hit, ArenaHazards.RemovalCause.HIT);
         else f.dirty = true;
         return true;
     }
@@ -271,14 +272,18 @@ final class KirillHazards {
         return Engine.ellipseEntry((x - cx) / radius, (y - cy) / radius, (nx - ncx) / radius, (ny - ncy) / radius);
     }
 
-    void clearNear(double x, double y, double radius) {
-        clearNear(x, y, radius, false);
+    private void destroy(Engine e, int index, ArenaHazards.RemovalCause cause) {
+        // Only a depleted shell hit by a projectile forces the damaging coconut outcome.
+        if (cause == ArenaHazards.RemovalCause.HIT && flights.get(index).coconut()) burst(e, index, false);
+        else remove(index);
     }
 
-    void clearNear(double x, double y, double radius, boolean allKinds) {
+    @Override public void affectArea(Engine e, double x, double y, double radius, ArenaHazards.RemovalCause cause) {
+        if (cause != ArenaHazards.RemovalCause.DISCHARGE && cause != ArenaHazards.RemovalCause.DECOY) return;
         for (int i = flights.size() - 1; i >= 0; i--) {
             Flight f = flights.get(i);
-            if ((allKinds || f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD) && Math.hypot(f.x - x, f.y - y) <= radius) remove(i);
+            boolean eligible = cause == ArenaHazards.RemovalCause.DISCHARGE || f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD;
+            if (eligible && Math.hypot(f.x - x, f.y - y) <= radius) destroy(e, i, cause);
         }
     }
 

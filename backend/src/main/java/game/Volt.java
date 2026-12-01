@@ -78,10 +78,7 @@ final class Volt {
         if (kind == 1) e.checkWaveClear();
     }
     private static void clearHazards(Engine e, double x, double y, double radius) {
-        e.rain.clearNear(x, y, radius);
-        e.turnstiles.clearNear(x, y, radius);
-        e.kirill.hazards.clearNear(x, y, radius, true);
-        e.clearEnemyProjectiles(x, y, radius);
+        e.hazards.affectArea(e, x, y, radius, ArenaHazards.RemovalCause.DISCHARGE);
     }
     void flushReactions(Engine e) {
         for (Engine.Player p : e.players.values()) {

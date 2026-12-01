@@ -24,7 +24,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Kits, companion fire, Frost, boss time scaling and Volt abilities | [Classes.java](../backend/src/main/java/game/Classes.java), [Volt.java](../backend/src/main/java/game/Volt.java) |
 | Projectile birth definitions and stable style IDs | [Projectiles.java](../backend/src/main/java/game/Projectiles.java); behavior in [combat](combat.md#shooting-and-projectile-lifetime), client presentation registry in [rendering](rendering.md#energy-and-ice) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
-| Hazard ownership and sparse deltas | [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java) |
+| Hazard interaction dispatch, ownership and sparse deltas | [ArenaHazards.java](../backend/src/main/java/game/ArenaHazards.java), [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java); extension and removal contract in [hazards](hazards.md#shared-hazard-interactions) |
 | Entry/lobby/settings/match/results | [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Art.tsx](../frontend/src/Art.tsx) |
 | Socket, shared types, mutable world and event queues | [store.ts](../frontend/src/store.ts) |
 | Binary decoder and shared input math | [protocol.mjs](../frontend/src/protocol.mjs) |

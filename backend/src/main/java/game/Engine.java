@@ -63,6 +63,7 @@ public final class Engine {
     final Turnstiles turnstiles = new Turnstiles();
     final Bruno bruno = new Bruno();
     final Kirill kirill = new Kirill();
+    final ArenaHazards hazards;
     final Classes classes = new Classes();
     final Pickups pickups = new Pickups();
     final MatchStatistics statistics = new MatchStatistics();
@@ -91,7 +92,19 @@ public final class Engine {
 
     public Engine() { this(Encounters.ALL, new Random()); }
     Engine(List<BossEncounter> encounters) { this(encounters, new Random()); }
-    Engine(List<BossEncounter> encounters, Random random) { waves = new Waves(encounters, random); }
+    Engine(List<BossEncounter> encounters, Random random, ArenaHazards.Source... additionalHazards) {
+        waves = new Waves(encounters, random);
+        var sources = new ArrayList<ArenaHazards.Source>(List.of(rain, turnstiles, kirill.hazards, new ArenaHazards.Source() {
+            @Override public int size() { return bullets.size(); }
+            @Override public void affectArea(Engine e, double x, double y, double radius, ArenaHazards.RemovalCause cause) {
+                if (cause == ArenaHazards.RemovalCause.DISCHARGE || cause == ArenaHazards.RemovalCause.DECOY)
+                    clearEnemyProjectiles(x, y, radius);
+            }
+            @Override public void endEncounter(Engine e) { clearBullets(); }
+        }));
+        sources.addAll(List.of(additionalHazards));
+        hazards = new ArenaHazards(sources);
+    }
     Phase phase = Phase.OPENING;
     int phaseStarted;
     public int host, epoch, tick, target, nextBullet;
@@ -131,6 +144,7 @@ public final class Engine {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
         statistics.clear();
+        hazards.endEncounter(this);
         for (Player p : players.values()) p.inRound = false;
         clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); rain.reset(settings); resetTongue(); bruno.reset(settings); classes.reset(this); pickups.reset(this); state = State.LOBBY;
         resetEncounter(); waveCleared = false;
@@ -145,6 +159,7 @@ public final class Engine {
     }
     private void beginWave() {
         boolean continuing = wave > 0;
+        hazards.endEncounter(this);
         encounter.clear(this);
         encounter = waves.next(); wave++; waveCleared = false;
         clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0; target = 0;
@@ -174,6 +189,7 @@ public final class Engine {
     }
     void finish(State result) {
         statistics.finish();
+        hazards.endEncounter(this);
         waveCleared = false; encounter.clear(this);
         state = result; clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); classes.reset(this); pickups.reset(this); resetKirill();
     }
@@ -302,6 +318,7 @@ public final class Engine {
         if (waveCleared || !encounter.defeated(this)) return;
         if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
         waveCleared = true;
+        hazards.endEncounter(this);
         encounter.clear(this);
         clearBullets(); rain.reset(settings); resetTongue(); turnstiles.reset(); resetKirill();
     }
@@ -488,7 +505,7 @@ public final class Engine {
     void spawnOwned(Player p, double x, double y, double damage, Projectiles.Definition definition) {
         spawn(0, x, y, p.angle, settings.playerBulletSpeed(), damage, 25, p, definition);
     }
-    int projectileCount() { return bullets.size() + rain.arrows.size() + turnstiles.size() + kirill.hazards.size(); }
+    int projectileCount() { return hazards.size(); }
     private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, Player player, Projectiles.Definition definition) {
         if (projectileCount() >= CAP) return;
         Bullet b = pool.pollFirst(); if (b == null) { b = new Bullet(); allocatedBullets++; }
@@ -501,7 +518,7 @@ public final class Engine {
                 Math.abs(uy) < 1e-9 ? Double.POSITIVE_INFINITY : ((uy > 0 ? 1080 : 0)-b.y)/uy));
         bullets.add(b); spawned.add(b);
     }
-    void clearEnemyProjectiles(double x, double y, double radius) {
+    private void clearEnemyProjectiles(double x, double y, double radius) {
         for (int i=bullets.size()-1;i>=0;i--) {
             Bullet b=bullets.get(i);
             if (b.team == 0 || Math.hypot(b.x-x,b.y-y) > radius) continue;

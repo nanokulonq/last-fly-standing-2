@@ -81,10 +81,7 @@ final class Pickups {
             Buff b = p.buff;
             if (b.decoy.inRound && e.motionTick >= b.decoyUntil) {
                 b.decoy.inRound = false;
-                e.clearEnemyProjectiles(b.decoy.x, b.decoy.y, 220);
-                e.rain.clearNear(b.decoy.x, b.decoy.y, 220);
-                e.turnstiles.clearNear(b.decoy.x, b.decoy.y, 220);
-                e.kirill.hazards.clearNear(b.decoy.x, b.decoy.y, 220);
+                e.hazards.affectArea(e, b.decoy.x, b.decoy.y, 220, ArenaHazards.RemovalCause.DECOY);
             }
         }
         for (Iterator<Drop> it = drops.iterator(); it.hasNext();) {

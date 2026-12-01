@@ -25,6 +25,6 @@ Coconuts fall from the top at randomly selected positions. A falling coconut tou
 - **бан LinkedIn** damages nearby flies.
 - **Мок-собеседование** pulls living flies inside its radius toward the center over the configured duration. Kirill's body still blocks this movement. Player control over movement and dash resumes afterward. A fly can still fire and cast while being pulled.
 
-Both bursts make Kirill throw a keyboard toward the nearest eligible fly. A coconut absorbs three to five projectiles before bursting with the damaging LinkedIn outcome. [Volt discharge](classes.md#volt--volt) instead removes nearby coconuts silently, including falling and cracking shells, and also clears incoming/reflected questions and keyboards. It uses ordinary flight removal deltas.
+Both bursts make Kirill throw a keyboard toward the nearest eligible fly. A coconut absorbs three to five projectiles before bursting with the damaging LinkedIn outcome. Area interactions and encounter-end removal follow the [shared hazard contract](hazards.md#shared-hazard-interactions), retaining ordinary flight removal deltas and distinguishing shot depletion from silent cleanup.
 
 Stun interrupts voluntary movement, dash, firing and ability casts. Revival and Rewind clear both stun and pull. Team Slow Time scales question, keyboard and coconut travel. The cracking, contact damage and player control timers use the unscaled motion clock. The phase clock, lifecycle and non-consuming hazard snapshot follow [game loop](game-loop.md) and [networking](networking.md).

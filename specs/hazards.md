@@ -29,3 +29,20 @@ During absorption, gates spin/shrink while moving harmlessly into Timur's mouth.
 Rain and gates each cap at 128. Kirill's encounter has its own [flight cap](../backend/src/main/java/game/KirillHazards.java). All participate in the [shared active budget](architecture.md#resource-bounds). Reset on round/lobby/end and clear client state on epoch/disconnect. Send sparse free-flight records and retain objects referenced by pending deltas until encoding.
 
 Sticky tape damage has configurable base damage and [wave growth](waves.md#hp-and-damage-scaling). Turnstiles retain source-defined base damage and wave growth. Intensity and movement timing do not scale automatically.
+
+## Shared hazard interactions
+
+[ArenaHazards.java](../backend/src/main/java/game/ArenaHazards.java) dispatches area interactions on the simulation thread to a fixed, room-owned list of sources. Volt and expiring decoys send one interaction without enumerating hazard types. Each source owns eligibility, intersection geometry, retirement and side effects; the dispatcher owns no hazard objects or generic physics. Actors, drops and friendly shots are ineligible for area removal.
+
+| Source | Area intersection | Discharge | Decoy |
+| --- | --- | --- | --- |
+| Flypaper rain | Any shaft segment, including shaft thickness | Remove whole arrow | Remove whole arrow |
+| Turnstiles | Solid posts/crossbar, including bar thickness | Remove whole gate | Remove whole gate |
+| Kirill flights | Flight center inside the area | Remove every flight kind | Remove reflected questions and keyboards; retain incoming questions and falling/cracking coconuts |
+| Enemy projectiles | Projectile center inside the area | Remove | Remove |
+
+Removal reasons distinguish `HIT`, `DISCHARGE`, `DECOY` and `ENCOUNTER_END`. Only discharge and decoy are area requests. A hit remains a source-local collision: depleting a coconut's shot counter forces its damaging burst and extra keyboard through the ordinary coconut outcome path. Discharge retires a coconut silently, without burst, pull or extra keyboard. Encounter-end cleanup is likewise silent and clears every registered source regardless of position; ordinary source resets still own clocks, IDs and pending-delta reset at lifecycle boundaries. Natural expiry, absorption and timed coconut outcomes retain their specialized simulation paths.
+
+Area removal uses each source's existing swap-and-pop/pool/removal-delta path. Projectile and arrow births referenced by pending deltas stay retired until encoding; gate and Kirill deltas read only active objects, so their pools retain their existing immediate recycling rules. Join snapshots do not consume pending removals. Volt's reactive area stays coalesced per player and is dispatched after the collision traversal, before deferred boss damage; the contract does not introduce another queue or permit mutation of a source being traversed.
+
+To add a source, implement `ArenaHazards.Source` and register it once when constructing the engine's source list. Its active count participates in the existing shared room budget, alongside its own bounded storage/spawn limits. Implement area eligibility/geometry/removal and encounter-end cleanup in that source; Volt and decoy code require no changes. Wire representation and phase-specific simulation/reset integration remain source responsibilities.
