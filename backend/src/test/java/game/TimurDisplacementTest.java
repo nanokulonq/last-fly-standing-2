@@ -76,9 +76,9 @@ class TimurDisplacementTest {
             Engine e = arena(500); contact(e); e.bruno.phase = phase; e.step();
             assertEquals(0, e.players.get(1).forcedUntil); assertEquals(Engine.TonguePhase.IDLE, e.tonguePhase);
         }
-        Engine e = arena(500); contact(e); e.classes.timur.freezeUntil = 100; e.classes.timur.freezePower = 1;
+        Engine e = arena(500); contact(e); e.targets.primary().effects.freezeUntil = 100; e.targets.primary().effects.freezePower = 1;
         e.step(); assertEquals(0, e.players.get(1).forcedUntil);
-        e.classes.timur.freezePower = .5; e.step(); assertTrue(e.players.get(1).forcedUntil > 0);
+        e.targets.primary().effects.freezePower = .5; e.step(); assertTrue(e.players.get(1).forcedUntil > 0);
         e = arena(500); contact(e); e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COOLDOWN;
         e.step(); assertTrue(e.players.get(1).forcedUntil > 0);
     }
@@ -114,7 +114,7 @@ class TimurDisplacementTest {
         assertEquals(-1, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES));
         e.step(); steps(e, 3);
         assertEquals(.95, e.kickCooldown, 1e-9);
-        e.classes.timur.freezeUntil = e.motionTick + 100; e.classes.timur.freezePower = 1;
+        e.targets.primary().effects.freezeUntil = e.motionTick + 100; e.targets.primary().effects.freezePower = 1;
         steps(e, 10);
         frame = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(.05, frame.getFloat(frame.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES), 1e-6);

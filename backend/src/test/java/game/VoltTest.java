@@ -39,13 +39,13 @@ class VoltTest {
         e.classes.shoot(e,p); var shot=e.bullets.getFirst(); assertEquals(4,shot.definition.styleId());
         double damage=shot.damage; Classes.hurt(e,p,1); assertEquals(8,p.kit.stacks);
         assertEquals(4,shot.definition.styleId()); assertEquals(damage,shot.damage);
-        e.leave(1); e.classes.hit(e,shot,Engine.HitBoss.TIMUR,damage); assertEquals(0,e.classes.timur.stacks);
+        e.leave(1); e.classes.hit(e,shot,e.targets.primary(),damage); assertEquals(0,e.targets.primary().effects.stacks);
     }
     @Test void reactiveDischargeRequiresActualDamageAndPaysEvenWithNoEnemyInRange() throws Exception {
         Engine e=arena(); var p=e.players.get(1); p.kit.stacks=2;
         Classes.hurt(e,p,0); assertEquals(2,p.kit.stacks); assertTrue(e.classes.volt.effects.isEmpty());
         Classes.hurt(e,p,1); assertEquals(0,p.kit.stacks); assertEquals(1,e.classes.volt.effects.size());
-        assertFalse(e.classes.volt.stunned(e,false));
+        assertFalse(e.targets.stunned(e.targets.primary()));
         Classes.hurt(e,p,1); assertEquals(1,e.classes.volt.effects.size());
         p.kit.stacks=2; p.invulnerableUntil=100;
         e.spawn(1,p.x,p.y,0,0,1,0); e.step(); assertEquals(2,p.kit.stacks);
@@ -56,14 +56,14 @@ class VoltTest {
         Engine e=arena(); var p=e.players.get(1); e.phase=Engine.Phase.FINAL;
         e.bruno.phase=Bruno.Phase.FIRING; e.bruno.x=e.bossX; e.bossY=Bruno.Y;
         p.x=e.bossX+200+53; p.y=e.bossY; p.kit.stacks=10;
-        e.classes.timur.stacks=3; Classes.hurt(e,p,1);
-        assertTrue(e.classes.volt.stunned(e,false)); assertTrue(e.classes.volt.stunned(e,true));
-        assertEquals(3,e.classes.timur.stacks); assertEquals(0,e.classes.timur.freezeUntil);
-        e.motionTick=30; Classes.hurt(e,p,1); assertEquals(90,e.classes.volt.primaryStunUntil);
-        e.motionTick=89; assertEquals(0,e.classes.scale(e,false));
-        e.motionTick=90; assertEquals(.91,e.classes.scale(e,false),1e-9);
-        p.x+=.01; p.kit.stacks=2; e.classes.volt.clearStuns(); Classes.hurt(e,p,1);
-        assertFalse(e.classes.volt.stunned(e,false)); assertTrue(e.classes.volt.stunned(e,true));
+        e.targets.primary().effects.stacks=3; Classes.hurt(e,p,1);
+        assertTrue(e.targets.stunned(e.targets.primary())); assertTrue(e.targets.stunned(e.targets.get(Engine.HitBoss.BRUNO)));
+        assertEquals(3,e.targets.primary().effects.stacks); assertEquals(0,e.targets.primary().effects.freezeUntil);
+        e.motionTick=30; Classes.hurt(e,p,1); assertEquals(90,e.targets.primary().effects.stunUntil);
+        e.motionTick=89; assertEquals(0,e.classes.scale(e, e.targets.primary()));
+        e.motionTick=90; assertEquals(.91,e.classes.scale(e, e.targets.primary()),1e-9);
+        p.x+=.01; p.kit.stacks=2; e.targets.all().forEach(target -> target.effects.stunUntil = 0); Classes.hurt(e,p,1);
+        assertFalse(e.targets.stunned(e.targets.primary())); assertTrue(e.targets.stunned(e.targets.get(Engine.HitBoss.BRUNO)));
     }
     @Test void blinkTeleportsImmediatelyClampsDestinationCancelsDisplacementAndDoesNotSpendCharges() throws Exception {
         Engine e=arena(); var p=e.players.get(1); p.kit.stacks=3;
@@ -103,12 +103,12 @@ class VoltTest {
         Classes.dash(e,p); Classes.dash(e,p); assertEquals(4,p.kit.stacks);
         assertEquals(e.settings.playerDamage()*12,Classes.damage(e,p)); assertEquals(100,Classes.rate(e,p));
         e.skill(1,e.epoch,"Q",e.bossX,e.bossY); assertEquals(180,p.kit.qReady);
-        assertEquals(99987.7,e.bossHp); assertEquals(120,e.classes.volt.primaryStunUntil);
+        assertEquals(99987.7,e.bossHp); assertEquals(120,e.targets.primary().effects.stunUntil);
         e.skill(1,e.epoch,"E",0,0); assertEquals(480,p.kit.eReady); assertEquals(240,p.kit.eUntil); assertEquals(30,p.kit.qReady);
     }
     @Test void kirillStunPausesPhaseBookAndContactDamageButPreservesSolidBody() throws Exception {
         Engine e=arena("{}",true); var p=e.players.get(1); p.x=p.beforeX=e.bossX; p.y=p.beforeY=e.bossY;
-        e.classes.volt.primaryStunUntil=100; double hp=p.hp; e.step();
+        e.targets.primary().effects.stunUntil=100; double hp=p.hp; e.step();
         assertEquals(1,e.kirill.started); assertEquals(0,e.kirill.bookTick); assertEquals(hp,p.hp);
         assertTrue(Math.hypot(p.x-e.bossX,p.y-e.bossY)>20);
     }
@@ -121,7 +121,7 @@ class VoltTest {
         assertTrue(e.frame().length>e.snapshotFrame().length); assertTrue(e.classes.volt.effects.isEmpty());
         p.kit.eUntil=100; p.kit.stacks=10; for(int i=0;i<200;i++) Classes.hurt(e,p,.1);
         assertEquals(128,e.classes.volt.effects.size()); assertEquals(10,p.kit.stacks);
-        e.finish(Engine.State.DEFEAT); e.lobby(1); assertTrue(e.classes.volt.effects.isEmpty()); assertEquals(0,e.classes.volt.primaryStunUntil);
+        e.finish(Engine.State.DEFEAT); e.lobby(1); assertTrue(e.classes.volt.effects.isEmpty()); assertEquals(0,e.targets.primary().effects.stunUntil);
     }
     @Test void configuredBlinkDamageUsesWaveClearAndStatisticsPath() throws Exception {
         Engine e=arena("{\"voltDischargeDamage\":10}",false); e.phase=Engine.Phase.FINAL;
@@ -133,12 +133,12 @@ class VoltTest {
     @Test void reactiveDamageCannotClearAHazardListDuringItsCollisionTraversal() throws Exception {
         for(boolean lethal : new boolean[]{false,true}) {
             Engine e=arena("{\"voltDischargeDamage\":10}",false); var p=e.players.get(1);
-            e.bruno.phase=Bruno.Phase.FIRING; e.bruno.hp=1; e.classes.volt.brunoStunUntil=100;
+            e.bruno.phase=Bruno.Phase.FIRING; e.bruno.hp=1; e.targets.get(Engine.HitBoss.BRUNO).effects.stunUntil=100;
             p.x=e.bruno.x; p.y=Bruno.Y; p.kit.stacks=2;
             if(lethal) { p.hp=1; e.players.get(2).hp=0; }
             e.rain.spawn(e,p.x,p.y,0,0);
             assertDoesNotThrow(e::step); assertTrue(e.rain.arrows.isEmpty());
-            assertEquals(0,p.kit.reactiveBrunoDamage); assertEquals(1,e.classes.volt.effects.size());
+            assertEquals(0,e.bruno.hp); assertEquals(1,e.classes.volt.effects.size());
             if(lethal) assertEquals(Engine.State.DEFEAT,e.state); else assertEquals(Bruno.Phase.OUTRO,e.bruno.phase);
         }
     }
@@ -146,7 +146,7 @@ class VoltTest {
         Engine e=arena("{\"voltDischargeDamage\":0.15}",false); var p=e.players.get(1);
         p.x=e.bossX; p.y=e.bossY; p.kit.stacks=4;
         Classes.hurt(e,p,.1); Classes.hurt(e,p,.1);
-        assertEquals(.4,p.kit.reactivePrimaryDamage,1e-9); e.classes.volt.flushReactions(e);
+        assertEquals(100000,e.bossHp); e.classes.volt.flushReactions(e);
         assertEquals(99999.6,e.bossHp,1e-9);
     }
     @Test void blinkClearsIntersectingHazardsOnlyAtArrivalAndPreservesOrdinaryShotsAndDrops() throws Exception {

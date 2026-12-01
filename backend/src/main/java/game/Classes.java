@@ -18,26 +18,20 @@ final class Classes {
         int blinkSerial;
         int mistUntil, shieldHit = -100;
         double mistX, mistY;
-        double reactivePrimaryDamage, reactiveBrunoDamage;
+        final CombatTargets.DamageBatch reactiveDamage = new CombatTargets.DamageBatch();
         boolean dischargeClearPending;
         double dischargeX, dischargeY, dischargeRadius;
         void reset(ClassSettings settings, int now) {
             stacks = stackUntil = shield = qReady = eReady = qUntil = eUntil = overloadStart = mistUntil = 0;
             blinkSerial = 0;
-            reactivePrimaryDamage = reactiveBrunoDamage = 0;
+            reactiveDamage.clear();
             dischargeClearPending = false; dischargeX = dischargeY = dischargeRadius = 0;
             brood = kind == Kind.QUEEN ? 1 : 0; broodAt = now + settings.broodTicks(); mistX = mistY = 0; shieldHit = -100;
         }
     }
-    static final class Frost {
-        int stacks, meltAt, freezeUntil;
-        double freezePower, remainder;
-        void reset() { stacks = meltAt = freezeUntil = 0; freezePower = remainder = 0; }
-        void melt(int now) { if (stacks > 0 && now >= meltAt) { stacks--; meltAt = now + 60; } }
-    }
-    final Frost timur = new Frost(), bruno = new Frost();
+    private final CombatTargets.DamageBatch freezeDamage = new CombatTargets.DamageBatch();
     final Volt volt = new Volt();
-    void reset(Engine e) { volt.clearStuns(); timur.reset(); bruno.reset(); for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick); }
+    void reset(Engine e) { e.targets.resetEffects(); freezeDamage.clear(); for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick); }
 
     void select(Engine e, int id, String name) {
         if (e.state != Engine.State.LOBBY && e.state != Engine.State.DEFEAT)
@@ -62,7 +56,7 @@ final class Classes {
     static void dash(Engine e, Engine.Player p) { if (p.kit.kind == Kind.ACE) addInertia(e, p); else if (p.kit.kind == Kind.VOLT) p.kit.stacks = Math.min(e.settings.classes().voltMaxCharges(), p.kit.stacks + e.settings.classes().voltDashCharges()); }
     private static void addInertia(Engine e, Engine.Player p) { p.kit.stacks = Math.min(e.settings.classes().aceMaxStacks(), p.kit.stacks + 1); p.kit.stackUntil = e.motionTick + 90; }
     void step(Engine e) {
-        timur.melt(e.motionTick); bruno.melt(e.motionTick);
+        for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
         for (Engine.Player p : e.players.values()) if (p.alive()) {
             Kit k = p.kit;
             if (k.kind == Kind.ACE) {
@@ -74,11 +68,13 @@ final class Classes {
             if (e.motionTick >= k.eUntil) k.shield = 0;
         }
     }
-    void hit(Engine e, Engine.Bullet shot, Engine.HitBoss boss, double actual) {
+    void hit(Engine e, Engine.Bullet shot, CombatTarget target, double actual) {
         if (actual <= 0) return;
         if (shot.definition.hitBehavior() == Projectiles.HitBehavior.FROST) {
-            Frost f = boss == Engine.HitBoss.BRUNO ? bruno : timur;
-            f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
+            if (target != null) {
+                CombatTarget.Effects f = target.effects;
+                f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
+            }
         }
         Engine.Player p = e.players.get(shot.owner);
         if (p == null || !p.alive()) return;
@@ -111,44 +107,36 @@ final class Classes {
             if (k.kind == Kind.ACE) { k.eReady = now + e.settings.classes().eTicks(k.kind); k.overloadStart = now; k.eUntil = now + 240; k.stacks = e.settings.classes().aceMaxStacks(); k.stackUntil = k.eUntil + 90; }
             else if (k.kind == Kind.QUEEN) { k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 900; k.shield = e.settings.classes().queenShieldCharges() * k.brood; }
             else {
-                boolean targetPrimary = e.primaryVulnerable() && timur.stacks > 0;
-                boolean targetBruno = e.bruno.active() && e.bruno.hp > 0 && bruno.stacks > 0;
-                if (!targetPrimary && !targetBruno) return;
+                boolean affected = false;
+                for (CombatTarget target : e.targets.all()) if (target.eligible() && target.effects.stacks > 0) {
+                    CombatTarget.Effects f = target.effects;
+                    freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks));
+                    f.freezePower = Math.min(1, f.stacks * .1);
+                    f.stacks = 0; f.freezeUntil = now + 300;
+                    affected = true;
+                }
+                if (!affected) return;
                 k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 300;
-                if (targetPrimary) deepFreeze(e, p, false);
-                if (targetBruno) deepFreeze(e, p, true);
+                freezeDamage.apply(e, -p.id, Projectiles.ICE.styleId(), p.id);
                 e.checkWaveClear();
             }
         }
     }
-    private void deepFreeze(Engine e, Engine.Player p, boolean gem) {
-        Frost f = gem ? bruno : timur;
-        int stacks = f.stacks; f.stacks = 0; f.freezeUntil = e.motionTick + 300; f.freezePower = Math.min(1, stacks * .1);
-        e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
-                Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.classes().cryoFreezeDamagePercent() / 100 * stacks),
-                -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Projectiles.ICE.styleId(), p.id);
-    }
     /** Whole boss ticks preserve the fixed-step attack sweeps while scaling every boss timer. */
-    boolean advance(Engine e, boolean gem) {
-        Frost f = gem ? bruno : timur;
-        f.remainder += scale(e, gem);
+    boolean advance(Engine e, CombatTarget target) {
+        CombatTarget.Effects f = target.effects;
+        f.remainder += scale(e, target);
         if (f.remainder + 1e-9 >= 1) { f.remainder = Math.max(0, f.remainder - 1); return true; }
-        if (gem) { e.bruno.started++; for (Engine.Player p : e.players.values()) if (p.nextLaserHitTick > e.tick) p.nextLaserHitTick++; }
-        else if (!e.kirillRound()) e.tongueStarted++;
         return false;
     }
-    double scale(Engine e, boolean gem) {
-        Frost f = gem ? bruno : timur;
-        if (volt.stunned(e, gem)) return 0;
+    double scale(Engine e, CombatTarget target) {
+        if (target == null) return e.pickups.timeScale(e);
+        CombatTarget.Effects f = target.effects;
+        if (f.stunned(e.motionTick)) return 0;
         double speed = 1 - .03 * f.stacks;
         if (e.motionTick < f.freezeUntil) speed *= Math.max(0, 1 - f.freezePower);
-        double x = gem ? e.bruno.x : e.bossX, y = gem ? Bruno.Y : e.bossY;
-        double rx = gem ? 70 : e.kirillRound() ? e.settings.kirill().bodyRadiusX() : 53;
-        double ry = gem ? 53 : e.kirillRound() ? e.settings.kirill().bodyRadiusY() : 105;
         for (Engine.Player p : e.players.values()) if (p.alive() && p.kit.kind == Kind.CRYO && e.motionTick < p.kit.mistUntil) {
-            double dx = Math.max(0, Math.abs(x-p.kit.mistX)-rx);
-            double dy = Math.max(0, Math.abs(y-p.kit.mistY)-ry);
-            if (dx*dx+dy*dy <= MIST_RADIUS*MIST_RADIUS) { speed *= .5; break; }
+            if (target.touches(p.kit.mistX, p.kit.mistY, MIST_RADIUS)) { speed *= .5; break; }
         }
         return speed * e.pickups.timeScale(e);
     }
@@ -175,9 +163,14 @@ final class Classes {
                     .putInt(k.qReady).putInt(k.eReady).putInt(k.qUntil).putInt(k.eUntil)
                     .putFloat((float)k.mistX).putFloat((float)k.mistY).putInt(k.mistUntil);
         }
-        frostFrame(e, b, timur, false); frostFrame(e, b, bruno, true);
+        // Existing presentation slots remain a wire adapter, never a gameplay target enumeration.
+        frostFrame(e, b, e.targets.primary()); frostFrame(e, b, e.targets.get(Engine.HitBoss.BRUNO));
     }
-    private void frostFrame(Engine e, ByteBuffer b, Frost f, boolean gem) {
-        b.putInt(f.stacks).putInt(f.freezeUntil).putFloat((float)f.freezePower).putFloat((float)scale(e, gem));
+    private void frostFrame(Engine e, ByteBuffer b, CombatTarget target) {
+        if (target == null) b.putInt(0).putInt(0).putFloat(0).putFloat((float)scale(e, null));
+        else {
+            CombatTarget.Effects f = target.effects;
+            b.putInt(f.stacks).putInt(f.freezeUntil).putFloat((float)f.freezePower).putFloat((float)scale(e, target));
+        }
     }
 }

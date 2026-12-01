@@ -9,6 +9,8 @@ interface BossEncounter {
     }
     String id();
     Engine.HitBoss primaryBoss();
+    default java.util.List<CombatTarget> createTargets(Engine e) { return java.util.List.of(new CombatTarget.Primary(e)); }
+    default void separateTeleport(Engine e, Engine.Player p) { }
     default double maxHp(Engine e) { return e.combat().timurHp(); }
     void reset(Engine e);
     void clear(Engine e);

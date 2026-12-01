@@ -29,7 +29,7 @@ final class Kirill {
 
     void step(Engine e, double oldX, double oldY) {
         KirillSettings settings = e.settings.kirill();
-        if (e.classes.volt.stunned(e, false)) {
+        if (e.targets.stunned(e.targets.primary())) {
             started++; // A stun pauses the phase/AI clock, while existing arena hazards keep flying.
             bodyContact(e, oldX, oldY, settings);
             hazards.step(e, this, oldX, oldY);
@@ -49,10 +49,10 @@ final class Kirill {
         }
         if (phase == Phase.PREPARATION) {
             int windup = ticks(settings.bookWindup()), impactEnd = windup + ticks(settings.bookImpactDuration());
-            boolean advanced = e.classes.advance(e, false);
+            boolean advanced = e.classes.advance(e, e.targets.primary());
             if (advanced) bookAttack(e, settings, impactEnd + ticks(settings.bookRecovery()));
-            if (bookTick > windup && bookTick <= impactEnd && (advanced || e.classes.scale(e, false) > 0)) strike(e, settings);
-        } else if (phase == Phase.FINAL && e.classes.advance(e, false)) {
+            if (bookTick > windup && bookTick <= impactEnd && (advanced || e.classes.scale(e, e.targets.primary()) > 0)) strike(e, settings);
+        } else if (phase == Phase.FINAL && e.classes.advance(e, e.targets.primary())) {
             chase(e, target(e, false), settings.finalChaseRadius(), settings);
         }
         bodyContact(e, oldX, oldY, settings);
@@ -93,7 +93,7 @@ final class Kirill {
         double reachY = e.bossY + Math.sin(bookAngle) * settings.bookSwingOffset();
         boolean hit = false;
         for (Engine.Player victim : e.players.values()) {
-            if (e.classes.volt.stunned(e, false)) break;
+            if (e.targets.stunned(e.targets.primary())) break;
             if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
                     && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.bossX, e.bossY, settings.bookCloseRadius())) continue;
@@ -145,6 +145,7 @@ final class Kirill {
     private static double distance(Engine e, Engine.Player p) { return Math.hypot(p.x - e.bossX, p.y - e.bossY); }
 
     void transform(Engine e) {
+        e.targets.primary().nextStage();
         phase = Phase.TRANSFORMATION;
         started = e.tick;
         embarrassedUntil = 0;
@@ -157,7 +158,7 @@ final class Kirill {
         phase = Phase.FINAL;
         started = e.tick;
         e.bossHp = e.bossMaxHp();
-        e.classes.timur.reset();
+        e.targets.primary().effects.resetFrost();
         hazards.beginFinal(e.motionTick);
     }
 
@@ -170,7 +171,7 @@ final class Kirill {
     private static void bodyContact(Engine e, double oldX, double oldY, KirillSettings settings) {
         for (Engine.Player p : e.players.values()) {
             if (!p.alive() || !separateFromBody(e, p, oldX, oldY)) continue;
-            if (e.classes.volt.stunned(e, false) || e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
+            if (e.targets.stunned(e.targets.primary()) || e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
             p.nextKirillContactTick = e.motionTick + ticks(settings.bodyContactInterval());
             Classes.hurt(e, p, e.combat().contact());
         }

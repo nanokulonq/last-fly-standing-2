@@ -7,6 +7,21 @@ final class TimurEncounter implements BossEncounter {
     private static final int ABSORPTION_TICKS = 240, REVIVAL_TICKS = 180;
     public String id() { return "TIMUR"; }
     public HitBoss primaryBoss() { return HitBoss.TIMUR; }
+    public java.util.List<CombatTarget> createTargets(Engine e) {
+        return java.util.List.of(new CombatTarget.Primary(e) {
+            boolean active() { return e.phase == Phase.FINAL || !e.bruno.active(); }
+        }, new CombatTarget("TIMUR/bruno", HitBoss.BRUNO) {
+            double x() { return e.bruno.x; }
+            double y() { return Bruno.Y; }
+            double radiusX() { return 70; }
+            double radiusY() { return 53; }
+            double hp() { return e.bruno.hp; }
+            double maxHp() { return e.brunoMaxHp(); }
+            boolean active() { return e.bruno.active(); }
+            boolean vulnerable() { return e.bruno.active(); }
+            double damage(double amount) { return e.encounter.damage(e, presentation, amount); }
+        });
+    }
     public void reset(Engine e) {
         e.phase = Phase.OPENING; e.phaseStarted = 0;
         e.rain.reset(e.settings); e.bruno.reset(e.settings); e.bruno.hp = e.brunoMaxHp(); e.turnstiles.reset();
@@ -28,7 +43,7 @@ final class TimurEncounter implements BossEncounter {
             e.bossHp = round(e.bossMaxHp() * (age / (double) ABSORPTION_TICKS));
             e.turnstiles.pull(e, age == ABSORPTION_TICKS);
             if (age == ABSORPTION_TICKS) {
-                e.classes.timur.reset(); e.classes.bruno.reset();
+                for (CombatTarget target : e.targets.all()) target.effects.resetFrost();
                 e.bruno.revive(e);
                 e.enter(Phase.REVIVAL);
             }
@@ -41,17 +56,25 @@ final class TimurEncounter implements BossEncounter {
     }
     public void step(Engine e, double oldX, double oldY, double oldBrunoX) {
         if (vulnerable(e)) {
-            if (e.classes.advance(e, false)) {
+            if (e.classes.advance(e, e.targets.primary())) {
                 e.kickCooldown = Math.max(0, e.kickCooldown - DT);
                 e.stepTimur(); e.kick(oldX, oldY);
-            } else if (e.classes.scale(e, false) > 0) {
-                if (e.tonguePhase == TonguePhase.EXTENDING || e.tonguePhase == TonguePhase.CHASING) e.damageTongue(e.tipX, e.tipY);
-                e.kick(e.bossX, e.bossY);
+            } else {
+                e.tongueStarted++;
+                if (e.classes.scale(e, e.targets.primary()) > 0) {
+                    if (e.tonguePhase == TonguePhase.EXTENDING || e.tonguePhase == TonguePhase.CHASING) e.damageTongue(e.tipX, e.tipY);
+                    e.kick(e.bossX, e.bossY);
+                }
             }
         }
         if (e.bruno.active()) {
-            if (e.classes.advance(e, true)) e.bruno.step(e);
-            else if (e.classes.scale(e, true) > 0) e.bruno.stationaryContact(e);
+            CombatTarget target = e.targets.get(HitBoss.BRUNO);
+            if (e.classes.advance(e, target)) e.bruno.step(e);
+            else {
+                e.bruno.started++;
+                for (Player p : e.players.values()) if (p.nextLaserHitTick > e.tick) p.nextLaserHitTick++;
+                if (e.classes.scale(e, target) > 0) e.bruno.stationaryContact(e);
+            }
         }
         if (e.phase == Phase.TURNSTILES) e.turnstiles.step(e);
         else e.rain.step(e, oldX, oldY);

@@ -25,8 +25,8 @@ class KirillTest {
     }
 
     private static void freezeBoss(Engine e, int duration) {
-        e.classes.timur.freezePower = 1;
-        e.classes.timur.freezeUntil = e.motionTick + duration;
+        e.targets.primary().effects.freezePower = 1;
+        e.targets.primary().effects.freezeUntil = e.motionTick + duration;
     }
 
     private static void place(Engine.Player p, double x, double y) {

@@ -66,7 +66,7 @@ class ProjectilesTest {
         e.leave(1); e.step();
         var frame = styles(e.frame());
         assertEquals(List.of(42), frame.shots()); assertEquals(List.of(42), frame.hits());
-        assertEquals(0, e.classes.timur.stacks);
+        assertEquals(0, e.targets.primary().effects.stacks);
         assertTrue(styles(e.frame()).hits().isEmpty());
     }
 
@@ -75,13 +75,13 @@ class ProjectilesTest {
         e.spawnOwned(p, e.bossX, e.bossY, 1);
         p.kit.kind = Classes.Kind.ACE; p.kit.reset(e.settings.classes(), e.motionTick);
         e.step();
-        assertEquals(1, e.classes.timur.stacks); assertEquals(0, p.kit.stacks);
+        assertEquals(1, e.targets.primary().effects.stacks); assertEquals(0, p.kit.stacks);
         assertEquals(List.of(2), styles(e.frame()).hits());
 
         e.spawnOwned(p, e.bossX, e.bossY, 1);
         p.kit.kind = Classes.Kind.CRYO; p.kit.reset(e.settings.classes(), e.motionTick);
         e.step();
-        assertEquals(1, e.classes.timur.stacks); assertEquals(List.of(0), styles(e.frame()).hits());
+        assertEquals(1, e.targets.primary().effects.stacks); assertEquals(List.of(0), styles(e.frame()).hits());
     }
 
     @Test void empoweredDamageStyleAndAccelerationSurviveSpendingResetAndDeparture() {
@@ -94,7 +94,7 @@ class ProjectilesTest {
         assertEquals(List.of(4), styles(e.snapshotFrame()).shots());
         shot.x = e.bossX; shot.y = e.bossY; e.step();
         assertEquals(List.of(4), styles(e.frame()).hits());
-        assertEquals(0, e.classes.timur.stacks);
+        assertEquals(0, e.targets.primary().effects.stacks);
     }
 
     @Test void pendingBirthsKeepDefinitionsUntilEncodingAndReusedShotsResetThem() {

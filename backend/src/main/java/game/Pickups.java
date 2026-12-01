@@ -21,7 +21,7 @@ final class Pickups {
         }
     }
     static final class Nuke {
-        int id, owner, land; boolean applied, kirillFinal; Engine.HitBoss boss; Engine.Phase phase; double x, y;
+        int id, owner, land; boolean applied; CombatTarget target; long life; double x, y;
     }
     final ArrayList<Drop> drops = new ArrayList<>();
     final ArrayList<Nuke> nukes = new ArrayList<>();
@@ -94,15 +94,10 @@ final class Pickups {
             if (e.cinematic()) break;
         }
         for (Nuke n : nukes) if (!n.applied) {
-            n.x = n.boss == Engine.HitBoss.BRUNO ? e.bruno.x : e.bossX;
-            n.y = n.boss == Engine.HitBoss.BRUNO ? Bruno.Y : e.bossY;
+            if (e.targets.current(n.target, n.life)) { n.x = n.target.x(); n.y = n.target.y(); }
             if (e.motionTick < n.land) continue;
             n.applied = true;
-            // A blast belongs to the boss selected when collected, never to a new encounter phase.
-            boolean samePhase = n.boss == Engine.HitBoss.KIRILL ? n.kirillFinal == (e.kirill.phase == Kirill.Phase.FINAL) : n.phase == e.phase;
-            if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() && e.bruno.hp > 0 : e.primaryVulnerable()))
-                e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.pickupNukePercent()/100,
-                        -n.id, n.x,n.y,0,0,n.owner);
+            e.targets.damage(n.target, n.life, n.target.maxHp() * e.settings.pickupNukePercent()/100, -n.id, 0, n.owner);
             if (e.cinematic()) break;
         }
         nukes.removeIf(n -> e.motionTick >= n.land + 60);
@@ -135,14 +130,15 @@ final class Pickups {
             }
             case NUKE -> {
                 if (nukes.size() >= 16 || e.cinematic()) break;
-                boolean primary = e.primaryVulnerable(), bruno = e.bruno.active() && e.bruno.hp > 0;
-                if (!primary && !bruno) break;
-                boolean gem = bruno && (!primary || random.nextInt(2) == 1);
-                Nuke n = new Nuke(); n.id = ++nextId; n.owner = p.id; n.phase = e.phase;
-                n.boss = gem ? Engine.HitBoss.BRUNO : e.primaryBoss();
-                n.kirillFinal = e.kirill.phase == Kirill.Phase.FINAL;
-                n.x = n.boss == Engine.HitBoss.BRUNO ? e.bruno.x : e.bossX; n.y = n.boss == Engine.HitBoss.BRUNO ? Bruno.Y : e.bossY;
-                n.land = now + 45; nukes.add(n);
+                int count = 0;
+                for (CombatTarget target : e.targets.all()) if (target.eligible()) count++;
+                if (count == 0) break;
+                int selected = count == 1 ? 0 : random.nextInt(count);
+                for (CombatTarget target : e.targets.all()) if (target.eligible() && selected-- == 0) {
+                    Nuke n = new Nuke(); n.id = ++nextId; n.owner = p.id;
+                    n.target = target; n.life = target.life(); n.x = target.x(); n.y = target.y();
+                    n.land = now + 45; nukes.add(n); break;
+                }
             }
         }
     }
@@ -202,6 +198,6 @@ final class Pickups {
             for (double pos : b.trail) out.putFloat((float)pos);
         }
         out.putInt(nukes.size());
-        for (Nuke n : nukes) out.putInt(n.id).putInt(n.boss.ordinal()).putFloat((float)n.x).putFloat((float)n.y).putInt(n.land);
+        for (Nuke n : nukes) out.putInt(n.id).putInt(n.target.presentation.ordinal()).putFloat((float)n.x).putFloat((float)n.y).putInt(n.land);
     }
 }

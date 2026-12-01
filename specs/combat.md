@@ -2,6 +2,8 @@
 
 Owns authoritative shooting, hits, damage and protection. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), shared player damage in [Classes.java](../backend/src/main/java/game/Classes.java). Configurable weapon/damage values and bounds are in [Settings.java](../backend/src/main/java/game/Settings.java).
 
+Cryo, Volt and pickup nukes use the [shared combat-target contract](combat-targets.md) for target geometry, eligibility, independent effects and life-bound damage. Encounter adapters own boss-specific rules.
+
 ## Shooting and projectile lifetime
 
 Living participants hold fire toward their latest arena cursor point. The server schedules volleys at fixed-step cadence, retaining the 100 shots/s limit per emitter after modifiers. [Projectiles.java](../backend/src/main/java/game/Projectiles.java) owns immutable projectile definitions with explicit stable style IDs and hit behaviors, independent of class enum order. Each class explicitly selects its default definition; full-charge Volt selects its empowered definition at birth. Shots retain that definition, owner, birth tick, sampled damage and Acceleration flag through owner state/class changes or departure. Frost follows the birth definition; Inertia requires both an Inertia-eligible birth definition and a living owner still using Ace. [Class](classes.md) and [item](items.md) modifiers are applied at their defined sampling points.

@@ -16,7 +16,7 @@ class WaveBroadcastTest {
         Engine e = room.engine;
         e.join(1, "Host"); e.selectClass(1, "CRYO"); e.start(1);
         e.phase = Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp = 0;
-        e.bossHp = 9.3; e.classes.timur.stacks = 10;
+        e.bossHp = 9.3; e.targets.primary().effects.stacks = 10;
         GameServer.Peer peer = new GameServer.Peer(); peer.id = 1; peer.room = room;
         room.peers.put(1, peer);
         List<Object> sent = new ArrayList<>();

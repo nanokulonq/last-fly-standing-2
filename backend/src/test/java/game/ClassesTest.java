@@ -51,10 +51,10 @@ class ClassesTest {
         Engine e=arena("ACE"); Engine.Player p=e.players.get(1); cast(e,"E");
         assertEquals(10,p.kit.stacks); assertEquals(10.8,Classes.rate(e,p),1e-8); assertEquals(240,p.kit.eUntil);
         Engine.Bullet shot=new Engine.Bullet(); shot.owner=1;
-        for(int i=0;i<100;i++) e.classes.hit(e,shot,Engine.HitBoss.TIMUR,1);
+        for(int i=0;i<100;i++) e.classes.hit(e,shot,e.targets.primary(),1);
         assertEquals(480,p.kit.eUntil); steps(e,479); assertEquals(10,p.kit.stacks);
         e.step(); assertFalse(Classes.overload(e,p));
-        e.classes.hit(e,shot,Engine.HitBoss.TIMUR,1); assertEquals(480,p.kit.eUntil);
+        e.classes.hit(e,shot,e.targets.primary(),1); assertEquals(480,p.kit.eUntil);
         assertEquals(1200,p.kit.eReady); e.settings=new Settings(1000,1,100,400,500,1000,0,1,60,.1,480);
         p.kit.eUntil=e.motionTick+10; assertEquals(100,Classes.rate(e,p));
     }
@@ -94,29 +94,29 @@ class ClassesTest {
     }
     @Test void frostHitsCapAtTenAndMeltOnePerSecondAfterTheLastHit() {
         Engine e=arena("CRYO");
-        for(int i=0;i<12;i++) hit(e); assertEquals(10,e.classes.timur.stacks);
-        assertEquals(.7,e.classes.scale(e,false),1e-9); steps(e,59); assertEquals(10,e.classes.timur.stacks);
-        e.step(); assertEquals(9,e.classes.timur.stacks); steps(e,60); assertEquals(8,e.classes.timur.stacks);
-        e.bruno.phase=Bruno.Phase.COOLDOWN; e.bruno.started=e.tick; int stacks=e.classes.timur.stacks;
-        hit(e); assertEquals(stacks,e.classes.timur.stacks); assertEquals(0,e.classes.bruno.stacks);
+        for(int i=0;i<12;i++) hit(e); assertEquals(10,e.targets.primary().effects.stacks);
+        assertEquals(.7,e.classes.scale(e, e.targets.primary()),1e-9); steps(e,59); assertEquals(10,e.targets.primary().effects.stacks);
+        e.step(); assertEquals(9,e.targets.primary().effects.stacks); steps(e,60); assertEquals(8,e.targets.primary().effects.stacks);
+        e.bruno.phase=Bruno.Phase.COOLDOWN; e.bruno.started=e.tick; int stacks=e.targets.primary().effects.stacks;
+        hit(e); assertEquals(stacks,e.targets.primary().effects.stacks); assertEquals(0,e.targets.get(Engine.HitBoss.BRUNO).effects.stacks);
     }
     @Test void mistOnlySlowsBossesTouchingItsZoneAndMultipliesThePassiveSlow() {
-        Engine e=arena("CRYO"); cast(e,"Q"); e.classes.timur.stacks=10; e.classes.timur.meltAt=9999;
-        assertEquals(.35,e.classes.scale(e,false),1e-9); e.players.get(1).kit.mistX=0; assertEquals(.7,e.classes.scale(e,false),1e-9);
+        Engine e=arena("CRYO"); cast(e,"Q"); e.targets.primary().effects.stacks=10; e.targets.primary().effects.meltAt=9999;
+        assertEquals(.35,e.classes.scale(e, e.targets.primary()),1e-9); e.players.get(1).kit.mistX=0; assertEquals(.7,e.classes.scale(e, e.targets.primary()),1e-9);
         e.players.get(1).kit.mistX=e.bossX; e.players.get(1).kit.mistY=e.bossY+255;
-        assertEquals(.35,e.classes.scale(e,false),1e-9); e.players.get(1).kit.mistY=e.bossY+261;
-        assertEquals(.7,e.classes.scale(e,false),1e-9); e.players.get(1).kit.mistY=e.bossY;
-        e.players.get(1).kit.mistX=e.bossX; steps(e,360); assertEquals(.7,e.classes.scale(e,false),1e-9);
+        assertEquals(.35,e.classes.scale(e, e.targets.primary()),1e-9); e.players.get(1).kit.mistY=e.bossY+261;
+        assertEquals(.7,e.classes.scale(e, e.targets.primary()),1e-9); e.players.get(1).kit.mistY=e.bossY;
+        e.players.get(1).kit.mistX=e.bossX; steps(e,360); assertEquals(.7,e.classes.scale(e, e.targets.primary()),1e-9);
     }
     @Test void deepFreezeConsumesStacksDealsRoundedPercentDamageAndStopsTimurForFiveSeconds() {
-        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.classes.timur.stacks=10;
-        cast(e,"E"); assertEquals(900,e.bossHp); assertEquals(0,e.classes.timur.stacks); assertEquals(1500,p.kit.eReady);
+        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.targets.primary().effects.stacks=10;
+        cast(e,"E"); assertEquals(900,e.bossHp); assertEquals(0,e.targets.primary().effects.stacks); assertEquals(1500,p.kit.eReady);
         double x=e.bossX,y=e.bossY,cooldown=e.bossCooldown; steps(e,299);
         assertEquals(x,e.bossX); assertEquals(y,e.bossY); assertEquals(cooldown,e.bossCooldown);
         e.step(); assertTrue(Math.hypot(e.bossX-x,e.bossY-y)>0);
     }
     @Test void fullFreezePausesAnActiveTongueWithoutDamageButArrowsContinue() {
-        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.classes.timur.stacks=10;
+        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.targets.primary().effects.stacks=10;
         e.tonguePhase=Engine.TonguePhase.CHASING; e.target=1; e.tipX=p.x; e.tipY=p.y; e.tongueStarted=e.tick;
         cast(e,"E"); ArrowRain.Arrow arrow=e.rain.spawn(e,100,100,0,60);
         steps(e,60); assertEquals(1000,p.hp); assertEquals(Engine.TonguePhase.CHASING,e.tonguePhase);
@@ -125,13 +125,13 @@ class ClassesTest {
     @Test void fullFreezeStopsBrunoMovementPhaseClockBeamsAndDamage() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1);
         e.bruno.phase=Bruno.Phase.FIRING; e.bruno.started=e.tick; e.bruno.x=p.x+Bruno.EYE_X;
-        e.bruno.target=1; e.bruno.leftAngle=e.bruno.rightAngle=Math.PI/2; e.classes.bruno.stacks=10;
+        e.bruno.target=1; e.bruno.leftAngle=e.bruno.rightAngle=Math.PI/2; e.targets.get(Engine.HitBoss.BRUNO).effects.stacks=10;
         cast(e,"E"); assertEquals(135,e.bruno.hp);
         double angle=e.bruno.leftAngle; steps(e,299); assertEquals(angle,e.bruno.leftAngle); assertEquals(1000,p.hp); assertEquals(0,e.tick-e.bruno.started);
         e.step(); assertEquals(999,p.hp); assertEquals(Bruno.Phase.FIRING,e.bruno.phase);
     }
     @Test void partialFreezeSlowsBossMotionAndAttackTimersAndDoesNotAffectRainSpeed() {
-        Engine normal=arena("CRYO"), slow=arena("CRYO"); slow.classes.timur.stacks=5; cast(slow,"E");
+        Engine normal=arena("CRYO"), slow=arena("CRYO"); slow.targets.primary().effects.stacks=5; cast(slow,"E");
         double x=normal.bossX,y=normal.bossY; steps(normal,60); steps(slow,60);
         assertEquals(Math.hypot(normal.bossX-x,normal.bossY-y)/2,Math.hypot(slow.bossX-x,slow.bossY-y),1e-7);
         assertEquals((1000-normal.bossCooldown)/2,1000-slow.bossCooldown,1e-8);
@@ -145,12 +145,12 @@ class ClassesTest {
         p.hp=0; cast(e,"Q"); assertEquals(0,p.kit.qReady);
     }
     @Test void cutscenesPauseAllClassTimersAndRestartAndLobbyClearThem() {
-        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); e.classes.timur.stacks=10; cast(e,"E");
+        Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); e.targets.primary().effects.stacks=10; cast(e,"E");
         e.bruno.phase=Bruno.Phase.INTRO; e.bruno.started=e.tick; steps(e,179);
-        assertEquals(0,e.motionTick); assertEquals(300,e.classes.timur.freezeUntil); assertEquals(360,p.kit.mistUntil);
+        assertEquals(0,e.motionTick); assertEquals(300,e.targets.primary().effects.freezeUntil); assertEquals(360,p.kit.mistUntil);
         e.state=Engine.State.DEFEAT; e.start(1); assertEquals(Classes.Kind.CRYO,p.kit.kind);
-        assertEquals(0,p.kit.eReady); assertEquals(0,p.kit.mistUntil); assertEquals(0,e.classes.timur.freezeUntil);
-        e.state=Engine.State.DEFEAT; e.lobby(1); assertEquals(0,e.classes.bruno.stacks);
+        assertEquals(0,p.kit.eReady); assertEquals(0,p.kit.mistUntil); assertEquals(0,e.targets.primary().effects.freezeUntil);
+        e.state=Engine.State.DEFEAT; e.lobby(1); assertEquals(0,e.targets.get(Engine.HitBoss.BRUNO).effects.stacks);
     }
     @Test void classSnapshotCarriesTimersZonesFrostAndImmutableProjectileStyles() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); hit(e);
@@ -165,13 +165,13 @@ class ClassesTest {
         Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1);
         for(int i=0;i<100;i++) Classes.hurt(e,p,.14); assertEquals(990,p.hp);
         e.spawnOwned(p,100,100,1.26); assertEquals(1.3,e.bullets.getLast().damage);
-        e.classes.timur.stacks=3; p.kit.kind=Classes.Kind.CRYO; e.bossHp=90.1; e.bruno.phase=Bruno.Phase.COMPLETE;
+        e.targets.primary().effects.stacks=3; p.kit.kind=Classes.Kind.CRYO; e.bossHp=90.1; e.bruno.phase=Bruno.Phase.COMPLETE;
         cast(e,"E"); assertEquals(60.1,e.bossHp);
         Settings s=new Settings(10.24,1.26,2,400,500,1000.24,0,1.26,60,.1,480);
         assertEquals(10.2,s.playerHp()); assertEquals(1.3,s.playerDamage()); assertEquals(1000.2,s.bossHp()); assertEquals(1.3,s.tongueDamage());
     }
     @Test void instantFreezeCanFinishTheFinalPhaseAndRetainsOneActualDamageEvent() {
-        Engine e=arena("CRYO"); e.phase=Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp=0; e.bossHp=9.3; e.classes.timur.stacks=10;
+        Engine e=arena("CRYO"); e.phase=Engine.Phase.FINAL; e.bruno.defeat(e); e.bruno.hp=0; e.bossHp=9.3; e.targets.primary().effects.stacks=10;
         cast(e,"E"); assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared); assertEquals(0,e.bossHp);
         ByteBuffer b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1,b.getInt(148)); assertEquals(9.3,b.getFloat(168),1e-5);
@@ -183,50 +183,50 @@ class ClassesTest {
             e.phase = Engine.Phase.FINAL;
             e.bruno.hp = 150; e.bruno.phase = Bruno.Phase.WARNING;
             e.tonguePhase = Engine.TonguePhase.WARNING; e.target = 1;
-            e.classes.timur.stacks = 10; e.classes.bruno.stacks = 4;
-            e.classes.timur.meltAt = e.classes.bruno.meltAt = 60;
+            e.targets.primary().effects.stacks = 10; e.targets.get(Engine.HitBoss.BRUNO).effects.stacks = 4;
+            e.targets.primary().effects.meltAt = e.targets.get(Engine.HitBoss.BRUNO).effects.meltAt = 60;
             e.skill(1, e.epoch, "E", cursor[0], cursor[1]);
             assertEquals(144, e.bruno.hp); assertEquals(900, e.bossHp);
-            assertEquals(0, e.classes.timur.stacks); assertEquals(0, e.classes.bruno.stacks);
-            assertEquals(1, e.classes.timur.freezePower); assertEquals(.4, e.classes.bruno.freezePower);
-            assertEquals(300, e.classes.timur.freezeUntil); assertEquals(300, e.classes.bruno.freezeUntil);
+            assertEquals(0, e.targets.primary().effects.stacks); assertEquals(0, e.targets.get(Engine.HitBoss.BRUNO).effects.stacks);
+            assertEquals(1, e.targets.primary().effects.freezePower); assertEquals(.4, e.targets.get(Engine.HitBoss.BRUNO).effects.freezePower);
+            assertEquals(300, e.targets.primary().effects.freezeUntil); assertEquals(300, e.targets.get(Engine.HitBoss.BRUNO).effects.freezeUntil);
             assertEquals(1500, e.players.get(1).kit.eReady);
             assertEquals(2, ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN).getInt(148));
-            e.classes.timur.stacks = 1; cast(e, "E");
-            assertEquals(1, e.classes.timur.stacks); assertEquals(900, e.bossHp);
-            e.classes.timur.stacks = 0;
+            e.targets.primary().effects.stacks = 1; cast(e, "E");
+            assertEquals(1, e.targets.primary().effects.stacks); assertEquals(900, e.bossHp);
+            e.targets.primary().effects.stacks = 0;
             steps(e, 3);
             assertEquals(0, e.tick - e.tongueStarted);
             assertEquals(1, e.tick - e.bruno.started);
         }
     }
     @Test void deepFreezeRequiresEligibleFrostAndLeavesProtectedOrDeadBossStacksUntouched() {
-        Engine e = arena("CRYO"); e.classes.timur.stacks = 10;
+        Engine e = arena("CRYO"); e.targets.primary().effects.stacks = 10;
         e.bruno.phase = Bruno.Phase.COOLDOWN;
         cast(e, "E");
-        assertEquals(0, e.players.get(1).kit.eReady); assertEquals(10, e.classes.timur.stacks);
+        assertEquals(0, e.players.get(1).kit.eReady); assertEquals(10, e.targets.primary().effects.stacks);
         assertEquals(1000, e.bossHp); assertEquals(0, ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN).getInt(148));
-        e.classes.bruno.stacks = 3; cast(e, "E");
+        e.targets.get(Engine.HitBoss.BRUNO).effects.stacks = 3; cast(e, "E");
         assertEquals(145.5, e.bruno.hp); assertEquals(1000, e.bossHp);
-        assertEquals(10, e.classes.timur.stacks); assertEquals(0, e.classes.timur.freezeUntil);
+        assertEquals(10, e.targets.primary().effects.stacks); assertEquals(0, e.targets.primary().effects.freezeUntil);
         e = arena("CRYO"); e.phase = Engine.Phase.FINAL; e.bruno.hp = 0; e.bruno.phase = Bruno.Phase.COMPLETE;
-        e.classes.bruno.stacks = 10; cast(e, "E");
-        assertEquals(0, e.players.get(1).kit.eReady); assertEquals(10, e.classes.bruno.stacks);
+        e.targets.get(Engine.HitBoss.BRUNO).effects.stacks = 10; cast(e, "E");
+        assertEquals(0, e.players.get(1).kit.eReady); assertEquals(10, e.targets.get(Engine.HitBoss.BRUNO).effects.stacks);
     }
     @Test void deepFreezeCanKillBothFinaleBossesInOneCastAndCannotSkipOpeningProtection() {
         Engine e = arena("CRYO"); e.phase = Engine.Phase.FINAL; e.bruno.phase = Bruno.Phase.COOLDOWN;
-        e.bossHp = e.bruno.hp = 1; e.classes.timur.stacks = e.classes.bruno.stacks = 10;
+        e.bossHp = e.bruno.hp = 1; e.targets.primary().effects.stacks = e.targets.get(Engine.HitBoss.BRUNO).effects.stacks = 10;
         cast(e, "E");
         assertEquals(0, e.bossHp); assertEquals(0, e.bruno.hp); assertTrue(e.waveCleared);
         assertEquals(2, ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN).getInt(148)); assertEquals(1500, e.players.get(1).kit.eReady);
-        e = arena("CRYO"); e.bossHp = 1; e.classes.timur.stacks = 10;
+        e = arena("CRYO"); e.bossHp = 1; e.targets.primary().effects.stacks = 10;
         cast(e, "E");
         assertEquals(1, e.bossHp); assertEquals(Bruno.Phase.INTRO, e.bruno.phase); assertFalse(e.waveCleared);
     }
     @Test void anAlreadyFiredIceShotKeepsItsStyleAndFrostAfterItsOwnerLeaves() {
         Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);e.rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.bossX,e.bossY,1); assertEquals(2,e.bullets.getFirst().definition.styleId());
-        e.leave(1);e.step();assertEquals(1,e.classes.timur.stacks);
+        e.leave(1);e.step();assertEquals(1,e.targets.primary().effects.stacks);
         ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + Engine.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES)-4));
     }
 }

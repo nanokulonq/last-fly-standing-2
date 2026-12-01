@@ -34,6 +34,8 @@ Every wave starts a new epoch, rejecting old inputs and clearing client predicti
 
 Implement [BossEncounter](../backend/src/main/java/game/BossEncounter.java): stable ID, primary target, initialization/cleanup, phase/cutscene rules, completion predicate, fixed-step behavior, shot contact, damage and optional frame section. Rules are stateless; mutable encounter state stays owned by each engine on the simulation thread. Cleanup must be idempotent.
 
+Supply the encounter's bounded [combat targets](combat-targets.md) through `createTargets`, overriding the default single-body adapter for additional targets or different geometry/activity rules. Adapters own target damage and generation changes; Cryo, Volt and nukes require no consumer branches. `separateTeleport` supplies encounter-specific solid-body separation for Blink. Boss-specific clocks/contact checks remain in the encounter.
+
 Register one instance in [Encounters.ALL](../backend/src/main/java/game/Encounters.java). The scheduler discovers it automatically; wave progression needs no boss-count or ID branch. [TimurEncounter](../backend/src/main/java/game/TimurEncounter.java) and [KirillEncounter](../backend/src/main/java/game/KirillEncounter.java) are the shipped adapters.
 
 Add the boss's actual state machine, settings, target wire ID and presentation assets/HUD as needed. Encoder, decoder, types and protocol tests must agree on any new wire data. Preserve existing wire IDs and bounded resource ownership. Add encounter-specific mechanics tests and include the encounter in cycle/lifecycle verification. This registry is an in-process extension point, not runtime plugin loading.

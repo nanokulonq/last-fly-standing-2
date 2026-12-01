@@ -59,13 +59,13 @@ class ClassSettingsTest {
                  "cryoQCooldown":3,"cryoECooldown":4}
                 """);
         var p = e.players.get(1); var shot = new Engine.Bullet(); shot.definition = Projectiles.ICE; shot.owner = p.id;
-        for (int i = 0; i < 35; i++) e.classes.hit(e, shot, Engine.HitBoss.TIMUR, 1);
-        assertEquals(30, e.classes.timur.stacks); assertEquals(.1, e.classes.scale(e, false), 1e-9);
+        for (int i = 0; i < 35; i++) e.classes.hit(e, shot, e.targets.primary(), 1);
+        assertEquals(30, e.targets.primary().effects.stacks); assertEquals(.1, e.classes.scale(e, e.targets.primary()), 1e-9);
         assertEquals(3, Classes.damage(e, p)); e.classes.cast(e, p, "Q", 0, 0);
         e.classes.cast(e, p, "E", e.bossX, e.bossY);
-        assertEquals(60, e.bossHp); assertEquals(1, e.classes.timur.freezePower);
+        assertEquals(60, e.bossHp); assertEquals(1, e.targets.primary().effects.freezePower);
         assertEquals(180, p.kit.qReady); assertEquals(240, p.kit.eReady);
-        assertEquals(0, e.classes.scale(e, false));
+        assertEquals(0, e.classes.scale(e, e.targets.primary()));
     }
     @Test void revivalStartsANewConfiguredGrowthIntervalAtTheCurrentMotionTick() throws Exception {
         Engine e = arena("QUEEN", "{\"queenSpawnInterval\":2}");

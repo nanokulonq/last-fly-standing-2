@@ -65,6 +65,7 @@ public final class Engine {
     final Kirill kirill = new Kirill();
     final ArenaHazards hazards;
     final Classes classes = new Classes();
+    final CombatTargets targets = new CombatTargets(this);
     final Pickups pickups = new Pickups();
     final MatchStatistics statistics = new MatchStatistics();
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
@@ -182,7 +183,7 @@ public final class Engine {
     private void clearBullets() {
         pool.addAll(bullets); pool.addAll(retired); retired.clear(); bullets.clear(); spawned.clear(); removed.clear();
     }
-    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); encounter.reset(this); }
+    private void resetEncounter() { phase = Phase.OPENING; phaseStarted = 0; kickCooldown = 0; turnstiles.reset(); resetKirill(); encounter.reset(this); targets.beginEncounter(); }
     private void resetKirill() {
         kirill.reset();
         for (Player p : players.values()) p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0;
@@ -198,7 +199,7 @@ public final class Engine {
     boolean cinematic() { return encounter.cinematic(this); }
     boolean primaryVulnerable() { return encounter.vulnerable(this); }
     double tongueCooldown() { return phase == Phase.TURNSTILES ? .5 : settings.tongueCooldown(); }
-    void enter(Phase next) { phase = next; phaseStarted = tick; }
+    void enter(Phase next) { if (phase != next) targets.nextStage(); phase = next; phaseStarted = tick; }
 
     public void selectClass(int id, String kind) { classes.select(this, id, kind); }
     public void skill(int id, int inputEpoch, String slot, double x, double y) {
@@ -333,7 +334,7 @@ public final class Engine {
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
         double damage = damageBoss(boss, shot.damage * growth, shot.id, shot.x + (nx - shot.x) * entry,
                 shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.definition.styleId(), shot.owner);
-        classes.hit(this, shot, boss, damage);
+        classes.hit(this, shot, targets.get(boss), damage);
         return true;
     }
 
@@ -345,6 +346,14 @@ public final class Engine {
         if (state == State.PLAYING) statistics.damage(owner, round(damage));
         impacts.add(new Impact(id, x, y, angle, round(damage), tick, boss, kind));
         return round(damage);
+    }
+
+    double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
+        double x = target.x(), y = target.y();
+        double damage = round(target.damage(amount));
+        if (state == State.PLAYING) statistics.damage(owner, damage);
+        impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));
+        return damage;
     }
 
     void beginCutscene(boolean clearHazards) {
@@ -370,12 +379,12 @@ public final class Engine {
         p.forcedUntil = motionTick + DISPLACE_TICKS + 1;
     }
     void kick(double oldBossX, double oldBossY) {
-        if (classes.volt.stunned(this, false) || kickCooldown > 1e-9 || settings.bossKickDistance() == 0) return;
+        if (targets.stunned(targets.primary()) || kickCooldown > 1e-9 || settings.bossKickDistance() == 0) return;
         boolean kicked = false;
         double closest = Double.POSITIVE_INFINITY;
         int closestId = Integer.MAX_VALUE;
         for (Player p : players.values()) {
-            if (classes.volt.stunned(this, false)) break;
+            if (targets.stunned(targets.primary())) break;
             if (!vulnerable(p) || motionTick < p.forcedUntil) continue;
             if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
                     p.x - bossX, p.y - bossY, 0, 0, KICK_RADIUS)) continue;
@@ -469,7 +478,7 @@ public final class Engine {
     void damageTongue(double oldTipX, double oldTipY) {
         double mx = bossX + MOUTH_X, my = bossY + MOUTH_Y;
         for (Player p : players.values()) if (vulnerable(p) && !tongueHits.contains(p.id)) {
-            if (classes.volt.stunned(this, false)) break;
+            if (targets.stunned(targets.primary())) break;
             // Substeps sweep both the curved shaft and the tip against a moving fly.
             double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
             int steps = Math.max(1, (int)Math.ceil(travel / 4));

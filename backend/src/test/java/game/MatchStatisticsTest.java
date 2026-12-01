@@ -72,7 +72,7 @@ class MatchStatisticsTest {
 
     @Test void cryoBurstAndNukeUseTheirOwnersRatherThanImpactIds() {
         Engine e = arena(); Engine.Player first = e.players.get(1);
-        first.kit.kind = Classes.Kind.CRYO; e.classes.timur.stacks = 2;
+        first.kit.kind = Classes.Kind.CRYO; e.targets.primary().effects.stacks = 2;
         double burst = Engine.round(e.bossMaxHp() * .02);
         e.skill(1, e.epoch, "E", e.bossX, e.bossY);
         e.pickups.apply(e, e.players.get(2), Pickups.Kind.NUKE);

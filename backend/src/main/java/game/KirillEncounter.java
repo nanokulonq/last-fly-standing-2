@@ -5,6 +5,13 @@ import java.nio.ByteBuffer;
 final class KirillEncounter implements BossEncounter {
     public String id() { return "KIRILL"; }
     public Engine.HitBoss primaryBoss() { return Engine.HitBoss.KIRILL; }
+    public java.util.List<CombatTarget> createTargets(Engine e) {
+        return java.util.List.of(new CombatTarget.Primary(e) {
+            double radiusX() { return e.settings.kirill().bodyRadiusX(); }
+            double radiusY() { return e.settings.kirill().bodyRadiusY(); }
+        });
+    }
+    public void separateTeleport(Engine e, Engine.Player p) { Kirill.separateFromBody(e, p, e.bossX, e.bossY); }
     public double maxHp(Engine e) { return e.combat().kirillHp(); }
     public void reset(Engine e) { e.kirill.reset(); }
     public void clear(Engine e) { e.kirill.reset(); }

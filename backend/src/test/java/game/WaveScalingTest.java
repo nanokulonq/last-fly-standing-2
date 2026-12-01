@@ -59,7 +59,7 @@ class WaveScalingTest {
         assertEquals(121, e.bossHp); assertEquals(60.5, e.bruno.hp);
         e.tick = 420; e.encounter.advanceCutscene(e);
         e.bruno.defeat(e); e.bruno.hp = 0;
-        e.players.get(1).kit.kind = Classes.Kind.CRYO; e.classes.timur.stacks = 10;
+        e.players.get(1).kit.kind = Classes.Kind.CRYO; e.targets.primary().effects.stacks = 10;
         e.skill(1, e.epoch, "E", e.bossX, e.bossY);
         assertEquals(108.9, e.bossHp, 1e-8);
         e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);

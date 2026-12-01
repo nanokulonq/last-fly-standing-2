@@ -10,6 +10,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Endless waves](waves.md) | Shuffled boss cycles, wave counters, recovery and registering new bosses. |
 | [Player](player.md) | Movement, aiming, dash, stamina, health, death and input edge cases. |
 | [Combat](combat.md) | Weapons, authoritative hits, damage, protection and collision ordering. |
+| [Combat targets](combat-targets.md) | Shared Cryo/Volt/nuke targets, identity/life binding, geometry, independent effects and bounded damage batches. |
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |
 | [Encounters](encounters.md) | Timur/Bruno state machines, vulnerability, cutscenes and finale. |
 | [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions and coconuts. |
