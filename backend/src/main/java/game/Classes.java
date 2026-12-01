@@ -107,18 +107,21 @@ final class Classes {
             else if (k.kind == Kind.QUEEN) { k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 900; k.shield = e.settings.classes().queenShieldCharges() * k.brood; }
             else {
                 boolean targetPrimary = e.primaryVulnerable() && timur.stacks > 0;
-                boolean targetBruno = e.bruno.active() && bruno.stacks > 0;
+                boolean targetBruno = e.bruno.active() && e.bruno.hp > 0 && bruno.stacks > 0;
                 if (!targetPrimary && !targetBruno) return;
-                boolean gem = targetBruno && (!targetPrimary || Math.hypot(x - e.bruno.x, y - Bruno.Y) < Math.hypot(x - e.bossX, y - e.bossY));
-                Frost f = gem ? bruno : timur;
-                int stacks = f.stacks; f.stacks = 0; f.freezeUntil = now + 300; f.freezePower = Math.min(1, stacks * .1);
                 k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 300;
-                e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
-                        Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.classes().cryoFreezeDamagePercent() / 100 * stacks),
-                        -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal(), p.id);
+                if (targetPrimary) deepFreeze(e, p, false);
+                if (targetBruno) deepFreeze(e, p, true);
                 e.checkWaveClear();
             }
         }
+    }
+    private void deepFreeze(Engine e, Engine.Player p, boolean gem) {
+        Frost f = gem ? bruno : timur;
+        int stacks = f.stacks; f.stacks = 0; f.freezeUntil = e.motionTick + 300; f.freezePower = Math.min(1, stacks * .1);
+        e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
+                Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.classes().cryoFreezeDamagePercent() / 100 * stacks),
+                -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal(), p.id);
     }
     /** Whole boss ticks preserve the fixed-step attack sweeps while scaling every boss timer. */
     boolean advance(Engine e, boolean gem) {

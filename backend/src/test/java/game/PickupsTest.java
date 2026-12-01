@@ -129,11 +129,70 @@ class PickupsTest {
         steps(e,180);assertEquals(Engine.Phase.FINAL,e.phase);assertEquals(motion,e.motionTick);
         assertEquals(history,e.players.get(1).buff.history);assertEquals(coffee,e.players.get(1).buff.coffeeUntil);assertEquals(ghost,e.players.get(1).buff.ghostUntil);assertEquals(next,e.pickups.nextHeart);
     }
-    @Test void finaleNukesChooseNearestLivingBossAndWaveClearRequiresBoth() {
+    @Test void finaleNukesKeepTheirSelectedBossAndWaveClearRequiresBoth() {
         Engine e=arena(1);Engine.Player p=e.players.get(1);e.phase=Engine.Phase.FINAL;e.bruno.phase=Bruno.Phase.COOLDOWN;e.bruno.started=e.tick;
         e.bossHp=e.bruno.hp=1;p.x=e.bossX;p.y=e.bossY+130;give(e,Pickups.Kind.NUKE);
-        assertEquals(Engine.HitBoss.TIMUR,e.pickups.nukes.getFirst().boss);steps(e,45);assertEquals(0,e.bossHp);assertEquals(1,e.bruno.hp);assertEquals(Engine.State.PLAYING,e.state);
-        give(e,Pickups.Kind.NUKE);assertEquals(Engine.HitBoss.BRUNO,e.pickups.nukes.getLast().boss);steps(e,45);assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared);
+        Engine.HitBoss selected=e.pickups.nukes.getFirst().boss;
+        p.x=0; p.y=1080; steps(e,45);
+        assertEquals(selected==Engine.HitBoss.TIMUR?0:1,e.bossHp);assertEquals(selected==Engine.HitBoss.BRUNO?0:1,e.bruno.hp);assertEquals(Engine.State.PLAYING,e.state);
+        give(e,Pickups.Kind.NUKE);assertNotEquals(selected,e.pickups.nukes.getLast().boss);steps(e,45);assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared);
+    }
+    @Test void nukeSelectionUsesEqualRandomChoicesIndependentlyOfCollectorPosition() {
+        for (boolean nearBruno : new boolean[] {false,true}) {
+            Engine e=arena(1); Engine.Player p=e.players.get(1);
+            e.phase=Engine.Phase.FINAL; e.bruno.phase=Bruno.Phase.COOLDOWN;
+            p.x=nearBruno?e.bruno.x:e.bossX; p.y=nearBruno?Bruno.Y:e.bossY;
+            Pickups pickups=new Pickups(new Random(25)); Random expected=new Random(25);
+            int bruno=0;
+            for(int i=0;i<1000;i++) {
+                pickups.apply(e,p,Pickups.Kind.NUKE);
+                Engine.HitBoss target=expected.nextInt(2)==1?Engine.HitBoss.BRUNO:Engine.HitBoss.TIMUR;
+                assertEquals(target,pickups.nukes.getFirst().boss);
+                if(target==Engine.HitBoss.BRUNO) bruno++;
+                pickups.nukes.clear();
+            }
+            assertTrue(bruno>450&&bruno<550);
+        }
+    }
+    @Test void nukeExcludesInactiveProtectedDeadAndAbsentTargetsAndKeepsItsCap() {
+        Engine e=arena(1); Engine.Player p=e.players.get(1);
+        e.bruno.phase=Bruno.Phase.COOLDOWN; p.x=e.bossX; p.y=e.bossY;
+        for(int i=0;i<20;i++) give(e,Pickups.Kind.NUKE);
+        assertEquals(16,e.pickups.nukes.size());
+        assertTrue(e.pickups.nukes.stream().allMatch(n->n.boss==Engine.HitBoss.BRUNO));
+        e.pickups.nukes.clear(); e.bruno.hp=0;
+        give(e,Pickups.Kind.NUKE); assertTrue(e.pickups.nukes.isEmpty());
+        e.phase=Engine.Phase.FINAL; give(e,Pickups.Kind.NUKE);
+        assertEquals(Engine.HitBoss.TIMUR,e.pickups.nukes.getFirst().boss);
+        e.pickups.nukes.clear(); e.bossHp=0;
+        give(e,Pickups.Kind.NUKE); assertTrue(e.pickups.nukes.isEmpty());
+    }
+    @Test void nukeTracksLockedTargetAndNeverTransfersAfterItsDeath() {
+        Engine e=arena(1); e.phase=Engine.Phase.FINAL; e.bruno.phase=Bruno.Phase.COOLDOWN;
+        give(e,Pickups.Kind.NUKE); Pickups.Nuke n=e.pickups.nukes.getFirst();
+        e.bossX=500; e.bossY=600; e.bruno.x=1400; e.motionTick=1; e.pickups.step(e);
+        assertEquals(n.boss==Engine.HitBoss.BRUNO?1400:500,n.x);
+        assertEquals(n.boss==Engine.HitBoss.BRUNO?Bruno.Y:600,n.y);
+        if(n.boss==Engine.HitBoss.BRUNO) {e.bruno.hp=0;e.bruno.phase=Bruno.Phase.COMPLETE;} else e.bossHp=0;
+        e.motionTick=n.land; e.pickups.step(e);
+        assertTrue(n.applied); assertEquals(0, ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN).getInt(148));
+        assertEquals(n.boss==Engine.HitBoss.TIMUR?0:150,e.bossHp);
+        assertEquals(n.boss==Engine.HitBoss.BRUNO?0:150,e.bruno.hp);
+    }
+    @Test void nukeCannotCarryIntoKirillsNewLifeButCanFollowPreparationIntoInterview() {
+        for(boolean newLife:new boolean[]{false,true}) {
+            Engine e=new Engine(java.util.List.of(Encounters.KIRILL));e.join(1,"Fly");e.start(1);
+            e.pickups.nextHeart=e.pickups.nextUpgrade=1e9;
+            give(e,Pickups.Kind.NUKE);
+            if(newLife) {
+                e.damageBoss(Engine.HitBoss.KIRILL,e.bossMaxHp(),0,e.bossX,e.bossY,0,0);
+                steps(e,KirillSettings.ticks(e.settings.kirill().transformationDuration()));
+                assertEquals(Kirill.Phase.FINAL,e.kirill.phase);
+                e.frame();
+            } else e.kirill.phase=Kirill.Phase.INTERVIEW;
+            e.motionTick=45; e.pickups.step(e);
+            assertEquals(Engine.round(e.bossMaxHp()*(newLife?1:.8)),e.bossHp);
+        }
     }
     @Test void oldBombCannotDamageARevivedBossInANewEncounterPhase() {
         Engine e=arena(1);give(e,Pickups.Kind.NUKE);e.phase=Engine.Phase.FINAL;steps(e,45);assertEquals(150,e.bossHp);

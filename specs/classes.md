@@ -6,7 +6,7 @@ Owns personal kits, selection, abilities and per-boss slowing. Implementation: [
 
 Members choose `ACE` (default), `QUEEN`, `CRYO` or `VOLT` in `LOBBY` or `DEFEAT`; reject changes during play/victory. Choices persist across waves and matches. At most one connected member reserves CRYO, including waiting members. The simulation command queue resolves simultaneous selections. Changing class or leaving releases that reservation.
 
-Q/E cast immediately toward the last arena cursor point, from keyboard or HUD. Reject dead/waiting actors, stale epochs, cutscenes and unavailable cooldowns. A failed conditional E consumes no cooldown. Zones, cooldowns, buffs, growth and Frost melting use motion time. Reset transient kit/Frost state, including companion growth and cooldowns, at wave starts and the lifecycle boundaries in [game loop](game-loop.md).
+Q/E cast immediately from keyboard or HUD; aimed abilities use the last arena cursor point. Reject dead/waiting actors, stale epochs, cutscenes and unavailable cooldowns. A failed conditional E consumes no cooldown. Zones, cooldowns, buffs, growth and Frost melting use motion time. Reset transient kit/Frost state, including companion growth and cooldowns, at wave starts and the lifecycle boundaries in [game loop](game-loop.md).
 
 ## Room balance
 
@@ -35,7 +35,7 @@ Growth/damage after casting does not change already granted shield charges. Comp
 Actual icy projectile damage adds up to the configured number of Frost stacks independently per boss. Each stack slows that boss's movement/attack clocks by 3%. Without another hit, melt one stack every 60 motion ticks. Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
 
 - **Q / Icy Mist:** a cursor-centered radius-155 zone for six seconds; bosses touching the zone are slowed 50%; configured Q cooldown. Clamp the zone center to the arena.
-- **E / Deep Freeze:** choose the vulnerable boss with Frost closest to the cursor. Consume its stacks, deal the configured percentage of the target's current-wave maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten or more stacks fully freeze, with freeze power clamped to 100%. Use the configured E cooldown. With no eligible target, reject without cooldown.
+- **E / Deep Freeze:** simultaneously affect every living vulnerable boss with Frost, regardless of cursor or distance. Consume each boss's stacks independently, deal the configured percentage of that boss's current-wave maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten or more stacks fully freeze, with freeze power clamped to 100%. Preserve encounter protections and ordinary damage/phase transitions; inactive Timur during Bruno's solo fight is ineligible. Spend the configured E cooldown once for the cast. With no eligible target, reject without cooldown. Resolve wave completion after all targets receive the effect.
 
 ## VOLT — Volt
 

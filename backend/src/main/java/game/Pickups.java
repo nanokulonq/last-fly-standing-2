@@ -103,7 +103,7 @@ final class Pickups {
             n.applied = true;
             // A blast belongs to the boss selected when collected, never to a new encounter phase.
             boolean samePhase = n.boss == Engine.HitBoss.KIRILL ? n.kirillFinal == (e.kirill.phase == Kirill.Phase.FINAL) : n.phase == e.phase;
-            if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() : e.primaryVulnerable()))
+            if (!e.cinematic() && samePhase && (n.boss == Engine.HitBoss.BRUNO ? e.bruno.active() && e.bruno.hp > 0 : e.primaryVulnerable()))
                 e.damageBoss(n.boss, (n.boss == Engine.HitBoss.BRUNO ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.pickupNukePercent()/100,
                         -n.id, n.x,n.y,0,0,n.owner);
             if (e.cinematic()) break;
@@ -137,9 +137,11 @@ final class Pickups {
                 }
             }
             case NUKE -> {
-                if (nukes.size() >= 16) break;
+                if (nukes.size() >= 16 || e.cinematic()) break;
+                boolean primary = e.primaryVulnerable(), bruno = e.bruno.active() && e.bruno.hp > 0;
+                if (!primary && !bruno) break;
+                boolean gem = bruno && (!primary || random.nextInt(2) == 1);
                 Nuke n = new Nuke(); n.id = ++nextId; n.owner = p.id; n.phase = e.phase;
-                boolean gem = e.bruno.active() && (!e.primaryVulnerable() || Math.hypot(p.x-e.bruno.x,p.y-Bruno.Y) < Math.hypot(p.x-e.bossX,p.y-e.bossY));
                 n.boss = gem ? Engine.HitBoss.BRUNO : e.primaryBoss();
                 n.kirillFinal = e.kirill.phase == Kirill.Phase.FINAL;
                 n.x = n.boss == Engine.HitBoss.BRUNO ? e.bruno.x : e.bossX; n.y = n.boss == Engine.HitBoss.BRUNO ? Bruno.Y : e.bossY;

@@ -85,7 +85,7 @@ function Lobby(music: MusicVolumeProps) {
           <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}</nav>
         <div hidden={section !== 'class'}><ClassPicker/></div>
         <div hidden={section !== 'settings'}><GameSettings/></div>
-        <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>Controls</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> Cast class abilities toward your cursor.</p><p>Each heart represents 2 HP. Half a heart represents 1 HP.</p></section><PickupGuide/></div>
+        <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>Controls</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> Cast class abilities. Aimed abilities use your cursor.</p><p>Each heart represents 2 HP. Half a heart represents 1 HP.</p></section><PickupGuide/></div>
         <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>Endless shuffled boss waves · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {

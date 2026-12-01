@@ -20,7 +20,7 @@ export const kits = {
   CRYO: { name: 'Cryofly', role: 'Frost & control · one per room', passive: 'Frost',
     description: 'Icy hits apply up to 10 Frost stacks per boss. Each stack slows movement and attacks by 3%. Without new hits, one stack melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.',
     q: { name: 'Icy Mist', icon: 'mist', cooldown: 12, description: 'Create a 155-unit-radius mist at the cursor for 6 s. Bosses touching it move and attack 50% slower.' },
-    e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Consume Frost stacks on the eligible boss closest to the cursor. Each stack deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 stacks the boss and its attack stop completely. Requires Frost.' } },
+    e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.' } },
 };
 
 function balancedKits(c: ClassSettings, baseDamage: number) {
@@ -38,7 +38,7 @@ function balancedKits(c: ClassSettings, baseDamage: number) {
       e: { ...queen.e, cooldown: c.queenECooldown, description: 'Gain ' + c.queenShieldCharges + ' charges per companion, up to ' + c.queenShieldCharges * c.queenMaxBrood + ', for up to 15 s. Companions stop shooting and destroy nearby flypaper arrows, spending one charge each. Tongue and lasers pass through. Requires a companion.' } },
     CRYO: { ...cryo, description: 'Icy hits apply up to ' + c.cryoMaxStacks + ' Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.' + weapon(c.cryoDamageMultiplier),
       q: { ...cryo.q, cooldown: c.cryoQCooldown },
-      e: { ...cryo.e, cooldown: c.cryoECooldown, description: 'Consume Frost on the eligible boss closest to the cursor. Each stack deals ' + c.cryoFreezeDamagePercent + '% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, the boss and its attacks stop completely. Requires Frost.' } },
+      e: { ...cryo.e, cooldown: c.cryoECooldown, description: 'Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals ' + c.cryoFreezeDamagePercent + '% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.' } },
   };
 }
 
@@ -71,7 +71,7 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
   const canCast = connected && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
     && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase);
-  const gemActive = isBrunoActive(world.bruno.phase), finale = world.fightPhase === FightPhase.final;
+  const gemActive = isBrunoActive(world.bruno.phase) && world.bruno.hp > 0, finale = world.fightPhase === FightPhase.final;
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
   const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
   const both = finale && world.bossHp > 0 && gemActive;

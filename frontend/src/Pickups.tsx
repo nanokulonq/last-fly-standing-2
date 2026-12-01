@@ -3,7 +3,7 @@ import { useGame, world, type Actor } from './store';
 export const pickupKinds = [
   { name: 'Heart', icon: 'heart', description: 'Restore 1 HP, up to maximum health. Full-health flies leave hearts for teammates.' },
   { name: 'Acceleration', icon: 'acceleration', description: 'For this match, projectile damage grows with distance travelled, reaching ×2 at the arena edge in the firing direction.' },
-  { name: 'Nuke', icon: 'nuke', description: 'A bomb falls on the nearest vulnerable boss after 0.75 s. Deals the configured percentage of maximum boss HP and respects encounter transitions.' },
+  { name: 'Nuke', icon: 'nuke', description: 'At collection, choose one active, vulnerable, living boss with equal probability. Track that boss for 0.75 s, then deal the configured percentage of its maximum HP. The bomb stays bound to that target and cannot carry into another life or encounter phase.' },
   { name: 'Slow Time', icon: 'slow_time', description: 'For a random 5–7 s, enemy projectile, arrow and turnstile flight, and boss movement and attacks run at half speed for the whole team. Players keep normal speed; turnstiles keep their rotation.' },
   { name: 'Revival', icon: 'revive', description: 'Rare: revive a random fallen teammate with one full heart (2 HP), full stamina and 1 s of protection. Appears only while a teammate is dead.' },
   { name: 'Coffee', icon: 'coffee', description: 'Immediately refill stamina and double stamina regeneration for 12 s.' },

@@ -66,5 +66,32 @@ try {
   const remaining=finisher.frame.bossHp;skill(finisher,'E');await finisher.wait(c=>c.frame?.bossHp===0&&c.frame.bruno.hp===0&&c.frame.fightPhase===FightPhase.final);
   assert.equal(finisher.frame.state,1);assert.equal(finisher.frame.bossHp,0);
   assert.ok(finisher.frame.impacts.some(h=>h.id===-finisher.id&&h.kind===2&&Math.abs(h.damage-remaining)<.01));
-  console.log('Classes integration: unique Cryofly, personal selection, three kits, cooldown rejection, synchronized frost/mist/freeze, late snapshot, defeat selection, clean restart and instant-skill wave-clear broadcast passed.');
+  await finisher.close();
+  const dual=await open(); dual.send({type:'create',name:'Dual freeze'}); await dual.wait(c=>c.room);
+  dual.send({type:'class',class:'CRYO'});
+  dual.send({type:'settings',settings:{playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,brunoHp:1000,bossSpeed:0,brunoLaserSpeed:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
+  await dual.wait(c=>c.room.settings.bossHp===1000&&c.room.players[0].class==='CRYO'); await dual.startEncounter('TIMUR');
+  const progress=setInterval(()=>{
+    if(dual.frame.fightPhase===FightPhase.final) dual.input(0,0,0,1080,false);
+    else dual.shootBoss();
+  },33);timers.push(progress);
+  await dual.wait(c=>c.frame.fightPhase===FightPhase.final&&c.frame.playerBullets===0,35000);clearInterval(progress);
+  for(const gem of [false,true]) {
+    const shots=setInterval(()=>dual.shootBoss(gem),33);timers.push(shots);
+    await dual.wait(c=>c.frame.frost[gem?'bruno':'timur'].stacks>=6);
+    clearInterval(shots);dual.input(0,0,0,1080,false);
+    await dual.wait(c=>c.frame.playerBullets===0);
+  }
+  assert.ok(dual.frame.frost.timur.stacks>0&&dual.frame.frost.bruno.stacks>0);
+  dual.send({type:'skill',epoch:dual.room.epoch,slot:'E',x:-10000,y:10000});
+  await dual.wait(c=>c.frame.frost.timur.freezePower>0&&c.frame.frost.bruno.freezePower>0);
+  const frozen=dual.frame;
+  assert.equal(frozen.frost.timur.stacks,0);assert.equal(frozen.frost.bruno.stacks,0);
+  assert.equal(frozen.frost.timur.freezeUntil,frozen.frost.bruno.freezeUntil);
+  assert.equal(me(dual).kit.eReady-frozen.frost.timur.freezeUntil,1200);
+  assert.ok(frozen.impacts.some(h=>h.kind===2&&h.boss===0&&h.damage>0));
+  assert.ok(frozen.impacts.some(h=>h.kind===2&&h.boss===1&&h.damage>0));
+  const observer=await open();observer.send({type:'join',code:dual.room.code,name:'Freeze observer'});await observer.wait(c=>c.frame);
+  assert.deepEqual(observer.frame.frost,frozen.frost);
+  console.log('Classes integration: class selection, cooldowns, synchronized frost/mist/freeze, lifecycle, instant clear and simultaneous two-boss freeze from a distant cursor with late snapshot passed.');
 } finally { for(const t of timers) clearInterval(t); await Promise.all(clients.map(c=>c.close())); }
