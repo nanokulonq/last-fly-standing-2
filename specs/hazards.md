@@ -8,7 +8,7 @@ Rain runs independently of tongue/lasers outside cutscenes. Spawn fully offscree
 
 Use cubic ease-out over the configured ramp, with ±10% jitter capped at final intensity. A zero ramp begins at final intensity. In the finale, use final speed/interval immediately without ramp or jitter. Stop new rain when Timur is defeated in the finale.
 
-Each arrow retains birth direction and speed until boss capture. Sweep its entire shaft against moving players: it pierces and can damage each fly only once. Full-tail exit retires a free arrow; removing its head at the boundary would shorten visible danger. Respect [damage protection](combat.md#damage-and-protection). Queen shields intercept whole arrows before player damage; expiring decoys can also clear them.
+Each arrow retains birth direction and speed until boss capture. Sweep its entire shaft against moving players: it pierces and can damage each fly only once. Full-tail exit retires a free arrow; removing its head at the boundary would shorten visible danger. Respect [damage protection](combat.md#damage-and-protection). Queen shields intercept whole arrows before player damage; expiring decoys and [Volt discharges](classes.md#volt--volt) can also clear them.
 
 ## Capture and swallowing
 
@@ -20,7 +20,7 @@ Straight arrows need only birth/removal records, apart from sparse velocity corr
 
 ## Turnstiles
 
-During the turnstile encounter, gates enter from all four edges at constant source-defined speed/interval; room settings cannot change spawn, travel, base damage or per-wave growth. Each rotates once every four seconds. Sweep the two posts and crossbar against moving flies, allowing one hit per gate per fly. The central opening is safe; dash immunity applies. Team Slow Time halves travel while leaving rotation unchanged. Class Frost alone does not affect gates.
+During the turnstile encounter, gates enter from all four edges at constant source-defined speed/interval; room settings cannot change spawn, travel, base damage or per-wave growth. Each rotates once every four seconds. Sweep the two posts and crossbar against moving flies, allowing one hit per gate per fly. The central opening is safe; dash immunity applies. Team Slow Time halves travel while leaving rotation unchanged. Class Frost alone does not affect gates. [Volt discharge](classes.md#volt--volt) clears a whole gate when its solid bars intersect the discharge radius, using the normal removal delta.
 
 During absorption, gates spin/shrink while moving harmlessly into Timur's mouth. This uses the advancing cutscene clock while ordinary motion time is paused; interpolate repeated pull records rather than extrapolating free flight. Healing is time-proportional, independent of gate count; see [encounters](encounters.md).
 

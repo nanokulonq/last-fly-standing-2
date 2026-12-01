@@ -230,6 +230,126 @@ class KirillTest {
         return question;
     }
 
+    private static KirillHazards.Flight incomingQuestion(Engine e, double x, double y, double vx, double vy) {
+        var question=e.kirill.hazards.flights.stream().filter(f->f.kind==QUESTION).findFirst().orElseThrow();
+        question.x=x; question.y=y; question.vx=vx; question.vy=vy;
+        return question;
+    }
+
+    @Test void incomingQuestionsDealOneHpInEveryCombatPhaseAndSendConfirmedDamage() {
+        for(var phase : new Kirill.Phase[]{PREPARATION,INTERVIEW,FINAL}) {
+            Engine e=match(); freezeBoss(e,4000); e.kirill.phase=phase;
+            place(e.players.get(1),300,800); place(e.players.get(2),1600,800); e.step(); e.frame();
+            int id=incomingQuestion(e,200,800,12000,0).id;
+            e.step(); assertEquals(9,e.players.get(1).hp); assertEquals(10,e.players.get(2).hp);
+            assertEquals(0,e.players.get(1).stunnedUntil);
+            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f->f.id==id));
+            ByteBuffer snapshot=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
+            assertEquals(0x48555231,snapshot.getInt(440)); assertEquals(0,snapshot.getInt(444));
+            ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
+            assertEquals(1,frame.getInt(444)); assertEquals(1,frame.getInt(448)); assertEquals(1,frame.getFloat(464));
+            assertEquals(e.tick,frame.getInt(468));
+        }
+    }
+
+    @Test void incomingQuestionsPassProtectedDeadAndWaitingFliesAndRespectRewind() {
+        for(int protection=0;protection<5;protection++) {
+            Engine e=match(); freezeBoss(e,4000);
+            var p=e.players.get(1); place(p,300,800); place(e.players.get(2),1600,800); e.step();
+            int id=incomingQuestion(e,200,800,12000,0).id;
+            switch(protection) {
+                case 0 -> p.invulnerableUntil=100;
+                case 1 -> p.buff.ghostUntil=100;
+                case 2 -> p.hp=0;
+                case 3 -> p.inRound=false;
+                case 4 -> { e.pickups.remember(e); p.hp=1; p.buff.flags|=Pickups.REWIND; }
+            }
+            e.step();
+            assertEquals(protection==2?0:10,p.hp);
+            assertTrue(e.kirill.hazards.flights.stream().anyMatch(f->f.id==id));
+            if(protection==4) assertEquals(e.motionTick,p.buff.rewindTick);
+        }
+    }
+
+    @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillReflects() {
+        for(boolean bossFirst : new boolean[]{false,true}) {
+            Engine e=match(); freezeBoss(e,4000); e.kirill.phase=INTERVIEW;
+            place(e.players.get(1),bossFirst?1170:850,540); place(e.players.get(2),bossFirst?1600:750,540); e.step();
+            var question=incomingQuestion(e,600,540,36000,0);
+            e.step(); assertEquals(bossFirst?10:9,e.players.get(1).hp);
+            assertEquals(bossFirst?10:9,e.players.get(2).hp);
+            assertEquals(RICOCHET,question.kind);
+            assertTrue(e.kirill.embarrassedUntil>e.motionTick);
+        }
+    }
+
+    @Test void questionsPierceMultipleFliesOnlyOnceIncludingAfterReflectionAndPoolReuse() {
+        for(var kind : new KirillHazards.Kind[]{QUESTION,RICOCHET}) {
+            Engine e=match(); freezeBoss(e,4000);
+            place(e.players.get(1),300,800); place(e.players.get(2),500,800); e.step();
+            var question=incomingQuestion(e,200,800,24000,0); question.kind=kind;
+            e.step();
+            assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
+            assertEquals(600,question.x); assertEquals(2,question.hits);
+            assertTrue(e.kirill.hazards.flights.contains(question));
+            question.x=200; question.kind=RICOCHET;
+            e.step();
+            assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
+            assertEquals(2,question.hits);
+
+            e.kirill.hazards.clear();
+            steps(e,ticks(DEFAULTS.questionInterval()));
+            var reused=incomingQuestion(e,200,800,24000,0);
+            assertSame(question,reused); assertEquals(0,reused.hits);
+            e.step();
+            assertEquals(8,e.players.get(1).hp); assertEquals(8,e.players.get(2).hp);
+        }
+    }
+
+    @Test void protectedQuestionContactDoesNotSpendTheLaterHitButRewindDoes() {
+        for(boolean rewind : new boolean[]{false,true}) {
+            Engine e=match(); freezeBoss(e,4000);
+            var p=e.players.get(1); place(p,300,800); place(e.players.get(2),1600,800); e.step();
+            var question=incomingQuestion(e,300,800,0,0);
+            if(rewind) { e.pickups.remember(e); p.hp=1; p.buff.flags|=Pickups.REWIND; }
+            else p.invulnerableUntil=100;
+            e.step(); assertEquals(10,p.hp);
+            p.invulnerableUntil=0; place(p,300,800);
+            e.step(); assertEquals(rewind?10:9,p.hp);
+            steps(e,5); assertEquals(rewind?10:9,p.hp);
+            assertTrue(e.kirill.hazards.flights.contains(question));
+        }
+    }
+
+    @Test void keyboardsStillStopAtTheFirstVulnerableFly() {
+        Engine e=match(); freezeBoss(e,4000);
+        place(e.players.get(1),500,800); place(e.players.get(2),300,800); e.step();
+        var keyboard=incomingQuestion(e,200,800,24000,0); keyboard.kind=KEYBOARD;
+        e.step();
+        assertEquals(10,e.players.get(1).hp); assertEquals(8,e.players.get(2).hp);
+        assertFalse(e.kirill.hazards.flights.contains(keyboard));
+    }
+
+    @Test void incomingQuestionsSweepMovingPlayersWithoutTextGeometry() {
+        Engine e=match(); freezeBoss(e,4000);
+        var p=e.players.get(1); place(p,250,800); place(e.players.get(2),1600,800); e.step();
+        incomingQuestion(e,300,800,0,0); p.beforeX=250; p.x=350;
+        e.tick++; e.motionTick++; e.kirill.hazards.step(e,e.kirill,e.bossX,e.bossY);
+        assertEquals(9,p.hp);
+    }
+
+    @Test void incomingQuestionsUseTheExistingQuestionBalanceAndWaveGrowth() throws Exception {
+        Engine e=match(); freezeBoss(e,4000);
+        var json=new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.node.ObjectNode settings=json.valueToTree(e.settings);
+        ((com.fasterxml.jackson.databind.node.ObjectNode)settings.get("damage")).put("question",2.3);
+        ((com.fasterxml.jackson.databind.node.ObjectNode)settings.get("scaling")).put("question",50);
+        e.settings=json.treeToValue(settings,Settings.class); e.wave=2;
+        place(e.players.get(1),300,800); place(e.players.get(2),1600,800); e.step();
+        incomingQuestion(e,200,800,12000,0); e.step();
+        assertEquals(6.5,e.players.get(1).hp,1e-9);
+    }
+
     @Test void firstZeroPausesAndRevivesButSecondZeroClearsTheWaveAndOldNukesCannotCrossLives() {
         Engine e = match();
         Engine.Player p = e.players.get(1);

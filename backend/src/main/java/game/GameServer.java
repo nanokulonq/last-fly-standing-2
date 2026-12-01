@@ -136,7 +136,7 @@ public class GameServer implements WebSocketHandler {
                     throw new IllegalArgumentException("These encounter settings are fixed.");
             if (next.path("scaling").path("turnstile").asDouble() != 10)
                 throw new IllegalArgumentException("Turnstile settings are fixed.");
-            for (String key : Set.of("aceMaxStacks", "queenMaxBrood", "queenShieldCharges", "cryoMaxStacks")) {
+            for (String key : Set.of("aceMaxStacks", "queenMaxBrood", "queenShieldCharges", "cryoMaxStacks", "voltMaxCharges", "voltDashCharges", "voltDischargeCost")) {
                 JsonNode value = next.path("classes").path(key);
                 if (!value.isNumber() || value.asDouble() != Math.rint(value.asDouble()))
                     throw new IllegalArgumentException("Class counts must be whole numbers.");

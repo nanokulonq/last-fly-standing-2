@@ -8,7 +8,7 @@ export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === 
 export const isCutscene = (bruno, fight, kirill = -1) =>
   isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
-export const idleKit = () => ({ kind: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
+export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
 export const idlePickups = () => ({ slowUntil: 0,
   drops: /** @type {Array<{id:number,kind:number,x:number,y:number,until:number}>} */ ([]),
@@ -97,8 +97,8 @@ export function decodeFrame(buffer) {
   const seen = new Set();
   for (let i = 0; i < count; i++) {
     const id = int(), actor = actors.find(a => a.id === id);
-    const kit = { kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
-    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 2 || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
+    const kit = { ...idleKit(), kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
+    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 3 || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
     actor.kit = kit; seen.add(id);
   }
   const frostState = () => {
@@ -107,10 +107,10 @@ export function decodeFrame(buffer) {
     return f;
   };
   const frost = { timur: frostState(), bruno: frostState() };
-  for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 2) throw new Error('Invalid projectile class'); }
+  for (const shot of shots) { shot.kind = int(); if (shot.kind < 0 || shot.kind > 4) throw new Error('Invalid projectile class'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (hit.kind < 0 || hit.kind > 2 || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact class or boss');
+    if (hit.kind < 0 || hit.kind > 4 || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact class or boss');
   }
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
   /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,scale:number}>} */
@@ -168,8 +168,30 @@ export function decodeFrame(buffer) {
     kirill = readKirill(int, float, actors);
   }
   if (!kirill && pickups.nukes.some(nuke => nuke.boss === 2)) throw new Error('Invalid nuke');
+  const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
+  if (hasSection(0x564c5431)) {
+    int(); volt.primaryStunUntil = int(); volt.brunoStunUntil = int();
+    const count = int(), seen = new Set();
+    if (volt.primaryStunUntil < 0 || volt.brunoStunUntil < 0 || count < 0 || count > 8) throw new Error('Invalid Volt state');
+    for (let i = 0; i < count; i++) {
+      const id = int(), serial = int(), actor = actors.find(a => a.id === id);
+      if (!actor || actor.kit.kind !== 3 || seen.has(id) || serial < 0) throw new Error('Invalid Volt actor');
+      actor.kit.blinkSerial = serial; seen.add(id);
+    }
+    if (count !== actors.filter(a => a.kit.kind === 3).length) throw new Error('Invalid Volt actor count');
+    const countEffects = int();
+    if (countEffects < 0 || countEffects > 128 || offset + countEffects * 32 > buffer.byteLength) throw new Error('Invalid Volt effect count');
+    for (let i = 0; i < countEffects; i++) {
+      const event = { owner: int(), kind: int(), tick: int(), x: float(), y: float(), fromX: float(), fromY: float(), radius: float() };
+      if (event.owner <= 0 || event.kind < 0 || event.kind > 2 || event.tick < 0 || event.tick > frame.tick
+          || ![event.x,event.y,event.fromX,event.fromY,event.radius].every(Number.isFinite)
+          || event.x < 0 || event.x > 1920 || event.y < 0 || event.y > 1080 || event.fromX < 0 || event.fromX > 1920
+          || event.fromY < 0 || event.fromY > 1080 || event.radius < 0 || event.radius > 1000) throw new Error('Invalid Volt effect');
+      volt.effects.push(event);
+    }
+  }
   if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, volt };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

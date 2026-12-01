@@ -22,6 +22,8 @@ export class ClassVfx {
   private readonly companions: Fly[];
   private readonly shield = ring(85,0xa9e87e,3);
   private readonly shieldPulse = ring(85,0xe6ffad,5);
+  private readonly voltAura = ring(45,0xffd94e,2);
+  private readonly voltBolts = Array.from({length:8}, () => new Graphics().poly([0,0,9,-7,7,3,18,-2,10,12]).stroke({color:0xffe476,width:2}));
   private readonly aura = ring(48,0xe0adff,2);
   private readonly wind = Array.from({length:3}, () => new Graphics().poly([-55,-8,-95,0,-55,8,-66,0]).fill({color:0xffca6b,alpha:.55}));
   private readonly cast = ring(25,0xe1ffa9,4);
@@ -32,26 +34,32 @@ export class ClassVfx {
     this.root.eventMode = this.mist.eventMode = 'none';
     this.companions = Array.from({length:12}, () => { const f = new Fly(fly); f.scale.set(.4); return f; });
     this.label.y = 52;
-    this.root.addChild(this.aura,...this.wind,this.shield,this.shieldPulse,...this.dots,...this.companions,this.label,this.cast);
+    this.root.addChild(this.voltAura,...this.voltBolts,this.aura,...this.wind,this.shield,this.shieldPulse,...this.dots,...this.companions,this.label,this.cast);
     const base = new Graphics().circle(0,0,155).fill({color:0x70cfee,alpha:.10}).stroke({color:0xa4eaff,width:2,alpha:.55});
     this.fog.addChild(new Graphics().circle(0,0,135).fill({color:0xa7e7ff,alpha:.035}),ring(115,0x97eaff,1));
     this.fogflakes = Array.from({length:12}, (_,i) => { const s = new Sprite(frostTextures().particle.texture); s.anchor.set(.5); const a=i*2.399963; const r=40+(i%4)*28; s.position.set(Math.cos(a)*r,Math.sin(a)*r); s.scale.set(.4+i%3*.2); s.alpha=.4; this.fog.addChild(s); return s; });
     this.mist.addChild(base,this.fog); this.mist.visible=false;
   }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;
     if (k.qReady>this.lastQ || k.eReady>this.lastE) this.castAge=0;
     this.lastQ=k.qReady; this.lastE=k.eReady;
     if (k.shield<this.charges) this.pulseAge=0; this.charges=k.shield;
     this.castAge+=dt; this.pulseAge+=dt;
-    this.cast.visible=this.castAge<.5; this.cast.scale.set(1+this.castAge*4); this.cast.alpha=Math.max(0,1-this.castAge*2);
+    this.cast.visible=k.kind!==3 && this.castAge<.5; this.cast.scale.set(1+this.castAge*4); this.cast.alpha=Math.max(0,1-this.castAge*2);
     this.shieldPulse.visible=k.kind===1 && this.pulseAge<.3; this.shieldPulse.scale.set(1+this.pulseAge); this.shieldPulse.alpha=1-this.pulseAge/.3;
     this.shield.visible=k.kind===1 && k.shield>0; this.shield.alpha=.55+.2*Math.sin(tick*.15);
     this.aura.visible=k.kind===0 && e; this.aura.scale.set(1+.08*Math.sin(tick*.3));
     for(let i=0;i<this.wind.length;i++) { this.wind[i].visible=k.kind===0 && q; this.wind[i].rotation=angle; this.wind[i].scale.set(1+i*.15); this.wind[i].alpha=.3+.3*Math.sin(tick*.3+i)**2; }
-    for(let i=0;i<this.dots.length;i++) this.dots[i].visible=k.kind===0 && i<k.stacks;
-    const label=k.kind===0 && k.stacks>0 ? `${k.stacks} INERTIA` : k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : '';
+    const powered = k.kind===3 && (k.stacks>=voltMax || e);
+    this.voltAura.visible=powered; this.voltAura.alpha=.3+.3*Math.sin(tick*.14)**2;
+    for(let i=0;i<this.voltBolts.length;i++) { const bolt=this.voltBolts[i], a=tick*.04+i*Math.PI/4; bolt.visible=powered; bolt.position.set(Math.cos(a)*39,Math.sin(a)*39); bolt.rotation=a; bolt.alpha=.4+.6*Math.sin(tick*.3+i)**2; }
+    for(let i=0;i<this.dots.length;i++) {
+      const dot=this.dots[i]; dot.visible=(k.kind===0 || k.kind===3) && i<k.stacks;
+      const a=Math.PI+i*Math.PI/(k.kind===3 ? Math.max(1,voltMax-1) : 29); dot.position.set(Math.cos(a)*34,28+Math.sin(a)*15);
+    }
+    const label=k.kind===0 && k.stacks>0 ? `${k.stacks} INERTIA` : k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : k.kind===3 ? (e ? 'OVERVOLTAGE' : `${k.stacks}/${voltMax} CHARGE`) : '';
     if(this.label.text!==label) this.label.text=label;
     for(let i=0;i<this.companions.length;i++) {
       const f=this.companions[i]; f.visible=k.kind===1 && i<k.brood;
@@ -80,8 +88,8 @@ export class BossFrostVfx {
     s.position.set(Math.cos(a)*(65+i%2*15),Math.sin(a)*105); return s;
   });
   constructor() { this.root.eventMode='none'; this.label.y=-151; this.root.addChild(this.crystal,...this.flakes,this.label); }
-  update(f: ReturnType<typeof idleFrost>, tick: number, x: number, y: number, visible: boolean) {
-    const freeze=f.freezeUntil>tick; this.root.visible=visible && (f.stacks>0 || freeze || f.scale<1);
+  update(f: ReturnType<typeof idleFrost>, tick: number, x: number, y: number, visible: boolean, stunned = false) {
+    const freeze=f.freezeUntil>tick; this.root.visible=visible && (f.stacks>0 || freeze || !stunned && f.scale<1);
     this.root.position.set(x,y); this.crystal.visible=freeze; this.crystal.alpha=.35+.65*f.freezePower;
     const frozen=freeze && f.freezePower>=.999;
     const label=frozen ? `FROZEN ${((f.freezeUntil-tick)/60).toFixed(1)}s` : `${f.stacks>0 ? `❄ ${f.stacks}  ·  ` : ''}${Math.round((1-f.scale)*100)}% SLOW${freeze ? `  ${((f.freezeUntil-tick)/60).toFixed(1)}s` : ''}`;

@@ -4,16 +4,23 @@ import java.nio.ByteBuffer;
 
 /** Authoritative archetypes and timers, all measured on the paused motion clock. */
 final class Classes {
-    enum Kind { ACE, QUEEN, CRYO }
+    enum Kind { ACE, QUEEN, CRYO, VOLT }
     static final int FRAME_MAGIC = 0x434C5331, PLAYER_BYTES = 48;
     static final double MIST_RADIUS = 155, SHIELD_RADIUS = 85;
     static final class Kit {
         Kind kind = Kind.ACE;
         int stacks, stackUntil, brood, broodAt, shield, qReady, eReady, qUntil, eUntil, overloadStart;
+        int blinkSerial;
         int mistUntil, shieldHit = -100;
         double mistX, mistY;
+        double reactivePrimaryDamage, reactiveBrunoDamage;
+        boolean dischargeClearPending;
+        double dischargeX, dischargeY, dischargeRadius;
         void reset(ClassSettings settings, int now) {
             stacks = stackUntil = shield = qReady = eReady = qUntil = eUntil = overloadStart = mistUntil = 0;
+            blinkSerial = 0;
+            reactivePrimaryDamage = reactiveBrunoDamage = 0;
+            dischargeClearPending = false; dischargeX = dischargeY = dischargeRadius = 0;
             brood = kind == Kind.QUEEN ? 1 : 0; broodAt = now + settings.broodTicks(); mistX = mistY = 0; shieldHit = -100;
         }
     }
@@ -24,7 +31,8 @@ final class Classes {
         void melt(int now) { if (stacks > 0 && now >= meltAt) { stacks--; meltAt = now + 60; } }
     }
     final Frost timur = new Frost(), bruno = new Frost();
-    void reset(Engine e) { timur.reset(); bruno.reset(); for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick); }
+    final Volt volt = new Volt();
+    void reset(Engine e) { volt.clearStuns(); timur.reset(); bruno.reset(); for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick); }
 
     void select(Engine e, int id, String name) {
         if (e.state != Engine.State.LOBBY && e.state != Engine.State.DEFEAT)
@@ -43,10 +51,10 @@ final class Classes {
     static double speed(Engine e, Engine.Player p) { return p.kit.kind == Kind.ACE && q(e, p) ? 1.6 : 1; }
     static double regen(Engine e, Engine.Player p) { return p.kit.kind == Kind.ACE && q(e, p) ? 1.5 : 1; }
     static double rate(Engine e, Engine.Player p) {
-        return Math.min(100, e.settings.playerRate() * (p.kit.kind == Kind.ACE ? (1 + .08 * p.kit.stacks) * (overload(e, p) ? e.settings.classes().aceOverloadRate() : 1) : 1));
+        return Math.min(100, e.settings.playerRate() * (p.kit.kind == Kind.ACE ? (1 + .08 * p.kit.stacks) * (overload(e, p) ? e.settings.classes().aceOverloadRate() : 1) : Volt.charged(e, p) ? e.settings.classes().voltChargedFireRate() : 1));
     }
-    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * e.settings.classes().damage(p.kit.kind) * (p.kit.kind == Kind.ACE ? 1 + e.settings.classes().aceStackDamagePercent() / 100 * p.kit.stacks : 1) * Pickups.damage(e,p); }
-    static void dash(Engine e, Engine.Player p) { if (p.kit.kind == Kind.ACE) addInertia(e, p); }
+    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * e.settings.classes().damage(p.kit.kind) * (p.kit.kind == Kind.ACE ? 1 + e.settings.classes().aceStackDamagePercent() / 100 * p.kit.stacks : Volt.charged(e, p) ? e.settings.classes().voltChargedDamageMultiplier() : 1) * Pickups.damage(e,p); }
+    static void dash(Engine e, Engine.Player p) { if (p.kit.kind == Kind.ACE) addInertia(e, p); else if (p.kit.kind == Kind.VOLT) p.kit.stacks = Math.min(e.settings.classes().voltMaxCharges(), p.kit.stacks + e.settings.classes().voltDashCharges()); }
     private static void addInertia(Engine e, Engine.Player p) { p.kit.stacks = Math.min(e.settings.classes().aceMaxStacks(), p.kit.stacks + 1); p.kit.stackUntil = e.motionTick + 90; }
     void step(Engine e) {
         timur.melt(e.motionTick); bruno.melt(e.motionTick);
@@ -56,6 +64,7 @@ final class Classes {
                 if (overload(e, p)) { k.stacks = e.settings.classes().aceMaxStacks(); k.stackUntil = k.eUntil + 90; }
                 else if (e.motionTick >= k.stackUntil) k.stacks = 0;
             }
+            if (k.kind == Kind.VOLT && Volt.overvoltage(e, p)) k.stacks = e.settings.classes().voltMaxCharges();
             if (k.kind == Kind.QUEEN && e.motionTick >= k.broodAt) { k.brood = Math.min(e.settings.classes().queenMaxBrood(), k.brood + 1); k.broodAt = e.motionTick + e.settings.classes().broodTicks(); }
             if (e.motionTick >= k.eUntil) k.shield = 0;
         }
@@ -80,13 +89,14 @@ final class Classes {
         double damage = Math.min(p.hp, Engine.round(amount));
         if (Pickups.rewind(e,p,damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
-        if (damage > 0) e.playerHit(p, damage, sourceX, sourceY);
+        if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); e.classes.volt.hurt(e, p); }
         if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + e.settings.classes().broodTicks(); }
         if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; Engine.clearDisplacement(p); }
         return damage > 0;
     }
     void cast(Engine e, Engine.Player p, String slot, double x, double y) {
         Kit k = p.kit; int now = e.motionTick;
+        if (k.kind == Kind.VOLT) { volt.cast(e, p, slot, x, y); return; }
         if (slot.equals("Q")) {
             if (now < k.qReady) return;
             k.qReady = now + e.settings.classes().qTicks(k.kind); k.qUntil = now + (k.kind == Kind.ACE ? 240 : 360);
@@ -121,6 +131,7 @@ final class Classes {
     }
     double scale(Engine e, boolean gem) {
         Frost f = gem ? bruno : timur;
+        if (volt.stunned(e, gem)) return 0;
         double speed = 1 - .03 * f.stacks;
         if (e.motionTick < f.freezeUntil) speed *= Math.max(0, 1 - f.freezePower);
         double x = gem ? e.bruno.x : e.bossX, y = gem ? Bruno.Y : e.bossY;

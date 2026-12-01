@@ -132,6 +132,7 @@ final class Bruno {
             rightAngle = turn(rightAngle, x + EYE_X, tracked, travel);
         }
         for (Engine.Player p : e.players.values()) {
+            if (e.classes.volt.stunned(e, true)) break;
             if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
                 Classes.hurt(e, p, e.combat().laser(), x, Y);

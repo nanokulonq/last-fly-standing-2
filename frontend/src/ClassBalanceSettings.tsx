@@ -5,6 +5,10 @@ export const defaultClassSettings = {
   aceDamageMultiplier: 1, aceQCooldown: 12, aceECooldown: 20, aceMaxStacks: 10, aceStackDamagePercent: 4, aceOverloadRate: 3,
   queenDamageMultiplier: 1, queenQCooldown: 12, queenECooldown: 40, queenMaxBrood: 3, queenSpawnInterval: 3,
   queenCompanionDamageMultiplier: .5, queenFocusDamageMultiplier: 2, queenShieldCharges: 3,
+  voltDamageMultiplier: 1, voltMaxCharges: 10, voltDashCharges: 1, voltDischargeCost: 2,
+  voltDischargeRadius: 200, voltDischargeStunDuration: 1, voltDischargeDamage: 0,
+  voltChargedDamageMultiplier: 2, voltChargedFireRate: 2, voltQCooldown: 6, voltECooldown: 60,
+  voltEDuration: 10, voltOvervoltageQCooldown: 2,
   cryoDamageMultiplier: 1, cryoQCooldown: 12, cryoECooldown: 25, cryoMaxStacks: 10, cryoFreezeDamagePercent: 1,
 };
 export type ClassSettings = typeof defaultClassSettings;
@@ -13,6 +17,21 @@ const damage = { unit: '×', min: 0, max: 100, step: .1 };
 const cooldown = { unit: 'sec', min: .1, max: 600, step: .1 };
 const stacks = { unit: 'stacks', min: 1, max: 30, step: 1 };
 const groups: { name: string; fields: Field[] }[] = [
+  { name: 'Volt', fields: [
+    { key: 'voltDamageMultiplier', label: 'Weapon damage', ...damage },
+    { key: 'voltMaxCharges', label: 'Capacitor charge limit', ...stacks, unit: 'charges' },
+    { key: 'voltDashCharges', label: 'Charges per dash', ...stacks, unit: 'charges' },
+    { key: 'voltDischargeCost', label: 'Reactive discharge cost', ...stacks, unit: 'charges' },
+    { key: 'voltDischargeRadius', label: 'Discharge radius · passive / Blink', unit: 'units', min: 0, max: 1000, step: .1 },
+    { key: 'voltDischargeStunDuration', label: 'Discharge stun · passive / Blink', unit: 'sec', min: 0, max: 30, step: .1 },
+    { key: 'voltDischargeDamage', label: 'Discharge damage · passive / Blink', unit: 'HP', min: 0, max: 10000, step: .1 },
+    { key: 'voltChargedDamageMultiplier', label: 'Full-charge weapon damage', ...damage },
+    { key: 'voltChargedFireRate', label: 'Full-charge fire rate', unit: '×', min: 1, max: 20, step: .1 },
+    { key: 'voltQCooldown', label: 'Q · Blink cooldown', ...cooldown },
+    { key: 'voltOvervoltageQCooldown', label: 'E · Blink cooldown while active', ...cooldown },
+    { key: 'voltEDuration', label: 'E · Overvoltage duration', ...cooldown },
+    { key: 'voltECooldown', label: 'E · Overvoltage cooldown', ...cooldown },
+  ] },
   { name: 'Ace Fly', fields: [
     { key: 'aceDamageMultiplier', label: 'Weapon damage', ...damage },
     { key: 'aceMaxStacks', label: 'Inertia stack limit', ...stacks },
@@ -51,7 +70,7 @@ export function ClassBalanceOptions({ values, disabled }: { values: ClassSetting
     if (value !== values[field.key]) send({ type: 'settings', settings: { classes: { [field.key]: value } } });
   }
   return <div className="class-balance">
-    <p className="settings-help">Weapon multipliers apply to the shared projectile damage. Companion damage multiplies the owner's weapon; On Target! multiplies companion damage again. Utility skills deal no direct damage. Growth requires no damage taken.</p>
+    <p className="settings-help">Weapon multipliers apply to the shared projectile damage. Companion damage multiplies the owner's weapon; On Target! multiplies companion damage again. Volt discharge damage applies to both the passive and Blink. A reactive discharge costs charges; Blink does not. Growth requires no damage taken.</p>
     {groups.map(group => <section className="settings-card" key={group.name}><h3>{group.name}</h3>
       {group.fields.map(field => <label className="setting" key={field.key}><span>{field.label}</span><span className="number-wrap">
         <input type="number" aria-label={`${group.name} ${field.label}`} min={field.min} max={field.max} step={field.step}

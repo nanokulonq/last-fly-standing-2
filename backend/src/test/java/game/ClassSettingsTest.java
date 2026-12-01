@@ -92,7 +92,7 @@ class ClassSettingsTest {
             String complete = server.json.writeValueAsString(room.engine.settings).replaceAll("([0-9])\\.0([,}])", "$1$2");
             server.command(peer, "{\"type\":\"settings\",\"settings\":" + complete + "}");
             assertEquals("room", server.json.readTree((String) sent.getLast()).path("type").asText());
-            for (String invalid : List.of("{\"classes\":{\"queenMaxBrood\":13}}", "{\"classes\":{\"aceMaxStacks\":2.5}}",
+            for (String invalid : List.of("{\"classes\":{\"voltMaxCharges\":31}}", "{\"classes\":{\"voltDischargeCost\":2.5}}", "{\"classes\":{\"voltDischargeCost\":11}}", "{\"classes\":{\"voltQCooldown\":0}}", "{\"classes\":{\"voltDischargeRadius\":1001}}", "{\"classes\":{\"queenMaxBrood\":13}}", "{\"classes\":{\"aceMaxStacks\":2.5}}",
                     "{\"classes\":{\"cryoECooldown\":0}}", "{\"classes\":{\"aceDamageMultiplier\":-1}}",
                     "{\"classes\":{\"unknown\":1}}", "{\"kirill\":{\"stunDuration\":1}}", "{\"turnstileSpeed\":600}",
                     "{\"turnstileDamage\":2}", "{\"scaling\":{\"turnstile\":20}}")) {

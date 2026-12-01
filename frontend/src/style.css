@@ -222,7 +222,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .class-picker-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 15px; }
 .class-picker-heading h2 { font-size: 18px; }
 .class-picker-heading small { color: #98a993; font-size: 11px; }
-.class-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.class-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .class-option { display: flex; align-items: center; gap: 10px; padding: 12px; min-width: 0; border: 1px solid #3e4940; border-radius: 8px; background: #202720; color: #dbe5d8; text-align: left; }
 .class-option>span:nth-child(2) { flex: 1; min-width: 0; }
 .class-option strong { display: block; font-size: 14px; }
@@ -231,8 +231,10 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .class-option.selected { border-color: #d4b06b; background: #342b1b; box-shadow: inset 0 0 0 1px #a98a4770; }
 .class-option--queen.selected { border-color: #91bb7b; background: #263522; }
 .class-option--cryo.selected { border-color: #73c8ec; background: #19313c; }
+.class-option--volt.selected { border-color: #ffd64c; background: #343025; }
 .passive-art { width: 40px; height: 40px; display: inline-flex; flex: none; align-items: center; justify-content: center; color: #aaeaff; font-size: 36px; }
-.passive-art svg { width: 100%; height: 100%; }
+.passive-art--volt { color: #ffd64c; }
+.passive-art svg,.passive-art img { width: 100%; height: 100%; }
 .passive-art--ace { filter: sepia(.5) saturate(1.5); }
 .passive-art--queen { filter: hue-rotate(35deg); }
 .class-descriptions { display: grid; gap: 14px; margin-top: 18px; }
@@ -278,7 +280,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 @media(max-width:600px) { .match-rankings { grid-template-columns: 1fr; gap: 20px; } }
 .results:has(.class-picker) { width: min(860px,100%); max-height: calc(100dvh - 30px); overflow-y: auto; }
 .results .class-option { gap: 6px; padding: 8px; }
-@media(max-width:1050px) { .class-options { grid-template-columns: 1fr; } .class-option small { margin-top: 2px; } .class-descriptions h3 small { width: 100%; } .results .class-options { grid-template-columns: repeat(3,minmax(0,1fr)); } .results .class-option>.passive-art { display: none; } }
+@media(max-width:1050px) { .class-options { grid-template-columns: 1fr; } .class-option small { margin-top: 2px; } .class-descriptions h3 small { width: 100%; } .results .class-options { grid-template-columns: repeat(2,minmax(0,1fr)); } .results .class-option>.passive-art { display: none; } }
 @media(max-width:600px),(max-height:500px) { .class-picker { margin: 12px; padding: 14px; } .class-picker-heading { align-items: flex-start; flex-direction: column; gap: 5px; } .class-descriptions article>img,.class-descriptions article>.passive-art { width: 38px; height: 38px; } .skill-slot { width: 48px; height: 48px; } .skill-bar { gap: 6px; padding: 8px; } .skill-passive .passive-art { width: 32px; height: 32px; } .match .match-bottom { grid-template-columns: 1fr auto; padding: 12px 10px 7px; gap: 8px; } .match-bottom .music-volume { position: absolute; bottom: 95px; right: 10px; width: 80px; } .player-vitals { width: min(135px,38vw); gap: 5px; } .skill-counter { font-size: 10px; } .skill-cooldown { font-size: 22px; } .skill-slot:last-of-type .skill-tooltip { left: auto; right: -5px; transform: none; } .skill-passive .skill-tooltip { left: auto; right: -115px; transform: none; } .results .class-options { grid-template-columns: 1fr; } .results .class-option>.passive-art { display: inline-flex; } }
 .stamina-status { color: #83e6a0; font-size: 11px; }
 .stamina-status > span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
@@ -325,7 +327,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .lobby-nav button:hover,.settings-nav button:hover { color: #e4f6c6; background: #293621; }
 .lobby button:focus-visible,.game-settings input:focus-visible { outline: 2px solid #c2e78f; outline-offset: 3px; }
 .setup-panel > div > .class-picker { margin: 0; padding: 24px; border: 0; background: transparent; box-shadow: none; }
-.lobby .class-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.lobby .class-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .lobby .class-option { flex-wrap: wrap; align-content: start; gap: 8px; padding: 14px 10px; }
 .lobby .class-option > span:nth-child(2) { flex-basis: calc(100% - 35px); }
 .lobby .class-option > .passive-art { width: 32px; height: 32px; }

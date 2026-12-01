@@ -3,8 +3,12 @@ import { FlyArt } from './Art';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
-export const classNames = ['ACE', 'QUEEN', 'CRYO'] as const;
+export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT'] as const;
 export const kits = {
+  VOLT: { name: 'Volt', role: 'Electric plasma', passive: 'Capacitor',
+    description: 'Dash stores permanent charges. At full charge, fire faster and deal double weapon damage. Taking damage spends charges to stun nearby enemies.',
+    q: { name: 'Blink', icon: 'blink', cooldown: 6, description: 'Teleport instantly to the cursor and discharge on arrival. No charge cost.' },
+    e: { name: 'Overvoltage', icon: 'overvoltage', cooldown: 60, description: 'Fill Capacitor and prevent charge consumption for 10 s. Blink cooldown becomes 2 s.' } },
   ACE: { name: 'Ace Fly', role: 'Momentum & speed', passive: 'Inertia',
     description: 'Each hit on a vulnerable boss grants +8% fire rate and +4% projectile damage, up to 10 stacks. Stacks expire after 1.5 s without a hit. Dash adds one stack and refreshes them.',
     q: { name: 'Afterburner', icon: 'afterburner', cooldown: 12, description: 'For 4 s: movement speed ×1.6, dash cost ×0.5 and stamina regeneration +50%.' },
@@ -23,6 +27,9 @@ function balancedKits(c: ClassSettings, baseDamage: number) {
   const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
   const weapon = (multiplier: number) => ' Weapon damage: ' + (baseDamage * multiplier).toFixed(1) + ' HP before buffs.';
   return {
+    VOLT: { ...kits.VOLT, description: 'Each successful dash stores ' + c.voltDashCharges + ' charge(s), up to ' + c.voltMaxCharges + ', without decay. Actual damage triggers a ' + c.voltDischargeRadius + '-unit discharge, stunning enemies for ' + c.voltDischargeStunDuration + ' s and dealing ' + c.voltDischargeDamage.toFixed(1) + ' HP. It costs ' + c.voltDischargeCost + ' charges and clears nearby hazards, including coconuts without detonating them. At full charge: weapon damage ×' + c.voltChargedDamageMultiplier + ', fire rate ×' + c.voltChargedFireRate + ' (100 shots/s maximum).' + weapon(c.voltDamageMultiplier),
+      q: { ...kits.VOLT.q, cooldown: c.voltQCooldown, description: 'Teleport to the cursor anywhere inside the arena and discharge on arrival: radius ' + c.voltDischargeRadius + ', stun ' + c.voltDischargeStunDuration + ' s, damage ' + c.voltDischargeDamage.toFixed(1) + ' HP. Clears nearby hazards, including coconuts without detonating them. Costs no charges.' },
+      e: { ...kits.VOLT.e, cooldown: c.voltECooldown, description: 'For ' + c.voltEDuration + ' s: fill Capacitor to ' + c.voltMaxCharges + ' charges and prevent charge consumption. Blink cooldown is at most ' + Math.min(c.voltQCooldown,c.voltOvervoltageQCooldown) + ' s, including any remaining cooldown.' } },
     ACE: { ...ace, description: 'Boss hits and successful dashes grant Inertia, up to ' + c.aceMaxStacks + ' stacks. Each adds 8% fire rate and ' + c.aceStackDamagePercent + '% damage. Stacks expire after 1.5 s without a refresh.' + weapon(c.aceDamageMultiplier),
       q: { ...ace.q, cooldown: c.aceQCooldown },
       e: { ...ace.e, cooldown: c.aceECooldown, description: 'For 4 s: fire rate ×' + c.aceOverloadRate + ' and ' + c.aceMaxStacks + ' pinned Inertia stacks. Boss hits add 0.2 s, up to 8 s from activation. Fire rate is capped at 100 shots/s.' } },
@@ -35,8 +42,9 @@ function balancedKits(c: ClassSettings, baseDamage: number) {
   };
 }
 
+function skillIcon(icon: string) { return icon === 'placeholder' ? '/assets/volt/ability_placeholder.svg' : `/assets/skills/${icon}.png`; }
 function PassiveIcon({ kind }: { kind: ClassName }) {
-  return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
+  return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'VOLT' ? <img src="/assets/skills/capacitor.png" alt=""/> : kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
@@ -51,7 +59,7 @@ export function ClassPicker() {
     </button>)}</div>
     <div className="class-descriptions">
       <article><PassiveIcon kind={selected}/><div><h3>{kit.passive}<small>Passive</small></h3><p>{kit.description}</p></div></article>
-      {(['q', 'e'] as const).map(slot => <article key={slot}><img src={`/assets/skills/${kit[slot].icon}.png`} alt=""/><div><h3><kbd>{slot.toUpperCase()}</kbd>{kit[slot].name}<small>{kit[slot].cooldown} s cooldown</small></h3><p>{kit[slot].description}</p></div></article>)}
+      {(['q', 'e'] as const).map(slot => <article key={slot}><img src={skillIcon(kit[slot].icon)} alt=""/><div><h3><kbd>{slot.toUpperCase()}</kbd>{kit[slot].name}<small>{kit[slot].cooldown + ' s cooldown'}</small></h3><p>{kit[slot].description}</p></div></article>)}
     </div>
   </section>;
 }
@@ -68,20 +76,20 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
   const both = finale && world.bossHp > 0 && gemActive;
   const frostLabel = both ? `Timur ${timurStacks}/${balance.cryoMaxStacks}, Bruno ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
-  const passive = kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
+  const passive = kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={`${kit.name} abilities`}>
     <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>
     {(['q', 'e'] as const).map(slot => {
-      const skill = kit[slot], ready = slot === 'q' ? state.qReady : state.eReady, until = slot === 'q' ? state.qUntil : state.eUntil;
+      const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady, until = slot === 'q' ? state.qUntil : state.eUntil;
       const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
       const unavailable = slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
       return <div className="skill-slot" key={slot}><button type="button" aria-label={`${skill.name} (${slot.toUpperCase()})${cooldown > 0 ? `, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
         disabled={!canCast || cooldown > 0 || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>
-        <img src={`/assets/skills/${skill.icon}.png`} alt=""/>
+        <img src={skillIcon(skill.icon)} alt=""/>
         {cooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${cooldown / skill.cooldown * 100}%, #090c1240 0)` }}>{Math.ceil(cooldown)}</span>}
         <span className="skill-key">{slot.toUpperCase()}</span>{active && <span className="skill-active-time">{((until - tick) / 60).toFixed(1)}s</span>}
-      </button><div className="skill-tooltip"><strong>{skill.name} <small>{skill.cooldown} s cooldown</small></strong><p>{skill.description}</p></div></div>;
+      </button><div className="skill-tooltip"><strong>{skill.name} <small>{skill.cooldown + ' s cooldown'}</small></strong><p>{skill.description}</p></div></div>;
     })}
     {kind === 'QUEEN' && state.shield > 0 && <span className="swarm-charges">{state.shield} charges</span>}
   </div>;

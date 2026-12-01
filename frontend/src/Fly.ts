@@ -6,7 +6,7 @@ import { HitStagger, hitDefaults } from './hitStagger.mjs';
 type FlyTextures = { body: Texture; wing: Texture };
 let cachedTextures: Promise<FlyTextures & { skins: FlyTextures[] }> | undefined;
 export function flyTextures() {
-  return cachedTextures ??= Promise.all(['fly', 'acefly', 'queenfly', 'cryofly'].map(async name => {
+  return cachedTextures ??= Promise.all(['fly', 'acefly', 'queenfly', 'cryofly', 'electricfly'].map(async name => {
     const [body, wing] = await Promise.all([
       Assets.load<Texture>(`/assets/fly/${name}_body.svg`),
       Assets.load<Texture>(`/assets/fly/${name}_wing.svg`),
@@ -42,7 +42,7 @@ export class Fly extends Container {
     this.setKind(kind);
   }
 
-  /** Snapshot kit order: ACE, QUEEN, CRYO. Helpers retain the original fly. */
+  /** Snapshot kit order: ACE, QUEEN, CRYO, VOLT. Helpers retain the original fly. */
   setKind(kind: number) {
     const skin = this.textures.skins[kind] ?? this.textures;
     if (this.body.texture === skin.body) return;

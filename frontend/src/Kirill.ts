@@ -67,7 +67,7 @@ class FlightView {
         this.english = english;
       }
       const direction = f.id % 2 ? 1 : -1;
-      this.label.rotation = direction * (motion * .036 + f.id * 1.51);
+      this.label.rotation = f.kind === KirillFlight.ricochet ? direction * (motion * .036 + f.id * 1.51) : 0;
       return;
     }
     if (f.kind === KirillFlight.keyboard) {

@@ -19,7 +19,8 @@ final class KirillHazards {
     private static final double MOTIVATION_HEAL = .08;
 
     static final class Flight {
-        int id, variant, until;
+        int id, variant, until, hits;
+        final int[] hitIds = new int[8];
         double x, y, vx, vy, oldY, stopY;
         Kind kind;
         boolean dirty, mock;
@@ -60,7 +61,7 @@ final class KirillHazards {
         if (f == null) f = new Flight();
         f.id = ++nextId;
         f.kind = kind;
-        f.variant = f.until = 0;
+        f.variant = f.until = f.hits = 0;
         f.x = x;
         f.y = f.oldY = y;
         f.vx = f.vy = 0;
@@ -149,6 +150,7 @@ final class KirillHazards {
         if (e.motionTick >= f.until) return true;
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
         double hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.bossX, e.bossY, settings.questionBossPadding());
+        damageQuestion(e, f, nx, ny, settings.questionHitRadius(), hit);
         if (Double.isFinite(hit)) {
             boss.embarrassedUntil = e.motionTick + ticks(settings.embarrassmentDuration());
             if (boss.phase != Kirill.Phase.INTERVIEW) return true;
@@ -174,20 +176,40 @@ final class KirillHazards {
         boolean keyboard = f.kind == Kind.KEYBOARD;
         double radius = keyboard ? settings.keyboardHitRadius() : settings.questionHitRadius();
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
+        if (keyboard) {
+            if (hitPlayer(e, f, nx, ny, radius, e.combat().keyboard(), Double.POSITIVE_INFINITY)) return true;
+        } else damageQuestion(e, f, nx, ny, radius, Double.POSITIVE_INFINITY);
+        f.x = nx;
+        f.y = ny;
+        return nx < -QUESTION_MARGIN || nx > 1920 + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > 1080 + QUESTION_MARGIN;
+    }
+
+    private static void damageQuestion(Engine e, Flight f, double nx, double ny, double radius, double bossEntry) {
+        for (Engine.Player p : e.players.values()) {
+            if (!e.vulnerable(p)) continue;
+            boolean already = false;
+            for (int h = 0; h < f.hits; h++) if (f.hitIds[h] == p.id) { already = true; break; }
+            if (already) continue;
+            double t = circleEntry(f.x, f.y, nx, ny, p.beforeX, p.beforeY, p.x, p.y, radius);
+            if (t < bossEntry) {
+                Classes.hurt(e, p, e.combat().question(), p.x - f.vx, p.y - f.vy);
+                f.hitIds[f.hits++] = p.id;
+            }
+        }
+    }
+
+    private static boolean hitPlayer(Engine e, Flight f, double nx, double ny, double radius, double damage, double first) {
         Engine.Player hit = null;
-        double first = Double.POSITIVE_INFINITY;
         for (Engine.Player p : e.players.values()) {
             if (!e.vulnerable(p)) continue;
             double t = circleEntry(f.x, f.y, nx, ny, p.beforeX, p.beforeY, p.x, p.y, radius);
             if (t < first) { first = t; hit = p; }
         }
         if (hit != null) {
-            Classes.hurt(e, hit, keyboard ? e.combat().keyboard() : e.combat().question(), hit.x - f.vx, hit.y - f.vy);
+            Classes.hurt(e, hit, damage, hit.x - f.vx, hit.y - f.vy);
             return true;
         }
-        f.x = nx;
-        f.y = ny;
-        return nx < -QUESTION_MARGIN || nx > 1920 + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > 1080 + QUESTION_MARGIN;
+        return false;
     }
 
     private boolean fall(Engine e, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
@@ -250,9 +272,13 @@ final class KirillHazards {
     }
 
     void clearNear(double x, double y, double radius) {
+        clearNear(x, y, radius, false);
+    }
+
+    void clearNear(double x, double y, double radius, boolean allKinds) {
         for (int i = flights.size() - 1; i >= 0; i--) {
             Flight f = flights.get(i);
-            if ((f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD) && Math.hypot(f.x - x, f.y - y) <= radius) remove(i);
+            if ((allKinds || f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD) && Math.hypot(f.x - x, f.y - y) <= radius) remove(i);
         }
     }
 

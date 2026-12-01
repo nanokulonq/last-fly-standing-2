@@ -1,0 +1,243 @@
+package game;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.Test;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class VoltTest {
+    Engine arena(String patch, boolean kirill) throws Exception {
+        var json = new ObjectMapper(); ObjectNode settings = json.valueToTree(Settings.defaults());
+        settings.put("playerHp",1000).put("bossHp",100000).put("bossSpeed",0).put("playerDashCost",0).put("playerRate",10);
+        ((ObjectNode)settings.get("classes")).setAll((ObjectNode)json.readTree(patch));
+        Engine e = new Engine(List.of(kirill ? Encounters.KIRILL : Encounters.TIMUR));
+        e.settings = json.treeToValue(settings,Settings.class); e.join(1,"Volt"); e.join(2,"Peer");
+        e.selectClass(1,"VOLT"); e.selectClass(2,"VOLT"); e.start(1);
+        e.rain.nextSpawn = e.kickCooldown = e.bossCooldown = 1e9;
+        e.players.get(1).x=500; e.players.get(1).y=800;
+        return e;
+    }
+    Engine arena() throws Exception { return arena("{}",false); }
+    @Test void onlySuccessfulFreshDashesAddPersistentBoundedCharges() throws Exception {
+        Engine e=arena(); var p=e.players.get(1);
+        e.input(1,e.epoch,1,1,0,1800,800,false,true); e.step(); assertEquals(1,p.kit.stacks);
+        for(int i=0;i<80;i++) { e.input(1,e.epoch,i+2,0,0,1800,800,false,true); e.step(); }
+        assertEquals(1,p.kit.stacks);
+        for(int i=0;i<40;i++) Classes.dash(e,p);
+        assertEquals(10,p.kit.stacks);
+        for(int i=0;i<600;i++) e.step(); assertEquals(10,p.kit.stacks);
+        e.state=Engine.State.DEFEAT; e.start(1); assertEquals(0,p.kit.stacks);
+    }
+    @Test void fullChargeSamplesDoubleDamageAndFireRateIntoImmutableShotStyle() throws Exception {
+        Engine e=arena(); var p=e.players.get(1);
+        p.kit.stacks=9; assertEquals(e.settings.playerDamage(),Classes.damage(e,p));
+        Classes.dash(e,p); assertEquals(e.settings.playerDamage()*2,Classes.damage(e,p));
+        assertEquals(e.settings.playerRate()*2,Classes.rate(e,p));
+        e.classes.shoot(e,p); var shot=e.bullets.getFirst(); assertEquals(4,shot.kind);
+        double damage=shot.damage; Classes.hurt(e,p,1); assertEquals(8,p.kit.stacks);
+        assertEquals(4,shot.kind); assertEquals(damage,shot.damage);
+        e.leave(1); e.classes.hit(e,shot,Engine.HitBoss.TIMUR,damage); assertEquals(0,e.classes.timur.stacks);
+    }
+    @Test void reactiveDischargeRequiresActualDamageAndPaysEvenWithNoEnemyInRange() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); p.kit.stacks=2;
+        Classes.hurt(e,p,0); assertEquals(2,p.kit.stacks); assertTrue(e.classes.volt.effects.isEmpty());
+        Classes.hurt(e,p,1); assertEquals(0,p.kit.stacks); assertEquals(1,e.classes.volt.effects.size());
+        assertFalse(e.classes.volt.stunned(e,false));
+        Classes.hurt(e,p,1); assertEquals(1,e.classes.volt.effects.size());
+        p.kit.stacks=2; p.invulnerableUntil=100;
+        e.spawn(1,p.x,p.y,0,0,1,0); e.step(); assertEquals(2,p.kit.stacks);
+        p.invulnerableUntil=0; e.pickups.remember(e); p.hp=1; p.buff.flags|=Pickups.REWIND;
+        assertFalse(Classes.hurt(e,p,1)); assertEquals(2,p.kit.stacks); assertEquals(1,e.classes.volt.effects.size());
+    }
+    @Test void dischargeStunsBothNearbyBossesRefreshesWithoutChangingFrostAndExpiresExactly() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); e.phase=Engine.Phase.FINAL;
+        e.bruno.phase=Bruno.Phase.FIRING; e.bruno.x=e.bossX; e.bossY=Bruno.Y;
+        p.x=e.bossX+200+53; p.y=e.bossY; p.kit.stacks=10;
+        e.classes.timur.stacks=3; Classes.hurt(e,p,1);
+        assertTrue(e.classes.volt.stunned(e,false)); assertTrue(e.classes.volt.stunned(e,true));
+        assertEquals(3,e.classes.timur.stacks); assertEquals(0,e.classes.timur.freezeUntil);
+        e.motionTick=30; Classes.hurt(e,p,1); assertEquals(90,e.classes.volt.primaryStunUntil);
+        e.motionTick=89; assertEquals(0,e.classes.scale(e,false));
+        e.motionTick=90; assertEquals(.91,e.classes.scale(e,false),1e-9);
+        p.x+=.01; p.kit.stacks=2; e.classes.volt.clearStuns(); Classes.hurt(e,p,1);
+        assertFalse(e.classes.volt.stunned(e,false)); assertTrue(e.classes.volt.stunned(e,true));
+    }
+    @Test void blinkTeleportsImmediatelyClampsDestinationCancelsDisplacementAndDoesNotSpendCharges() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); p.kit.stacks=3;
+        p.dashUntil=100; p.dashRequested=true; p.forcedUntil=100; p.pullUntil=100; p.invulnerableUntil=100;
+        e.skill(1,e.epoch,"Q",-100,3000);
+        assertEquals(20,p.x); assertEquals(1060,p.y); assertEquals(p.x,p.beforeX); assertEquals(p.y,p.beforeY);
+        assertEquals(1,p.kit.blinkSerial); assertEquals(3,p.kit.stacks); assertFalse(p.dashRequested);
+        assertEquals(0,p.dashUntil); assertEquals(0,p.pullUntil); assertEquals(0,p.forcedUntil); assertEquals(100,p.invulnerableUntil);
+        assertEquals(360,p.kit.qReady); assertEquals(1,e.classes.volt.effects.getFirst().kind());
+        e.skill(1,e.epoch,"Q",1000,600); assertEquals(20,p.x); assertEquals(1,p.kit.blinkSerial);
+        p.kit.qReady=0; e.skill(1,e.epoch,"Q",30,1050);
+        assertEquals(30,p.x); assertEquals(1050,p.y); assertEquals(2,p.kit.blinkSerial);
+    }
+    @Test void blinkRejectsStaleDeadStunnedAndCutsceneCasts() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); double x=p.x;
+        e.skill(1,e.epoch-1,"Q",20,20); p.stunnedUntil=100; e.skill(1,e.epoch,"Q",20,20);
+        assertEquals(x,p.x); p.stunnedUntil=0; p.hp=0; e.skill(1,e.epoch,"E",20,20); assertEquals(0,p.kit.eUntil);
+        p.hp=10; e.bruno.phase=Bruno.Phase.INTRO; e.skill(1,e.epoch,"Q",20,20); assertEquals(x,p.x);
+    }
+    @Test void overvoltagePinsChargesAndShortensExistingAndFutureBlinkCooldownsUntilExpiry() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); p.kit.qReady=360;
+        e.skill(1,e.epoch,"E",0,0); assertEquals(10,p.kit.stacks); assertEquals(600,p.kit.eUntil);
+        assertEquals(3600,p.kit.eReady); assertEquals(120,p.kit.qReady);
+        Classes.hurt(e,p,1); assertEquals(10,p.kit.stacks);
+        e.motionTick=120; e.skill(1,e.epoch,"Q",1800,900); assertEquals(240,p.kit.qReady);
+        e.motionTick=600; Classes.hurt(e,p,1); assertEquals(8,p.kit.stacks);
+        e.skill(1,e.epoch,"Q",100,100); assertEquals(960,p.kit.qReady);
+        e.skill(1,e.epoch,"E",0,0); assertEquals(8,p.kit.stacks);
+    }
+    @Test void customBalanceControlsEveryVoltStatAndSharedDischargeDamage() throws Exception {
+        Engine e=arena("""
+                {"voltDamageMultiplier":3,"voltMaxCharges":4,"voltDashCharges":2,"voltDischargeCost":1,
+                 "voltDischargeRadius":75,"voltDischargeStunDuration":2,"voltDischargeDamage":12.3,
+                 "voltChargedDamageMultiplier":4,"voltChargedFireRate":20,"voltQCooldown":3,
+                 "voltECooldown":8,"voltEDuration":4,"voltOvervoltageQCooldown":0.5}
+                """,false); var p=e.players.get(1);
+        Classes.dash(e,p); Classes.dash(e,p); assertEquals(4,p.kit.stacks);
+        assertEquals(e.settings.playerDamage()*12,Classes.damage(e,p)); assertEquals(100,Classes.rate(e,p));
+        e.skill(1,e.epoch,"Q",e.bossX,e.bossY); assertEquals(180,p.kit.qReady);
+        assertEquals(99987.7,e.bossHp); assertEquals(120,e.classes.volt.primaryStunUntil);
+        e.skill(1,e.epoch,"E",0,0); assertEquals(480,p.kit.eReady); assertEquals(240,p.kit.eUntil); assertEquals(30,p.kit.qReady);
+    }
+    @Test void kirillStunPausesPhaseBookAndContactDamageButPreservesSolidBody() throws Exception {
+        Engine e=arena("{}",true); var p=e.players.get(1); p.x=p.beforeX=e.bossX; p.y=p.beforeY=e.bossY;
+        e.classes.volt.primaryStunUntil=100; double hp=p.hp; e.step();
+        assertEquals(1,e.kirill.started); assertEquals(0,e.kirill.bookTick); assertEquals(hp,p.hp);
+        assertTrue(Math.hypot(p.x-e.bossX,p.y-e.bossY)>20);
+    }
+    @Test void snapshotCarriesStunAndBlinkSerialWithoutConsumingEffectsAndPoolsAreBounded() throws Exception {
+        Engine e=arena(); var p=e.players.get(1); e.skill(1,e.epoch,"Q",e.bossX,e.bossY);
+        int size=e.classes.volt.frameBytes(e,true);
+        ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN); int offset=b.limit()-size;
+        assertEquals(Volt.MAGIC,b.getInt(offset)); assertEquals(60,b.getInt(offset+4));
+        assertEquals(1,b.getInt(offset+20)); assertEquals(0,b.getInt(b.limit()-4)); assertEquals(1,e.classes.volt.effects.size());
+        assertTrue(e.frame().length>e.snapshotFrame().length); assertTrue(e.classes.volt.effects.isEmpty());
+        p.kit.eUntil=100; p.kit.stacks=10; for(int i=0;i<200;i++) Classes.hurt(e,p,.1);
+        assertEquals(128,e.classes.volt.effects.size()); assertEquals(10,p.kit.stacks);
+        e.finish(Engine.State.DEFEAT); e.lobby(1); assertTrue(e.classes.volt.effects.isEmpty()); assertEquals(0,e.classes.volt.primaryStunUntil);
+    }
+    @Test void configuredBlinkDamageUsesWaveClearAndStatisticsPath() throws Exception {
+        Engine e=arena("{\"voltDischargeDamage\":10}",false); e.phase=Engine.Phase.FINAL;
+        e.bruno.phase=Bruno.Phase.COMPLETE; e.bruno.hp=0; e.bossHp=1;
+        e.skill(1,e.epoch,"Q",e.bossX,e.bossY); assertTrue(e.waveCleared); assertEquals(0,e.bossHp);
+        assertEquals(1,e.classes.volt.effects.size());
+        e.step(); assertEquals(0,e.players.get(1).kit.stacks); assertTrue(e.classes.volt.effects.isEmpty());
+    }
+    @Test void reactiveDamageCannotClearAHazardListDuringItsCollisionTraversal() throws Exception {
+        for(boolean lethal : new boolean[]{false,true}) {
+            Engine e=arena("{\"voltDischargeDamage\":10}",false); var p=e.players.get(1);
+            e.bruno.phase=Bruno.Phase.FIRING; e.bruno.hp=1; e.classes.volt.brunoStunUntil=100;
+            p.x=e.bruno.x; p.y=Bruno.Y; p.kit.stacks=2;
+            if(lethal) { p.hp=1; e.players.get(2).hp=0; }
+            e.rain.spawn(e,p.x,p.y,0,0);
+            assertDoesNotThrow(e::step); assertTrue(e.rain.arrows.isEmpty());
+            assertEquals(0,p.kit.reactiveBrunoDamage); assertEquals(1,e.classes.volt.effects.size());
+            if(lethal) assertEquals(Engine.State.DEFEAT,e.state); else assertEquals(Bruno.Phase.OUTRO,e.bruno.phase);
+        }
+    }
+    @Test void reactiveDamageRoundsEachDischargeBeforeCombiningSameTickTotals() throws Exception {
+        Engine e=arena("{\"voltDischargeDamage\":0.15}",false); var p=e.players.get(1);
+        p.x=e.bossX; p.y=e.bossY; p.kit.stacks=4;
+        Classes.hurt(e,p,.1); Classes.hurt(e,p,.1);
+        assertEquals(.4,p.kit.reactivePrimaryDamage,1e-9); e.classes.volt.flushReactions(e);
+        assertEquals(99999.6,e.bossHp,1e-9);
+    }
+    @Test void blinkClearsIntersectingHazardsOnlyAtArrivalAndPreservesOrdinaryShotsAndDrops() throws Exception {
+        Engine e=arena();
+        var departure=e.rain.spawn(e,500,800,0,0);
+        var path=e.rain.spawn(e,750,800,0,0);
+        var near=e.rain.spawn(e,1000,800,0,0);
+        var touching=e.rain.spawn(e,1300,800,0,0);
+        var far=e.rain.spawn(e,1400,800,0,0);
+        var nearGate=e.turnstiles.spawn(e,1100,800,0,0,0);
+        var farGate=e.turnstiles.spawn(e,1600,800,0,0,0);
+        e.spawn(1,1000,800,0,0,1,0); int hostile=e.bullets.getLast().id;
+        e.spawn(1,1600,800,0,0,1,0); int distant=e.bullets.getLast().id;
+        e.spawn(0,1000,800,0,0,1,0); int friendly=e.bullets.getLast().id;
+        e.pickups.spawn(e,Pickups.Kind.HEART,1000,800);
+        e.frame(); e.skill(1,e.epoch,"Q",1000,800);
+        assertTrue(e.rain.arrows.containsAll(List.of(departure,path,far)));
+        assertFalse(e.rain.arrows.contains(near)); assertFalse(e.rain.arrows.contains(touching));
+        assertEquals(1,e.turnstiles.size()); assertEquals(1,e.pickups.drops.size());
+        assertEquals(2,e.bullets.size());
+        assertEquals(java.util.Set.of(distant,friendly),new java.util.HashSet<>(e.bullets.stream().map(b->b.id).toList()));
+        assertFalse(e.bullets.stream().anyMatch(b->b.id==hostile));
+        e.snapshotFrame(); // A late join must not consume the pending removal deltas.
+        ByteBuffer arrows=ByteBuffer.allocate(e.rain.frameBytes(false)).order(ByteOrder.LITTLE_ENDIAN);
+        e.rain.frame(arrows,e.motionTick,false); arrows.flip(); arrows.position(16+arrows.getInt(12)*ArrowRain.RECORD_BYTES);
+        assertEquals(2,arrows.getInt()); var ids=List.of(arrows.getInt(),arrows.getInt());
+        assertTrue(ids.containsAll(List.of(near.id,touching.id)));
+        ByteBuffer gates=ByteBuffer.allocate(e.turnstiles.frameBytes(false,false)).order(ByteOrder.LITTLE_ENDIAN);
+        e.turnstiles.frame(e,gates,false); gates.flip(); gates.position(16+gates.getInt(12)*Turnstiles.RECORD_BYTES);
+        assertEquals(1,gates.getInt()); assertEquals(nearGate.id,gates.getInt());
+        assertNotEquals(nearGate.id,farGate.id);
+    }
+    @Test void blinkSilentlyClearsEveryKirillFlightWithOrdinaryRemovalDeltas() throws Exception {
+        Engine e=arena("{}",true); var h=e.kirill.hazards;
+        var ids=new java.util.ArrayList<Integer>();
+        for(var kind : KirillHazards.Kind.values()) {
+            var f=h.spawnCoconut(e,300,300); f.kind=kind; f.y=f.oldY=300; f.until=10000; ids.add(f.id);
+        }
+        var outside=h.spawnCoconut(e,501,300); outside.y=outside.oldY=300;
+        e.frame(); double hp=e.players.get(1).hp;
+        e.skill(1,e.epoch,"Q",300,300);
+        assertEquals(List.of(outside),h.flights); assertEquals(hp,e.players.get(1).hp);
+        assertEquals(0,e.players.get(1).pullUntil);
+        e.snapshotFrame();
+        ByteBuffer out=ByteBuffer.allocate(h.frameBytes(false,1)).order(ByteOrder.LITTLE_ENDIAN);
+        h.frame(e,out,false,1); out.flip(); out.position(8+out.getInt(4)*36);
+        assertEquals(5,out.getInt()); var removed=new java.util.ArrayList<Integer>();
+        for(int i=0;i<5;i++) removed.add(out.getInt());
+        assertTrue(removed.containsAll(ids)); assertEquals(0,out.getInt()); // No coconut outcomes or extra keyboard.
+    }
+    @Test void reactiveClearingIsSafeWhenArrowsGatesOrKirillFlightsAreDeliveringDamage() throws Exception {
+        for(int source=0;source<3;source++) {
+            Engine e=arena("{}",source==2); var p=e.players.get(1); p.kit.stacks=10;
+            if(source==0) {
+                for(int i=0;i<3;i++) e.rain.spawn(e,p.x,p.y,0,0);
+                e.rain.spawn(e,1700,800,0,0);
+                assertDoesNotThrow(e::step); assertEquals(1,e.rain.arrows.size());
+                assertEquals(4,p.kit.stacks);
+            } else if(source==1) {
+                e.phase=Engine.Phase.TURNSTILES; e.turnstiles.nextSpawn=1e9;
+                e.turnstiles.spawn(e,p.x-65,p.y,0,0,0); e.turnstiles.spawn(e,1700,800,0,0,0);
+                assertDoesNotThrow(e::step); assertEquals(1,e.turnstiles.size());
+                assertEquals(8,p.kit.stacks);
+            } else {
+                var keyboard=e.kirill.hazards.spawnCoconut(e,p.x,p.y);
+                keyboard.kind=KirillHazards.Kind.KEYBOARD; keyboard.y=keyboard.oldY=p.y; keyboard.vx=keyboard.vy=0;
+                var coconut=e.kirill.hazards.spawnCoconut(e,p.x+50,p.y);
+                coconut.y=coconut.oldY=p.y; coconut.vy=0;
+                int coconutId=coconut.id;
+                assertDoesNotThrow(e::step);
+                assertTrue(e.kirill.hazards.flights.stream().noneMatch(f->f.id==coconutId));
+                assertEquals(8,p.kit.stacks); assertEquals(0,p.pullUntil);
+            }
+            assertTrue(p.hp<1000); assertFalse(p.kit.dischargeClearPending);
+        }
+    }
+    @Test void insufficientChargesAndOvervoltageActivationDoNotClearHazardsAndResetsDiscardPendingAreas() throws Exception {
+        Engine e=arena(); var p=e.players.get(1);
+        var arrow=e.rain.spawn(e,p.x,p.y,0,0); p.kit.stacks=1;
+        Classes.hurt(e,p,1); e.classes.volt.flushReactions(e); assertTrue(e.rain.arrows.contains(arrow));
+        e.skill(1,e.epoch,"E",0,0); assertTrue(e.rain.arrows.contains(arrow));
+        Classes.hurt(e,p,1); assertTrue(p.kit.dischargeClearPending); assertEquals(10,p.kit.stacks);
+        e.classes.volt.flushReactions(e); assertTrue(e.rain.arrows.isEmpty());
+        Classes.hurt(e,p,1); assertTrue(p.kit.dischargeClearPending);
+        p.kit.reset(e.settings.classes(),e.motionTick); assertFalse(p.kit.dischargeClearPending);
+    }
+    @Test void decoyCleanupStillLeavesIncomingQuestionsAndCoconutsAlone() throws Exception {
+        Engine e=arena("{}",true); var h=e.kirill.hazards;
+        for(var kind : KirillHazards.Kind.values()) { var f=h.spawnCoconut(e,300,300); f.kind=kind; f.y=300; }
+        h.clearNear(300,300,200);
+        assertEquals(java.util.Set.of(KirillHazards.Kind.QUESTION,KirillHazards.Kind.COCONUT,KirillHazards.Kind.CRACKING),
+                new java.util.HashSet<>(h.flights.stream().map(f->f.kind).toList()));
+    }
+}

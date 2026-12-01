@@ -20,6 +20,8 @@ Only living current-round actors may act. Reject stale epochs/sequences and non-
 - Reject a press during an active dash or without enough stamina. Do not queue it for later. Holding Shift cannot repeat; a cost above capacity disables dashing, while a zero cost is allowed.
 - Cutscenes pause dash, immunity and regeneration. Rounds reset dash state and refill stamina. Rewind/revival can also change protection and dash state under [items](items.md).
 
+[Volt Blink](classes.md#volt--volt) is an instantaneous teleport. A Blink serial change snaps the displayed player directly to the destination for local and remote views, regardless of distance; it never becomes a predicted dash or a position lerp. Holding movement resumes ordinary motion from the arrival point.
+
 Client dash/movement prediction is cosmetic. Stamina, protection and collisions remain authoritative. Keep input rising-edge handling and stale-input handling consistent so a rejected or held press does not become a delayed dash.
 
 ## Health and death

@@ -21,7 +21,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
 | Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
 | Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
-| Kits, companion fire, Frost, boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java) |
+| Kits, companion fire, Frost, boss time scaling and Volt abilities | [Classes.java](../backend/src/main/java/game/Classes.java), [Volt.java](../backend/src/main/java/game/Volt.java) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
 | Hazard ownership and sparse deltas | [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java) |
 | Entry/lobby/settings/match/results | [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Art.tsx](../frontend/src/Art.tsx) |

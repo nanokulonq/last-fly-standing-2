@@ -20,7 +20,7 @@ const groups: { name: string; stats: Stat[] }[] = [
     { label: 'Kirill HP', growth: 'kirillHp', base: 'kirillHp', health: true },
     { label: 'Book', growth: 'book', base: 'book', nested: true },
     { label: 'Body contact', growth: 'contact', base: 'contact', nested: true },
-    { label: 'Reflected questions', growth: 'question', base: 'question', nested: true },
+    { label: 'Flying questions', growth: 'question', base: 'question', nested: true },
     { label: 'Keyboards', growth: 'keyboard', base: 'keyboard', nested: true },
     { label: 'Coconut blast', growth: 'coconut', base: 'coconut', nested: true },
   ] },

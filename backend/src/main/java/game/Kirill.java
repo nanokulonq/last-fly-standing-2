@@ -29,6 +29,12 @@ final class Kirill {
 
     void step(Engine e, double oldX, double oldY) {
         KirillSettings settings = e.settings.kirill();
+        if (e.classes.volt.stunned(e, false)) {
+            started++; // A stun pauses the phase/AI clock, while existing arena hazards keep flying.
+            bodyContact(e, oldX, oldY, settings);
+            hazards.step(e, this, oldX, oldY);
+            return;
+        }
         double duration = phase == Phase.PREPARATION ? settings.preparationDuration() : settings.interviewDuration();
         if (phase != Phase.FINAL && e.tick - started >= ticks(duration)) {
             started = e.tick;
@@ -87,6 +93,7 @@ final class Kirill {
         double reachY = e.bossY + Math.sin(bookAngle) * settings.bookSwingOffset();
         boolean hit = false;
         for (Engine.Player victim : e.players.values()) {
+            if (e.classes.volt.stunned(e, false)) break;
             if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
                     && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.bossX, e.bossY, settings.bookCloseRadius())) continue;
@@ -163,7 +170,7 @@ final class Kirill {
     private static void bodyContact(Engine e, double oldX, double oldY, KirillSettings settings) {
         for (Engine.Player p : e.players.values()) {
             if (!p.alive() || !separateFromBody(e, p, oldX, oldY)) continue;
-            if (e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
+            if (e.classes.volt.stunned(e, false) || e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
             p.nextKirillContactTick = e.motionTick + ticks(settings.bodyContactInterval());
             Classes.hurt(e, p, e.combat().contact());
         }
