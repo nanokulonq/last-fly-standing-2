@@ -232,3 +232,67 @@ test('dash prefers normalized movement, otherwise mouse aim with a facing fallba
   assert.deepEqual(dashDirection({ dx: 0, dy: 0 }, 100, 100, 0, 100), { dx: -1, dy: 0 });
   assert.deepEqual(dashDirection({ dx: 0, dy: 0 }, 100, 100, 100, 100, 0), { dx: 1, dy: 0 });
 });
+
+// Same payloads as v1; the envelope permits independent section order and safe skipping.
+function sectionFrame(legacy = voltFrame(), extra = []) {
+  const ranges = [[1,0,152],[2,152,216],[0x434c5331,216,304],[3,304,332],[0x48555231,332,340],
+    [0x564c5431,340,legacy.byteLength]];
+  const sections = ranges.map(([id,start,end]) => ({id, flags:1, payload: new Uint8Array(legacy,start,end-start)}));
+  return envelope([...sections, ...extra]);
+}
+function envelope(sections) {
+  const size=12+sections.reduce((n,s)=>n+12+s.payload.length,0), buffer=new ArrayBuffer(size), v=new DataView(buffer);
+  v.setInt32(0,0x4c465332,true);v.setInt32(4,2,true);v.setInt32(8,sections.length,true);
+  let at=12;
+  for(const s of sections) {
+    v.setInt32(at,s.id,true);v.setInt32(at+4,s.payload.length,true);v.setInt32(at+8,s.flags,true);
+    new Uint8Array(buffer,at+12,s.payload.length).set(s.payload);at+=12+s.payload.length;
+  }
+  return buffer;
+}
+function sectionsOf(buffer) {
+  const v=new DataView(buffer), sections=[];let at=12;
+  for(let n=0;n<v.getInt32(8,true);n++) {
+    const id=v.getInt32(at,true),len=v.getInt32(at+4,true),flags=v.getInt32(at+8,true);
+    sections.push({id,flags,payload:new Uint8Array(buffer,at+12,len)});at+=12+len;
+  }
+  return sections;
+}
+test('v2 sections preserve legacy records, Blink serials, stuns and snapshot event suppression',()=>{
+  const legacy=voltFrame();assert.deepEqual(decodeFrame(sectionFrame(legacy)),decodeFrame(legacy));
+  const snapshot=legacy.slice(0,368);new DataView(snapshot).setInt32(364,0,true);
+  assert.deepEqual(decodeFrame(sectionFrame(snapshot)),decodeFrame(snapshot));
+  const sections=sectionsOf(sectionFrame());
+  assert.deepEqual(decodeFrame(envelope(sections.reverse())),decodeFrame(legacy));
+  const unknown={id:123456,flags:0,payload:Uint8Array.of(1,2,3)};
+  sections.splice(2,0,unknown);
+  assert.deepEqual(decodeFrame(envelope(sections)),decodeFrame(legacy));
+  unknown.flags=1;assert.throws(()=>decodeFrame(envelope(sections)),/Unknown required/);
+});
+test('v2 rejects invalid versions, duplicate/missing IDs, flags, lengths and crossing section boundaries',()=>{
+  for(const [offset,value] of [[4,3],[8,-1],[8,33],[12,0],[16,-1],[16,2147483647],[20,2]]) {
+    const b=sectionFrame();new DataView(b).setInt32(offset,value,true);assert.throws(()=>decodeFrame(b));
+  }
+  const sections=sectionsOf(sectionFrame());
+  assert.throws(()=>decodeFrame(envelope([...sections,sections[0]])),/section/);
+  assert.throws(()=>decodeFrame(envelope(sections.filter(s=>s.id!==1))),/Missing required/);
+  const extra={...sections[0],payload:new Uint8Array(sections[0].payload.length+4)};
+  extra.payload.set(sections[0].payload);
+  assert.throws(()=>decodeFrame(envelope([extra,...sections.slice(1)])),/section length/);
+  const moved={...sections[0],payload:sections[0].payload.slice(0,-4)};
+  assert.throws(()=>decodeFrame(envelope([moved,...sections.slice(1)])),/length/);
+  const b=sectionFrame();for(let n=0;n<b.byteLength;n++) assert.throws(()=>decodeFrame(b.slice(0,n)));
+});
+test('v2 keeps exact class validation and rejects non-finite values and mismatched payload magics',()=>{
+  const b=sectionFrame(), parts=sectionsOf(b), classes=parts.find(s=>s.id===0x434c5331);
+  new DataView(classes.payload.buffer,classes.payload.byteOffset).setInt32(12,42,true);
+  assert.throws(()=>decodeFrame(envelope(parts)),/class/);
+  const core=parts.find(s=>s.id===1);
+  new DataView(core.payload.buffer,core.payload.byteOffset).setFloat32(16,NaN,true);
+  assert.throws(()=>decodeFrame(envelope(parts)));
+  for (const id of [0x50555031,0x4b495232,0x564c5431]) {
+    const sections=sectionsOf(sectionFrame()).filter(s=>s.id!==id);
+    sections.push({id,flags:1,payload:new Uint8Array(4)});
+    assert.throws(()=>decodeFrame(envelope(sections)),/section/);
+  }
+});

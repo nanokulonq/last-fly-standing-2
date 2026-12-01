@@ -1,6 +1,14 @@
 # Rendering and asset contracts
 
-Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates all views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
+Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates registered views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
+
+## View registries
+
+[views](../frontend/src/views) contains fixed in-process encounter, class, hazard and projectile presentation registries. Explicit IDs select definitions; duplicate registrations and unknown lookups fail. Each module loads shared resources before creating arena-owned views and supplies update, reset and destroy operations. Loading creates no display objects; an aborted arena mount can finish cached loads without attaching views to a destroyed renderer. Registries are extension points in the bundle, not downloaded plugins.
+
+[EncounterViews.ts](../frontend/src/views/EncounterViews.ts) owns concrete boss selection, rigs, target hit routing, status overlays and presentation-only solid-body clipping. [ClassViews.ts](../frontend/src/views/ClassViews.ts) owns actor rigs/effects and one shared bounded skill-effect pool per arena; [classDefinitions.mjs](../frontend/src/classDefinitions.mjs) owns exact class IDs, skin/default-shot mappings and predicted movement modifiers. [HazardViews.ts](../frontend/src/views/HazardViews.ts) owns ground/flight layers for pickups, rain and gates. [ProjectileViews.ts](../frontend/src/views/ProjectileViews.ts) dispatches birth styles through explicit effect-family registrations and owns projectile views and compatible free lists. Arena owns input, actor centers, clocks, reconciliation, common layers and event draining, without selecting concrete bosses or projectile styles through condition chains.
+
+Load every registered module during arena initialization. Create modules once per mount and actor rigs only on actor creation. Reuse a single mutable frame context; registry dispatch adds no per-frame/per-projectile temporary objects or resource loads. Keep pool entries and cached textures across wave resets. On room/epoch changes reset every encounter/hazard/class/projectile module and actor presentation, including inactive views, cooldown animation history and hit stagger. On encounter switches hide/reset the previous view. Reset is repeatable and hides active decoration without destroying pooled geometry. Destroy is idempotent and releases owned objects before the Pixi application; shared textures remain cached. A module's new wire data follows the [section compatibility contract](networking.md#section-envelope-and-compatibility), independently of its rendering layer ID.
 
 ## Flies
 
@@ -32,7 +40,7 @@ Companion views reuse fly rigs for orbit, aim-line and shield formations. Genera
 
 ## Bosses
 
-Load both shipped encounter views when initializing the arena so later [waves](waves.md) can switch bosses without remounting WebGL. The authoritative encounter selects the visible view; reset inactive views and wave-local effects on epoch changes, retaining cached textures.
+Load all registered encounter views when initializing the arena so later [waves](waves.md) can switch bosses without remounting WebGL. The authoritative encounter selects the visible view; reset inactive views and wave-local effects on epoch changes, retaining cached textures. Do not display a boss until its first authoritative frame arrives.
 
 [Timur.ts](../frontend/src/Timur.ts) caches SVG Idle/Attack poses and draws the curved pink tongue with dark outline and golden sparks. Original references remain in [timur](../timur). Timur and Kirill share the [waddle](../frontend/src/BossGait.ts) with a foot pivot, ±5° sway, a ten-unit hop at reference scale and a 400 ms cycle at 100 movement units/s. Frequency follows displayed movement speed and the pose eases to rest when stopped. Timur's warning transitions into attack without moving the mouth during dangerous phases. Writing props and revival mouth animation compose with the encounter.
 

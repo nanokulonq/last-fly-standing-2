@@ -1,21 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, isCutscene, movement, dashDirection, clipKirillMovement } from './protocol.mjs';
-import { arrowState, combatEvents, kirillEffects, kirillFlights, metrics, send, turnstileState, useGame, world } from './store';
-import { Timur, timurTextures } from './Timur';
-import { CombatVfx } from './CombatVfx';
-import { VoltVfx, voltTextures } from './VoltVfx';
-import { BossStunVfx, VoltSkillVfx } from './VoltSkillVfx';
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import { BrunoPhase, isCutscene, movement, dashDirection } from './protocol.mjs';
+import { combatEvents, metrics, send, useGame, world } from './store';
 import { PlayerHitVfx } from './PlayerHitVfx';
 import { hitDefaults } from './hitStagger.mjs';
-import { Fly, flyTextures } from './Fly';
-import { ArrowRain, arrowTextures } from './ArrowRain';
-import { Turnstiles, turnstileTexture } from './Turnstiles';
+import type { Fly } from './Fly';
 import { PlayerHealth } from './PlayerHealth';
-import { Bruno, brunoTexture } from './Bruno';
-import { ClassVfx, BossFrostVfx } from './ClassVfx';
-import { PickupVfx, pickupTextures } from './PickupVfx';
-import { classProjectileStyle, projectileDefinition, projectilePool } from './projectiles.mjs';
+import { classProjectileStyle } from './projectiles.mjs';
+import { ProjectileViews } from './views/ProjectileViews';
+import { encounterViews, type EncounterView } from './views/EncounterViews';
+import { hazardViews, type HazardView } from './views/HazardViews';
+import { classViews, classSpeed, classDashCost, type ClassView, type ClassModule } from './views/ClassViews';
+import type { ViewFrame } from './views/types';
 
 const colors = [0xc9ef80, 0x87ccea, 0xe3a2ed, 0xf7c77b, 0x8ce3c1, 0xf8a8ac, 0xb8b3ff, 0xeee69c];
 export function Arena({ spectator = false }: { spectator?: boolean }) {
@@ -25,12 +21,11 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
     const keys = new Set<string>(); let fire = false, aimX = 960, aimY = 540, sequence = 0;
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, localRoom = '', previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined, lastRewind = -100;
-    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classVfx: ClassVfx; aura: Graphics; stun: Graphics }>();
-    const shots = new Map<number, { sprite: Container; team: number; kind: number }>(); const unused: Container[][] = [[], [], [], []];
-    let vfx: CombatVfx | undefined, iceVfx: CombatVfx | undefined, bossHitAt = -Infinity, brunoHitAt = -Infinity, frozen = false;
-    let voltVfx: VoltVfx | undefined;
-    const poolIndex = projectilePool;
-    let gates: Turnstiles | undefined;
+    const actors = new Map<number, { body: Container; visual: Fly; name: Text; health: PlayerHealth; classView: ClassView; aura: Graphics; stun: Graphics }>();
+    let projectiles: ProjectileViews | undefined, frozen = false;
+    const encounters = new Map<string, EncounterView>(), hazards: HazardView[] = [];
+    const classes = new Map<number, ClassModule>();
+    let activeEncounter: EncounterView | undefined;
     const reset = () => { keys.clear(); fire = false; transmit(); };
     const keydown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
@@ -45,7 +40,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
         const motion = world.motionTick + (now - world.received) * .06;
         const status = world.kirill?.statuses.get(id);
-        const cost = room ? room.settings.playerDashCost * (player?.kit.kind === 0 && world.motionTick < player.kit.qUntil ? .5 : 1) : Infinity;
+        const cost = room ? room.settings.playerDashCost * classDashCost(player, world.motionTick) : Infinity;
         if (room && player && world.motionTick >= Math.max(status?.stunnedUntil ?? 0, status?.pullUntil ?? 0)
           && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
           predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
@@ -62,8 +57,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       aim(e);
       const { id } = useGame.getState(), actor = actors.get(id);
       const kind = world.actors.find(p => p.id === id)?.kit.kind;
-      const family = projectileDefinition(classProjectileStyle(kind)).effect;
-      const effect = family === 'volt' ? voltVfx : family === 'ice' ? iceVfx : vfx;
+      const effect = projectiles?.effects(classProjectileStyle(kind));
       if (actor && world.motionTick >= (world.kirill?.statuses.get(id)?.stunnedUntil ?? 0))
         effect?.fire(id, actor.body.x, actor.body.y, Math.atan2(aimY - actor.body.y, aimX - actor.body.x));
       fire = true; transmit();
@@ -93,41 +87,32 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
       const grid = new Graphics();
       for (let x = 0; x <= 1920; x += 120) for (let y = 0; y <= 1080; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x9e8068, alpha: .12 });
       grid.roundRect(8, 8, 1904, 1064, 18).stroke({ color: 0x74543e, width: 2, alpha: .3 }); app.stage.addChild(grid);
-      const bulletShape = new Graphics().circle(6, 6, 5).fill(0xffffff);
-      const bulletTexture = await Assets.load<Texture>('/assets/projectile.png').catch(() => app.renderer.generateTexture(bulletShape)); bulletShape.destroy();
-      const [fly, timur, arrows, gem, gateTexture, pickupIcons, kirillArt, voltArt] = await Promise.all([
-        flyTextures(),
-        timurTextures(),
-        arrowTextures(),
-        brunoTexture(),
-        turnstileTexture(),
-        pickupTextures(),
-        import('./Kirill').then(async ({ KirillView, kirillTextures }) => ({ KirillView, textures: await kirillTextures() })),
-        voltTextures(),
+      const [createProjectiles, encounterFactories, hazardFactories, classFactories] = await Promise.all([
+        ProjectileViews.load(app), encounterViews.load(), hazardViews.load(), classViews.load(),
       ]);
       if (disposed) return;
       const mistLayer = new Container(); app.stage.addChild(mistLayer);
-      const pickups = new PickupVfx(pickupIcons,fly); app.stage.addChild(pickups.layer);
-      const bulletLayer = new Container(); app.stage.addChild(bulletLayer);
-      const rain = new ArrowRain(arrows); app.stage.addChild(rain.layer);
-      const turnstiles = gates = new Turnstiles(gateTexture); app.stage.addChild(turnstiles.layer);
-      const boss = new Timur(timur); boss.visible = false; app.stage.addChild(boss);
-      const bruno = new Bruno(gem); app.stage.addChild(bruno);
-      const kirillView = kirillArt ? new kirillArt.KirillView(kirillArt.textures) : null;
-      if (kirillView) app.stage.addChild(kirillView.flights, kirillView.fighter);
-      const actorLayer = new Container(); app.stage.addChild(actorLayer, boss.impacts);
-      const effects = vfx = new CombatVfx(); app.stage.addChild(effects.layer);
-      const ice = iceVfx = new CombatVfx({}, true); app.stage.addChild(ice.layer);
-      const volt = voltVfx = new VoltVfx(voltArt); app.stage.addChild(volt.layer);
-      const voltSkills = new VoltSkillVfx(voltArt); app.stage.addChild(voltSkills.layer);
-      const primaryStun = new BossStunVfx(voltArt), gemStun = new BossStunVfx(voltArt); app.stage.addChild(primaryStun.root, gemStun.root);
-      const effectsFor = (style: number) => {
-        const family = projectileDefinition(style).effect;
-        return family === 'volt' ? volt : family === 'ice' ? ice : effects;
-      };
+      const projectilesView = projectiles = createProjectiles();
+      for (const factory of hazardFactories) {
+        const view = factory.create(); hazards.push(view);
+      }
+      for (const view of hazards) if (view.plane === 'ground') app.stage.addChild(view.layer);
+      app.stage.addChild(projectilesView.layer);
+      for (const view of hazards) if (view.plane === 'flight') app.stage.addChild(view.layer);
+      for (const factory of encounterFactories) {
+        const view = factory.create(); encounters.set(factory.id, view); app.stage.addChild(view.body);
+      }
+      const actorLayer = new Container(); app.stage.addChild(actorLayer);
+      for (const view of encounters.values()) app.stage.addChild(view.afterActors);
+      projectilesView.mountEffects();
+      const effectsFor = (style: number) => projectilesView.effects(style);
+      for (const factory of classFactories) {
+        const view = factory.create(); classes.set(factory.id, view); app.stage.addChild(view.layer);
+      }
       const playerHits = new PlayerHitVfx(); app.stage.addChild(playerHits.layer);
-      const timurFrost = new BossFrostVfx(), brunoFrost = new BossFrostVfx(); app.stage.addChild(timurFrost.root, brunoFrost.root);
-      if (kirillView) app.stage.addChild(kirillView.effects);
+      for (const view of encounters.values()) app.stage.addChild(view.overlay);
+      const frame: ViewFrame = { room: useGame.getState().room!, world, actors, now: 0, dt: 0, elapsed: 0, alpha: 0,
+        extrapolate: 0, flightExtrapolation: 0, displayMotion: 0, bossX: 0, bossY: 0, living: false, cinematic: false, clearingCombat: false };
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
@@ -135,39 +120,44 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
         const now = performance.now(), frameMs = now - previousFrame, dt = Math.min(.05, frameMs / 1000); previousFrame = now;
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
         const { room, id, ping } = useGame.getState(); if (!room) return;
-        const kirill = room.encounter === 'KIRILL' ? kirillView : null;
+        const encounter = encounters.get(room.encounter);
+        if (!encounter) throw new Error('Unsupported encounter view');
+        if (activeEncounter !== encounter) { activeEncounter?.reset(); activeEncounter = encounter; }
         if (localEpoch !== room.epoch || localRoom !== room.code) {
           localEpoch = room.epoch; localRoom = room.code; lastTick = -1; predictedDash = undefined; lastRewind = -100; keys.clear(); fire = false;
-          for (const { sprite, team, kind } of shots.values()) { sprite.visible = false; unused[poolIndex(team, kind)].push(sprite); } shots.clear();
-          effects.reset(); ice.reset(); volt.reset(); voltSkills.reset(); playerHits.reset(); bossHitAt = brunoHitAt = -Infinity; frozen = false;
-          rain.reset();
-          kirillView?.reset();
-          for (const entity of actors.values()) entity.visual.reset();
+          projectilesView.reset(); playerHits.reset(); frozen = false;
+          for (const view of classes.values()) view.reset();
+          for (const view of hazards) view.reset();
+          for (const view of encounters.values()) view.reset();
+          for (const entity of actors.values()) entity.classView.reset();
         }
         const alpha = Math.min(1, (now - world.received) / 50);
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
         const living = room.state === 'PLAYING';
         const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
-        const cinematic = isCutscene(brunoPhase, fightPhase, world.kirill?.phase), gemActive = isBrunoActive(brunoPhase);
-        const kirillSettings = kirill && world.kirill ? room.settings.kirill : undefined;
-        const absorbing = fightPhase === FightPhase.absorption, finale = fightPhase === FightPhase.final;
+        const cinematic = isCutscene(brunoPhase, fightPhase, world.kirill?.phase);
         const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
           frozen = cinematic;
           if (frozen) { keys.clear(); fire = false; predictedDash = undefined; }
-          if (clearingCombat) { effects.reset(); ice.reset(); volt.reset(); voltSkills.reset(); playerHits.reset(); for (const e of actors.values()) e.visual.stagger.reset(); bossHitAt = brunoHitAt = -Infinity; }
+          if (clearingCombat) { projectilesView.resetEffects(); for (const view of classes.values()) view.reset(); playerHits.reset(); for (const e of actors.values()) e.visual.stagger.reset(); encounter.reset(); }
           lastTick = -1;
         }
         const input = movement(keys);
         const displayMotion = world.motionTick + (cinematic ? 0 : Math.min(.15, (now-world.received)/1000)*60);
-        pickups.update(displayMotion,cinematic?0:dt);
+        frame.room = room; frame.now = now; frame.dt = dt; frame.elapsed = frameMs / 1000; frame.alpha = alpha;
+        frame.extrapolate = Math.min(.15, (now - world.received) / 1000);
+        frame.flightExtrapolation = cinematic ? 0 : frame.extrapolate; frame.displayMotion = displayMotion;
+        frame.bossX = bossX; frame.bossY = bossY; frame.living = living; frame.cinematic = cinematic;
+        frame.clearingCombat = clearingCombat;
+        for (const view of hazards) view.update(frame);
         playerHits.update(cinematic ? 0 : frameMs / 1000);
         for (const player of world.actors) {
           // Room membership can update before the next combat snapshot.
           if (!room.players.some(p => p.id === player.id)) continue;
           let entity = actors.get(player.id);
           if (!entity) {
-            const body = new Container(), visual = new Fly(fly, player.kit.kind);
+            const body = new Container(), classView = classes.get(player.kit.kind)!.createActor(), visual = classView.visual;
             const aura = new Graphics().circle(0,0,47).fill({color:0xff394f,alpha:.15}).circle(0,0,39).stroke({color:0xff6170,width:3,alpha:.7}); aura.visible=false;body.addChild(aura,visual);
             const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
             const health = new PlayerHealth(); health.y = -63;
@@ -177,8 +167,8 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
               stun.star(49 * Math.cos(a), 27 * Math.sin(a), 4, 9, 4).fill(0xffe192);
             }
             stun.visible = false;
-            const classVfx = new ClassVfx(fly); body.addChild(classVfx.root, stun, name, health); mistLayer.addChild(classVfx.mist);
-            actorLayer.addChild(body); entity = { body, visual, name, health, classVfx, aura, stun }; actors.set(player.id, entity);
+            body.addChild(classView.effects.root, stun, name, health); mistLayer.addChild(classView.effects.mist);
+            actorLayer.addChild(body); entity = { body, visual, name, health, classView, aura, stun }; actors.set(player.id, entity);
           }
           const old = world.previous.find(p => p.id === player.id) ?? player;
           const buff = world.pickups.buffs.find(b=>b.id===player.id);
@@ -198,7 +188,7 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             const motion = world.motionTick + Math.min(.15, (now - world.received) / 1000) * 60;
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
-            const speed = room.settings.playerSpeed * (player.kit.kind === 0 && world.motionTick < player.kit.qUntil ? 1.6 : 1);
+            const speed = room.settings.playerSpeed * classSpeed(player, world.motionTick);
             const forced = !predictedDash && motion < player.forcedUntil;
             const vx = forced ? player.forcedVx : dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
             const vy = forced ? player.forcedVy : dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
@@ -212,10 +202,9 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
             if (living && player.hp > 0) { localX += vx * dt; localY += vy * dt; }
             localX = Math.max(20, Math.min(1900, localX)); localY = Math.max(20, Math.min(1060, localY)); x = localX; y = localY;
           }
-          if (living && !cinematic && kirillSettings && player.hp > 0) {
+          if (living && !cinematic && player.hp > 0) {
             const predicted = player.id === id && !stunned && !pulled && !blinked;
-            const contact = clipKirillMovement(predicted ? player.x : x, predicted ? player.y : y, x, y,
-              bossX, bossY, kirillSettings.bodyRadiusX, kirillSettings.bodyRadiusY);
+            const contact = encounter.clip(predicted ? player.x : x, predicted ? player.y : y, x, y, frame);
             if (contact) {
               x = contact.x; y = contact.y;
               if (predicted) { localX = x; localY = y; }
@@ -234,7 +223,6 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           const angle = player.id === id && !cinematic ? Math.atan2(aimY - y, aimX - x) : player.angle;
           const playerEffects = effectsFor(classProjectileStyle(player.kit.kind));
           const recoil = living && player.hp > 0 ? playerEffects.recoilFor(player.id) : 0;
-          entity.visual.setKind(player.kit.kind);
           let hitThisFrame = false;
           // Events retain every actual hit, including several between rendered frames.
           if (!clearingCombat) for (const hit of combatEvents.playerHits) if (hit.player === player.id) {
@@ -249,75 +237,37 @@ export function Arena({ spectator = false }: { spectator?: boolean }) {
           entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees, bodyTint,
             cinematic || hitThisFrame ? 0 : frameMs / 1000);
           entity.health.update(player.hp, room.settings.playerHp);
-          entity.classVfx.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10);
+          entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10);
         }
-        for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classVfx.mist.destroy({ children: true }); entity.body.destroy({ children: true }); actors.delete(key); }
+        for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
-        const flightExtrapolation = cinematic ? 0 : extrapolate;
-        rain.update(arrowState, world.motionTick, flightExtrapolation, alpha);
-        turnstiles.update(turnstileState, world.motionTick, flightExtrapolation, alpha, absorbing);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
           effectsFor(shot.kind).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
         if (!clearingCombat) for (const hit of combatEvents.impacts) {
           const age = (world.tick - hit.tick) / 60 + extrapolate;
-          const hitEffects = effectsFor(hit.kind);
-          if (hit.boss === 1) {
-            hitEffects.hit(hit, age, world.bruno.x, BRUNO_Y);
-            brunoHitAt = Math.max(brunoHitAt, now - age * 1000);
-          } else {
-            hitEffects.hit(hit, age, bossX, bossY);
-            if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, now - age * 1000);
-          }
+          encounter.hit(hit, age, frame, projectilesView);
         }
-        if (!clearingCombat) for (const event of combatEvents.volt) voltSkills.trigger(event, Math.max(0, (world.tick - event.tick) / 60 + extrapolate));
-        voltSkills.update(cinematic ? 0 : frameMs / 1000);
+        for (const view of classes.values()) view.update(frame);
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
-        // Late joins know the room's maximum HP before they receive the boss's current HP.
-        boss.visible = !kirill && world.tick >= 0 && (!finale || world.bossHp > 0);
-        kirillView?.update(kirill && living ? world.kirill : null, kirillSettings, kirillFlights, kirillEffects, bossX, bossY, world.bossAngle, displayMotion,
-          world.tick + extrapolate * 60, world.frost.timur.scale, flightExtrapolation * 60, dt);
-        const phaseTime = world.bruno.time + extrapolate;
-        const speaking = brunoPhase === BrunoPhase.outro || brunoPhase === BrunoPhase.reviving
-          || brunoPhase === BrunoPhase.intro && phaseTime < 1.55;
-        const mouthOpen = absorbing || (speaking ? Math.sin(phaseTime * 30) > -.3 : living && !cinematic && world.mouthOpenUntil >= world.motionTick);
-        const primaryFighting = living && !cinematic && world.bossHp > 0 && (finale || !gemActive);
-        if (!kirill) {
-          boss.update(bossX, bossY, dt, room.epoch, world.bossHp, room.bossMaxHp, primaryFighting, world.tongue, world.previousTongue, alpha, room.settings.tongueExtendDuration,
-            world.tongue.target<0 ? 'Decoy' : room.players.find(p => p.id === world.tongue.target)?.name ?? '', actors.get(world.tongue.target)?.body.position,
-            mouthOpen, world.kickTime < 0 ? -1 : world.kickTime + extrapolate * world.frost.timur.scale, world.kickLeft);
-          boss.energyHit((now - bossHitAt) / 1000, effects.options.impactDuration);
-          const writing = gemActive && !finale ? 1 : brunoPhase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
-            : brunoPhase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
-          boss.write(writing, phaseTime);
-        }
-        timurFrost.update(world.frost.timur, world.motionTick, bossX, bossY, primaryFighting, world.volt.primaryStunUntil > world.motionTick);
-        brunoFrost.update(world.frost.bruno, world.motionTick, world.bruno.x, BRUNO_Y, living && gemActive, world.volt.brunoStunUntil > world.motionTick);
-        primaryStun.update(world.volt.primaryStunUntil, displayMotion, bossX, bossY, living && (primaryFighting || !!kirill));
-        gemStun.update(world.volt.brunoStunUntil, displayMotion, world.bruno.x, BRUNO_Y, living && gemActive);
-        bruno.update(world.bruno, world.previousBruno, alpha, actors.get(world.bruno.target)?.body.position, now - brunoHitAt < 85);
-        effects.update(cinematic ? 0 : frameMs / 1000, actors); ice.update(cinematic ? 0 : frameMs / 1000, actors); volt.update(cinematic ? 0 : frameMs / 1000, actors);
-        for (const [key, shot] of world.shots) {
-          let entry = shots.get(key);
-          if (!entry) {
-            const sprite = unused[poolIndex(shot.team, shot.kind)].pop() ?? (shot.team ? new Sprite(bulletTexture) : effectsFor(shot.kind).createProjectile());
-            if (shot.team && sprite instanceof Sprite) { sprite.anchor.set(.5); sprite.tint = 0xff6c62; sprite.width = sprite.height = 14; }
-            else sprite.scale.set(effects.options.scale);
-            sprite.visible = true; bulletLayer.addChild(sprite); entry = { sprite, team: shot.team, kind: shot.kind }; shots.set(key, entry);
-          }
-          const { sprite } = entry; sprite.rotation = shot.team ? 0 : Math.atan2(shot.vy, shot.vx);
-          const age = (world.motionTick - shot.tick) / 60 + flightExtrapolation; sprite.position.set(shot.x + shot.vx * age, shot.y + shot.vy * age);
-          const definition = projectileDefinition(shot.kind);
-          if (!shot.team && definition.effect === 'volt') volt.updateProjectile(sprite, (world.motionTick - shot.born) / 60 + flightExtrapolation, Math.hypot(shot.vx, shot.vy), definition.empowered);
-        }
-        for (const [key, { sprite, team, kind }] of shots) if (!world.shots.has(key)) { sprite.visible = false; unused[poolIndex(team, kind)].push(sprite); shots.delete(key); }
+        encounter.update(frame);
+        projectilesView.updateEffects(cinematic ? 0 : frameMs / 1000, actors);
+        projectilesView.update(frame);
       });
     }
     initialize().catch(error => { if (!disposed) useGame.setState({ error: `WebGL could not start: ${String(error)}` }); });
     return () => {
       disposed = true; clearInterval(interval); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', reset); document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('cast-skill', castEvent);
-      gates?.destroy();
-      if (initialized) app.destroy(true, { children: true, texture: false });
+      projectiles?.destroy();
+      for (const view of encounters.values()) view.destroy();
+      for (const view of hazards) view.destroy();
+      for (const view of classes.values()) view.destroy();
+      for (const entity of actors.values()) entity.classView.destroy();
+      actors.clear();
+      if (initialized) {
+        app.canvas.removeEventListener('pointermove', aim); app.canvas.removeEventListener('pointerdown', down);
+        app.destroy(true, { children: true, texture: false });
+      }
     };
   }, []);
   return <div className="arena-canvas" ref={host} aria-label={spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press Shift to dash.'}/>;

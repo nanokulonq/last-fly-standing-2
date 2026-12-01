@@ -81,6 +81,14 @@ export class Timur extends Container {
     this.addChild(this.shadow, this.body, this.tongue, this.marker, this.targetLabel);
   }
 
+  reset() {
+    this.gait.reset(); this.epoch = -1; this.visible = false;
+    this.body.rotation = 0; this.body.position.y = 90;
+    this.impacts.clear(); this.tongue.clear(); this.marker.clear();
+    this.targetLabel.text = ''; this.energyFlash.visible = false;
+    this.write(0, 0);
+  }
+
   write(progress: number, time: number) {
     this.pen.visible = this.certificate.visible = progress > 0;
     if (progress <= 0) return;

@@ -1,3 +1,5 @@
+import { frameReader, FrameSection } from './frameSections.mjs';
+import { isClassId } from './classDefinitions.mjs';
 import { isProjectileStyle } from './projectiles.mjs';
 
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
@@ -54,7 +56,9 @@ function readKirill(int, float, actors) {
 }
 
 export function decodeFrame(buffer) {
-  const view = new DataView(buffer); let offset = 0;
+  const reader = frameReader(buffer);
+  const { int, float } = reader;
+  reader.select(FrameSection.core);
   /** @type {Array<{id:number,x:number,y:number,angle:number,hp:number,seq:number,tongueHitTick:number,stamina:number,dashUntil:number,invulnerableUntil:number,dashX:number,dashY:number,forcedUntil:number,forcedVx:number,forcedVy:number,kit:ReturnType<typeof idleKit>}>} */
   const actors = [];
   /** @type {Array<{id:number,team:number,x:number,y:number,vx:number,vy:number,tick:number,owner:number,born:number,kind:number}>} */
@@ -63,22 +67,22 @@ export function decodeFrame(buffer) {
   const impacts = [];
   /** @type {number[]} */
   const removedIds = [];
-  const int = () => { const v = view.getInt32(offset, true); offset += 4; return v; };
-  const float = () => { const v = view.getFloat32(offset, true); offset += 4; return v; };
-  const hasSection = magic => offset + 4 <= buffer.byteLength && view.getInt32(offset, true) === magic;
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
   if (count < 0 || count > 8) throw new Error('Invalid actor count');
   for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float(), forcedUntil: int(), forcedVx: float(), forcedVy: float(), kit: idleKit() });
   const spawned = int();
+  if (spawned < 0 || spawned > 20000) throw new Error("Invalid projectile count");
   for (let i = 0; i < spawned; i++) {
-    const id = int(), team = view.getUint8(offset++);
+    const id = int(), team = reader.byte();
     frame.spawned.push({ id, team, x: float(), y: float(), vx: float(), vy: float(), tick: int(), owner: int(), born: int(), kind: 0 });
   }
-  const removed = int(); for (let i = 0; i < removed; i++) frame.removed.push(int());
+  const removed = int(); if (removed < 0 || removed > 20000) throw new Error("Invalid projectile removal count"); for (let i = 0; i < removed; i++) frame.removed.push(int());
   const hits = int();
+  if (hits < 0 || hits > 20000) throw new Error("Invalid impact count");
   for (let i = 0; i < hits; i++) impacts.push({ id: int(), x: float(), y: float(), angle: float(), damage: float(), tick: int(), boss: int(), kind: 0 });
+  reader.select(FrameSection.flight);
   const mouthOpenUntil = int(), swallowedTick = int(), arrowCount = int(), arrowUpdates = int();
   /** @type {Array<{id:number,mode:number,tick:number,speed:number,vx:number,vy:number,points:number[]}>} */
   const arrows = [];
@@ -95,12 +99,13 @@ export function decodeFrame(buffer) {
   const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
   const motionTick = int();
   if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.reviving) throw new Error('Invalid Bruno phase');
+  reader.select(FrameSection.classes);
   if (int() !== 0x434c5331 || int() !== count) throw new Error('Invalid class section');
   const seen = new Set();
   for (let i = 0; i < count; i++) {
     const id = int(), actor = actors.find(a => a.id === id);
     const kit = { ...idleKit(), kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
-    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 3 || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
+    if (!actor || seen.has(id) || !isClassId(kit.kind) || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
     actor.kit = kit; seen.add(id);
   }
   const frostState = () => {
@@ -114,6 +119,7 @@ export function decodeFrame(buffer) {
     hit.kind = int();
     if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact style or boss');
   }
+  reader.select(FrameSection.phase);
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
   /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,scale:number}>} */
   const turnstiles = [];
@@ -127,9 +133,10 @@ export function decodeFrame(buffer) {
   if (!Number.isFinite(kickTime) || kickTime !== -1 && (kickTime < 0 || kickTime > 1)) throw new Error('Invalid kick time');
   const kickLeft = int();
   if (kickLeft !== 0 && kickLeft !== 1) throw new Error('Invalid kick side');
+  reader.select(FrameSection.hits);
   if (int() !== 0x48555231) throw new Error('Invalid player hit section');
   const hurtCount = int();
-  if (hurtCount < 0 || hurtCount > 256 || offset + hurtCount * 24 > buffer.byteLength) throw new Error('Invalid player hit count');
+  if (hurtCount < 0 || hurtCount > 256 || hurtCount * 24 > reader.remaining()) throw new Error('Invalid player hit count');
   /** @type {Array<{player:number,x:number,y:number,angle:number,damage:number,tick:number}>} */
   const playerHits = [];
   for (let i = 0; i < hurtCount; i++) {
@@ -139,8 +146,8 @@ export function decodeFrame(buffer) {
     playerHits.push(hit);
   }
   const pickups = idlePickups();
-  if (hasSection(0x50555031)) {
-    int();
+  if (reader.optional(0x50555031)) {
+    if (int() !== FrameSection.pickups) throw new Error('Invalid pickup section');
     pickups.slowUntil = int();
     const drops = int(); if (drops < 0 || drops > 48) throw new Error('Invalid pickup count');
     for (let n=0;n<drops;n++) {
@@ -165,14 +172,15 @@ export function decodeFrame(buffer) {
     }
   }
   let kirill = null;
-  if (hasSection(0x4b495232)) {
-    int();
+  if (reader.optional(0x4b495232)) {
+    if (int() !== FrameSection.kirill) throw new Error('Invalid Kirill section');
     kirill = readKirill(int, float, actors);
   }
   if (!kirill && pickups.nukes.some(nuke => nuke.boss === 2)) throw new Error('Invalid nuke');
   const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
-  if (hasSection(0x564c5431)) {
-    int(); volt.primaryStunUntil = int(); volt.brunoStunUntil = int();
+  if (reader.optional(0x564c5431)) {
+    if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
+    volt.primaryStunUntil = int(); volt.brunoStunUntil = int();
     const count = int(), seen = new Set();
     if (volt.primaryStunUntil < 0 || volt.brunoStunUntil < 0 || count < 0 || count > 8) throw new Error('Invalid Volt state');
     for (let i = 0; i < count; i++) {
@@ -182,7 +190,7 @@ export function decodeFrame(buffer) {
     }
     if (count !== actors.filter(a => a.kit.kind === 3).length) throw new Error('Invalid Volt actor count');
     const countEffects = int();
-    if (countEffects < 0 || countEffects > 128 || offset + countEffects * 32 > buffer.byteLength) throw new Error('Invalid Volt effect count');
+    if (countEffects < 0 || countEffects > 128 || countEffects * 32 > reader.remaining()) throw new Error('Invalid Volt effect count');
     for (let i = 0; i < countEffects; i++) {
       const event = { owner: int(), kind: int(), tick: int(), x: float(), y: float(), fromX: float(), fromY: float(), radius: float() };
       if (event.owner <= 0 || event.kind < 0 || event.kind > 2 || event.tick < 0 || event.tick > frame.tick
@@ -192,7 +200,7 @@ export function decodeFrame(buffer) {
       volt.effects.push(event);
     }
   }
-  if (offset !== buffer.byteLength) throw new Error('Invalid frame length');
+  reader.finish();
   return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, volt };
 }
 export function movement(keys) {

@@ -16,7 +16,7 @@ public class Benchmark {
         for (int i = -warmup; i < measured; i++) {
             for (Engine.Player p : e.players.values()) e.input(p.id, e.epoch, i + warmup + 1, 0, 0, p.x, p.y + 100, true);
             while (e.bullets.size() + timur(e).rain.arrows.size() < Engine.CAP) e.spawn(i % 2 == 0 ? 1 : 0, 100, 100, i * .17, 1, 0, 0);
-            long start = System.nanoTime(); e.step(); byte[] frame = i % 3 == 0 ? e.frame() : null;
+            long start = System.nanoTime(); e.step(); byte[] frame = i % 3 == 0 ? e.frame(true) : null;
             double ms = (System.nanoTime() - start) / 1e6;
             if (i >= 0) { durations[i] = ms; if (frame != null) bytes += frame.length; peak = Math.max(peak, e.bullets.size()); }
         }
@@ -25,7 +25,7 @@ public class Benchmark {
         for (int round = 0; round < 100; round++) {
             e.state = Engine.State.VICTORY; e.start(1);
             for (int i = 0; i < Engine.CAP; i++) e.spawn(0, 100, 100, 0, 1, 0, 0);
-            e.frame();
+            e.frame(true);
         }
         int allocatedAfter = e.allocatedBullets;
         String report = String.format(Locale.ROOT,

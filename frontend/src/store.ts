@@ -61,7 +61,7 @@ export function connect(name: string, code?: string) {
   const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
   let expectsSnapshot = false, snapshotTick = -1, snapshotMotionTick = -1;
   ws.onopen = () => {
-    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code });
+    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code, binaryVersion: 2 });
     heartbeat = setInterval(() => {
       send({ type: 'ping', time: performance.now() }); metrics.inRate = metrics.incoming / 2; metrics.outRate = metrics.outgoing / 2;
       metrics.incoming = metrics.outgoing = 0;
@@ -71,7 +71,13 @@ export function connect(name: string, code?: string) {
     if (socket !== ws) return;
     if (event.data instanceof ArrayBuffer) {
       metrics.incoming += event.data.byteLength;
-      const frame = decodeFrame(event.data);
+      let frame: ReturnType<typeof decodeFrame>;
+      try { frame = decodeFrame(event.data); }
+      catch {
+        disconnect(false);
+        useGame.setState({ error: 'Unsupported or invalid game data. Reload to update the client.' });
+        return;
+      }
       if (frame.epoch !== useGame.getState().room?.epoch) return;
       if (frame.tick <= world.tick) return;
       const firstFrame = world.tick < 0;
@@ -104,6 +110,8 @@ export function connect(name: string, code?: string) {
         for (const flight of flights) kirillFlights.set(flight.id, flight);
         for (const id of removed) kirillFlights.delete(id);
         for (const effect of effects) if (effect.tick > snapshotMotionTick && kirillEffects.length < 128) kirillEffects.push(effect);
+      } else {
+        world.kirill = null; kirillFlights.clear(); kirillEffects.length = 0;
       }
       if (frame.state !== 1) clearHazards();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);

@@ -40,6 +40,11 @@ export class ClassVfx {
     this.fogflakes = Array.from({length:12}, (_,i) => { const s = new Sprite(frostTextures().particle.texture); s.anchor.set(.5); const a=i*2.399963; const r=40+(i%4)*28; s.position.set(Math.cos(a)*r,Math.sin(a)*r); s.scale.set(.4+i%3*.2); s.alpha=.4; this.fog.addChild(s); return s; });
     this.mist.addChild(base,this.fog); this.mist.visible=false;
   }
+  reset() {
+    this.lastQ = this.lastE = this.charges = 0; this.castAge = this.pulseAge = 1;
+    this.root.visible = this.mist.visible = false;
+    for (const companion of this.companions) companion.reset();
+  }
   update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;

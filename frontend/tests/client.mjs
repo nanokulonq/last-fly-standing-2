@@ -17,7 +17,10 @@ export class Client {
     this.ws.once('close', () => clearInterval(heartbeat));
     return this;
   }
-  send(m) { this.ws.send(JSON.stringify(m)); }
+  send(m) {
+    if (m.type === 'create' || m.type === 'join') m = { binaryVersion: Number(process.env.BINARY_VERSION ?? 2), ...m };
+    this.ws.send(JSON.stringify(m));
+  }
   // Encounter-specific regressions use real random matches and retry room setup
   // until the desired boss is first; production has no boss-selection override.
   async startEncounter(encounter, peers = []) {

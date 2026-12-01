@@ -14,7 +14,7 @@ Room JSON also carries `matchResults`: an empty array in lobby/play, or at most 
 
 ## Combat frame layout
 
-Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinates/times/HP use 32-bit floats unless stated otherwise. Sections appear in this order; record sizes are compatibility contracts, not configurable balance values.
+Fields are little-endian; counts/IDs/ticks/enums use 32-bit integers, coordinates/times/HP use 32-bit floats unless stated otherwise. The table below defines the payload records and the version-one order; record sizes and enum/style IDs are compatibility contracts, not configurable balance values. Version two wraps these unchanged payloads in the [section envelope](#section-envelope-and-compatibility).
 
 | Section | Ordered content |
 | --- | --- |
@@ -40,9 +40,32 @@ Impact and nuke boss IDs are Timur (0), Bruno (1) and Kirill (2). Kirill phases 
 
 Volt actor records match all current-round Volt actors exactly, with unique IDs and nonnegative Blink serials. Stun deadlines are nonnegative. Events are bounded to 128, with finite in-arena endpoints, positive owner IDs, known kinds, nonfuture simulation ticks and radius within the class-setting bounds. Absence of the Volt section supplies empty events/stuns and zero Blink serials.
 
-Any layout change must update encoder, subsystem size calculations, decoder, client types, protocol tests and this contract together. Actor class IDs are explicitly ACE (0), QUEEN (1), CRYO (2) and VOLT (3). Projectile/impact style IDs are independently assigned: Ace energy (0), Queen energy (1), ice (2), Volt (3) and empowered Volt (4). These retain their existing wire values and record layout; class registry order does not assign projectile IDs or behavior. Birth definitions follow [combat](combat.md#shooting-and-projectile-lifetime). The decoder validates exact registered projectile IDs using [projectiles.mjs](../frontend/src/projectiles.mjs), independently of actor class validation; unknown styles reject the frame. New definitions must explicitly choose unused IDs and update the client registry. Do not silently reorder wire IDs/records. There is no general negotiated version or arbitrary trailing-section support.
+Any layout change must update encoder, subsystem size calculations, decoder, client types, protocol tests and this contract together. Actor class IDs are explicitly ACE (0), QUEEN (1), CRYO (2) and VOLT (3), registered in [classDefinitions.mjs](../frontend/src/classDefinitions.mjs). Projectile/impact style IDs are independently assigned: Ace energy (0), Queen energy (1), ice (2), Volt (3) and empowered Volt (4). These retain their existing wire values and record layout; class registry order does not assign projectile IDs or behavior. Birth definitions follow [combat](combat.md#shooting-and-projectile-lifetime). The decoder validates exact registered projectile IDs using [projectiles.mjs](../frontend/src/projectiles.mjs), independently of actor class validation; unknown classes/styles reject the frame. New definitions must explicitly choose unused IDs and update the client registry. Do not silently reorder wire IDs/records.
 
 The encounter supplies the attack, flight and phase wire slots. For encounters without Timur mechanics, [EncounterFrames.java](../backend/src/main/java/game/EncounterFrames.java) writes neutral records for those fixed slots without allocating dormant bosses or hazards. This preserves existing wire IDs, offsets and sparse-delta rules. Encounter-specific trailing sections remain owned by the active encounter.
+
+## Section envelope and compatibility
+
+`create`/`join` may request integer `binaryVersion: 1` or `2`; omission selects version one for existing clients. Unsupported/noninteger requests fail before joining. `welcome.binaryVersion` confirms the selection. The shipped client requests version two and can decode either format, including a version-one response from an older server. An old client continues to receive byte-for-byte version-one records from the new server. Version two is not decodable by an old client and is never sent to one that did not request it.
+
+[FrameSections.java](../backend/src/main/java/game/FrameSections.java) and [frameSections.mjs](../frontend/src/frameSections.mjs) own the envelope. Its 12-byte header is magic `0x4c465332`, version `2`, section count. Each section starts with a 12-byte header: positive explicit ID, nonnegative payload byte length, flags (`0` optional-to-understand or `1` required-to-understand). Length excludes the section header. Known legacy payload magics remain inside their payloads and are validated as before. No alignment/padding bytes are added, including around one-byte projectile teams.
+
+| ID | Payload from the combat layout | Presence |
+| --- | --- | --- |
+| `1` | Base header through impacts, including tongue, actors and projectile deltas | Required |
+| `2` | Rain, Bruno and motion clock | Required |
+| `0x434c5331` | Classes, Frost and projectile/impact styles | Required |
+| `3` | Encounter/gates and Timur kick | Required |
+| `0x48555231` | Player hits | Required, including empty events |
+| `0x50555031` | Pickups | When nonempty |
+| `0x4b495232` | Kirill encounter | For the active Kirill encounter |
+| `0x564c5431` | Volt state/events | When supplied by the Volt subsystem |
+
+The encoder emits these in version-one order, with required-to-understand flags. The decoder indexes sections without payload copies and accepts any order. It bounds frames to 2 MiB and envelopes to 32 sections; rejects duplicate/invalid IDs, unsupported versions/flags, negative/overflowing/truncated lengths, missing required sections, non-finite floats and unconsumed bytes in a known payload. Record counts and exact enums/styles remain validated inside each section; a record cannot read across a section boundary. Unknown optional sections are skipped by length without changing known state. Unknown required sections reject the entire frame; the live client closes the connection and displays an update/data error before applying any state. Version one still rejects arbitrary trailing bytes. Absence of known optional pickup, Kirill or Volt data clears its corresponding state; it never replays event history.
+
+Assign a unique section ID for a new encounter payload via `BossEncounter.frameSectionId`; keep its `frameBytes` and writer exact. Wire extensions needed for gameplay/presentation must use the required-to-understand flag. Optional-to-understand extensions may carry only ignorable data. Existing IDs cannot acquire a different record shape under version two: introduce a new ID/version and update both peers instead.
+
+Serialization consumes pending deltas once per broadcast. Homogeneous rooms encode directly into one selected-format buffer. Mixed-version rooms encode version two once and strip only envelope headers into one shared legacy buffer; they do not simulate again, resample births or consume sparse deltas twice. Snapshots encode directly in the joining peer's selected version and remain non-consuming. The envelope adds fixed per-section overhead, with no change to projectile/hazard update cadence or event ownership.
 
 ## Join and delta lifecycle
 

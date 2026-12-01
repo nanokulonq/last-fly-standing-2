@@ -387,16 +387,18 @@ public final class Engine {
         }
     }
     /** Binary delta: actors + new projectiles + removed IDs; no repeated projectile snapshots. */
-    public byte[] frame() {
-        byte[] frame = encodeFrame(false);
+    public byte[] frame() { return frame(false); }
+    byte[] frame(boolean sections) {
+        byte[] frame = encodeFrame(false, sections);
         impacts.clear(); playerHits.clear(); classes.volt.clearEvents();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
         return frame;
     }
     /** Initial state for a new peer, leaving pending broadcast deltas intact. */
-    byte[] snapshotFrame() { return encodeFrame(true); }
+    byte[] snapshotFrame() { return snapshotFrame(false); }
+    byte[] snapshotFrame(boolean sections) { return encodeFrame(true, sections); }
 
-    private byte[] encodeFrame(boolean snapshot) {
+    private byte[] encodeFrame(boolean snapshot, boolean sections) {
         double flightScale = pickups.timeScale(this);
         List<Bullet> projectiles = snapshot ? bullets : spawned;
         if (!snapshot && encodedBulletScale != flightScale) {
@@ -408,13 +410,19 @@ public final class Engine {
         List<PlayerHit> hurts = snapshot ? List.of() : playerHits;
         int actorCount = 0;
         for (Player p : players.values()) if (p.inRound) actorCount++;
-        ByteBuffer b = ByteBuffer.allocate(96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
+        int pickupBytes = pickups.frameBytes(this);
+        int encounterBytes = encounter.frameBytes(this, actorCount, snapshot, flightScale);
+        int voltBytes = classes.volt.frameBytes(this, snapshot);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0);
+        ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
-                + pickups.frameBytes(this)
+                + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + classes.volt.frameBytes(this, snapshot)
-                + encounter.frameBytes(this, actorCount, snapshot, flightScale)).order(ByteOrder.LITTLE_ENDIAN);
+                + voltBytes
+                + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
+        if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
+        int section = FrameSections.begin(b, sections, FrameSections.CORE);
         b.putInt(epoch).putInt(tick).putInt(state.ordinal()).putFloat((float) elapsed);
         b.putFloat((float) body().x).putFloat((float) body().y).putFloat((float) body().angle).putFloat((float) body().hp).putFloat((float) tickMs);
         int playerBullets = 0;
@@ -438,18 +446,40 @@ public final class Engine {
         b.putInt(hits.size());
         for (Impact hit : hits) b.putInt(hit.id).putFloat((float)hit.x).putFloat((float)hit.y).putFloat((float)hit.angle)
                 .putFloat((float)hit.damage).putInt(hit.tick).putInt(hit.boss.ordinal());
+        FrameSections.end(b, section);
+        section = FrameSections.begin(b, sections, FrameSections.FLIGHT);
         encounter.flightFrame(this, b, snapshot);
         b.putInt(motionTick);
+        FrameSections.end(b, section);
+        section = FrameSections.begin(b, sections, FrameSections.CLASSES);
         classes.frame(this, b, actorCount);
         for (Bullet shot : projectiles) b.putInt(shot.definition.styleId());
         for (Impact hit : hits) b.putInt(hit.kind);
+        FrameSections.end(b, section);
+        section = FrameSections.begin(b, sections, FrameSections.PHASE);
         encounter.phaseFrame(this, b, snapshot);
+        FrameSections.end(b, section);
+        section = FrameSections.begin(b, sections, FrameSections.HITS);
         b.putInt(0x48555231).putInt(hurts.size());
         for (PlayerHit hit : hurts) b.putInt(hit.player).putFloat((float)hit.x).putFloat((float)hit.y)
                 .putFloat((float)hit.angle).putFloat((float)hit.damage).putInt(hit.tick);
-        pickups.frame(this, b);
-        encounter.frame(this, b, actorCount, snapshot, flightScale);
-        classes.volt.frame(this, b, snapshot);
+        FrameSections.end(b, section);
+        if (pickupBytes > 0) {
+            section = FrameSections.begin(b, sections, FrameSections.PICKUPS);
+            pickups.frame(this, b);
+            FrameSections.end(b, section);
+        }
+        if (encounterBytes > 0) {
+            section = FrameSections.begin(b, sections, sections ? encounter.frameSectionId() : 0);
+            encounter.frame(this, b, actorCount, snapshot, flightScale);
+            FrameSections.end(b, section);
+        }
+        if (voltBytes > 0) {
+            section = FrameSections.begin(b, sections, FrameSections.VOLT);
+            classes.volt.frame(this, b, snapshot);
+            FrameSections.end(b, section);
+        }
+        if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;
         return b.array();
     }

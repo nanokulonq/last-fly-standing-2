@@ -29,7 +29,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Entry/lobby/settings/match/results | [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Art.tsx](../frontend/src/Art.tsx) |
 | Socket, shared types, mutable world and event queues | [store.ts](../frontend/src/store.ts) |
 | Binary decoder and shared input math | [protocol.mjs](../frontend/src/protocol.mjs) |
-| Pixi lifecycle, input, prediction/interpolation | [Arena.tsx](../frontend/src/Arena.tsx) |
+| Pixi lifecycle, input, prediction/interpolation | [Arena.tsx](../frontend/src/Arena.tsx); concrete presentation dispatch in the [view registries](rendering.md#view-registries) |
 | Subsystem views, art and texture ownership | [Rendering source map](rendering.md) |
 | Tests and development harnesses | [Verification](verification.md) |
 

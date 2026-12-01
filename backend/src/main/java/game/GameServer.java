@@ -31,7 +31,7 @@ public class GameServer implements WebSocketHandler {
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room { String code; Engine engine = new Engine(); Map<Integer, Peer> peers = new LinkedHashMap<>(); }
     static final class Peer {
-        int id, messages; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
+        int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
         void send(Object value) {
@@ -74,6 +74,10 @@ public class GameServer implements WebSocketHandler {
             if (type.equals("ping")) { p.send(json.writeValueAsString(Map.of("type", "pong", "time", m.path("time").asDouble()))); return; }
             if (type.equals("create") || type.equals("join")) {
                 if (p.room != null) throw new IllegalArgumentException("Already connected to a room.");
+                int version = m.has("binaryVersion") ? m.path("binaryVersion").asInt(-1) : 1;
+                if (m.has("binaryVersion") && (!m.path("binaryVersion").isIntegralNumber() || !m.path("binaryVersion").canConvertToInt())
+                        || version != 1 && version != 2) throw new IllegalArgumentException("Unsupported binary version.");
+                p.binaryVersion = version;
                 Room room;
                 if (type.equals("create")) {
                     if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
@@ -86,9 +90,9 @@ public class GameServer implements WebSocketHandler {
                 room.engine.join(p.id, m.path("name").asText());
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
-                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot)));
+                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion)));
                 broadcast(room);
-                if (snapshot) p.send(room.engine.snapshotFrame());
+                if (snapshot) p.send(room.engine.snapshotFrame(p.binaryVersion == 2));
                 return;
             }
             if (p.room == null) throw new IllegalArgumentException("Create or join a room first.");
@@ -104,7 +108,7 @@ public class GameServer implements WebSocketHandler {
                     e.skill(p.id, m.path("epoch").asInt(), m.path("slot").asText(), m.path("x").asDouble(), m.path("y").asDouble());
                     // An instant skill can clear a wave between simulation ticks.
                     if (before != e.state || !clearedBefore && e.waveCleared) {
-                        byte[] frame = e.frame(); p.room.peers.values().forEach(peer -> peer.send(frame)); broadcast(p.room);
+                        sendFrame(p.room); broadcast(p.room);
                     }
                 }
                 case "start" -> { e.start(p.id); broadcast(p.room); }
@@ -160,13 +164,22 @@ public class GameServer implements WebSocketHandler {
                     Engine.State before = e.state; int previousEpoch = e.epoch; long begin = System.nanoTime(); e.step();
                     e.tickMs = (System.nanoTime() - begin) / 1e6;
                     if (previousEpoch != e.epoch) broadcast(room);
-                    if (e.tick % 3 == 0 || before != e.state || e.waveCleared || previousEpoch != e.epoch) { byte[] frame = e.frame(); room.peers.values().forEach(p -> p.send(frame)); }
+                    if (e.tick % 3 == 0 || before != e.state || e.waveCleared || previousEpoch != e.epoch) { sendFrame(room); }
                     if (before != e.state) broadcast(room);
                 }
                 accumulator -= Engine.DT;
             }
             if (accumulator > .1) accumulator = 0;
         } catch (Exception e) { System.err.println("Game loop failure: " + e); }
+    }
+    void sendFrame(Room room) {
+        boolean sections = false, legacy = false;
+        for (Peer peer : room.peers.values()) {
+            if (peer.binaryVersion == 2) sections = true; else legacy = true;
+        }
+        byte[] frame = room.engine.frame(sections);
+        byte[] old = sections && legacy ? FrameSections.legacy(frame) : frame;
+        for (Peer peer : room.peers.values()) peer.send(peer.binaryVersion == 2 ? frame : old);
     }
     void broadcast(Room r) {
         try {

@@ -1,0 +1,110 @@
+import { Container } from 'pixi.js';
+import { Timur, timurTextures } from '../Timur';
+import { Bruno, brunoTexture } from '../Bruno';
+import { KirillView, kirillTextures } from '../Kirill';
+import { BossFrostVfx } from '../ClassVfx';
+import { BossStunVfx } from '../VoltSkillVfx';
+import { voltTextures } from '../VoltVfx';
+import { BrunoPhase, BRUNO_Y, FightPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import { kirillEffects, kirillFlights, type Impact } from '../store';
+import type { Lifecycle, Registry, ViewFrame } from './types';
+import type { ProjectileViews } from './ProjectileViews';
+import { viewRegistry } from './registry.mjs';
+import { energyDefaults } from '../energyMotion.mjs';
+
+export interface EncounterView extends Lifecycle<ViewFrame> {
+  body: Container; afterActors: Container; overlay: Container;
+  hit(hit: Impact, age: number, c: ViewFrame, projectiles: ProjectileViews): void;
+  clip(x: number, y: number, nx: number, ny: number, c: ViewFrame): { x: number; y: number } | null;
+}
+type VoltArt = Awaited<ReturnType<typeof voltTextures>>;
+/** Status rigs are owned by the encounter view, with independent target positions. */
+function status(art: VoltArt, overlay: Container) {
+  const frost = new BossFrostVfx(), stun = new BossStunVfx(art);
+  overlay.addChild(frost.root, stun.root);
+  return { frost, stun };
+}
+function layers() { return { body: new Container(), afterActors: new Container(), overlay: new Container() }; }
+function release(view: ReturnType<typeof layers>) {
+  for (const layer of [view.body, view.afterActors, view.overlay]) layer.destroy({ children: true, texture: false });
+}
+type TimurArt = [Awaited<ReturnType<typeof timurTextures>>, Awaited<ReturnType<typeof brunoTexture>>, VoltArt];
+const timurModule = {
+  id: 'TIMUR', load: () => Promise.all([timurTextures(), brunoTexture(), voltTextures()]),
+  create: ([art, gem, volt]: TimurArt): EncounterView => {
+    const view = layers(), boss = new Timur(art), bruno = new Bruno(gem);
+    view.body.addChild(boss, bruno); view.afterActors.addChild(boss.impacts);
+    const primary = status(volt, view.overlay), secondary = status(volt, view.overlay);
+    let bossHitAt = -Infinity, brunoHitAt = -Infinity, destroyed = false;
+    const reset = () => {
+      boss.reset(); bruno.visible = false; bossHitAt = brunoHitAt = -Infinity;
+      view.body.visible = view.afterActors.visible = view.overlay.visible = false;
+    };
+    reset();
+    return { ...view, reset,
+      clip: () => null,
+      hit: (hit, age, c, projectiles) => {
+        const secondary = hit.boss === 1;
+        projectiles.effects(hit.kind).hit(hit, age, secondary ? c.world.bruno.x : c.bossX, secondary ? BRUNO_Y : c.bossY);
+        if (secondary) brunoHitAt = Math.max(brunoHitAt, c.now - age * 1000);
+        else if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, c.now - age * 1000);
+      },
+      update: c => {
+        const w = c.world, phase = w.bruno.phase, phaseTime = w.bruno.time + c.extrapolate;
+        const gemActive = isBrunoActive(phase), finale = w.fightPhase === FightPhase.final;
+        view.body.visible = view.afterActors.visible = view.overlay.visible = w.tick >= 0;
+        boss.visible = w.tick >= 0 && (!finale || w.bossHp > 0);
+        const speaking = phase === BrunoPhase.outro || phase === BrunoPhase.reviving || phase === BrunoPhase.intro && phaseTime < 1.55;
+        const mouthOpen = w.fightPhase === FightPhase.absorption || (speaking ? Math.sin(phaseTime * 30) > -.3 : c.living && !c.cinematic && w.mouthOpenUntil >= w.motionTick);
+        const fighting = c.living && !c.cinematic && w.bossHp > 0 && (finale || !gemActive);
+        boss.update(c.bossX, c.bossY, c.dt, c.room.epoch, w.bossHp, c.room.bossMaxHp, fighting, w.tongue, w.previousTongue, c.alpha, c.room.settings.tongueExtendDuration,
+          w.tongue.target < 0 ? 'Decoy' : c.room.players.find(p => p.id === w.tongue.target)?.name ?? '', c.actors.get(w.tongue.target)?.body.position,
+          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * w.frost.timur.scale, w.kickLeft);
+        boss.energyHit((c.now - bossHitAt) / 1000, energyDefaults.impactDuration);
+        const writing = gemActive && !finale ? 1 : phase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
+          : phase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
+        boss.write(writing, phaseTime);
+        primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
+        secondary.frost.update(w.frost.bruno, w.motionTick, w.bruno.x, BRUNO_Y, c.living && gemActive, w.volt.brunoStunUntil > w.motionTick);
+        primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living && fighting);
+        secondary.stun.update(w.volt.brunoStunUntil, c.displayMotion, w.bruno.x, BRUNO_Y, c.living && gemActive);
+        bruno.update(w.bruno, w.previousBruno, c.alpha, c.actors.get(w.bruno.target)?.body.position, c.now - brunoHitAt < 85);
+      },
+      destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
+    };
+  },
+};
+type KirillArt = [Awaited<ReturnType<typeof kirillTextures>>, VoltArt];
+const kirillModule = {
+  id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures()]),
+  create: ([art, volt]: KirillArt): EncounterView => {
+    const view = layers(), kirill = new KirillView(art);
+    view.body.addChild(kirill.flights, kirill.fighter);
+    const primary = status(volt, view.overlay);
+    view.overlay.addChild(kirill.effects);
+    let destroyed = false;
+    const reset = () => {
+      kirill.reset();
+      view.body.visible = view.afterActors.visible = view.overlay.visible = false;
+    };
+    reset();
+    return { ...view, reset,
+      clip: (x, y, nx, ny, c) => {
+        const settings = c.world.kirill ? c.room.settings.kirill : undefined;
+        return settings ? clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY) : null;
+      },
+      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age, c.bossX, c.bossY),
+      update: c => {
+        const w = c.world;
+        view.body.visible = view.overlay.visible = w.tick >= 0;
+        kirill.update(c.living ? w.kirill : null, c.room.settings.kirill, kirillFlights, kirillEffects, c.bossX, c.bossY, w.bossAngle,
+          c.displayMotion, w.tick + c.extrapolate * 60, w.frost.timur.scale, c.flightExtrapolation * 60, c.dt);
+        const fighting = c.living && !c.cinematic && w.bossHp > 0;
+        primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
+        primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living);
+      },
+      destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
+    };
+  },
+};
+export const encounterViews: Registry<string, void, EncounterView> = viewRegistry([timurModule, kirillModule]);

@@ -49,5 +49,9 @@ export class Turnstiles {
     }
   }
 
+  reset() {
+    for (const view of this.views.values()) { view.visible = false; this.pool.push(view); }
+    this.views.clear();
+  }
   destroy() { this.layer.destroy({ children: true, texture: false }); }
 }

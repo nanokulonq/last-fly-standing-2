@@ -16,6 +16,17 @@ export class PickupVfx {
   private bombPool:{ icon:Sprite; ring:Graphics }[]=[];
   constructor(private textures:Texture[],private fly:Awaited<ReturnType<typeof flyTextures>>) { this.layer.eventMode='none'; }
   get stats() {return {drops:this.drops.size,dropViews:this.drops.size+this.free.length,decoys:this.decoys.size,bombs:this.bombs.size,bombViews:this.bombs.size+this.bombPool.length};}
+  reset() {
+    for (const view of this.drops.values()) { view.root.visible=false; this.free.push(view); }
+    this.drops.clear();
+    for (const view of this.bombs.values()) { view.icon.visible=view.ring.visible=false; this.bombPool.push(view); }
+    this.bombs.clear();
+    for (const view of this.decoys.values()) {
+      view.fly.destroy({children:true,texture:false}); view.ring.destroy();
+      for (const trail of view.trails) trail.destroy({texture:false});
+    }
+    this.decoys.clear();
+  }
   update(tick:number,dt:number) {
     const state=world.pickups;
     for (const [id,v] of this.decoys) if (!state.buffs.some(b=>b.id===id)) {

@@ -43,6 +43,7 @@ final class KirillEncounter implements BossEncounter {
         }
         return damage;
     }
+    public int frameSectionId() { return FrameSections.KIRILL; }
     public int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return kirill.frameBytes(actors, snapshot, scale); }
     public void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) { kirill.frame(e, out, actors, snapshot, scale); }
 }

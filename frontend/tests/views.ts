@@ -1,0 +1,81 @@
+import { Application, Container } from 'pixi.js';
+import { encounterViews } from '../src/views/EncounterViews';
+import { hazardViews } from '../src/views/HazardViews';
+import { classViews } from '../src/views/ClassViews';
+import { ProjectileViews } from '../src/views/ProjectileViews';
+import type { ViewFrame } from '../src/views/types';
+import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room } from '../src/store';
+import { flyTextures } from '../src/Fly';
+import { timurTextures } from '../src/Timur';
+import { voltTextures } from '../src/VoltVfx';
+import { idleKit } from '../src/protocol.mjs';
+
+const check = (condition: boolean, message: string) => { if (!condition) throw new Error(message); };
+async function run() {
+  const [encounterFactories, hazardFactories, classFactories, fly, timur, volt] = await Promise.all([
+    encounterViews.load(), hazardViews.load(), classViews.load(), flyTextures(), timurTextures(), voltTextures(),
+  ]);
+  const room = { epoch: 1, encounter: 'TIMUR', state: 'PLAYING', players: [], bossMaxHp: 5000,
+    settings: { tongueExtendDuration: .06, kirill: { bodyRadiusX: 51, bodyRadiusY: 91, bookSwingOffset: 88,
+      bookSwingRadius: 64, bookCloseRadius: 48, bookWindup: .35, bookImpactDuration: .1, bookRecovery: .32,
+      coconutRadius: 32, coconutBlastRadius: 175, coconutPullRadius: 255, transformationDuration: 1 } },
+  } as unknown as Room;
+  world.tick = world.motionTick = 0; world.bossHp = 5000;
+  world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1 };
+  for (let i = 1; i <= 128; i++) {
+    arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
+      points: Array.from({ length: 18 }, (_, n) => n % 2 ? 40 + i * 5 + Math.floor(n / 2) * 10 : 80 + i * 10) });
+    turnstileState.set(i, { id: i, tick: 0, x: i * 13, y: 600, vx: 60, vy: 0, angle: .5, scale: 1 });
+  }
+  kirillFlights.set(1, { id: 1, kind: 0, variant: 42, tick: 0, x: 900, y: 350, vx: 30, vy: 0, until: 600 });
+  for (let i = 1; i <= 1000; i++) world.shots.set(i, {
+    id: i, team: i % 2, kind: i % 5, x: i * 19 % 1920, y: i * 13 % 1080, vx: 100, vy: 0, owner: 1, tick: 0, born: 0,
+  });
+  for (let mount = 0; mount < 2; mount++) {
+    const app = new Application();
+    await app.init({ width: 1920, height: 1080, preference: 'webgl', background: '#160e0a' });
+    document.getElementById('canvas')!.appendChild(app.canvas);
+    const projectiles = (await ProjectileViews.load(app))(); app.stage.addChild(projectiles.layer); projectiles.mountEffects();
+    const encounters = encounterFactories.map(f => f.create()), hazards = hazardFactories.map(f => f.create()), classes = classFactories.map(f => f.create());
+    for (const view of encounters) app.stage.addChild(view.body, view.afterActors, view.overlay);
+    for (const view of hazards) app.stage.addChild(view.layer);
+    for (const view of classes) app.stage.addChild(view.layer);
+    const actors = new Map<number, { body: Container; visual: ReturnType<typeof classes[number]['createActor']>['visual'] }>();
+    const classActors = classes.map((view, i) => {
+      const actor = view.createActor(), body = new Container();
+      body.addChild(actor.visual, actor.effects.root); app.stage.addChild(body, actor.effects.mist);
+      body.position.set(200 + i * 250, 850); actors.set(i + 1, { body, visual: actor.visual }); return actor;
+    });
+    const frame: ViewFrame = { room, world, actors, now: 0, dt: 1 / 60, elapsed: 1 / 60, alpha: .5,
+      extrapolate: .05, flightExtrapolation: .05, displayMotion: 3, bossX: 960, bossY: 540,
+      living: true, cinematic: false, clearingCombat: false };
+    let shotViews = 0;
+    for (let wave = 0; wave < 4; wave++) {
+      for (const view of encounters) view.reset();
+      const encounter = encounters[wave % 2]; encounter.update(frame);
+      check(encounter.body.visible && !encounters[1 - wave % 2].body.visible, 'Inactive encounter leaked');
+      for (const view of hazards) view.update(frame);
+      for (let i = 0; i < classActors.length; i++) {
+        const actor = { id: i + 1, hp: 100, kit: { ...idleKit(), kind: i, stacks: 3, brood: 3, shield: 3 } } as Actor;
+        classActors[i].update(actor, 3, .016, 0, true, 10); classActors[i].reset();
+      }
+      projectiles.update(frame); projectiles.updateEffects(.016, actors);
+      if (!shotViews) shotViews = projectiles.layer.children.length;
+      check(projectiles.layer.children.length === shotViews, 'Projectile pool grew after wave reset');
+      projectiles.reset();
+      check(projectiles.layer.children.every(view => !view.visible), 'Projectile reset left visible shots');
+      for (const view of hazards) { view.reset(); view.reset(); }
+      app.renderer.render(app.stage);
+    }
+    // Both styles must reuse the same compatible Volt rig, restoring its ordinary appearance.
+    const powered = projectiles.effects(4), ordinary = projectiles.effects(3);
+    check(powered === ordinary, 'Volt styles no longer share an effect pool');
+    projectiles.destroy(); projectiles.destroy();
+    for (const view of [...encounters, ...hazards, ...classes, ...classActors]) { view.destroy(); view.destroy(); }
+    app.destroy(true, { children: true, texture: false });
+    check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
+  }
+  check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
+  document.getElementById('result')!.textContent = 'PASS: two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+}
+run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

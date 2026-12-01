@@ -36,6 +36,7 @@ interface BossEncounter {
     default void attackFrame(Engine e, ByteBuffer out) { EncounterFrames.attack(out, body()); }
     default void flightFrame(Engine e, ByteBuffer out, boolean snapshot) { EncounterFrames.flight(out); }
     default void phaseFrame(Engine e, ByteBuffer out, boolean snapshot) { EncounterFrames.phase(out); }
+    default int frameSectionId() { throw new IllegalStateException("Encounter section ID required"); }
     default int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return 0; }
     default void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) { }
 }
