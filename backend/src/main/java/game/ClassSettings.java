@@ -31,14 +31,8 @@ public record ClassSettings(
     public static ClassSettings defaults() {
         return new ClassSettings(1, 12, 20, 10, 4, 3, 1, 12, 40, 3, 3, .5, 2, 3, 1, 12, 25, 10, 1, 1, 10, 1, 2, 200, 1, 0, 2, 2, 6, 60, 10, 2);
     }
-    double damage(Classes.Kind kind) {
-        return switch (kind) { case ACE -> aceDamageMultiplier; case QUEEN -> queenDamageMultiplier; case CRYO -> cryoDamageMultiplier; case VOLT -> voltDamageMultiplier; };
-    }
-    int qTicks(Classes.Kind kind) {
-        return KirillSettings.ticks(switch (kind) { case ACE -> aceQCooldown; case QUEEN -> queenQCooldown; case CRYO -> cryoQCooldown; case VOLT -> voltQCooldown; });
-    }
-    int eTicks(Classes.Kind kind) {
-        return KirillSettings.ticks(switch (kind) { case ACE -> aceECooldown; case QUEEN -> queenECooldown; case CRYO -> cryoECooldown; case VOLT -> voltECooldown; });
-    }
+    double damage(ClassDefinition kind) { return kind.damage().applyAsDouble(this); }
+    int qTicks(ClassDefinition kind) { return KirillSettings.ticks(kind.qCooldown().applyAsDouble(this)); }
+    int eTicks(ClassDefinition kind) { return KirillSettings.ticks(kind.eCooldown().applyAsDouble(this)); }
     int broodTicks() { return KirillSettings.ticks(queenSpawnInterval); }
 }

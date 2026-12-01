@@ -37,7 +37,7 @@ class CombatTargetsTest {
             assertEquals(Math.min(1, stacks[i] * .1), t.effects.freezePower);
             assertEquals(300, t.effects.freezeUntil);
         }
-        assertEquals(e.settings.classes().eTicks(Classes.Kind.CRYO), e.players.get(1).kit.eReady);
+        assertEquals(e.settings.classes().eTicks(Classes.CRYO), e.players.get(1).kit.eReady);
         assertFalse(e.waveCleared);
         e.statistics.finish();
         assertEquals(210, e.statistics.results().getFirst().damage());
@@ -99,16 +99,16 @@ class CombatTargetsTest {
             Engine e = arena("VOLT", 12.3); var p = e.players.get(1);
             p.x = p.y = 500;
             for (int i = 0; i < 3; i++) target(e, i).effects.stacks = i + 1;
-            e.classes.volt.discharge(e, p, reactive ? 0 : 1, p.x, p.y);
+            ((Volt)p.kit).discharge(e, p, reactive ? 0 : 1, p.x, p.y);
             for (int i = 0; i < 3; i++) {
                 TestTarget t = target(e, i);
                 assertTrue(e.targets.stunned(t));
                 assertEquals(i + 1, t.effects.stacks);
                 assertEquals(t.maxHp() - (reactive ? 0 : 12.3), t.hp(), 1e-9);
             }
-            e.classes.volt.flushReactions(e);
+            e.classes.flushReactions(e);
             for (CombatTarget t : e.targets.all()) assertEquals(t.maxHp() - 12.3, t.hp(), 1e-9);
-            e.classes.volt.flushReactions(e);
+            e.classes.flushReactions(e);
             for (CombatTarget t : e.targets.all()) assertEquals(t.maxHp() - 12.3, t.hp(), 1e-9);
         }
     }
@@ -120,12 +120,12 @@ class CombatTargetsTest {
         target(e, 1).x = 710.01;
         target(e, 1).effects.stacks = 3;
         target(e, 1).effects.freezePower = .4; target(e, 1).effects.freezeUntil = 300;
-        e.classes.volt.discharge(e, p, 0, p.x, p.y);
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         assertTrue(e.targets.stunned(target(e, 0)));
         assertFalse(e.targets.stunned(target(e, 1)));
         assertTrue(e.targets.stunned(target(e, 2)));
         e.motionTick = 30; target(e, 0).active = false;
-        e.classes.volt.discharge(e, p, 0, p.x, p.y);
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         assertEquals(60, target(e, 0).effects.stunUntil);
         assertEquals(90, target(e, 2).effects.stunUntil);
         assertEquals(3, target(e, 1).effects.stacks);
@@ -136,7 +136,7 @@ class CombatTargetsTest {
         e.motionTick = 90;
         assertFalse(e.targets.stunned(target(e, 2)));
         target(e, 0).active = true; target(e, 0).vulnerable = false; target(e, 2).health = 0;
-        e.classes.volt.discharge(e, p, 0, p.x, p.y);
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         assertFalse(e.targets.stunned(target(e, 0)));
         assertFalse(e.targets.stunned(target(e, 2)));
     }
@@ -198,16 +198,16 @@ class CombatTargetsTest {
 
     @Test void deferredVoltDamageIsBoundToEachIndividualLifeAndIsClearedOnRestart() throws Exception {
         Engine e = arena("VOLT", 10); var p = e.players.get(1); p.x = p.y = 500;
-        e.classes.volt.discharge(e, p, 0, p.x, p.y);
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         target(e, 0).nextStage();
-        e.classes.volt.flushReactions(e);
+        e.classes.flushReactions(e);
         assertEquals(1000, target(e, 0).hp());
         assertEquals(1990, target(e, 1).hp()); assertEquals(2990, target(e, 2).hp());
-        e.classes.volt.discharge(e, p, 0, p.x, p.y);
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         String identity = target(e, 0).id;
         e.finish(Engine.State.DEFEAT); e.start(1);
         assertEquals(identity, target(e, 0).id);
-        e.classes.volt.flushReactions(e);
+        e.classes.flushReactions(e);
         for (CombatTarget t : e.targets.all()) {
             assertEquals(t.maxHp(), t.hp()); assertEquals(0, t.effects.stunUntil);
             assertEquals(0, t.effects.stacks); assertEquals(0, t.effects.freezeUntil);

@@ -60,7 +60,7 @@ class MatchStatisticsTest {
 
     @Test void queenCompanionShotsAndDepartedOwnerShotsRetainCredit() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
-        p.kit.kind = Classes.Kind.QUEEN; p.kit.brood = 3;
+        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick); ((Queen)p.kit).brood = 3;
         e.classes.shoot(e, p);
         double expected = e.bullets.stream().mapToDouble(b -> b.damage).sum();
         // Place every emitted shot inside the boss to verify attribution independently of flight geometry.
@@ -72,7 +72,7 @@ class MatchStatisticsTest {
 
     @Test void cryoBurstAndNukeUseTheirOwnersRatherThanImpactIds() {
         Engine e = arena(); Engine.Player first = e.players.get(1);
-        first.kit.kind = Classes.Kind.CRYO; e.targets.primary().effects.stacks = 2;
+        first.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); e.targets.primary().effects.stacks = 2;
         double burst = Engine.round(e.bossMaxHp() * .02);
         e.skill(1, e.epoch, "E", e.bossX, e.bossY);
         e.pickups.apply(e, e.players.get(2), Pickups.Kind.NUKE);

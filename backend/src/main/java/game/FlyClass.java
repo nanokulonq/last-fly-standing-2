@@ -1,0 +1,45 @@
+package game;
+
+import java.nio.ByteBuffer;
+
+/** Simulation-thread callbacks and allocation-free modifiers for one player's class. */
+abstract class FlyClass {
+    final ClassDefinition kind;
+    int qReady, eReady, qUntil, eUntil;
+
+    FlyClass(ClassDefinition kind) { this.kind = kind; }
+    final void reset(ClassSettings settings, int now) {
+        qReady = eReady = qUntil = eUntil = 0;
+        resetState(settings, now);
+    }
+    void resetState(ClassSettings settings, int now) { }
+    void step(Engine e, Engine.Player p) { }
+    void dash(Engine e, Engine.Player p) { }
+    void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, double actual) { }
+    // Called after positive rounded HP loss, including lethal damage, before death cleanup.
+    void hurt(Engine e, Engine.Player p, double actual) { }
+    // Called after the owner's shot and Ghost duration reduction.
+    void shoot(Engine e, Engine.Player p) { }
+    void castQ(Engine e, Engine.Player p, double x, double y) { }
+    void castE(Engine e, Engine.Player p, double x, double y) { }
+    void died(Engine e, Engine.Player p) { qUntil = eUntil = 0; }
+    void flushReactions(Engine e, Engine.Player p) { }
+
+    double speed(Engine e, Engine.Player p) { return 1; }
+    double dashCost(Engine e, Engine.Player p) { return 1; }
+    double regen(Engine e, Engine.Player p) { return 1; }
+    double rate(Engine e, Engine.Player p) { return 1; }
+    double damage(Engine e, Engine.Player p) { return 1; }
+    Projectiles.Definition projectile(Engine e, Engine.Player p) { return kind.projectile(); }
+    // Overlapping zones use the strongest modifier, preserving non-stacking Icy Mist.
+    double targetScale(Engine e, Engine.Player p, CombatTarget target) { return 1; }
+    boolean interceptArrow(Engine e, Engine.Player p, ArrowRain.Arrow arrow) { return false; }
+
+    final void frame(ByteBuffer out) {
+        resources(out);
+        out.putInt(qReady).putInt(eReady).putInt(qUntil).putInt(eUntil);
+        area(out);
+    }
+    void resources(ByteBuffer out) { out.putInt(0).putInt(0).putInt(0); }
+    void area(ByteBuffer out) { out.putFloat(0).putFloat(0).putInt(0); }
+}

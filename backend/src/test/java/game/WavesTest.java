@@ -58,7 +58,7 @@ class WavesTest {
                 assertEquals(0, e.tick); assertEquals(0, e.motionTick);
                 assertEquals(e.settings.playerHp(), host.hp); assertEquals(e.settings.playerHp(), fallen.hp);
                 assertEquals(e.settings.playerStamina(), host.stamina);
-                assertEquals(Classes.Kind.QUEEN, fallen.kit.kind); assertEquals(1, fallen.kit.brood);
+                assertEquals(Classes.QUEEN, fallen.kit.kind); assertEquals(1, ((Queen)fallen.kit).brood);
                 assertEquals(7, host.buff.flags); assertEquals(0, host.buff.ghostUntil);
                 assertTrue(e.bullets.isEmpty()); assertTrue(e.rain.arrows.isEmpty());
                 assertEquals(0, e.turnstiles.size()); assertTrue(e.pickups.drops.isEmpty()); assertTrue(e.pickups.nukes.isEmpty());

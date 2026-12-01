@@ -46,19 +46,19 @@ class ProjectilesTest {
     @Test void shippedIdsAndExplicitClassMappingsKeepWireCompatibility() {
         assertEquals(List.of(0, 1, 2, 3, 4), List.of(Projectiles.ACE.styleId(), Projectiles.QUEEN.styleId(),
                 Projectiles.ICE.styleId(), Projectiles.VOLT.styleId(), Projectiles.EMPOWERED_VOLT.styleId()));
-        for (var kind : Classes.Kind.values()) {
+        for (var kind : Classes.ALL) {
             Engine e = arena(kind.name()); var p = e.players.get(1);
-            assertEquals(kind.projectile, Projectiles.sample(e, p));
+            assertEquals(kind.projectile(), Projectiles.sample(e, p));
             e.spawnOwned(p, p.x, p.y, 1);
-            assertEquals(List.of(kind.projectile.styleId()), styles(e.snapshotFrame()).shots());
-            assertEquals(List.of(kind.projectile.styleId()), styles(e.frame()).shots());
+            assertEquals(List.of(kind.projectile().styleId()), styles(e.snapshotFrame()).shots());
+            assertEquals(List.of(kind.projectile().styleId()), styles(e.frame()).shots());
             assertTrue(styles(e.frame()).shots().isEmpty());
         }
     }
 
     @Test void fifthTestClassUsesItsDefinitionForFlightAndImpactInsteadOfItsOrdinal() {
         assertEquals(4, TestClass.FIFTH.ordinal());
-        Engine e = arena("VOLT"); var p = e.players.get(1); p.kit.stacks = 10;
+        Engine e = arena("VOLT"); var p = e.players.get(1); ((Volt)p.kit).stacks = 10;
         e.spawnOwned(p, e.bossX, e.bossY, 1, TestClass.FIFTH.projectile);
         var shot = e.bullets.getFirst();
         assertEquals(42, shot.definition.styleId()); assertNotEquals(Projectiles.EMPOWERED_VOLT, shot.definition);
@@ -73,19 +73,19 @@ class ProjectilesTest {
     @Test void frostAndInertiaEligibilityFollowBirthDefinitionAfterOwnerChangesClass() {
         Engine e = arena("CRYO"); var p = e.players.get(1);
         e.spawnOwned(p, e.bossX, e.bossY, 1);
-        p.kit.kind = Classes.Kind.ACE; p.kit.reset(e.settings.classes(), e.motionTick);
+        p.kit = Classes.ACE.create(e.settings.classes(), e.motionTick);
         e.step();
-        assertEquals(1, e.targets.primary().effects.stacks); assertEquals(0, p.kit.stacks);
+        assertEquals(1, e.targets.primary().effects.stacks); assertEquals(0, ((Ace)p.kit).stacks);
         assertEquals(List.of(2), styles(e.frame()).hits());
 
         e.spawnOwned(p, e.bossX, e.bossY, 1);
-        p.kit.kind = Classes.Kind.CRYO; p.kit.reset(e.settings.classes(), e.motionTick);
+        p.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick);
         e.step();
         assertEquals(1, e.targets.primary().effects.stacks); assertEquals(List.of(0), styles(e.frame()).hits());
     }
 
     @Test void empoweredDamageStyleAndAccelerationSurviveSpendingResetAndDeparture() {
-        Engine e = arena("VOLT"); var p = e.players.get(1); p.kit.stacks = 10;
+        Engine e = arena("VOLT"); var p = e.players.get(1); ((Volt)p.kit).stacks = 10;
         p.buff.flags |= Pickups.ACCELERATION;
         e.classes.shoot(e, p); var shot = e.bullets.getFirst(); double damage = shot.damage;
         Classes.hurt(e, p, 1); p.kit.reset(e.settings.classes(), e.motionTick); p.buff.flags = 0;
@@ -98,9 +98,9 @@ class ProjectilesTest {
     }
 
     @Test void pendingBirthsKeepDefinitionsUntilEncodingAndReusedShotsResetThem() {
-        Engine e = arena("VOLT"); var p = e.players.get(1); p.kit.stacks = 10; p.buff.flags |= Pickups.ACCELERATION;
+        Engine e = arena("VOLT"); var p = e.players.get(1); ((Volt)p.kit).stacks = 10; p.buff.flags |= Pickups.ACCELERATION;
         e.spawnOwned(p, -100, 700, 1); var retired = e.bullets.getFirst(); e.step();
-        p.kit.kind = Classes.Kind.CRYO; p.buff.flags = 0;
+        p.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); p.buff.flags = 0;
         e.spawnOwned(p, p.x, p.y, 1); assertNotSame(retired, e.bullets.getFirst());
         assertEquals(List.of(4, 2), styles(e.frame()).shots());
         e.spawnOwned(p, p.x, p.y, 1); var reused = e.bullets.getLast();

@@ -43,10 +43,10 @@ class ArenaHazardsTest {
         e.skill(1, e.epoch, "Q", 1000, 800);
         assertFalse(hazard.active); assertEquals(DISCHARGE, hazard.removedBy);
 
-        hazard.spawn(1210, 800); p.kit.stacks = 2;
+        hazard.spawn(1210, 800); ((Volt)p.kit).stacks = 2;
         Classes.hurt(e, p, 1);
         assertTrue(hazard.active); // No mutation during the collision traversal delivering damage.
-        e.classes.volt.flushReactions(e);
+        e.classes.flushReactions(e);
         assertFalse(hazard.active); assertEquals(DISCHARGE, hazard.removedBy);
 
         hazard.spawn(1230, 800);
@@ -100,16 +100,16 @@ class ArenaHazardsTest {
 
     @Test void reactiveAreaWaitsUntilEnemyProjectileTraversalFinishes() {
         TestHazard hazard = new TestHazard(); Engine e = arena(hazard); var p = e.players.get(1);
-        p.x = p.beforeX = 300; p.y = p.beforeY = 800; p.kit.stacks = 10;
+        p.x = p.beforeX = 300; p.y = p.beforeY = 800; ((Volt)p.kit).stacks = 10;
         for (int i = 0; i < 3; i++) e.spawn(1, p.x, p.y, 0, 0, 1, 0);
         e.spawn(1, p.x + 100, p.y, 0, 0, 1, 0);
         e.spawn(1, 1700, 800, 0, 0, 1, 0); int distant = e.bullets.getLast().id;
         hazard.spawn(510, 800);
         assertDoesNotThrow(e::step);
-        assertEquals(7, p.hp); assertEquals(4, p.kit.stacks);
+        assertEquals(7, p.hp); assertEquals(4, ((Volt)p.kit).stacks);
         assertEquals(List.of(distant), e.bullets.stream().map(b -> b.id).toList());
         assertFalse(hazard.active); assertEquals(DISCHARGE, hazard.removedBy);
-        assertFalse(p.kit.dischargeClearPending);
+        assertFalse(((Volt)p.kit).dischargeClearPending);
     }
 
     @Test void areaRemovalRetainsBirthObjectsUntilDeltaEncodingAndSnapshotsDoNotConsumeIt() {

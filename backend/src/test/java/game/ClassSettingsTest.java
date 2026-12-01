@@ -26,11 +26,11 @@ class ClassSettingsTest {
                 """);
         var p = e.players.get(1);
         for (int i = 0; i < 20; i++) Classes.dash(e, p);
-        assertEquals(15, p.kit.stacks); assertEquals(5, Classes.damage(e, p));
+        assertEquals(15, ((Ace)p.kit).stacks); assertEquals(5, Classes.damage(e, p));
         e.classes.cast(e, p, "Q", 0, 0); e.classes.cast(e, p, "E", 0, 0);
         assertEquals(120, p.kit.qReady); assertEquals(180, p.kit.eReady);
-        assertEquals(17.6, Classes.rate(e, p), 1e-9); assertEquals(15, p.kit.stacks);
-        e.classes.step(e); assertEquals(15, p.kit.stacks);
+        assertEquals(17.6, Classes.rate(e, p), 1e-9); assertEquals(15, ((Ace)p.kit).stacks);
+        e.classes.step(e); assertEquals(15, ((Ace)p.kit).stacks);
     }
     @Test void broodBalanceControlsGrowthDamageShieldAndRestart() throws Exception {
         Engine e = arena("QUEEN", """
@@ -39,19 +39,19 @@ class ClassSettingsTest {
                  "queenQCooldown":2,"queenECooldown":4,"queenShieldCharges":10}
                 """);
         var p = e.players.get(1);
-        assertEquals(6, p.kit.broodAt);
+        assertEquals(6, ((Queen)p.kit).broodAt);
         for (int i = 0; i < 80; i++) e.step();
-        assertEquals(12, p.kit.brood);
+        assertEquals(12, ((Queen)p.kit).brood);
         e.classes.shoot(e, p); assertEquals(13, e.bullets.size());
         assertEquals(2, e.bullets.getFirst().damage); assertEquals(1.5, e.bullets.getLast().damage);
         e.classes.cast(e, p, "Q", 0, 0); e.classes.shoot(e, p);
         assertEquals(4.5, e.bullets.getLast().damage); assertEquals(e.motionTick + 120, p.kit.qReady);
         e.classes.cast(e, p, "E", 0, 0);
-        assertEquals(120, p.kit.shield); assertEquals(e.motionTick + 240, p.kit.eReady);
-        Classes.hurt(e, p, 1); assertEquals(11, p.kit.brood);
-        assertEquals(e.motionTick + 6, p.kit.broodAt); assertEquals(120, p.kit.shield);
+        assertEquals(120, ((Queen)p.kit).shield); assertEquals(e.motionTick + 240, p.kit.eReady);
+        Classes.hurt(e, p, 1); assertEquals(11, ((Queen)p.kit).brood);
+        assertEquals(e.motionTick + 6, ((Queen)p.kit).broodAt); assertEquals(120, ((Queen)p.kit).shield);
         e.finish(Engine.State.DEFEAT); e.start(1);
-        assertEquals(1, p.kit.brood); assertEquals(6, p.kit.broodAt); assertEquals(0, p.kit.eReady);
+        assertEquals(1, ((Queen)p.kit).brood); assertEquals(6, ((Queen)p.kit).broodAt); assertEquals(0, p.kit.eReady);
     }
     @Test void cryoBalanceCapsFrostAndFreezePowerAndControlsPercentDamage() throws Exception {
         Engine e = arena("CRYO", """
@@ -71,12 +71,12 @@ class ClassSettingsTest {
         Engine e = arena("QUEEN", "{\"queenSpawnInterval\":2}");
         var queen = e.players.get(1);
         var ally = e.join(2, "Ally"); ally.inRound = true; ally.hp = 10;
-        queen.hp = 0; queen.kit.brood = 8; e.motionTick = 500;
+        queen.hp = 0; ((Queen)queen.kit).brood = 8; e.motionTick = 500;
         e.pickups.apply(e, ally, Pickups.Kind.REVIVE);
-        assertEquals(1, queen.kit.brood); assertEquals(620, queen.kit.broodAt);
-        e.classes.step(e); assertEquals(1, queen.kit.brood);
-        e.motionTick = 619; e.classes.step(e); assertEquals(1, queen.kit.brood);
-        e.motionTick = 620; e.classes.step(e); assertEquals(2, queen.kit.brood);
+        assertEquals(1, ((Queen)queen.kit).brood); assertEquals(620, ((Queen)queen.kit).broodAt);
+        e.classes.step(e); assertEquals(1, ((Queen)queen.kit).brood);
+        e.motionTick = 619; e.classes.step(e); assertEquals(1, ((Queen)queen.kit).brood);
+        e.motionTick = 620; e.classes.step(e); assertEquals(2, ((Queen)queen.kit).brood);
     }
     @Test void patchesValidateAtomicallyPreserveDefaultsAndKeepEncounterConstantsReadOnly() throws Exception {
         GameServer server = new GameServer(); server.shutdown(); assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));

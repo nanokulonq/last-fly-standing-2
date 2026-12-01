@@ -1,0 +1,42 @@
+package game;
+
+import java.nio.ByteBuffer;
+
+final class Cryo extends FlyClass {
+    static final ClassDefinition DEFINITION = new ClassDefinition("CRYO", 2, 1, Projectiles.ICE, Cryo::new,
+            ClassSettings::cryoDamageMultiplier, ClassSettings::cryoQCooldown, ClassSettings::cryoECooldown);
+    static final double MIST_RADIUS = 155;
+    int mistUntil;
+    double mistX, mistY;
+    private final CombatTargets.DamageBatch freezeDamage = new CombatTargets.DamageBatch();
+    Cryo() { super(DEFINITION); }
+    @Override void resetState(ClassSettings settings, int now) { mistUntil = 0; mistX = mistY = 0; freezeDamage.clear(); }
+    @Override void died(Engine e, Engine.Player p) { super.died(e, p); mistUntil = 0; }
+    static void frostHit(Engine e, CombatTarget target) {
+        if (target == null) return;
+        CombatTarget.Effects f = target.effects;
+        f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
+    }
+    @Override void castQ(Engine e, Engine.Player p, double x, double y) {
+        qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 360;
+        mistX = Engine.clamp(x, 0, 1920); mistY = Engine.clamp(y, 0, 1080); mistUntil = e.motionTick + 360;
+    }
+    @Override void castE(Engine e, Engine.Player p, double x, double y) {
+        boolean affected = false;
+        for (CombatTarget target : e.targets.all()) if (target.eligible() && target.effects.stacks > 0) {
+            CombatTarget.Effects f = target.effects;
+            freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks));
+            f.freezePower = Math.min(1, f.stacks * .1);
+            f.stacks = 0; f.freezeUntil = e.motionTick + 300;
+            affected = true;
+        }
+        if (!affected) return;
+        eReady = e.motionTick + e.settings.classes().eTicks(kind); eUntil = e.motionTick + 300;
+        freezeDamage.apply(e, -p.id, Projectiles.ICE.styleId(), p.id);
+        e.checkWaveClear();
+    }
+    @Override double targetScale(Engine e, Engine.Player p, CombatTarget target) {
+        return e.motionTick < mistUntil && target.touches(mistX, mistY, MIST_RADIUS) ? .5 : 1;
+    }
+    @Override void area(ByteBuffer out) { out.putFloat((float)mistX).putFloat((float)mistY).putInt(mistUntil); }
+}

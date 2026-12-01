@@ -32,7 +32,7 @@ public final class Engine {
         public int forcedUntil;
         public double forcedVx, forcedVy;
         boolean dashHeld, dashRequested;
-        final Classes.Kit kit = new Classes.Kit();
+        FlyClass kit = new Ace();
         final Pickups.Buff buff;
         public Player(int id, String name) { this(id,name,true); }
         Player(int id, String name, boolean combatant) { this.id = id; this.name = name; this.buff = combatant ? new Pickups.Buff() : null; }
@@ -64,7 +64,7 @@ public final class Engine {
     final Bruno bruno = new Bruno();
     final Kirill kirill = new Kirill();
     final ArenaHazards hazards;
-    final Classes classes = new Classes();
+    final Classes classes;
     final CombatTargets targets = new CombatTargets(this);
     final Pickups pickups = new Pickups();
     final MatchStatistics statistics = new MatchStatistics();
@@ -94,6 +94,10 @@ public final class Engine {
     public Engine() { this(Encounters.ALL, new Random()); }
     Engine(List<BossEncounter> encounters) { this(encounters, new Random()); }
     Engine(List<BossEncounter> encounters, Random random, ArenaHazards.Source... additionalHazards) {
+        this(encounters, random, new Classes(), additionalHazards);
+    }
+    Engine(List<BossEncounter> encounters, Random random, Classes classes, ArenaHazards.Source... additionalHazards) {
+        this.classes = classes;
         waves = new Waves(encounters, random);
         var sources = new ArrayList<ArenaHazards.Source>(List.of(rain, turnstiles, kirill.hazards, new ArenaHazards.Source() {
             @Override public int size() { return bullets.size(); }
@@ -285,7 +289,7 @@ public final class Engine {
         if (state != State.PLAYING || waveCleared || cinematic()) return;
         double oldBossX = bossX, oldBossY = bossY, oldBrunoX = bruno.x;
         encounter.step(this, oldBossX, oldBossY, oldBrunoX);
-        classes.volt.flushReactions(this);
+        classes.flushReactions(this);
         checkWaveClear();
         if (state != State.PLAYING || waveCleared || cinematic()) {
             if (state == State.PLAYING && players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
@@ -310,7 +314,7 @@ public final class Engine {
             }
             if (cinematic()) break;
         }
-        classes.volt.flushReactions(this);
+        classes.flushReactions(this);
         checkWaveClear();
         if (state == State.PLAYING && players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
     }

@@ -10,7 +10,7 @@ class BrunoTest {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100, 10, 2, 400, 500, 150, 0, 1, 3, .1, 600);
         e.join(1, "First fly"); e.join(2, "Second fly"); e.start(1);
-        e.rain.nextSpawn = 1e9;
+        e.rain.nextSpawn = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
 

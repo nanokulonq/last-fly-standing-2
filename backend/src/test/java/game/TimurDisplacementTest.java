@@ -153,8 +153,8 @@ class TimurDisplacementTest {
     }
     @Test void kickUsesSharedQueenDamageAndCanKillWithoutMovingADeadFly() {
         Engine e = arena(300); Engine.Player p = e.players.get(1); contact(e);
-        p.kit.kind = Classes.Kind.QUEEN; p.kit.brood = 3; p.kit.shield = 9; p.kit.eUntil = 900;
-        e.step(); assertEquals(99, p.hp); assertEquals(2, p.kit.brood); assertEquals(9, p.kit.shield);
+        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick); ((Queen)p.kit).brood = 3; ((Queen)p.kit).shield = 9; p.kit.eUntil = 900;
+        e.step(); assertEquals(99, p.hp); assertEquals(2, ((Queen)p.kit).brood); assertEquals(9, ((Queen)p.kit).shield);
         e = arena(300); p = e.players.get(1); contact(e); p.hp = 1;
         e.step(); assertEquals(0, p.hp); assertEquals(0, p.forcedUntil); assertEquals(Engine.State.DEFEAT, e.state);
     }

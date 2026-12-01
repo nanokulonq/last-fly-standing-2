@@ -88,7 +88,7 @@ class PickupsTest {
         e.spawn(1,p.x,p.y,0,0,100,0);e.rain.spawn(e,p.x,p.y,0,0);e.step();assertEquals(10,p.hp);
         e.tonguePhase=Engine.TonguePhase.CHASING;e.target=1;e.tipX=p.x;e.tipY=p.y;e.tongueStarted=e.tick;e.step();assertEquals(10,p.hp);
         e.bruno.phase=Bruno.Phase.FIRING;e.bruno.started=e.tick;e.bruno.x=p.x+Bruno.EYE_X;e.bruno.target=1;e.bruno.leftAngle=e.bruno.rightAngle=Math.PI/2;e.step();assertEquals(10,p.hp);
-        p.kit.kind=Classes.Kind.QUEEN;p.kit.brood=3;int end=p.buff.ghostUntil;e.classes.shoot(e,p);assertEquals(end-15,p.buff.ghostUntil);
+        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick);((Queen)p.kit).brood=3;int end=p.buff.ghostUntil;e.classes.shoot(e,p);assertEquals(end-15,p.buff.ghostUntil);
         e.motionTick=p.buff.ghostUntil;assertTrue(e.vulnerable(p));
     }
     @Test void decoyDivertsNewTongueAndLaserTargetsThenExplodesOnlyEnemyHazards() {

@@ -22,7 +22,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Defaults, finite bounds, cross-field validation | [Settings.java](../backend/src/main/java/game/Settings.java) |
 | Bruno's state machine and swept gem/beams | [Bruno.java](../backend/src/main/java/game/Bruno.java) |
 | Kirill's phases and encounter hazards | [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |
-| Kits, companion fire, Frost, boss time scaling and Volt abilities | [Classes.java](../backend/src/main/java/game/Classes.java), [Volt.java](../backend/src/main/java/game/Volt.java) |
+| Class registry/dispatch, per-player kits and boss time scaling | [Classes.java](../backend/src/main/java/game/Classes.java), [ClassDefinition.java](../backend/src/main/java/game/ClassDefinition.java), [FlyClass.java](../backend/src/main/java/game/FlyClass.java); individual implementations and extension contract in [classes](classes.md#implementation-and-extension-contract) |
 | Projectile birth definitions and stable style IDs | [Projectiles.java](../backend/src/main/java/game/Projectiles.java); behavior in [combat](combat.md#shooting-and-projectile-lifetime), client presentation registry in [rendering](rendering.md#energy-and-ice) |
 | Drops, buffs, history, decoy targets, nukes | [Pickups.java](../backend/src/main/java/game/Pickups.java) |
 | Hazard interaction dispatch, ownership and sparse deltas | [ArenaHazards.java](../backend/src/main/java/game/ArenaHazards.java), [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java); extension and removal contract in [hazards](hazards.md#shared-hazard-interactions) |

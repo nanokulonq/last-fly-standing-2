@@ -118,17 +118,7 @@ final class ArrowRain implements ArenaHazards.Source {
         }
     }
     private static boolean intercept(Engine e, Arrow a) {
-        for (Engine.Player p : e.players.values()) if (p.alive() && p.kit.shield > 0 && e.motionTick < p.kit.eUntil) {
-            for (int n = 1; n < NODES; n++) {
-                if (sweptQuad(a.oldX[n - 1] - p.beforeX, a.oldY[n - 1] - p.beforeY,
-                        a.oldX[n] - p.beforeX, a.oldY[n] - p.beforeY, a.x[n] - p.x, a.y[n] - p.y,
-                        a.x[n - 1] - p.x, a.y[n - 1] - p.y, Classes.SHIELD_RADIUS + RADIUS)) {
-                    p.kit.shield--; p.kit.shieldHit = e.motionTick;
-                    if (p.kit.shield == 0) p.kit.eUntil = e.motionTick;
-                    return true;
-                }
-            }
-        }
+        for (Engine.Player p : e.players.values()) if (p.alive() && p.kit.interceptArrow(e, p, a)) return true;
         return false;
     }
     private static void damage(Engine e, Arrow a) {
