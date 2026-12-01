@@ -1,17 +1,23 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine AS client
+FROM node:24-bookworm-slim AS client
 WORKDIR /game/frontend
 COPY frontend/package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ ./
 COPY music/ /game/music/
+COPY content/ /game/content/
+COPY scripts/generate-settings.mjs scripts/settings-compatibility.json /game/scripts/
+COPY backend/ /game/backend/
 RUN npm test && npm run build
 
 FROM eclipse-temurin:25-jdk-noble AS server
 WORKDIR /game
+COPY --from=client /usr/local/bin/node /usr/local/bin/node
 COPY gradlew settings.gradle ./
 COPY gradle/ ./gradle/
 COPY backend/ ./backend/
+COPY content/ ./content/
+COPY scripts/generate-settings.mjs scripts/settings-compatibility.json ./scripts/
 COPY --from=client /game/frontend/dist ./frontend/dist
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     sed -i 's/\r$//' gradlew \

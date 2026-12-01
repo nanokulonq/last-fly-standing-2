@@ -1,0 +1,21 @@
+{
+  "section": "Volt",
+  "fields": [
+    {"path":"classes.voltDamageMultiplier","default":1,"min":0,"max":100,"order":19,"label":"Weapon damage","unit":"×","step":0.1,"category":"classes"},
+    {"path":"classes.voltMaxCharges","default":10,"min":1,"max":30,"order":20,"integer":true,"label":"Capacitor charge limit","unit":"charges","step":1,"category":"classes"},
+    {"path":"classes.voltDashCharges","default":1,"min":1,"max":30,"order":21,"integer":true,"label":"Charges per dash","unit":"charges","step":1,"category":"classes"},
+    {"path":"classes.voltDischargeCost","default":2,"min":1,"max":30,"order":22,"integer":true,"label":"Reactive discharge cost","unit":"charges","step":1,"category":"classes"},
+    {"path":"classes.voltDischargeRadius","default":200,"min":0,"max":1000,"order":23,"label":"Discharge radius · passive / Blink","unit":"units","step":0.1,"category":"classes"},
+    {"path":"classes.voltDischargeStunDuration","default":1,"min":0,"max":30,"order":24,"label":"Discharge stun · passive / Blink","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.voltDischargeDamage","default":0,"min":0,"max":10000,"order":25,"label":"Discharge damage · passive / Blink","unit":"HP","step":0.1,"category":"classes"},
+    {"path":"classes.voltChargedDamageMultiplier","default":2,"min":0,"max":100,"order":26,"label":"Full-charge weapon damage","unit":"×","step":0.1,"category":"classes"},
+    {"path":"classes.voltChargedFireRate","default":2,"min":1,"max":20,"order":27,"label":"Full-charge fire rate","unit":"×","step":0.1,"category":"classes"},
+    {"path":"classes.voltQCooldown","default":6,"min":0.1,"max":600,"order":28,"label":"Q · Blink cooldown","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.voltECooldown","default":60,"min":0.1,"max":600,"order":29,"label":"E · Overvoltage cooldown","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.voltEDuration","default":10,"min":0.1,"max":600,"order":30,"label":"E · Overvoltage duration","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.voltOvervoltageQCooldown","default":2,"min":0.1,"max":600,"order":31,"label":"E · Blink cooldown while active","unit":"sec","step":0.1,"category":"classes"}
+  ],
+  "constraints": [
+    {"left":"classes.voltDischargeCost","right":"classes.voltMaxCharges","message":"Discharge cost cannot exceed maximum charges."}
+  ]
+}

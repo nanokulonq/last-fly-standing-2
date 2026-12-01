@@ -17,6 +17,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
+| [Content settings](content-settings.md) | Canonical class/boss/attack parameters, build generation, validation and adding content. |
 | [Architecture](architecture.md) | Subsystem ownership, implementation map, settings and bounded resources. |
 | [Networking](networking.md) | JSON/binary contracts, delta lifecycle, clocks and client synchronization. |
 | [UI](ui.md) | Controls, viewport layout, HUD, health display and audio. |

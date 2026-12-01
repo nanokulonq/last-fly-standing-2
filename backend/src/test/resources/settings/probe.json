@@ -1,0 +1,17 @@
+{
+  "section": "Test definition",
+  "fields": [
+    { "path": "classes.probeLimit", "default": 5, "min": 1, "max": 9, "integer": true, "category": "classes", "label": "Resource limit", "unit": "charges", "step": 1 },
+    { "path": "classes.probeCost", "default": 2, "min": 1, "max": 9, "integer": true, "category": "classes", "label": "Resource cost", "unit": "charges", "step": 1 },
+    { "path": "classes.probeDamage", "default": 3, "min": 0, "max": 10, "category": "classes", "label": "Weapon damage", "unit": "×", "step": 0.1 },
+    { "path": "classes.probeCooldown", "default": 0.5, "min": 1e-7, "max": 10, "category": "classes", "label": "Q cooldown", "unit": "sec", "step": 0.1 },
+    { "path": "probeFixed", "default": 7, "min": 0, "max": 10, "fixed": true }
+  ],
+  "stats": [
+    { "key": "probeHp", "base": "probeHp", "label": "Test boss HP", "default": 200, "health": true },
+    { "key": "probeAttack", "base": "damage.probeAttack", "label": "Test attack", "default": 4 }
+  ],
+  "constraints": [
+    { "left": "classes.probeCost", "right": "classes.probeLimit", "message": "Test cost cannot exceed test limit." }
+  ]
+}

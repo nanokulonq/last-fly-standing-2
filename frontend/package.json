@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "test": "node --test tests/*.test.mjs",
     "test:integration": "node tests/protocol-versions-integration.mjs && node tests/integration.mjs && node tests/boss-battle-integration.mjs && node tests/timur-integration.mjs && node tests/energy-integration.mjs && node tests/rain-integration.mjs && node tests/bruno-integration.mjs && node tests/dash-integration.mjs && node tests/classes-integration.mjs && node tests/volt-integration.mjs && node tests/pickups-integration.mjs && node tests/kirill-integration.mjs && node tests/kirill-question-integration.mjs",
-    "test:load": "node tests/load.mjs"
+    "test:load": "node tests/load.mjs",
+    "prebuild": "node ../scripts/generate-settings.mjs",
+    "predev": "node ../scripts/generate-settings.mjs",
+    "pretest": "node ../scripts/generate-settings.mjs --check"
   },
   "dependencies": {
     "pixi.js": "8.23.0",

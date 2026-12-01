@@ -1,6 +1,6 @@
 # Arena hazards
 
-Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java). [Settings.java](../backend/src/main/java/game/Settings.java) owns rain defaults/ranges and fixed turnstile balance. Phase selection belongs to [encounters](encounters.md). See [Kirill](kirill.md) for questions, keyboards and coconuts, and [rendering](rendering.md#hazards) and [networking](networking.md) for representation and encoding.
+Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java). The [Timur settings module](../content/settings/bosses/timur.json) owns rain defaults/ranges and fixed turnstile balance; [content settings](content-settings.md) generates the typed accessors. Phase selection belongs to [encounters](encounters.md). See [Kirill](kirill.md) for questions, keyboards and coconuts, and [rendering](rendering.md#hazards) and [networking](networking.md) for representation and encoding.
 
 ## Flypaper rain
 

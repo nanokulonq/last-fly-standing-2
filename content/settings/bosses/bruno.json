@@ -1,0 +1,10 @@
+{
+  "section": "Bruno · part of Timur",
+  "fields": [
+    {"path":"brunoLaserSpeed","default":300,"min":1,"max":5000,"order":18,"label":"Laser tracking speed","unit":"u / sec","step":1,"category":"bruno"}
+  ],
+  "stats": [
+    {"key":"brunoHp","label":"Bruno HP","base":"brunoHp","default":150,"order":17,"growthOrder":2,"health":true},
+    {"key":"laser","label":"Lasers","base":"damage.laser","default":1,"order":1,"growthOrder":7}
+  ]
+}

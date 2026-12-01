@@ -21,6 +21,8 @@ Requires **JDK 25**, **Node.js 22.12+ or 24 LTS**, and internet access for initi
 .\start.ps1
 ```
 
+Content parameter records and client controls are generated from [canonical definitions](specs/content-settings.md) automatically by Gradle and npm builds. Node.js is required for server builds too.
+
 Open [the local game](http://localhost:8090/), enter a nickname and create a room. Share the invite link; the host configures settings and starts the match. For controls and match behavior, see [UI](specs/ui.md) and [game loop](specs/game-loop.md).
 
 If a JAR has already been built, `.\start.ps1 -SkipBuild` launches it. Rebuild after source changes. Use `Ctrl+C` to stop; `.\start.ps1 -Port 9000` selects another port. If script policy blocks launch, use `powershell -ExecutionPolicy Bypass -File .\start.ps1` for that process.

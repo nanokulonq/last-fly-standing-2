@@ -1,0 +1,14 @@
+{
+  "section": "Players",
+  "fields": [
+    {"path":"playerHp","default":10,"min":1,"max":1000000,"order":0,"label":"Max health","unit":"HP","step":0.1,"category":"player","round":true},
+    {"path":"playerDamage","default":1,"min":1,"max":100000,"order":1,"label":"Projectile damage","unit":"HP","step":0.1,"category":"player","round":true},
+    {"path":"playerRate","default":2,"min":1,"max":100,"order":2,"label":"Attack speed","unit":"/ sec","step":1,"category":"player"},
+    {"path":"playerSpeed","default":400,"min":1,"max":1000,"order":3,"label":"Movement speed","unit":"u / sec","step":1,"category":"player"},
+    {"path":"playerBulletSpeed","default":500,"min":1,"max":3000,"order":4,"label":"Projectile speed","unit":"u / sec","step":1,"category":"player"},
+    {"path":"playerStamina","default":200,"min":1,"max":1000000,"order":19,"label":"Max stamina","unit":"SP","step":1,"category":"player"},
+    {"path":"playerDashCost","default":50,"min":0,"max":1000000,"order":20,"label":"Dash cost","unit":"SP","step":1,"category":"player"},
+    {"path":"playerStaminaRegen","default":10,"min":0,"max":100000,"order":21,"label":"Stamina regeneration","unit":"SP / sec","step":0.1,"category":"player"},
+    {"path":"playerDashSpeed","default":800,"min":1,"max":5000,"order":22,"label":"Dash speed","unit":"u / sec","step":1,"category":"player"}
+  ]
+}

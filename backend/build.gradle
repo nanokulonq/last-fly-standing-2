@@ -5,17 +5,58 @@ plugins {
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 repositories { mavenCentral() }
+
+tasks.register('generateSettings', Exec) {
+    workingDir rootDir
+    commandLine 'node', 'scripts/generate-settings.mjs'
+    inputs.dir rootProject.file('content/settings')
+    inputs.files rootProject.files('scripts/generate-settings.mjs', 'scripts/settings-compatibility.json')
+    outputs.files(['Settings', 'ClassSettings', 'BossDamageSettings', 'WaveScalingSettings', 'KirillSettings', 'WaveCombat', 'SettingsSchema'].collect {
+        file("src/main/java/game/${it}.java")
+    })
+    outputs.files rootProject.files('frontend/src/generated/settings.mjs', 'frontend/src/generated/settings.d.mts')
+}
+tasks.named('compileJava') { dependsOn 'generateSettings' }
+
+// Compile a separate settings universe with synthetic content. Never package it in the game.
+sourceSets {
+    settingsFixture {
+        java.srcDirs = ['src/settingsFixture/java', layout.buildDirectory.dir('settings-fixture/backend/src/main/java')]
+        compileClasspath += sourceSets.main.output + configurations.runtimeClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+tasks.register('generateSettingsFixture', Exec) {
+    workingDir rootDir
+    commandLine 'node', 'scripts/generate-settings.mjs', '--fixture', 'backend/src/test/resources/settings/probe.json',
+            '--output', 'backend/build/settings-fixture'
+    inputs.dir rootProject.file('content/settings')
+    inputs.files rootProject.files('scripts/generate-settings.mjs', 'scripts/settings-compatibility.json', 'backend/src/test/resources/settings/probe.json')
+    outputs.dir layout.buildDirectory.dir('settings-fixture')
+}
+tasks.named('compileSettingsFixtureJava') { dependsOn 'generateSettingsFixture', 'classes' }
+tasks.register('settingsFixtureTest', JavaExec) {
+    dependsOn 'settingsFixtureClasses'
+    classpath = sourceSets.settingsFixture.runtimeClasspath
+    mainClass = 'game.SettingsFixtureTest'
+}
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.20.1'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-tasks.named('test') { useJUnitPlatform(); testLogging { events 'passed', 'skipped', 'failed' } }
+tasks.named('test') { dependsOn 'settingsFixtureTest'; useJUnitPlatform(); testLogging { events 'passed', 'skipped', 'failed' } }
 tasks.register('benchmark', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'game.Benchmark'
+}
+
+tasks.register('settingsBenchmark', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'game.SettingsBenchmark'
 }
 tasks.named('processResources') {
     from('../frontend/dist') { into 'static' }

@@ -1,0 +1,28 @@
+{
+  "section": "Timur",
+  "fields": [
+    {"path":"bossSpeed","default":150,"min":0,"max":500,"order":6,"label":"Movement speed","unit":"u / sec","step":1,"category":"boss"},
+    {"path":"tongueCooldown","default":3,"min":0,"max":60,"order":8,"label":"Tongue cooldown","unit":"sec","step":0.1,"category":"boss"},
+    {"path":"tongueExtendDuration","default":0.1,"min":0.05,"max":2,"order":9,"label":"Lunge duration","unit":"sec","step":0.01,"category":"boss"},
+    {"path":"tongueChaseSpeed","default":480,"min":1,"max":5000,"order":10,"label":"Chase speed","unit":"u / sec","step":1,"category":"boss"},
+    {"path":"rainStartInterval","default":0.42,"min":0.04,"max":10,"order":11,"label":"Start interval","unit":"sec","step":0.01,"category":"rain"},
+    {"path":"rainEndInterval","default":0.16,"min":0.04,"max":10,"order":12,"label":"Final interval","unit":"sec","step":0.01,"category":"rain"},
+    {"path":"rainStartSpeed","default":450,"min":50,"max":3000,"order":13,"label":"Start speed","unit":"u / sec","step":1,"category":"rain"},
+    {"path":"rainEndSpeed","default":900,"min":50,"max":3000,"order":14,"label":"Final speed","unit":"u / sec","step":1,"category":"rain"},
+    {"path":"rainRampDuration","default":120,"min":0,"max":600,"order":15,"label":"Ramp duration","unit":"sec","step":1,"category":"rain"},
+    {"path":"turnstileInterval","default":0.65,"min":0.04,"max":10,"order":23,"fixed":true},
+    {"path":"turnstileSpeed","default":450,"min":50,"max":3000,"order":24,"fixed":true},
+    {"path":"bossKickDistance","default":300,"min":0,"max":1920,"order":30,"label":"Kick distance","unit":"u","step":1,"category":"boss"}
+  ],
+  "stats": [
+    {"key":"timurHp","label":"Timur HP","base":"bossHp","default":150,"order":5,"growthOrder":0,"health":true},
+    {"key":"tongue","label":"Tongue","base":"tongueDamage","default":1,"order":7,"growthOrder":3},
+    {"key":"kick","label":"Kick","base":"damage.kick","default":1,"order":0,"growthOrder":4},
+    {"key":"rain","label":"Sticky tapes","base":"rainDamage","default":1,"order":16,"growthOrder":5},
+    {"key":"turnstile","label":"Turnstiles","base":"turnstileDamage","default":1,"order":25,"growthOrder":6,"fixed":true}
+  ],
+  "constraints": [
+    {"left":"rainEndInterval","right":"rainStartInterval","message":"Rain final interval cannot exceed start interval."},
+    {"left":"rainStartSpeed","right":"rainEndSpeed","message":"Rain final speed cannot be lower than start speed."}
+  ]
+}

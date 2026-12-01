@@ -1,0 +1,41 @@
+{
+  "section": "Kirill Zhukov",
+  "fields": [
+    {"path":"kirill.preparationDuration","default":30,"min":0.5,"max":600,"order":0,"fixed":true},
+    {"path":"kirill.interviewDuration","default":30,"min":0.5,"max":600,"order":1,"fixed":true},
+    {"path":"kirill.transformationDuration","default":1,"min":0.1,"max":30,"order":2,"fixed":true},
+    {"path":"kirill.bookWindup","default":0.35,"min":0.05,"max":10,"order":3,"fixed":true},
+    {"path":"kirill.bookImpactDuration","default":0.1,"min":0.05,"max":5,"order":4,"fixed":true},
+    {"path":"kirill.bookRecovery","default":0.32,"min":0.05,"max":10,"order":5,"fixed":true},
+    {"path":"kirill.bookCooldown","default":0.9,"min":0,"max":60,"order":6,"fixed":true},
+    {"path":"kirill.stunDuration","default":0.75,"min":0.05,"max":10,"order":7,"fixed":true},
+    {"path":"kirill.bodyContactInterval","default":0.5,"min":0.05,"max":30,"order":8,"fixed":true},
+    {"path":"kirill.questionInterval","default":0.65,"min":0.05,"max":60,"order":9,"fixed":true},
+    {"path":"kirill.questionLifetime","default":10,"min":0.25,"max":60,"order":10,"fixed":true},
+    {"path":"kirill.embarrassmentDuration","default":0.5,"min":0.05,"max":10,"order":11,"fixed":true},
+    {"path":"kirill.coconutInterval","default":1.37,"min":0.05,"max":60,"order":12,"fixed":true},
+    {"path":"kirill.coconutCrackDuration","default":1.5,"min":0.05,"max":30,"order":13,"fixed":true},
+    {"path":"kirill.coconutPullDuration","default":0.5,"min":0.05,"max":10,"order":14,"fixed":true},
+    {"path":"kirill.bodyRadiusX","default":51,"min":10,"max":200,"order":15,"fixed":true},
+    {"path":"kirill.bodyRadiusY","default":91,"min":10,"max":250,"order":16,"fixed":true},
+    {"path":"kirill.finalChaseRadius","default":86,"min":0,"max":500,"order":17,"fixed":true},
+    {"path":"kirill.bookTriggerRadius","default":140,"min":10,"max":500,"order":18,"fixed":true},
+    {"path":"kirill.bookSwingOffset","default":88,"min":0,"max":400,"order":19,"fixed":true},
+    {"path":"kirill.bookSwingRadius","default":64,"min":10,"max":400,"order":20,"fixed":true},
+    {"path":"kirill.bookCloseRadius","default":48,"min":0,"max":300,"order":21,"fixed":true},
+    {"path":"kirill.questionBossPadding","default":12,"min":0,"max":100,"order":22,"fixed":true},
+    {"path":"kirill.questionHitRadius","default":29,"min":5,"max":150,"order":23,"fixed":true},
+    {"path":"kirill.keyboardHitRadius","default":46,"min":5,"max":150,"order":24,"fixed":true},
+    {"path":"kirill.coconutRadius","default":32,"min":10,"max":150,"order":25,"fixed":true},
+    {"path":"kirill.coconutBlastRadius","default":175,"min":10,"max":600,"order":26,"fixed":true},
+    {"path":"kirill.coconutPullRadius","default":255,"min":10,"max":600,"order":27,"fixed":true}
+  ],
+  "stats": [
+    {"key":"kirillHp","label":"Kirill HP","base":"kirillHp","default":150,"order":32,"growthOrder":1,"health":true},
+    {"key":"book","label":"Book","base":"damage.book","default":2,"order":2,"growthOrder":8},
+    {"key":"contact","label":"Body contact","base":"damage.contact","default":1,"order":3,"growthOrder":9},
+    {"key":"question","label":"Flying questions","base":"damage.question","default":1,"order":4,"growthOrder":10},
+    {"key":"keyboard","label":"Keyboards","base":"damage.keyboard","default":2,"order":5,"growthOrder":11},
+    {"key":"coconut","label":"Coconut blast","base":"damage.coconut","default":4,"order":6,"growthOrder":12}
+  ]
+}

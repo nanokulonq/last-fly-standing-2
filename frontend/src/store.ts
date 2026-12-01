@@ -1,10 +1,8 @@
+import type { Settings } from './generated/settings.mjs';
+export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
-import type { BossDamageSettings, WaveScalingSettings } from './BossCombatSettings';
-import type { ClassSettings } from './ClassBalanceSettings';
-import type { KirillSettings } from './KirillSettings';
 import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
 
-export type Settings = { playerHp: number; playerDamage: number; playerRate: number; playerSpeed: number; playerBulletSpeed: number; bossHp: number; kirillHp: number; bossSpeed: number; bossKickDistance: number; tongueDamage: number; tongueCooldown: number; tongueExtendDuration: number; tongueChaseSpeed: number; rainStartInterval: number; rainEndInterval: number; rainStartSpeed: number; rainEndSpeed: number; rainRampDuration: number; rainDamage: number; brunoHp: number; brunoLaserSpeed: number; playerStamina: number; playerDashCost: number; playerStaminaRegen: number; playerDashSpeed: number; turnstileInterval: number; turnstileSpeed: number; turnstileDamage: number; pickupHeartInterval: number; pickupUpgradeMinInterval: number; pickupUpgradeMaxInterval: number; pickupNukePercent: number; classes?: ClassSettings; kirill?: KirillSettings; damage?: BossDamageSettings; scaling?: WaveScalingSettings };
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT';
 export type Encounter = 'TIMUR' | 'KIRILL';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
