@@ -10,12 +10,12 @@ function text(size: number, color: number) {
 }
 function ring(radius: number, color: number, width = 2) { return new Graphics().circle(0,0,radius).stroke({color,width,alpha:.65}); }
 
-/** Fixed geometry and three reusable companion rigs per player; transforms only in the render loop. */
+/** Fixed geometry and twelve reusable companion rigs per player; transforms only in the render loop. */
 export class ClassVfx {
   readonly root = new Container();
   readonly mist = new Container();
-  private readonly dots = Array.from({length:10}, (_,i) => {
-    const dot = new Graphics().circle(0,0,3.3).fill(0xffd76a); const a = Math.PI+i*Math.PI/9;
+  private readonly dots = Array.from({length:30}, (_,i) => {
+    const dot = new Graphics().circle(0,0,3.3).fill(0xffd76a); const a = Math.PI+i*Math.PI/29;
     dot.position.set(Math.cos(a)*34, 28+Math.sin(a)*15); return dot;
   });
   private readonly label = text(15,0xffdc79);
@@ -30,7 +30,7 @@ export class ClassVfx {
   private lastQ = 0; private lastE = 0; private castAge = 1; private pulseAge = 1; private charges = 0;
   constructor(fly: Awaited<ReturnType<typeof flyTextures>>) {
     this.root.eventMode = this.mist.eventMode = 'none';
-    this.companions = Array.from({length:3}, () => { const f = new Fly(fly); f.scale.set(.4); return f; });
+    this.companions = Array.from({length:12}, () => { const f = new Fly(fly); f.scale.set(.4); return f; });
     this.label.y = 52;
     this.root.addChild(this.aura,...this.wind,this.shield,this.shieldPulse,...this.dots,...this.companions,this.label,this.cast);
     const base = new Graphics().circle(0,0,155).fill({color:0x70cfee,alpha:.10}).stroke({color:0xa4eaff,width:2,alpha:.55});
@@ -53,7 +53,7 @@ export class ClassVfx {
     for(let i=0;i<this.dots.length;i++) this.dots[i].visible=k.kind===0 && i<k.stacks;
     const label=k.kind===0 && k.stacks>0 ? `${k.stacks} INERTIA` : k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : '';
     if(this.label.text!==label) this.label.text=label;
-    for(let i=0;i<3;i++) {
+    for(let i=0;i<this.companions.length;i++) {
       const f=this.companions[i]; f.visible=k.kind===1 && i<k.brood;
       if(!f.visible) continue;
       let x,y;

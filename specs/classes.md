@@ -8,30 +8,34 @@ Members choose `ACE` (default), `QUEEN` or `CRYO` in `LOBBY` or `DEFEAT`; reject
 
 Q/E cast immediately toward the last arena cursor point, from keyboard or HUD. Reject dead/waiting actors, stale epochs, cutscenes and unavailable cooldowns. A failed conditional E consumes no cooldown. Zones, cooldowns, buffs, growth and Frost melting use motion time. Reset transient kit/Frost state, including companion growth and cooldowns, at wave starts and the lifecycle boundaries in [game loop](game-loop.md).
 
+## Room balance
+
+The host edits class balance in Match settings → Classes before a match or after defeat. [ClassSettings.java](../backend/src/main/java/game/ClassSettings.java) owns defaults and finite bounds; [ClassBalanceSettings.tsx](../frontend/src/ClassBalanceSettings.tsx) mirrors them in the form. Each class has a weapon damage multiplier applied after shared projectile damage, plus independent Q/E cooldowns. Ace exposes its Inertia cap, damage per stack and Overload fire-rate multiplier. Broodmother exposes companion cap, undamaged growth interval, companion damage, On Target! damage multiplier and shield charges per companion. Cryofly exposes its Frost cap and Deep Freeze damage percentage per stack. Utility abilities still deal no direct damage. Counts are integers and resource caps remain bounded. Cooldowns use seconds rounded to motion ticks. Wave starts, class selection and revival start a fresh configured growth interval at the current motion tick.
+
 ## ACE — Ace Fly
 
-Inertia gains a stack on actual vulnerable-boss projectile damage or a successful dash, refreshing its expiry. Each stack adds 8% fire rate and 4% projectile damage, to ten stacks. Stacks expire after 90 motion ticks without a refresh.
+Inertia gains a stack on actual vulnerable-boss projectile damage or a successful dash, refreshing its expiry. Each stack adds 8% fire rate and the configured projectile damage percentage, up to the configured cap. Stacks expire after 90 motion ticks without a refresh.
 
-- **Q / Afterburner:** four seconds of ×1.6 movement, half dash cost and ×1.5 stamina regeneration; 12-second cooldown.
-- **E / Overload:** four seconds of ×3 fire rate and ten pinned stacks; hits extend duration by 12 ticks up to eight seconds from casting; 20-second cooldown. Pinned stacks retain their expiry window after Overload.
+- **Q / Afterburner:** four seconds of ×1.6 movement, half dash cost and ×1.5 stamina regeneration; configured Q cooldown.
+- **E / Overload:** four seconds of the configured fire-rate multiplier and pinned stacks at the configured cap; hits extend duration by 12 ticks up to eight seconds from casting; configured E cooldown. Pinned stacks retain their expiry window after Overload.
 
 The final emission rate still obeys [combat](combat.md)'s limit.
 
 ## QUEEN — Broodmother
 
-Begin with one companion. Gain one every 180 undamaged motion ticks, up to three; actual damage removes one and restarts growth. Companions orbit at radius 65, copying owner cadence/projectile speed at half damage.
+Begin with one companion. Gain one per configured undamaged growth interval, up to the configured companion cap; actual damage removes one and restarts growth. Companions orbit at radius 65, copying owner cadence/projectile speed at the configured companion damage multiplier.
 
-- **Q / On Target!:** six seconds in a line perpendicular to aim, with doubled companion damage; 12-second cooldown.
-- **E / Defensive Swarm:** requires at least one companion. Grant three charges per current companion, at most nine, lasting up to 15 seconds; 40-second cooldown. Companions stop firing while charges remain. Sweep-intercept whole flypaper arrows within radius 85 before player damage, spending one charge per arrow. Tongue, lasers and synthetic enemy shots pass through.
+- **Q / On Target!:** six seconds in a line perpendicular to aim, with the configured companion damage multiplier on top of normal companion damage; configured Q cooldown.
+- **E / Defensive Swarm:** requires at least one companion. Grant the configured number of charges per current companion, lasting up to 15 seconds; configured E cooldown. Companions stop firing while charges remain. Sweep-intercept whole flypaper arrows within radius 85 before player damage, spending one charge per arrow. Tongue, lasers and synthetic enemy shots pass through.
 
 Growth/damage after casting does not change already granted shield charges. Companion layout/rig and bounded visuals follow [rendering](rendering.md).
 
 ## CRYO — Cryofly
 
-Actual icy projectile damage adds up to ten Frost stacks independently per boss. Each stack slows that boss's movement/attack clocks by 3%. Without another hit, melt one stack every 60 motion ticks. Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
+Actual icy projectile damage adds up to the configured number of Frost stacks independently per boss. Each stack slows that boss's movement/attack clocks by 3%. Without another hit, melt one stack every 60 motion ticks. Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
 
-- **Q / Icy Mist:** a cursor-centered radius-155 zone for six seconds; bosses touching the zone are slowed 50%; 12-second cooldown. Clamp the zone center to the arena.
-- **E / Deep Freeze:** choose the vulnerable boss with Frost closest to the cursor. Consume its stacks, deal 1% of the target's current-wave maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten stacks fully freeze. Cooldown is 25 seconds. With no eligible target, reject without cooldown.
+- **Q / Icy Mist:** a cursor-centered radius-155 zone for six seconds; bosses touching the zone are slowed 50%; configured Q cooldown. Clamp the zone center to the arena.
+- **E / Deep Freeze:** choose the vulnerable boss with Frost closest to the cursor. Consume its stacks, deal the configured percentage of the target's current-wave maximum HP per stack and apply 10% slow per consumed stack for five seconds; ten or more stacks fully freeze, with freeze power clamped to 100%. Use the configured E cooldown. With no eligible target, reject without cooldown.
 
 ## Independent boss time
 

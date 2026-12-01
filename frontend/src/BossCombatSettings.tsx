@@ -11,7 +11,6 @@ const groups: { name: string; stats: Stat[] }[] = [
     { label: 'Tongue', growth: 'tongue', base: 'tongueDamage' },
     { label: 'Kick', growth: 'kick', base: 'kick', nested: true },
     { label: 'Sticky tapes', growth: 'rain', base: 'rainDamage' },
-    { label: 'Turnstiles', growth: 'turnstile', base: 'turnstileDamage' },
   ] },
   { name: 'Bruno · part of Timur', stats: [
     { label: 'Bruno HP', growth: 'brunoHp', base: 'brunoHp', health: true },
@@ -42,8 +41,7 @@ export function BossCombatOptions({ values, disabled }: { values: Settings; disa
     send({ type: 'settings', settings: growth ? { scaling: { [stat.growth]: value } }
       : stat.nested ? { damage: { [stat.base]: value } } : { [stat.base]: value } });
   }
-  return <details className="kirill-settings combat-settings">
-    <summary>Boss HP, damage & wave growth</summary>
+  return <div className="combat-settings">
     <p>Base values apply to wave 1. Growth compounds every wave: 100 → 110 → 121 at 10%. Set growth to 0% to keep a value constant.</p>
     {groups.map(group => <section key={group.name}>
       <h3>{group.name}</h3>
@@ -66,5 +64,5 @@ export function BossCombatOptions({ values, disabled }: { values: Settings; disa
         })}
       </div>)}
     </section>)}
-  </details>;
+  </div>;
 }

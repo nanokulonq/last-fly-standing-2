@@ -12,9 +12,9 @@ final class Classes {
         int stacks, stackUntil, brood, broodAt, shield, qReady, eReady, qUntil, eUntil, overloadStart;
         int mistUntil, shieldHit = -100;
         double mistX, mistY;
-        void reset() {
+        void reset(ClassSettings settings, int now) {
             stacks = stackUntil = shield = qReady = eReady = qUntil = eUntil = overloadStart = mistUntil = 0;
-            brood = kind == Kind.QUEEN ? 1 : 0; broodAt = 180; mistX = mistY = 0; shieldHit = -100;
+            brood = kind == Kind.QUEEN ? 1 : 0; broodAt = now + settings.broodTicks(); mistX = mistY = 0; shieldHit = -100;
         }
     }
     static final class Frost {
@@ -24,7 +24,7 @@ final class Classes {
         void melt(int now) { if (stacks > 0 && now >= meltAt) { stacks--; meltAt = now + 60; } }
     }
     final Frost timur = new Frost(), bruno = new Frost();
-    void reset(Engine e) { timur.reset(); bruno.reset(); for (Engine.Player p : e.players.values()) p.kit.reset(); }
+    void reset(Engine e) { timur.reset(); bruno.reset(); for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick); }
 
     void select(Engine e, int id, String name) {
         if (e.state != Engine.State.LOBBY && e.state != Engine.State.DEFEAT)
@@ -35,7 +35,7 @@ final class Classes {
         try { kind = Kind.valueOf(name); } catch (Exception ex) { throw new IllegalArgumentException("Unknown class."); }
         if (kind == Kind.CRYO && e.players.values().stream().anyMatch(other -> other.id != id && other.kit.kind == Kind.CRYO))
             throw new IllegalArgumentException("Cryofly is already selected by another player.");
-        p.kit.kind = kind; p.kit.reset();
+        p.kit.kind = kind; p.kit.reset(e.settings.classes(), e.motionTick);
     }
     static boolean q(Engine e, Engine.Player p) { return e.motionTick < p.kit.qUntil; }
     static boolean overload(Engine e, Engine.Player p) { return p.kit.kind == Kind.ACE && e.motionTick < p.kit.eUntil; }
@@ -43,20 +43,20 @@ final class Classes {
     static double speed(Engine e, Engine.Player p) { return p.kit.kind == Kind.ACE && q(e, p) ? 1.6 : 1; }
     static double regen(Engine e, Engine.Player p) { return p.kit.kind == Kind.ACE && q(e, p) ? 1.5 : 1; }
     static double rate(Engine e, Engine.Player p) {
-        return Math.min(100, e.settings.playerRate() * (p.kit.kind == Kind.ACE ? (1 + .08 * p.kit.stacks) * (overload(e, p) ? 3 : 1) : 1));
+        return Math.min(100, e.settings.playerRate() * (p.kit.kind == Kind.ACE ? (1 + .08 * p.kit.stacks) * (overload(e, p) ? e.settings.classes().aceOverloadRate() : 1) : 1));
     }
-    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * (p.kit.kind == Kind.ACE ? 1 + .04 * p.kit.stacks : 1) * Pickups.damage(e,p); }
+    static double damage(Engine e, Engine.Player p) { return e.settings.playerDamage() * e.settings.classes().damage(p.kit.kind) * (p.kit.kind == Kind.ACE ? 1 + e.settings.classes().aceStackDamagePercent() / 100 * p.kit.stacks : 1) * Pickups.damage(e,p); }
     static void dash(Engine e, Engine.Player p) { if (p.kit.kind == Kind.ACE) addInertia(e, p); }
-    private static void addInertia(Engine e, Engine.Player p) { p.kit.stacks = Math.min(10, p.kit.stacks + 1); p.kit.stackUntil = e.motionTick + 90; }
+    private static void addInertia(Engine e, Engine.Player p) { p.kit.stacks = Math.min(e.settings.classes().aceMaxStacks(), p.kit.stacks + 1); p.kit.stackUntil = e.motionTick + 90; }
     void step(Engine e) {
         timur.melt(e.motionTick); bruno.melt(e.motionTick);
         for (Engine.Player p : e.players.values()) if (p.alive()) {
             Kit k = p.kit;
             if (k.kind == Kind.ACE) {
-                if (overload(e, p)) { k.stacks = 10; k.stackUntil = k.eUntil + 90; }
+                if (overload(e, p)) { k.stacks = e.settings.classes().aceMaxStacks(); k.stackUntil = k.eUntil + 90; }
                 else if (e.motionTick >= k.stackUntil) k.stacks = 0;
             }
-            if (k.kind == Kind.QUEEN && e.motionTick >= k.broodAt) { k.brood = Math.min(3, k.brood + 1); k.broodAt = e.motionTick + 180; }
+            if (k.kind == Kind.QUEEN && e.motionTick >= k.broodAt) { k.brood = Math.min(e.settings.classes().queenMaxBrood(), k.brood + 1); k.broodAt = e.motionTick + e.settings.classes().broodTicks(); }
             if (e.motionTick >= k.eUntil) k.shield = 0;
         }
     }
@@ -64,7 +64,7 @@ final class Classes {
         if (actual <= 0) return;
         if (shot.kind == Kind.CRYO.ordinal()) {
             Frost f = boss == Engine.HitBoss.BRUNO ? bruno : timur;
-            f.stacks = Math.min(10, f.stacks + 1); f.meltAt = e.motionTick + 60;
+            f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
         }
         Engine.Player p = e.players.get(shot.owner);
         if (p == null || !p.alive()) return;
@@ -81,7 +81,7 @@ final class Classes {
         if (Pickups.rewind(e,p,damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0) e.playerHit(p, damage, sourceX, sourceY);
-        if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + 180; }
+        if (damage > 0 && p.kit.kind == Kind.QUEEN) { p.kit.brood = Math.max(0, p.kit.brood - 1); p.kit.broodAt = e.motionTick + e.settings.classes().broodTicks(); }
         if (!p.alive()) { p.kit.shield = 0; p.kit.mistUntil = p.kit.qUntil = p.kit.eUntil = 0; Engine.clearDisplacement(p); }
         return damage > 0;
     }
@@ -89,22 +89,22 @@ final class Classes {
         Kit k = p.kit; int now = e.motionTick;
         if (slot.equals("Q")) {
             if (now < k.qReady) return;
-            k.qReady = now + 720; k.qUntil = now + (k.kind == Kind.ACE ? 240 : 360);
+            k.qReady = now + e.settings.classes().qTicks(k.kind); k.qUntil = now + (k.kind == Kind.ACE ? 240 : 360);
             if (k.kind == Kind.CRYO) { k.mistX = Engine.clamp(x, 0, 1920); k.mistY = Engine.clamp(y, 0, 1080); k.mistUntil = now + 360; }
         } else if (slot.equals("E")) {
             if (now < k.eReady || k.kind == Kind.QUEEN && k.brood == 0) return;
-            if (k.kind == Kind.ACE) { k.eReady = now + 1200; k.overloadStart = now; k.eUntil = now + 240; k.stacks = 10; k.stackUntil = k.eUntil + 90; }
-            else if (k.kind == Kind.QUEEN) { k.eReady = now + 2400; k.eUntil = now + 900; k.shield = 3 * k.brood; }
+            if (k.kind == Kind.ACE) { k.eReady = now + e.settings.classes().eTicks(k.kind); k.overloadStart = now; k.eUntil = now + 240; k.stacks = e.settings.classes().aceMaxStacks(); k.stackUntil = k.eUntil + 90; }
+            else if (k.kind == Kind.QUEEN) { k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 900; k.shield = e.settings.classes().queenShieldCharges() * k.brood; }
             else {
                 boolean targetPrimary = e.primaryVulnerable() && timur.stacks > 0;
                 boolean targetBruno = e.bruno.active() && bruno.stacks > 0;
                 if (!targetPrimary && !targetBruno) return;
                 boolean gem = targetBruno && (!targetPrimary || Math.hypot(x - e.bruno.x, y - Bruno.Y) < Math.hypot(x - e.bossX, y - e.bossY));
                 Frost f = gem ? bruno : timur;
-                int stacks = f.stacks; f.stacks = 0; f.freezeUntil = now + 300; f.freezePower = stacks * .1;
-                k.eReady = now + 1500; k.eUntil = now + 300;
+                int stacks = f.stacks; f.stacks = 0; f.freezeUntil = now + 300; f.freezePower = Math.min(1, stacks * .1);
+                k.eReady = now + e.settings.classes().eTicks(k.kind); k.eUntil = now + 300;
                 e.damageBoss(gem ? Engine.HitBoss.BRUNO : e.primaryBoss(),
-                        Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * .01 * stacks),
+                        Engine.round((gem ? e.brunoMaxHp() : e.bossMaxHp()) * e.settings.classes().cryoFreezeDamagePercent() / 100 * stacks),
                         -p.id, gem ? e.bruno.x : e.bossX, gem ? Bruno.Y : e.bossY, 0, Kind.CRYO.ordinal(), p.id);
                 e.checkWaveClear();
             }
@@ -144,7 +144,7 @@ final class Classes {
                 y = p.y + Math.sin(p.angle) * 50 + Math.cos(p.angle) * side;
             } else { double a = e.motionTick * Engine.DT * 2 + i * Math.PI * 2 / p.kit.brood;
                 x = p.x + Math.cos(a) * 65; y = p.y + Math.sin(a) * 65; }
-            e.spawnOwned(p, x, y, damage(e, p) * .5 * (q(e, p) ? 2 : 1));
+            e.spawnOwned(p, x, y, damage(e, p) * e.settings.classes().queenCompanionDamageMultiplier() * (q(e, p) ? e.settings.classes().queenFocusDamageMultiplier() : 1));
         }
     }
     int frameBytes(int actors, int shots, int hits) { return 40 + actors * PLAYER_BYTES + (shots + hits) * 4; }

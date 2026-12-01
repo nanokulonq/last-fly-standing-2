@@ -1,6 +1,6 @@
 # Kirill Zhukov
 
-Kirill occupies one boss slot in the [endless wave cycle](waves.md). Kirill has independent base HP and shares the primary boss movement setting in [Settings.java](../backend/src/main/java/game/Settings.java). The host can tune encounter durations, intervals and radii under **Kirill timings and radii**. Defaults and allowed ranges are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
+Kirill occupies one boss slot in the [endless wave cycle](waves.md). Kirill has independent base HP and shares the primary boss movement setting in [Settings.java](../backend/src/main/java/game/Settings.java). Encounter durations, intervals and radii are fixed in source and cannot be changed through room settings. Their values are in [KirillSettings.java](../backend/src/main/java/game/KirillSettings.java). Gameplay durations are rounded to fixed simulation steps. The state machine and hazards live in [Kirill.java](../backend/src/main/java/game/Kirill.java) and [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java).
 
 ## Preparation and interview
 

@@ -128,7 +128,7 @@ final class Pickups {
                 List<Engine.Player> fallen = dead(e);
                 if (!fallen.isEmpty()) {
                     Engine.Player ally = fallen.get(random.nextInt(fallen.size()));
-                    ally.buff.reset(); ally.kit.reset(); ally.hp = Engine.round(Math.min(2,e.settings.playerHp()));
+                    ally.buff.reset(); ally.kit.reset(e.settings.classes(), e.motionTick); ally.hp = Engine.round(Math.min(2,e.settings.playerHp()));
                     ally.x = ally.beforeX = p.x; ally.y = ally.beforeY = p.y;
                     ally.dx = ally.dy = 0; ally.fire = ally.dashHeld = ally.dashRequested = false;
                     ally.stunnedUntil = ally.pullUntil = 0;

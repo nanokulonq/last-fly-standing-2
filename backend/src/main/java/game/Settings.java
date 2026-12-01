@@ -11,7 +11,26 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                        double turnstileInterval, double turnstileSpeed, double turnstileDamage,
                        double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent,
                        double bossKickDistance, KirillSettings kirill, double kirillHp,
-                       BossDamageSettings damage, WaveScalingSettings scaling) {
+                       BossDamageSettings damage, WaveScalingSettings scaling, ClassSettings classes) {
+    public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
+                    double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
+                    double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
+                    double rainStartInterval, double rainEndInterval, double rainStartSpeed,
+                    double rainEndSpeed, double rainRampDuration, double rainDamage,
+                    double brunoHp, double brunoLaserSpeed, double playerStamina, double playerDashCost,
+                    double playerStaminaRegen, double playerDashSpeed,
+                    double turnstileInterval, double turnstileSpeed, double turnstileDamage,
+                    double pickupHeartInterval, double pickupUpgradeMinInterval, double pickupUpgradeMaxInterval, double pickupNukePercent,
+                    double bossKickDistance, KirillSettings kirill, double kirillHp,
+                    BossDamageSettings damage, WaveScalingSettings scaling) {
+        this(playerHp, playerDamage, playerRate, playerSpeed, playerBulletSpeed, bossHp, bossSpeed,
+                tongueDamage, tongueCooldown, tongueExtendDuration, tongueChaseSpeed, rainStartInterval,
+                rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, brunoHp,
+                brunoLaserSpeed, playerStamina, playerDashCost, playerStaminaRegen, playerDashSpeed,
+                turnstileInterval, turnstileSpeed, turnstileDamage, pickupHeartInterval,
+                pickupUpgradeMinInterval, pickupUpgradeMaxInterval, pickupNukePercent, bossKickDistance,
+                kirill, kirillHp, damage, scaling, ClassSettings.defaults());
+    }
     public Settings(double playerHp, double playerDamage, double playerRate, double playerSpeed,
                     double playerBulletSpeed, double bossHp, double bossSpeed, double tongueDamage,
                     double tongueCooldown, double tongueExtendDuration, double tongueChaseSpeed,
@@ -117,6 +136,10 @@ public record Settings(double playerHp, double playerDamage, double playerRate, 
                 rainEndInterval, rainStartSpeed, rainEndSpeed, rainRampDuration, rainDamage, 150, 300);
     }
     public Settings {
+        if (classes == null) classes = ClassSettings.defaults();
+        // Read-only values remain in room JSON for prediction and legacy full settings payloads.
+        kirill = KirillSettings.defaults();
+        turnstileInterval = .65; turnstileSpeed = 450; turnstileDamage = 1;
         if (damage == null) damage = BossDamageSettings.defaults();
         if (scaling == null) scaling = WaveScalingSettings.defaults();
         check(kirillHp, 1, 10_000_000); kirillHp = Engine.round(kirillHp);

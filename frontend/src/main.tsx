@@ -4,86 +4,16 @@ import { Arena } from './Arena';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
 import { MatchResults } from './MatchResults';
-import { BossCombatOptions } from './BossCombatSettings';
-import { KirillOptions } from './KirillSettings';
+import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
-import { connect, disconnect, metrics, send, useGame, world, type Settings } from './store';
+import { connect, disconnect, metrics, send, useGame, world } from './store';
 import './style.css';
 
 const KIRILL_NAME = 'Кирилл Жуков';
 const kirillPhaseLabels = ['Подготовка к собесу', 'Собес', '', 'Выход на ВУ'];
-const settingsGroups = [
-  { group: 'player', label: 'Your squad', icon: <FlyArt/> },
-  { group: 'boss', label: 'Timur / Kirill', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
-  { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
-  { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
-  { group: 'turnstile', label: 'Turnstiles', icon: <img src="/assets/turnstile.svg" alt=""/> },
-  { group: 'pickup', label: 'Hearts & upgrades', icon: <img src="/assets/pickups/heart.svg" alt=""/> },
-];
-
-type NumericSetting = Exclude<keyof Settings, 'kirill' | 'damage' | 'scaling'>;
-const fields: { key: NumericSetting; label: string; unit: string; min: number; max: number; step?: number }[] = [
-  { key: 'pickupHeartInterval', label: 'Heart interval', unit: 'sec', min: .25, max: 600, step: .25 },
-  { key: 'pickupUpgradeMinInterval', label: 'Upgrade min interval', unit: 'sec', min: .25, max: 600, step: .25 },
-  { key: 'pickupUpgradeMaxInterval', label: 'Upgrade max interval', unit: 'sec', min: .25, max: 600, step: .25 },
-  { key: 'pickupNukePercent', label: 'Nuke damage', unit: '% max HP', min: .1, max: 100, step: .1 },
-  { key: 'playerHp', label: 'Max health', unit: 'HP', min: 1, max: 1000000, step: .1 },
-  { key: 'playerDamage', label: 'Projectile damage', unit: 'HP', min: 1, max: 100000, step: .1 },
-  { key: 'playerRate', label: 'Attack speed', unit: '/ sec', min: 1, max: 100 },
-  { key: 'playerSpeed', label: 'Movement speed', unit: 'u / sec', min: 1, max: 1000 },
-  { key: 'playerBulletSpeed', label: 'Projectile speed', unit: 'u / sec', min: 1, max: 3000 },
-  { key: 'playerStamina', label: 'Max stamina', unit: 'SP', min: 1, max: 1000000 },
-  { key: 'playerDashCost', label: 'Dash cost', unit: 'SP', min: 0, max: 1000000 },
-  { key: 'playerStaminaRegen', label: 'Stamina regeneration', unit: 'SP / sec', min: 0, max: 100000, step: .1 },
-  { key: 'playerDashSpeed', label: 'Dash speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'bossSpeed', label: 'Movement speed', unit: 'u / sec', min: 0, max: 500 },
-  { key: 'bossKickDistance', label: 'Kick distance', unit: 'u', min: 0, max: 1920 },
-  { key: 'tongueCooldown', label: 'Tongue cooldown', unit: 'sec', min: 0, max: 60, step: .1 },
-  { key: 'tongueExtendDuration', label: 'Lunge duration', unit: 'sec', min: .05, max: 2, step: .01 },
-  { key: 'tongueChaseSpeed', label: 'Chase speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'brunoLaserSpeed', label: 'Laser tracking speed', unit: 'u / sec', min: 1, max: 5000 },
-  { key: 'rainStartInterval', label: 'Start interval', unit: 'sec', min: .04, max: 10, step: .01 },
-  { key: 'rainEndInterval', label: 'Final interval', unit: 'sec', min: .04, max: 10, step: .01 },
-  { key: 'rainStartSpeed', label: 'Start speed', unit: 'u / sec', min: 50, max: 3000 },
-  { key: 'rainEndSpeed', label: 'Final speed', unit: 'u / sec', min: 50, max: 3000 },
-  { key: 'rainRampDuration', label: 'Ramp duration', unit: 'sec', min: 0, max: 600 },
-  { key: 'turnstileInterval', label: 'Spawn interval', unit: 'sec', min: .04, max: 10, step: .01 },
-  { key: 'turnstileSpeed', label: 'Travel speed', unit: 'u / sec', min: 50, max: 3000 },
-];
-function GameSettings() {
-  const room = useGame(s => s.room)!, id = useGame(s => s.id);
-  const [draft, setDraft] = useState<Partial<Record<NumericSetting, string>>>({});
-  function commit(key: NumericSetting, value: string) {
-    setDraft(current => { const next = { ...current }; delete next[key]; return next; });
-    const field = fields.find(f => f.key === key)!, n = Number(value);
-    if (!value || !Number.isFinite(n) || n < field.min || n > field.max) {
-      useGame.setState({ error: `${field.label} must be between ${field.min} and ${field.max}.` }); return;
-    }
-    const { kirill: _kirill, ...baseSettings } = room.settings;
-    const next = { ...baseSettings, [key]: n };
-    if (next.pickupUpgradeMinInterval > next.pickupUpgradeMaxInterval) {
-      useGame.setState({ error: 'Upgrade minimum interval cannot exceed maximum interval.' }); return;
-    }
-    if (next.rainEndInterval > next.rainStartInterval || next.rainEndSpeed < next.rainStartSpeed) {
-      useGame.setState({ error: 'Rain final interval must not exceed start interval; final speed must be at least start speed.' }); return;
-    }
-    if (n !== room.settings[key]) send({ type: 'settings', settings: { [key]: n } });
-  }
-  const groups = settingsGroups;
-  const disabled = id !== room.host || room.state === 'PLAYING';
-  return <><div className="settings-grid">{groups.map(({ group, label, icon }) => <section className={`settings-column settings-${group}`} key={group}>
-    <div className="section-label"><span className={`tiny-icon ${group}`} aria-hidden="true">{icon}</span>{label}</div>
-    {fields.filter(f => f.key.startsWith(group) || group === 'boss' && f.key.startsWith('tongue')).map(f => <label className="setting" key={f.key}>
-      <span>{f.label}</span><span className="number-wrap"><input type="number" aria-label={`${group} ${f.label}`} value={draft[f.key] ?? room.settings[f.key]} min={f.min} max={f.max} step={f.step ?? 1} disabled={disabled} onChange={e => setDraft(current => ({ ...current, [f.key]: e.target.value }))} onBlur={e => commit(f.key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/><small>{f.unit}</small></span>
-    </label>)}
-  </section>)}<PickupGuide/></div>
-    <BossCombatOptions values={room.settings} disabled={disabled}/>
-    {room.settings.kirill && <KirillOptions values={room.settings.kirill} disabled={disabled}/>}
-  </>;
-}
 function Controls() {
   return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><b className="mouse-icon">↖</b> Aim</span><span><b className="mouse-icon">◧</b> Hold to shoot</span><span><kbd>Shift</kbd> Dash</span><span><kbd>F3</kbd> Diagnostics</span></div>;
 }
@@ -131,6 +61,7 @@ function WaveGuide() {
 
 function Lobby(music: MusicVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
+  const [section, setSection] = useState('class');
   if (!room) return null;
   const host = room.host === id;
   async function copy() {
@@ -149,7 +80,13 @@ function Lobby(music: MusicVolumeProps) {
       })}
     </div>
     <div className="invite-section"><label>ROOM CODE</label><div className="room-code">{room.code}<span>PRIVATE</span></div><label htmlFor="invite">INVITE LINK</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? '✓ Link copied' : '▣ Copy invite link'}</button></div></aside>
-      <section className="setup-panel panel"><div className="panel-heading"><h2>Game settings</h2><span className="badge">{host ? 'HOST CONTROLS' : 'VIEW ONLY'}</span></div><WaveGuide/><ClassPicker/><GameSettings/><div className="start-section">{!host && <strong>Waiting for the host</strong>}<button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+      <section className="setup-panel panel">
+        <nav className="lobby-nav" aria-label="Lobby sections">{[['class', 'Your class'], ['settings', 'Match settings'], ['guide', 'How to play']].map(([key, label]) =>
+          <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}</nav>
+        <div hidden={section !== 'class'}><ClassPicker/></div>
+        <div hidden={section !== 'settings'}><GameSettings/></div>
+        <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>Controls</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> Cast class abilities toward your cursor.</p><p>Each heart represents 2 HP. Half a heart represents 1 HP.</p></section><PickupGuide/></div>
+        <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>Endless shuffled boss waves · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });

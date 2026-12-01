@@ -41,11 +41,18 @@ app.ticker.add(t=>{
 document.getElementById('checks')!.onclick=()=>{
   const atlas=frostTextures(), probe=new ClassVfx(fly), a={...actors[1],kit:{...idleKit(),kind:1,brood:3}};
   const rigs=probe.root.children.filter(c=>c instanceof Fly) as Fly[];
-  probe.update(a,0,0,0,true);
-  const orbit=rigs.map(f=>Math.hypot(f.x,f.y)), orbitPassed=orbit.every(r=>Math.abs(r-65)<.001);
-  a.kit.qUntil=360;probe.update(a,0,0,0,true);
-  const linePassed=rigs.every((f,i)=>Math.abs(f.x-50)<.001&&Math.abs(f.y-(i-1)*52)<.001);
-  a.kit.shield=9;probe.update(a,0,0,0,true);const shieldPassed=rigs.every(f=>Math.abs(Math.hypot(f.x,f.y)-85)<.001);
+  let orbitPassed=rigs.length===12,linePassed=true,shieldPassed=true;
+  const orbit:number[]=[];
+  for(const count of [3,12]) {
+    a.kit.brood=count; a.kit.qUntil=0; a.kit.shield=0; probe.update(a,0,0,0,true);
+    const active=rigs.filter(f=>f.visible);
+    orbit.push(...active.map(f=>Math.hypot(f.x,f.y)));
+    orbitPassed &&= active.length===count && active.every(f=>Math.abs(Math.hypot(f.x,f.y)-65)<.001);
+    a.kit.qUntil=360;probe.update(a,0,0,0,true);
+    linePassed &&= active.every((f,i)=>Math.abs(f.x-50)<.001&&Math.abs(f.y-(i-(count-1)/2)*52)<.001);
+    a.kit.shield=count*3;probe.update(a,0,0,0,true);
+    shieldPassed &&= active.every(f=>Math.abs(Math.hypot(f.x,f.y)-85)<.001);
+  }
   probe.root.destroy({children:true,texture:false});probe.mist.destroy({children:true,texture:false});
   const pooled=new CombatVfx({},true), hit={id:1,x:100,y:100,angle:0,damage:1000000.1,tick:0,boss:0,kind:2};
   for(let cycle=0;cycle<100;cycle++) {for(let i=0;i<150;i++)pooled.hit(hit);pooled.update(1,new Map());}

@@ -315,3 +315,79 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .combat-stat > label { min-width: 0; font-size: 10px; color: #9ca793; }
 .combat-stat .number-wrap { width: 100%; margin-top: 5px; }
 @media (max-width: 480px) { .combat-stat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .combat-stat > strong { grid-column: 1 / -1; } }
+
+/* Lobby navigation separates personal choices, shared balance and reference material. */
+[hidden] { display: none !important; }
+.lobby-layout > * { min-width: 0; }
+.lobby-nav { display: flex; gap: 6px; padding: 14px; border-bottom: 1px solid var(--line); background: #141c15; border-radius: 12px 12px 0 0; }
+.lobby-nav button { flex: 1; min-height: 46px; padding: 10px 12px; border: 1px solid transparent; border-radius: 7px; color: #a7b59c; background: transparent; font-size: 14px; }
+.lobby-nav button[aria-pressed="true"] { color: #e4f6c6; background: #303e24; border-color: #667c46; }
+.lobby-nav button:hover,.settings-nav button:hover { color: #e4f6c6; background: #293621; }
+.lobby button:focus-visible,.game-settings input:focus-visible { outline: 2px solid #c2e78f; outline-offset: 3px; }
+.setup-panel > div > .class-picker { margin: 0; padding: 24px; border: 0; background: transparent; box-shadow: none; }
+.lobby .class-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.lobby .class-option { flex-wrap: wrap; align-content: start; gap: 8px; padding: 14px 10px; }
+.lobby .class-option > span:nth-child(2) { flex-basis: calc(100% - 35px); }
+.lobby .class-option > .passive-art { width: 32px; height: 32px; }
+.lobby .class-option > b { margin-left: auto; }
+.class-descriptions { border-top: 1px solid var(--line); padding-top: 20px; }
+.game-settings { display: grid; grid-template-columns: 152px minmax(0,1fr); min-height: 430px; text-align: left; }
+.settings-nav { display: flex; flex-direction: column; gap: 5px; padding: 18px 10px; border-right: 1px solid var(--line); }
+.settings-nav button { display: flex; align-items: center; gap: 8px; padding: 9px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; text-align: left; color: #9caa91; font-size: 12px; min-height: 43px; }
+.settings-nav button[aria-pressed="true"] { color: #e4f6c6; border-color: #566a3e; background: #2c3922; }
+.settings-nav .tiny-icon { width: 25px; height: 25px; flex: none; font-size: 10px; }
+.settings-nav .tiny-icon svg,.settings-nav .tiny-icon img { width: 100%; height: 100%; object-fit: contain; }
+.settings-content { padding: 22px; min-width: 0; }
+.settings-content-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.settings-content-heading h2 { font-size: 20px; }
+.settings-help { color: #99ab91; font-size: 12px; line-height: 1.6; margin-bottom: 20px; }
+.settings-card + .settings-card { margin-top: 22px; }
+.settings-card h3 { font-size: 15px; color: #d3e2bf; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.settings-content .setting { font-size: 12px; gap: 16px; margin-bottom: 14px; }
+.settings-content .number-wrap { width: 125px; flex: 0 0 125px; }
+.settings-content .combat-settings > p { padding: 0; margin-bottom: 20px; }
+.settings-content .combat-settings > section { margin: 0 0 24px; }
+.settings-content .combat-stat { grid-template-columns: minmax(75px,1fr) repeat(2,minmax(0,100px)); gap: 8px; }
+.settings-content .combat-stat .number-wrap { width: 100%; }
+.lobby-guide { padding: 24px; }
+.lobby-guide .encounter-picker { margin: 0 0 24px; }
+.guide-controls { padding-bottom: 22px; }
+.guide-controls h2 { font-size: 16px; margin-bottom: 16px; }
+.guide-controls .controls { flex-wrap: wrap; gap: 14px; }
+.guide-controls p { font-size: 12px; color: #aab9a3; line-height: 1.7; margin-top: 12px; }
+.start-section { margin: 0; padding: 20px 24px; background: #141c15; border-radius: 0 0 12px 12px; }
+.start-section .primary { flex-shrink: 0; }
+.results .game-settings { margin-top: 8px; }
+.results .settings-content { padding-right: 0; }
+@media (max-width: 1100px) {
+  .lobby-layout { grid-template-columns: 250px minmax(0,1fr); }
+  .game-settings { grid-template-columns: 1fr; }
+  .settings-nav { flex-direction: row; flex-wrap: wrap; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings-nav button { flex: 1 0 100px; }
+  .settings-content { padding: 18px; }
+  .lobby .class-option { flex-wrap: nowrap; }
+  .lobby .class-options { grid-template-columns: 1fr; }
+  .start-section { flex-direction: row; align-items: center; }
+}
+@media (max-width: 760px) {
+  .lobby-layout { grid-template-columns: 1fr; }
+  .room-panel .players-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .room-panel .player-row { padding-inline: 8px; gap: 8px; min-width: 0; }
+  .room-panel .player-row > span { min-width: 0; overflow-wrap: anywhere; }
+  .room-panel .player-row.empty { display: none; }
+  .lobby .lobby-nav button { padding: 9px 6px; font-size: 12px; }
+  .lobby-nav { padding: 10px; }
+  .setup-panel > div > .class-picker,.lobby-guide { padding: 18px; }
+  .settings-content .setting { flex-direction: row; align-items: center; }
+  .settings-content .number-wrap { width: 112px; flex-basis: 112px; }
+  .start-section { padding: 18px; gap: 12px; }
+  .start-section p { font-size: 10px; }
+  .start-section .primary { padding-inline: 14px; }
+  .results .settings-content { padding-left: 0; }
+}
+@media (max-width: 420px) {
+  .settings-content .combat-stat { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .settings-content .combat-stat > strong { grid-column: 1 / -1; }
+  .start-section { flex-direction: column; align-items: stretch; }
+  .start-section .primary { margin: 0; }
+}

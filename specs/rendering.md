@@ -46,11 +46,13 @@ Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text 
 
 [ArrowRain.ts](../frontend/src/ArrowRain.ts) shares a north-facing [flypaper texture](../frontend/public/assets/flypaper.svg). Render at 80 × 120 logical units including margins, about 52 visible width. Pool one straight sprite and an 18-vertex bending mesh per view; update existing buffers from nine centerline nodes with fixed UVs/indices, without per-frame allocation/tessellation. Switch representations continuously; release owned mesh buffers on teardown while retaining texture cache.
 
-[Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Settings use the separate [tripod artwork](../frontend/public/assets/turnstile.svg). Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
+[Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
 
 Kirill's flight views reuse rotating question labels and sprites, with question text and palette tint drawn from the shared flight seed. Reuse intact/cracked coconut textures and align warning rings to burst radii. Layer coconut result labels over the arena. Pool view objects and release them on arena teardown while retaining the shared SVG textures.
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
+
+Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) preallocates twelve reusable companion rigs and thirty Inertia dots per actor to cover [class balance bounds](classes.md#room-balance). Hide unused views and keep all configured companions visible in orbit, line and shield layouts.
 
 ## Ownership and cleanup
 

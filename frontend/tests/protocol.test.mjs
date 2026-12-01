@@ -155,8 +155,14 @@ test('class extension rejects unknown versions, unmatched actors, out-of-range k
   a.setInt32(76,1,true);a.setInt32(80,7,true);a.setInt32(216,0x434c5331,true);a.setInt32(220,1,true);a.setInt32(224,8,true);
   assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(224,7,true);a.setInt32(228,3,true);assert.throws(()=>decodeFrame(actor),/class state/);
-  a.setInt32(228,1,true);a.setInt32(240,10,true);assert.throws(()=>decodeFrame(actor),/class state/);
+  a.setInt32(228,1,true);a.setInt32(240,121,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(332,0x48555231,true); a.setInt32(240,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
+  a.setInt32(232,30,true); a.setInt32(236,12,true); a.setInt32(240,120,true); a.setInt32(272,30,true);
+  const expanded=decodeFrame(actor); assert.equal(expanded.actors[0].kit.brood,12); assert.equal(expanded.actors[0].kit.stacks,30);
+  assert.equal(expanded.actors[0].kit.shield,120); assert.equal(expanded.frost.timur.stacks,30);
+  for(const [offset,max] of [[232,30],[236,12],[240,120],[272,30]]) {
+    a.setInt32(offset,max+1,true); assert.throws(()=>decodeFrame(actor)); a.setInt32(offset,max,true);
+  }
   assert.throws(()=>decodeFrame(actor.slice(0,303)));
 });
 

@@ -121,12 +121,25 @@ public class GameServer implements WebSocketHandler {
             ObjectNode next = json.valueToTree(previous);
             for (var field : patch.properties()) {
                 String key = field.getKey();
-                if (Set.of("kirill", "damage", "scaling").contains(key)) {
+                if (Set.of("kirill", "damage", "scaling", "classes").contains(key)) {
                     if (!(field.getValue() instanceof ObjectNode updates)
                             || updates.properties().stream().anyMatch(value -> !value.getValue().isNumber()))
                         throw new IllegalArgumentException("Nested settings must be numbers.");
                     ((ObjectNode) next.get(key)).setAll(updates);
                 } else next.set(key, field.getValue());
+            }
+            ObjectNode fixed = json.valueToTree(Settings.defaults());
+            if (!json.treeToValue(next.get("kirill"), KirillSettings.class).equals(KirillSettings.defaults()))
+                throw new IllegalArgumentException("These encounter settings are fixed.");
+            for (String key : Set.of("turnstileInterval", "turnstileSpeed", "turnstileDamage"))
+                if (!next.get(key).isNumber() || next.get(key).asDouble() != fixed.get(key).asDouble())
+                    throw new IllegalArgumentException("These encounter settings are fixed.");
+            if (next.path("scaling").path("turnstile").asDouble() != 10)
+                throw new IllegalArgumentException("Turnstile settings are fixed.");
+            for (String key : Set.of("aceMaxStacks", "queenMaxBrood", "queenShieldCharges", "cryoMaxStacks")) {
+                JsonNode value = next.path("classes").path(key);
+                if (!value.isNumber() || value.asDouble() != Math.rint(value.asDouble()))
+                    throw new IllegalArgumentException("Class counts must be whole numbers.");
             }
             node = next;
         }

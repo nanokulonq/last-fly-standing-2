@@ -1,6 +1,6 @@
 package game;
 
-/** Room settings for Kirill. Durations are specified in seconds and sampled on fixed ticks. */
+/** Fixed encounter parameters for Kirill. Durations are specified in seconds and sampled on fixed ticks. */
 public record KirillSettings(
         double preparationDuration, double interviewDuration, double transformationDuration,
         double bookWindup, double bookImpactDuration, double bookRecovery, double bookCooldown, double stunDuration,

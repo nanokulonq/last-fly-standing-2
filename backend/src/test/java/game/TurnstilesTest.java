@@ -30,7 +30,7 @@ class TurnstilesTest {
             double y = x == 0 ? -54 : 0;
             e.turnstiles.spawn(e, p.x - x, p.y - y, 0, 0, 0);
             double before = p.hp;
-            advance(e, 3); assertEquals(Engine.round(before - 2.4), p.hp);
+            advance(e, 3); assertEquals(Engine.round(before - 1), p.hp);
         }
     }
 
@@ -41,21 +41,21 @@ class TurnstilesTest {
         p.invulnerableUntil = 1;
         e.turnstiles.step(e); assertEquals(100, p.hp); assertEquals(0, gate.hits);
         e.motionTick++;
-        e.turnstiles.step(e); assertEquals(97.6, p.hp); assertEquals(1, gate.hits);
+        e.turnstiles.step(e); assertEquals(99, p.hp); assertEquals(1, gate.hits);
         advance(e, 60);
         assertEquals(Math.TAU * 62 / 240, gate.angle, 1e-9);
         advance(e, 178); assertEquals(Math.TAU, gate.angle, 1e-9);
     }
 
-    @Test void turnstilesStartAtConfiguredSpeedAndIntervalAndUseSparseDeltas() {
+    @Test void turnstilesStartAtFixedSpeedAndIntervalAndUseSparseDeltas() {
         Engine e = arena(); e.turnstiles.nextSpawn = Engine.DT;
         e.step(); assertEquals(1, e.turnstiles.size());
         ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
         int gate = snapshot.limit() - Engine.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Turnstiles.RECORD_BYTES - 4;
-        assertEquals(600, Math.hypot(snapshot.getFloat(gate + 16), snapshot.getFloat(gate + 20)));
+        assertEquals(450, Math.hypot(snapshot.getFloat(gate + 16), snapshot.getFloat(gate + 20)));
         assertEquals(snapshot.limit(), e.frame().length);
         assertEquals(snapshot.limit() - Turnstiles.RECORD_BYTES, e.frame().length);
-        advance(e, 11); assertEquals(1, e.turnstiles.size());
+        advance(e, 38); assertEquals(1, e.turnstiles.size());
         e.step(); assertEquals(2, e.turnstiles.size());
         assertTrue(e.rain.arrows.isEmpty());
     }

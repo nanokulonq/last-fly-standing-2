@@ -17,7 +17,7 @@ try {
 
   host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 20, kirillHp: 20, bossSpeed: 0, brunoHp: 11,
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
-    rainStartInterval: 10, rainEndInterval: 10, turnstileInterval: .1, turnstileSpeed: 600 } });
+    rainStartInterval: 10, rainEndInterval: 10 } });
   await guest.wait(c => c.room.settings.brunoLaserSpeed === 300);
   await host.startEncounter('TIMUR', [guest]); await host.wait(c => c.frame?.epoch === 1);
   host.input();
@@ -73,7 +73,7 @@ try {
   assert.equal(complete.bossHp, 8); assert.equal(complete.fightPhase, FightPhase.turnstiles);
   const gates = await host.wait(c => c.frame.turnstiles.length > 0 && c.frame);
   const firstGate = gates.turnstiles[0];
-  assert.equal(Math.hypot(firstGate.vx, firstGate.vy), 600);
+  assert.equal(Math.hypot(firstGate.vx, firstGate.vy), 450);
   assert.equal(gates.arrowCount, 0);
   await observer.wait(c => c.frame.tick >= gates.tick);
   host.input();
@@ -114,5 +114,5 @@ try {
   assert.equal(observer.room.wave, 2); assert.equal(observer.room.encounter, 'KIRILL');
   assert.equal(observer.frame.actors.length, 2);
   assert.equal(observer.frame.fightPhase, FightPhase.opening); assert.equal(observer.frame.turnstileCount, 0);
-  console.log('Bruno integration: synchronized lasers, frozen cutscenes, turnstile settings and late snapshot, absorption healing, revival, dual-boss wave clear and transition passed.');
+  console.log('Bruno integration: synchronized lasers, frozen cutscenes, fixed turnstiles and late snapshot, absorption healing, revival, dual-boss wave clear and transition passed.');
 } finally { await Promise.all([host, guest, observer, late].filter(c => c.ws).map(c => c.close())); }

@@ -19,15 +19,10 @@ try {
   host.send({ type: 'settings', settings: { kirill: { bookImpactDuration: 5.01 } } });
   const rejected = await host.wait(c => c.messages.find(m => m.type === 'error'));
   assert.match(rejected.message, /settings/i);
-  const tuned = { preparationDuration: 6, bookWindup: .2, stunDuration: 1.1, bodyRadiusY: 100,
-    bodyContactInterval: .2, transformationDuration: .6, coconutCrackDuration: .8 };
-  host.send({ type: 'settings', settings: { kirill: tuned } });
-  await guest.wait(c => c.room.settings.kirill.stunDuration === tuned.stunDuration);
-  host.send({ type: 'settings', settings: { kirill: { coconutBlastRadius: 200 } } });
-  await guest.wait(c => c.room.settings.kirill.coconutBlastRadius === 200);
-  assert.equal(guest.room.settings.kirill.questionInterval, defaults.questionInterval);
-  assert.equal(guest.room.settings.kirill.bookImpactDuration, defaults.bookImpactDuration);
-  assert.equal(guest.room.settings.kirill.stunDuration, tuned.stunDuration);
+  const tuned = defaults;
+  host.send({ type: 'settings', settings: { kirill: { stunDuration: 1.1 } } });
+  await host.wait(c => c.messages.filter(m => m.type === 'error').length === 2);
+  assert.deepEqual(guest.room.settings.kirill, defaults);
   assert.equal(guest.room.settings.bossHp, 12);
   await host.startEncounter('KIRILL', [guest]);
   await host.wait(c => c.frame?.kirill?.count >= 2);
@@ -48,12 +43,12 @@ try {
   clearInterval(approach);
   host.input(0, 0, 960, 540, false);
   const stunLength = stunned.kirill.statuses.get(host.id).stunnedUntil - stunned.motionTick;
-  assert.ok(stunLength >= 64 && stunLength <= 66);
+  assert.ok(stunLength >= 42 && stunLength <= 45);
   const fly = stunned.actors.find(a => a.id === host.id);
   assert.ok(fly.hp <= 97, 'The fly took body contact damage before the book stun');
   assert.ok(stunned.playerHits.some(hit => hit.player === host.id && hit.damage === 2), 'Book damage is delivered alongside the stun');
-  assert.ok(fly.y >= stunned.bossY + tuned.bodyRadiusY + 20, 'The body stopped the fly at the configured surface');
-  const interview = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.interview && c.frame, 10_000);
+  assert.ok(fly.y >= stunned.bossY + tuned.bodyRadiusY + 20, 'The body stopped the fly at the fixed surface');
+  const interview = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.interview && c.frame, 35_000);
   assert.equal(interview.kirill.started, tuned.preparationDuration * 60);
   await guest.wait(c => c.frame?.kirill?.flights.some(f => f.kind === KirillFlight.ricochet));
 

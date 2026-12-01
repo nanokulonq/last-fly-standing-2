@@ -98,12 +98,12 @@ export function decodeFrame(buffer) {
   for (let i = 0; i < count; i++) {
     const id = int(), actor = actors.find(a => a.id === id);
     const kit = { kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
-    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 2 || kit.stacks < 0 || kit.stacks > 10 || kit.brood < 0 || kit.brood > 3 || kit.shield < 0 || kit.shield > 9) throw new Error('Invalid class state');
+    if (!actor || seen.has(id) || kit.kind < 0 || kit.kind > 2 || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
     actor.kit = kit; seen.add(id);
   }
   const frostState = () => {
     const f = { stacks: int(), freezeUntil: int(), freezePower: float(), scale: float() };
-    if (f.stacks < 0 || f.stacks > 10 || !Number.isFinite(f.scale) || f.scale < 0 || f.scale > 1 || !Number.isFinite(f.freezePower) || f.freezePower < 0 || f.freezePower > 1) throw new Error('Invalid frost state');
+    if (f.stacks < 0 || f.stacks > 30 || !Number.isFinite(f.scale) || f.scale < 0 || f.scale > 1 || !Number.isFinite(f.freezePower) || f.freezePower < 0 || f.freezePower > 1) throw new Error('Invalid frost state');
     return f;
   };
   const frost = { timur: frostState(), bruno: frostState() };

@@ -1,3 +1,4 @@
+import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
 import { FlyArt } from './Art';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
@@ -18,12 +19,28 @@ export const kits = {
     e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Consume Frost stacks on the eligible boss closest to the cursor. Each stack deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 stacks the boss and its attack stop completely. Requires Frost.' } },
 };
 
+function balancedKits(c: ClassSettings, baseDamage: number) {
+  const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
+  const weapon = (multiplier: number) => ' Weapon damage: ' + (baseDamage * multiplier).toFixed(1) + ' HP before buffs.';
+  return {
+    ACE: { ...ace, description: 'Boss hits and successful dashes grant Inertia, up to ' + c.aceMaxStacks + ' stacks. Each adds 8% fire rate and ' + c.aceStackDamagePercent + '% damage. Stacks expire after 1.5 s without a refresh.' + weapon(c.aceDamageMultiplier),
+      q: { ...ace.q, cooldown: c.aceQCooldown },
+      e: { ...ace.e, cooldown: c.aceECooldown, description: 'For 4 s: fire rate ×' + c.aceOverloadRate + ' and ' + c.aceMaxStacks + ' pinned Inertia stacks. Boss hits add 0.2 s, up to 8 s from activation. Fire rate is capped at 100 shots/s.' } },
+    QUEEN: { ...queen, description: 'Start each wave with one companion. Gain one every ' + c.queenSpawnInterval + ' s without taking damage, up to ' + c.queenMaxBrood + '. Damage removes one. Each copies your weapon at ×' + c.queenCompanionDamageMultiplier + ' damage.' + weapon(c.queenDamageMultiplier),
+      q: { ...queen.q, cooldown: c.queenQCooldown, description: 'For 6 s: companions form a line across your aim direction and deal ×' + c.queenFocusDamageMultiplier + ' companion damage.' },
+      e: { ...queen.e, cooldown: c.queenECooldown, description: 'Gain ' + c.queenShieldCharges + ' charges per companion, up to ' + c.queenShieldCharges * c.queenMaxBrood + ', for up to 15 s. Companions stop shooting and destroy nearby flypaper arrows, spending one charge each. Tongue and lasers pass through. Requires a companion.' } },
+    CRYO: { ...cryo, description: 'Icy hits apply up to ' + c.cryoMaxStacks + ' Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.' + weapon(c.cryoDamageMultiplier),
+      q: { ...cryo.q, cooldown: c.cryoQCooldown },
+      e: { ...cryo.e, cooldown: c.cryoECooldown, description: 'Consume Frost on the eligible boss closest to the cursor. Each stack deals ' + c.cryoFreezeDamagePercent + '% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, the boss and its attacks stop completely. Requires Frost.' } },
+  };
+}
+
 function PassiveIcon({ kind }: { kind: ClassName }) {
   return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
-  const selected = room.players.find(p => p.id === id)?.class ?? 'ACE', kit = kits[selected];
+  const selected = room.players.find(p => p.id === id)?.class ?? 'ACE', kit = balancedKits(room.settings.classes ?? defaultClassSettings, room.settings.playerDamage)[selected];
   const cryoOwner = room.players.find(p => p.class === 'CRYO' && p.id !== id);
   return <section className="class-picker panel" aria-label="Choose your class">
     <div className="class-picker-heading"><h2>Your class</h2><small>Choose before the next match</small></div>
@@ -41,7 +58,8 @@ export function ClassPicker() {
 
 export function SkillBar({ actor }: { actor?: Actor }) {
   const { room, connected } = useGame(); if (!room || !actor) return null;
-  const kind = classNames[actor.kit.kind], kit = kits[kind], state = actor.kit, tick = world.motionTick;
+  const balance = room.settings.classes ?? defaultClassSettings;
+  const kind = classNames[actor.kit.kind], kit = balancedKits(balance, room.settings.playerDamage)[kind], state = actor.kit, tick = world.motionTick;
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
   const canCast = connected && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
     && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase);
@@ -49,8 +67,8 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
   const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
   const both = finale && world.bossHp > 0 && gemActive;
-  const frostLabel = both ? `Timur ${timurStacks}/10, Bruno ${brunoStacks}/10` : `${timurStacks + brunoStacks}/10`;
-  const passive = kind === 'ACE' ? `${state.stacks}/10` : kind === 'QUEEN' ? `${state.brood}/3` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
+  const frostLabel = both ? `Timur ${timurStacks}/${balance.cryoMaxStacks}, Bruno ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
+  const passive = kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={`${kit.name} abilities`}>
     <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>
     {(['q', 'e'] as const).map(slot => {
