@@ -6,6 +6,8 @@ abstract class CombatTarget {
     final Engine.HitBoss presentation;
     final Effects effects = new Effects();
     private long life;
+    private boolean interruptionPending;
+    private int interruptedAt;
 
     CombatTarget(String id, Engine.HitBoss presentation) {
         this.id = id;
@@ -13,7 +15,32 @@ abstract class CombatTarget {
     }
 
     final long life() { return life; }
-    final void nextStage() { life++; }
+    final void nextStage() { life++; interruptionPending = false; }
+    /** Called only outside collision traversals; must not remove independent arena objects. */
+    void interruptAttacks(Engine e, int now) { }
+    final boolean canAct(int now) { return !effects.stunned(now); }
+    final void stun(int now, int until) {
+        boolean allowed = canAct(now);
+        effects.stunUntil = Math.max(effects.stunUntil, until);
+        queueInterruption(now, allowed);
+    }
+    final void freeze(int now, double power, int until) {
+        boolean allowed = canAct(now);
+        effects.freezePower = power; effects.freezeUntil = until;
+        if (power >= 1) effects.freezeStunUntil = Math.max(effects.freezeStunUntil, until);
+        queueInterruption(now, allowed);
+    }
+    private void queueInterruption(int now, boolean previouslyAllowed) {
+        if (previouslyAllowed && !canAct(now) && !interruptionPending) {
+            interruptionPending = true; interruptedAt = now;
+        }
+    }
+    final void flushInterruption(Engine e) {
+        if (!interruptionPending) return;
+        interruptionPending = false;
+        interruptAttacks(e, interruptedAt);
+    }
+    final void resetEffects() { effects.reset(); interruptionPending = false; }
     abstract double x();
     abstract double y();
     abstract double radiusX();
@@ -32,12 +59,13 @@ abstract class CombatTarget {
     }
 
     static final class Effects {
-        int stacks, meltAt, freezeUntil, stunUntil;
+        int stacks, meltAt, freezeUntil, freezeStunUntil, stunUntil;
         double freezePower, remainder;
-        void resetFrost() { stacks = meltAt = freezeUntil = 0; freezePower = remainder = 0; }
+        void resetFrost() { stacks = meltAt = freezeUntil = freezeStunUntil = 0; freezePower = remainder = 0; }
         void reset() { resetFrost(); stunUntil = 0; }
         void melt(int now) { if (stacks > 0 && now >= meltAt) { stacks--; meltAt = now + 60; } }
-        boolean stunned(int now) { return now < stunUntil; }
+        boolean frozen(int now) { return now < freezeStunUntil || now < freezeUntil && freezePower >= 1; }
+        boolean stunned(int now) { return now < stunUntil || frozen(now); }
     }
 
     /** Common storage adapter; it contains no boss-specific eligibility or phase checks. */

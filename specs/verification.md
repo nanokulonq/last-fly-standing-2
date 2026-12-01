@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[StunTest](../backend/src/test/java/game/StunTest.java) covers all three stun sources during windup/active attacks, cancellation without resumption, cooldown elapsed through stun, independent source overlap, partial-slow exclusion, tape capture versus retained flight/swallowing, Kirill question/keyboard/body interactions, reactive collision interruption, stage/reset safety and unchanged cancellation records. [Tongue timing tests](../frontend/tests/tongue-motion.test.mjs) cover immediate cancellation at every render interpolation boundary. [Stun WebSocket checks](../frontend/tests/stun-integration.mjs) verify tongue, book and laser windup/active cancellation on both peers and in late snapshots. The [view harness](../frontend/tests/views.html) checks actual warning/attack geometry removal across two WebGL mounts.
+
 [SurrenderTest](../backend/src/test/java/game/SurrenderTest.java) covers running-match/host authorization, migrated/dead/waiting hosts, cutscenes, shared defeat cleanup, frozen statistics and final frame/results delivery. [integration.mjs](../frontend/tests/integration.mjs) also checks surrender rejection, synchronized defeat with living participants, frozen results and restart over real WebSockets. Browser checks cover host-only visibility, confirmation/cancel/Escape, blocked local controls and narrow-screen placement.
 
 | Area | Relevant checks |

@@ -17,6 +17,8 @@ Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](wa
 
 Timur encounter phases (`OPENING`, `TURNSTILES`, `ABSORPTION`, `REVIVAL`, `FINAL`) coexist with Bruno's phases (`DORMANT`, `INTRO`, `APPROACH`, `WARNING`, `FIRING`, `COOLDOWN`, `OUTRO`, `COMPLETE`, `REVIVING`). Do not treat Bruno's first `COMPLETE` as wave completion. Rain/gate lifecycle is specified in [hazards](hazards.md).
 
+Both targets implement the [shared stun/interruption contract](combat-targets.md#stun-and-attack-interruption). Timur cancels any tongue phase and the kick pose, releases tongue/kick displacement, clears attack locks/hit history, and starts the normal tongue/kick cooldown for interrupted actions. Bruno cancels approach, laser warning or firing into his normal cooldown, clearing the lock and beam state. Neither resumes the cancelled attack after stun. Existing idle cooldowns are not restarted. Rain and gates keep their independent simulation.
+
 ## Timur's tongue
 
 Timur attacks with his tongue and a close-range kick. Both attacks are disabled while he is inactive during Bruno's solo fight and during cutscenes. During tongue cooldown he pursues the nearest living connected fly to his mouth; during the entire attack he stands still. Cooldown runs at round start and after each full retraction.
@@ -39,7 +41,7 @@ Bruno moves only on the top lane; his body is passable. `APPROACH` moves to cent
 
 Warning tracks for 0.42 seconds and locks the exact sampled point for the final 0.18 seconds. At `FIRING`, both eyes aim directly at that point, allowing damage on the first firing tick. Never sweep from the previous/downward angles on that opening tick. Fire for three seconds, tracking the same target at the configured speed. If the target is lost, keep the last warning point or firing directions; do not retarget.
 
-Sweep both beams to the arena bounds against every living fly, including brief crossings. First contact can damage immediately; either beam shares a 0.5-second per-fly damage interval. [Class time scaling](classes.md#independent-boss-time) preserves contact checks during partial slow and pauses them during full freeze.
+Sweep both beams to the arena bounds against every living fly, including brief crossings. First contact can damage immediately; either beam shares a 0.5-second per-fly damage interval. [Class time scaling](classes.md#independent-boss-time) preserves contact checks during partial slow; stun cancels the beams.
 
 HP pools and attack damage use [wave scaling](waves.md#hp-and-damage-scaling), including the full-HP absorption and Bruno revival.
 

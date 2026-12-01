@@ -26,6 +26,23 @@ class CombatTargetsTest {
 
     private TestTarget target(Engine e, int i) { return (TestTarget) e.targets.all().get(i); }
 
+    @Test void interruptionDispatchWorksForArbitraryTargetsAndOnlyAtSafeBoundaries() throws Exception {
+        Engine e = arena("VOLT", 0); var p = e.players.get(1); p.x = p.y = 500;
+        ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
+        for (int i = 0; i < 3; i++) {
+            assertFalse(e.targets.canAct(target(e, i)));
+            assertEquals(0, target(e, i).interruptions);
+        }
+        e.classes.flushReactions(e);
+        for (int i = 0; i < 3; i++) assertEquals(1, target(e, i).interruptions);
+        e.motionTick = 30; ((Volt)p.kit).discharge(e, p, 0, p.x, p.y); e.classes.flushReactions(e);
+        for (int i = 0; i < 3; i++) assertEquals(1, target(e, i).interruptions);
+        e.motionTick = 90; ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
+        target(e, 1).nextStage(); e.classes.flushReactions(e);
+        assertEquals(2, target(e, 0).interruptions); assertEquals(1, target(e, 1).interruptions);
+        assertEquals(2, target(e, 2).interruptions);
+    }
+
     @Test void cryoConsumesThreeIndependentStackPoolsWithOneCooldownRegardlessOfAimAndDistance() throws Exception {
         Engine e = arena("CRYO", 0);
         int[] stacks = {10, 4, 1};
@@ -231,6 +248,8 @@ class CombatTargetsTest {
     }
 
     private static final class TestTarget extends CombatTarget {
+        int interruptions;
+        @Override void interruptAttacks(Engine e, int now) { interruptions++; }
         double x, y = 500, health;
         final double maximum;
         boolean active = true, vulnerable = true;

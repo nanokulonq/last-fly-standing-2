@@ -17,13 +17,15 @@ final class Bruno {
 
     Phase phase = Phase.DORMANT;
     int started, target;
+    private int interruptedCooldownUntil;
     double x, hp, leftAngle, rightAngle, strikeX, strikeY;
     boolean strikeLocked;
-    private double side;
+    private double side, patrolOffset;
 
     void reset(Settings settings) {
         phase = Phase.DORMANT; started = target = 0;
-        x = CENTER; hp = Engine.round(settings.brunoHp()); side = LEFT;
+        interruptedCooldownUntil = 0;
+        x = CENTER; hp = Engine.round(settings.brunoHp()); side = LEFT; patrolOffset = (RIGHT - LEFT) / 2;
         leftAngle = rightAngle = Math.PI / 2;
         strikeX = CENTER; strikeY = 540; strikeLocked = false;
     }
@@ -52,6 +54,14 @@ final class Bruno {
 
     void resume(Engine e) { enter(Phase.APPROACH, e.tick); }
     void defeat(Engine e) { target = 0; enter(Phase.COMPLETE, e.tick); }
+    void interrupt(Engine e, int now) {
+        if (phase != Phase.APPROACH && phase != Phase.WARNING && phase != Phase.FIRING) return;
+        target = 0; strikeLocked = false;
+        strikeX = x; strikeY = Y; leftAngle = rightAngle = Math.PI / 2;
+        side = side == LEFT ? RIGHT : LEFT;
+        interruptedCooldownUntil = now + COOLDOWN;
+        enter(Phase.COOLDOWN, e.tick);
+    }
 
     void step(Engine e) {
         int age = e.tick - started;
@@ -101,13 +111,19 @@ final class Bruno {
             }
             case COOLDOWN -> {
                 patrol(age);
-                if (age >= COOLDOWN) enter(Phase.APPROACH, e.tick);
+                if (interruptedCooldownUntil > 0 ? e.motionTick >= interruptedCooldownUntil : age >= COOLDOWN) {
+                    interruptedCooldownUntil = 0;
+                    enter(Phase.APPROACH, e.tick);
+                }
             }
             default -> { }
         }
     }
 
-    private void enter(Phase next, int tick) { phase = next; started = tick; }
+    private void enter(Phase next, int tick) {
+        if (next == Phase.COOLDOWN) patrolOffset = side == RIGHT ? x - LEFT : RIGHT - x;
+        phase = next; started = tick;
+    }
     void stationaryContact(Engine e) { if (phase == Phase.FIRING) fire(e, false); }
 
     private void move(double destination) {
@@ -117,8 +133,8 @@ final class Bruno {
 
     private void patrol(int age) {
         double laneWidth = RIGHT - LEFT;
-        double travel = (laneWidth / 2 + age * SPEED * Engine.DT) % (2 * laneWidth);
-        // Start at center and reflect the distance at each edge so Bruno keeps moving.
+        double travel = (patrolOffset + age * SPEED * Engine.DT) % (2 * laneWidth);
+        // Continue from the cooldown entry position, reflecting at each edge.
         double fromEdge = Math.min(travel, 2 * laneWidth - travel);
         x = side == RIGHT ? LEFT + fromEdge : RIGHT - fromEdge;
     }
@@ -132,7 +148,7 @@ final class Bruno {
             rightAngle = turn(rightAngle, x + EYE_X, tracked, travel);
         }
         for (Engine.Player p : e.players.values()) {
-            if (e.targets.stunned(e.targets.get(Engine.HitBoss.BRUNO))) break;
+            if (!e.targets.canAct(e.targets.get(Engine.HitBoss.BRUNO))) break;
             if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, oldRight, rightAngle, p)) {
                 Classes.hurt(e, p, e.combat().laser(), x, Y);

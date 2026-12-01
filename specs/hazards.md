@@ -16,6 +16,8 @@ Any shaft/tail contact with Timur's upright body rectangle captures an arrow, in
 
 Predict contact 0.28 seconds ahead to open the mouth and retain the open pose through swallowing. Modes are straight, captured/curving and swallowing. If Timur dies, retire captured arrows; free arrows may finish their flight. Team Slow Time scales flight without rewriting birth velocity, as specified in [items](items.md).
 
+The [shared stun gate](combat-targets.md#stun-and-attack-interruption) blocks new captures and anticipation of free tapes. Already captured tapes continue curving, pulling into the mouth and being swallowed at their existing speed, including their mouth pose. Free tapes continue ordinary flight and player damage through Timur without capture while he is stunned. This gate performs no removal; Volt area cleanup remains separate.
+
 Straight arrows need only birth/removal records, apart from sparse velocity corrections on team-slow transitions. Captured nodes update repeatedly; snapshots include all active arrows without consuming pending deltas.
 
 ## Turnstiles

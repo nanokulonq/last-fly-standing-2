@@ -26,8 +26,10 @@ class KirillTest {
         for (int i = 0; i < count; i++) e.step();
     }
 
-    private static void freezeBoss(Engine e, int duration) {
-        e.targets.primary().effects.freezePower = 1;
+    private static void slowBoss(Engine e, int duration) {
+        // Isolate independent hazard/phase tests with a partial slow, which allows boss actions.
+        // The small remainder cannot advance a book/movement step within these fixtures.
+        e.targets.primary().effects.freezePower = .999999;
         e.targets.primary().effects.freezeUntil = e.motionTick + duration;
     }
 
@@ -41,7 +43,7 @@ class KirillTest {
         Engine.Player host = e.join(1, "Host"), guest = e.join(2, "Guest");
         e.start(1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
-        freezeBoss(e, 4000);
+        slowBoss(e, 4000);
         host.invulnerableUntil = guest.invulnerableUntil = 4000;
         place(host, 800, 540);
         place(guest, 1500, 620);
@@ -119,7 +121,7 @@ class KirillTest {
 
     @Test void questionsEmbarrassOnContactAndOnlyInterviewReflectsThem() {
         Engine e = match();
-        freezeBoss(e, 4000);
+        slowBoss(e, 4000);
         place(e.players.get(1), 848, e.body().y);
         e.step();
         KirillHazards.Flight question = bringQuestionToBoss(e);
@@ -188,21 +190,28 @@ class KirillTest {
         assertEquals(0, fly.stunnedUntil);
     }
 
-    @Test void bodyBlocksAndDamagesOnItsOwnCooldownEvenWhileKirillIsFrozen() {
+    @Test void bodyBlocksWhileFrozenAndStartsDamageCooldownOnlyAfterThawing() {
         Engine e = match();
         Engine.Player fly = e.players.get(1);
         kirill(e).phase = INTERVIEW;
-        freezeBoss(e, 90);
+        slowBoss(e, 90);
+        e.targets.primary().freeze(e.motionTick, 1, 90);
+        e.targets.flushInterruptions();
         double edge = e.body().x + DEFAULTS.bodyRadiusX() + Engine.PLAYER_RADIUS;
         place(fly, edge + 3, e.body().y);
         e.input(1, e.epoch, 1, -1, 0, e.body().x, e.body().y, false);
         e.step();
         assertTrue(fly.x > edge);
+        assertEquals(10, fly.hp);
+        steps(e, 88);
+        assertEquals(10, fly.hp);
+        e.input(1, e.epoch, 2, -1, 0, e.body().x, e.body().y, false);
+        e.step();
         assertEquals(9, fly.hp);
         int interval = ticks(DEFAULTS.bodyContactInterval());
         steps(e, interval - 1);
         assertEquals(9, fly.hp);
-        e.input(1, e.epoch, 2, -1, 0, e.body().x, e.body().y, false);
+        e.input(1, e.epoch, 3, -1, 0, e.body().x, e.body().y, false);
         e.step();
         assertEquals(8, fly.hp);
         assertTrue(fly.x > edge);
@@ -238,7 +247,7 @@ class KirillTest {
 
     @Test void incomingQuestionsDealOneHpInEveryCombatPhaseAndSendConfirmedDamage() {
         for(var phase : new Kirill.Phase[]{PREPARATION,INTERVIEW,FINAL}) {
-            Engine e=match(); freezeBoss(e,4000); kirill(e).phase=phase;
+            Engine e=match(); slowBoss(e,4000); kirill(e).phase=phase;
             place(e.players.get(1),300,800); place(e.players.get(2),1600,800); e.step(); e.frame();
             int id=incomingQuestion(e,200,800,12000,0).id;
             e.step(); assertEquals(9,e.players.get(1).hp); assertEquals(10,e.players.get(2).hp);
@@ -254,7 +263,7 @@ class KirillTest {
 
     @Test void incomingQuestionsPassProtectedDeadAndWaitingFliesAndRespectRewind() {
         for(int protection=0;protection<5;protection++) {
-            Engine e=match(); freezeBoss(e,4000);
+            Engine e=match(); slowBoss(e,4000);
             var p=e.players.get(1); place(p,300,800); place(e.players.get(2),1600,800); e.step();
             int id=incomingQuestion(e,200,800,12000,0).id;
             switch(protection) {
@@ -273,7 +282,7 @@ class KirillTest {
 
     @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillReflects() {
         for(boolean bossFirst : new boolean[]{false,true}) {
-            Engine e=match(); freezeBoss(e,4000); kirill(e).phase=INTERVIEW;
+            Engine e=match(); slowBoss(e,4000); kirill(e).phase=INTERVIEW;
             place(e.players.get(1),bossFirst?1170:850,540); place(e.players.get(2),bossFirst?1600:750,540); e.step();
             var question=incomingQuestion(e,600,540,36000,0);
             e.step(); assertEquals(bossFirst?10:9,e.players.get(1).hp);
@@ -285,7 +294,7 @@ class KirillTest {
 
     @Test void questionsPierceMultipleFliesOnlyOnceIncludingAfterReflectionAndPoolReuse() {
         for(var kind : new KirillHazards.Kind[]{QUESTION,RICOCHET}) {
-            Engine e=match(); freezeBoss(e,4000);
+            Engine e=match(); slowBoss(e,4000);
             place(e.players.get(1),300,800); place(e.players.get(2),500,800); e.step();
             var question=incomingQuestion(e,200,800,24000,0); question.kind=kind;
             e.step();
@@ -308,7 +317,7 @@ class KirillTest {
 
     @Test void protectedQuestionContactDoesNotSpendTheLaterHitButRewindDoes() {
         for(boolean rewind : new boolean[]{false,true}) {
-            Engine e=match(); freezeBoss(e,4000);
+            Engine e=match(); slowBoss(e,4000);
             var p=e.players.get(1); place(p,300,800); place(e.players.get(2),1600,800); e.step();
             var question=incomingQuestion(e,300,800,0,0);
             if(rewind) { e.pickups.remember(e); p.hp=1; p.buff.flags|=Pickups.REWIND; }
@@ -322,7 +331,7 @@ class KirillTest {
     }
 
     @Test void keyboardsStillStopAtTheFirstVulnerableFly() {
-        Engine e=match(); freezeBoss(e,4000);
+        Engine e=match(); slowBoss(e,4000);
         place(e.players.get(1),500,800); place(e.players.get(2),300,800); e.step();
         var keyboard=incomingQuestion(e,200,800,24000,0); keyboard.kind=KEYBOARD;
         e.step();
@@ -331,7 +340,7 @@ class KirillTest {
     }
 
     @Test void incomingQuestionsSweepMovingPlayersWithoutTextGeometry() {
-        Engine e=match(); freezeBoss(e,4000);
+        Engine e=match(); slowBoss(e,4000);
         var p=e.players.get(1); place(p,250,800); place(e.players.get(2),1600,800); e.step();
         incomingQuestion(e,300,800,0,0); p.beforeX=250; p.x=350;
         e.tick++; e.motionTick++; kirill(e).hazards.step(e,kirill(e),e.body().x,e.body().y);
@@ -339,7 +348,7 @@ class KirillTest {
     }
 
     @Test void incomingQuestionsUseTheExistingQuestionBalanceAndWaveGrowth() throws Exception {
-        Engine e=match(); freezeBoss(e,4000);
+        Engine e=match(); slowBoss(e,4000);
         var json=new com.fasterxml.jackson.databind.ObjectMapper();
         com.fasterxml.jackson.databind.node.ObjectNode settings=json.valueToTree(e.settings);
         ((com.fasterxml.jackson.databind.node.ObjectNode)settings.get("damage")).put("question",2.3);
@@ -387,7 +396,7 @@ class KirillTest {
     @Test void coconutHealsWhenFallingOntoTheBossAndMockPullsAfterExactlyNinetyTicks() {
         Engine e = match();
         kirill(e).phase = FINAL;
-        freezeBoss(e, 300);
+        slowBoss(e, 300);
         e.body().hp = 50;
         var falling = kirill(e).hazards.spawnCoconut(e, e.body().x, e.body().y + 100);
         falling.y = e.body().y - DEFAULTS.bodyRadiusY() - DEFAULTS.coconutRadius() - 2;
@@ -425,7 +434,7 @@ class KirillTest {
         for (int hits = 3; hits <= 5; hits++) {
             Engine e = match();
             kirill(e).phase = FINAL;
-            freezeBoss(e, 300);
+            slowBoss(e, 300);
             Engine.Player host = e.players.get(1), guest = e.players.get(2);
             place(host, 575, 540);
             place(guest, 730, 575);

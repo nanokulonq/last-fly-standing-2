@@ -75,6 +75,7 @@ final class Classes {
         else if (slot.equals("E") && e.motionTick >= p.kit.eReady) p.kit.castE(e, p, x, y);
     }
     void flushReactions(Engine e) {
+        e.targets.flushInterruptions();
         for (Engine.Player p : e.players.values()) p.kit.flushReactions(e, p);
     }
     /** Whole boss ticks preserve the fixed-step attack sweeps while scaling every boss timer. */
@@ -113,7 +114,9 @@ final class Classes {
         if (target == null) b.putInt(0).putInt(0).putFloat(0).putFloat((float)scale(e, null));
         else {
             CombatTarget.Effects f = target.effects;
-            b.putInt(f.stacks).putInt(f.freezeUntil).putFloat((float)f.freezePower).putFloat((float)scale(e, target));
+            boolean frozen = f.frozen(e.motionTick);
+            b.putInt(f.stacks).putInt(frozen ? Math.max(f.freezeStunUntil, f.freezePower >= 1 ? f.freezeUntil : 0) : f.freezeUntil)
+                    .putFloat(frozen ? 1 : (float)f.freezePower).putFloat((float)scale(e, target));
         }
     }
 }

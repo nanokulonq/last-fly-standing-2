@@ -69,11 +69,14 @@ final class Volt extends FlyClass {
         int until = e.motionTick + KirillSettings.ticks(settings.voltDischargeStunDuration());
         double damage = Engine.round(settings.voltDischargeDamage());
         for (CombatTarget target : e.targets.all()) if (target.eligible() && target.touches(p.x, p.y, settings.voltDischargeRadius())) {
-            target.effects.stunUntil = Math.max(target.effects.stunUntil, until);
+            target.stun(e.motionTick, until);
             // Phase cleanup must wait until the collision traversal delivering reactive hits ends.
             if (damage > 0) (kind == 0 ? reactiveDamage : blinkDamage).add(target, damage);
         }
-        if (kind != 0) blinkDamage.apply(e, -p.id, Projectiles.VOLT.styleId(), p.id);
+        if (kind != 0) {
+            e.targets.flushInterruptions();
+            blinkDamage.apply(e, -p.id, Projectiles.VOLT.styleId(), p.id);
+        }
         // The enclosing simulation step resolves defeat/wave clear after reactive damage.
         if (kind == 1) e.checkWaveClear();
     }
@@ -92,7 +95,7 @@ final class Volt extends FlyClass {
         final ArrayList<Effect> effects = new ArrayList<>();
         void clearEvents() { effects.clear(); }
         private boolean present(Engine e, boolean snapshot) {
-            return e.targets.all().stream().anyMatch(target -> target.effects.stunned(e.motionTick)) || !snapshot && !effects.isEmpty()
+            return e.targets.all().stream().anyMatch(target -> e.motionTick < target.effects.stunUntil) || !snapshot && !effects.isEmpty()
                     || e.players.values().stream().anyMatch(p -> p.inRound && p.kit instanceof Volt);
         }
         int frameBytes(Engine e, boolean snapshot) {

@@ -117,11 +117,11 @@ class ClassesTest {
         assertEquals(x,e.body().x); assertEquals(y,e.body().y); assertEquals(cooldown,timur(e).bossCooldown);
         e.step(); assertTrue(Math.hypot(e.body().x-x,e.body().y-y)>0);
     }
-    @Test void fullFreezePausesAnActiveTongueWithoutDamageButArrowsContinue() {
+    @Test void fullFreezeCancelsAnActiveTongueWithoutDamageButArrowsContinue() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.targets.primary().effects.stacks=10;
         timur(e).tonguePhase=TimurEncounter.TonguePhase.CHASING; timur(e).target=1; timur(e).tipX=p.x; timur(e).tipY=p.y; timur(e).tongueStarted=e.tick;
         cast(e,"E"); ArrowRain.Arrow arrow=timur(e).rain.spawn(e,100,100,0,60);
-        steps(e,60); assertEquals(1000,p.hp); assertEquals(TimurEncounter.TonguePhase.CHASING,timur(e).tonguePhase);
+        steps(e,60); assertEquals(1000,p.hp); assertEquals(TimurEncounter.TonguePhase.IDLE,timur(e).tonguePhase);
         assertEquals(0,e.tick-timur(e).tongueStarted); assertEquals(160,arrow.x[0],1e-8);
     }
     @Test void fullFreezeStopsBrunoMovementPhaseClockBeamsAndDamage() {
@@ -130,7 +130,7 @@ class ClassesTest {
         timur(e).bruno.target=1; timur(e).bruno.leftAngle=timur(e).bruno.rightAngle=Math.PI/2; e.targets.get(Engine.HitBoss.BRUNO).effects.stacks=10;
         cast(e,"E"); assertEquals(135,timur(e).bruno.hp);
         double angle=timur(e).bruno.leftAngle; steps(e,299); assertEquals(angle,timur(e).bruno.leftAngle); assertEquals(1000,p.hp); assertEquals(0,e.tick-timur(e).bruno.started);
-        e.step(); assertEquals(999,p.hp); assertEquals(Bruno.Phase.FIRING,timur(e).bruno.phase);
+        e.step(); assertEquals(1000,p.hp); assertEquals(Bruno.Phase.APPROACH,timur(e).bruno.phase);
     }
     @Test void partialFreezeSlowsBossMotionAndAttackTimersAndDoesNotAffectRainSpeed() {
         Engine normal=arena("CRYO"), slow=arena("CRYO"); slow.targets.primary().effects.stacks=5; cast(slow,"E");

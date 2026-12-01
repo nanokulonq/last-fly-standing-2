@@ -17,6 +17,7 @@ final class Kirill {
     Phase phase = Phase.PREPARATION;
     private final Set<Integer> bookHits = new HashSet<>();
     int started, embarrassedUntil, bookTick, bookCooldown, chaseTarget;
+    int bookReadyAt;
     double bookAngle;
 
     void reset() {
@@ -29,7 +30,7 @@ final class Kirill {
 
     void step(Engine e, double oldX, double oldY) {
         KirillSettings settings = e.settings.kirill();
-        if (e.targets.stunned(e.targets.primary())) {
+        if (!e.targets.canAct(e.targets.primary())) {
             started++; // A stun pauses the phase/AI clock, while existing arena hazards keep flying.
             bodyContact(e, oldX, oldY, settings);
             hazards.step(e, this, oldX, oldY);
@@ -61,7 +62,15 @@ final class Kirill {
 
     private void resetBook() {
         bookTick = bookCooldown = chaseTarget = 0;
+        bookReadyAt = 0;
         bookHits.clear();
+    }
+    void interrupt(Engine e, int now) {
+        if (bookTick == 0) return;
+        resetBook();
+        bookReadyAt = now + ticks(e.settings.kirill().bookCooldown());
+        bookCooldown = ticks(e.settings.kirill().bookCooldown());
+        bookAngle = 0;
     }
 
     private void bookAttack(Engine e, KirillSettings settings, int swingSteps) {
@@ -72,7 +81,10 @@ final class Kirill {
             }
             return;
         }
-        if (bookCooldown > 0) bookCooldown--;
+        if (bookReadyAt > 0) {
+            bookCooldown = Math.max(0, bookReadyAt - e.motionTick);
+            if (bookCooldown == 0) bookReadyAt = 0;
+        } else if (bookCooldown > 0) bookCooldown--;
         Engine.Player victim = e.players.get(chaseTarget);
         if (victim == null || !victim.alive() || victim.stunned(e.motionTick)) {
             chaseTarget = 0;
@@ -93,7 +105,7 @@ final class Kirill {
         double reachY = e.body().y + Math.sin(bookAngle) * settings.bookSwingOffset();
         boolean hit = false;
         for (Engine.Player victim : e.players.values()) {
-            if (e.targets.stunned(e.targets.primary())) break;
+            if (!e.targets.canAct(e.targets.primary())) break;
             if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
                     && !Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, e.body().x, e.body().y, settings.bookCloseRadius())) continue;
@@ -105,7 +117,7 @@ final class Kirill {
                 victim.dashRequested = false;
             }
         }
-        if (!hit) return;
+        if (!hit || !e.targets.canAct(e.targets.primary())) return;
         Engine.Player next = target(e, false, bookHits);
         chaseTarget = next == null ? 0 : next.id;
         if (next != null) e.body().angle = Math.atan2(next.y - e.body().y, next.x - e.body().x);
@@ -171,7 +183,7 @@ final class Kirill {
     private static void bodyContact(Engine e, double oldX, double oldY, KirillSettings settings) {
         for (Engine.Player p : e.players.values()) {
             if (!p.alive() || !separateFromBody(e, p, oldX, oldY)) continue;
-            if (e.targets.stunned(e.targets.primary()) || e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
+            if (!e.targets.canAct(e.targets.primary()) || e.motionTick < p.nextKirillContactTick || !e.vulnerable(p)) continue;
             p.nextKirillContactTick = e.motionTick + ticks(settings.bodyContactInterval());
             Classes.hurt(e, p, e.combat().contact());
         }

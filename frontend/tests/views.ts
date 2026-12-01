@@ -67,6 +67,32 @@ async function run() {
       for (const view of hazards) { view.reset(); view.reset(); }
       app.renderer.render(app.stage);
     }
+    // Authoritative idle/cooldown must remove old attack geometry even before interpolation advances.
+    const timurView = encounters[0], timurRig = timurView.body.children[0] as Container;
+    const brunoRig = timurView.body.children[1] as Container;
+    for (const phase of [1, 3]) {
+      world.tongue = { phase, time: .2, target: 1, attackId: 7, strikeX: 1200, strikeY: 700, tipX: 1200, tipY: 700 };
+      world.previousTongue = world.tongue; frame.alpha = 0;
+      world.bruno.phase = 0;
+      timurView.update(frame);
+      check(timurRig.children[phase === 1 ? 3 : 2].getLocalBounds().width > 0, 'Attack fixture has no geometry');
+      world.previousTongue = world.tongue;
+      world.tongue = { ...world.tongue, phase: 0, time: 0, target: 0 };
+      timurView.update(frame);
+      check(timurRig.children[2].getLocalBounds().width === 0 && timurRig.children[3].getLocalBounds().width === 0,
+        'Cancelled tongue retained geometry during interpolation');
+    }
+    for (const phase of [3, 4]) {
+      world.bruno = { ...world.bruno, phase, hp: 100, x: 960, target: 1, strikeX: 1200, strikeY: 700, locked: true };
+      world.previousBruno = world.bruno;
+      timurView.update(frame);
+      check(brunoRig.children[1].getLocalBounds().width > 0, 'Laser fixture has no geometry');
+      world.previousBruno = world.bruno;
+      world.bruno = { ...world.bruno, phase: 5, target: 0, locked: false };
+      timurView.update(frame);
+      check(brunoRig.children[1].getLocalBounds().width === 0 && !brunoRig.children[2].visible,
+        'Cancelled lasers retained warning/beam geometry');
+    }
     // Both styles must reuse the same compatible Volt rig, restoring its ordinary appearance.
     const powered = projectiles.effects(4), ordinary = projectiles.effects(3);
     check(powered === ordinary, 'Volt styles no longer share an effect pool');
@@ -76,6 +102,6 @@ async function run() {
     check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  document.getElementById('result')!.textContent = 'PASS: immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

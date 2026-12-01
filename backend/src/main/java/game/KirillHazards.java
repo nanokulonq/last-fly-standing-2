@@ -116,6 +116,7 @@ final class KirillHazards implements ArenaHazards.Source {
     }
 
     void throwKeyboard(Engine e, Engine.Player target) {
+        if (!e.targets.canAct(e.targets.primary())) return;
         double angle = target == null ? e.body().angle : Math.atan2(target.y - e.body().y, target.x - e.body().x);
         double dx = Math.cos(angle), dy = Math.sin(angle);
         Flight f = spawn(e, Kind.KEYBOARD, e.body().x + dx * 52, e.body().y + dy * 52);
@@ -150,9 +151,11 @@ final class KirillHazards implements ArenaHazards.Source {
     private static boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         if (e.motionTick >= f.until) return true;
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
-        double hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.body().x, e.body().y, settings.questionBossPadding());
+        double hit = e.targets.canAct(e.targets.primary())
+                ? Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.body().x, e.body().y, settings.questionBossPadding())
+                : Double.POSITIVE_INFINITY;
         damageQuestion(e, f, nx, ny, settings.questionHitRadius(), hit);
-        if (Double.isFinite(hit)) {
+        if (Double.isFinite(hit) && e.targets.canAct(e.targets.primary())) {
             boss.embarrassedUntil = e.motionTick + ticks(settings.embarrassmentDuration());
             if (boss.phase != Kirill.Phase.INTERVIEW) return true;
             f.x += (nx - f.x) * hit;
@@ -186,13 +189,14 @@ final class KirillHazards implements ArenaHazards.Source {
     }
 
     private static void damageQuestion(Engine e, Flight f, double nx, double ny, double radius, double bossEntry) {
+        CombatTarget target = e.targets.primary();
         for (Engine.Player p : e.players.values()) {
             if (!e.vulnerable(p)) continue;
             boolean already = false;
             for (int h = 0; h < f.hits; h++) if (f.hitIds[h] == p.id) { already = true; break; }
             if (already) continue;
             double t = circleEntry(f.x, f.y, nx, ny, p.beforeX, p.beforeY, p.x, p.y, radius);
-            if (t < bossEntry) {
+            if (t < (e.targets.canAct(target) ? bossEntry : Double.POSITIVE_INFINITY)) {
                 Classes.hurt(e, p, e.combat().question(), p.x - f.vx, p.y - f.vy);
                 f.hitIds[f.hits++] = p.id;
             }

@@ -22,17 +22,24 @@ final class CombatTargets {
         all = List.copyOf(next);
     }
     CombatTarget get(Engine.HitBoss presentation) {
-        for (CombatTarget target : all) if (target.presentation == presentation) return target;
+        for (int i = 0; i < all.size(); i++) {
+            CombatTarget target = all.get(i);
+            if (target.presentation == presentation) return target;
+        }
         return null;
     }
     CombatTarget primary() { return get(engine.primaryBoss()); }
     void nextStage() { for (CombatTarget target : all) target.nextStage(); }
-    void resetEffects() { for (CombatTarget target : all) target.effects.reset(); }
+    void resetEffects() { for (CombatTarget target : all) target.resetEffects(); }
+    void flushInterruptions() {
+        for (int i = 0; i < all.size(); i++) all.get(i).flushInterruption(engine);
+    }
     boolean current(CombatTarget target, long life) {
         for (CombatTarget registered : all) if (registered == target) return target.life() == life;
         return false;
     }
     boolean stunned(CombatTarget target) { return target != null && target.effects.stunned(engine.motionTick); }
+    boolean canAct(CombatTarget target) { return target == null || target.canAct(engine.motionTick); }
     int stunUntil(CombatTarget target) { return target == null ? 0 : target.effects.stunUntil; }
     double damage(CombatTarget target, long life, double amount, int id, int style, int owner) {
         if (!current(target, life) || engine.cinematic() || !target.eligible()) return 0;

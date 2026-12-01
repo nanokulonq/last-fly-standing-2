@@ -20,6 +20,7 @@ final class TimurEncounter implements BossEncounter {
     private final List<ArenaHazards.Source> sources = List.of(rain, turnstiles);
     Phase phase = Phase.OPENING;
     int phaseStarted, target, tongueStarted, attackId;
+    int tongueReadyAt, kickReadyAt;
     double bossCooldown, strikeX, strikeY, tipX, tipY, kickCooldown;
     boolean kickLeft;
     TonguePhase tonguePhase = TonguePhase.IDLE;
@@ -41,6 +42,7 @@ final class TimurEncounter implements BossEncounter {
     public java.util.List<CombatTarget> createTargets(Engine e) {
         return java.util.List.of(new CombatTarget.Primary(e) {
             boolean active() { return phase == Phase.FINAL || !bruno.active(); }
+            void interruptAttacks(Engine engine, int now) { interruptTimur(engine, now); }
         }, new CombatTarget("TIMUR/bruno", HitBoss.BRUNO) {
             double x() { return bruno.x; }
             double y() { return Bruno.Y; }
@@ -51,6 +53,7 @@ final class TimurEncounter implements BossEncounter {
             boolean active() { return bruno.active(); }
             boolean vulnerable() { return bruno.active(); }
             double damage(double amount) { return e.encounter.damage(e, presentation, amount); }
+            void interruptAttacks(Engine engine, int now) { bruno.interrupt(engine, now); }
         });
     }
     public void reset(Engine e) {
@@ -163,19 +166,29 @@ final class TimurEncounter implements BossEncounter {
         tipX = strikeX = body().x + MOUTH_X; tipY = strikeY = body().y + MOUTH_Y;
         strikeLocked = false; tongueHits.clear();
         kickCooldown = 0; kickLeft = false;
+        tongueReadyAt = kickReadyAt = 0;
         for (Player p : e.players.values()) clearDisplacement(p);
+    }
+    private void interruptTimur(Engine e, int now) {
+        boolean tongue = tonguePhase != TonguePhase.IDLE;
+        boolean kicking = kickCooldown > 0;
+        int previousTongueReady = tongueReadyAt, previousKickReady = kickReadyAt;
+        resetTongue(e);
+        tongueReadyAt = tongue ? now + KirillSettings.ticks(tongueCooldown(e)) : previousTongueReady;
+        if (tongue) bossCooldown = tongueCooldown(e);
+        kickReadyAt = kicking ? now + KirillSettings.ticks(KICK_COOLDOWN) : previousKickReady;
     }
     private void displace(Engine e, Player p, double dx, double dy) {
         p.forcedVx = dx / (DISPLACE_TICKS * DT); p.forcedVy = dy / (DISPLACE_TICKS * DT);
         p.forcedUntil = e.motionTick + DISPLACE_TICKS + 1;
     }
     void kick(Engine e, double oldBossX, double oldBossY) {
-        if (e.targets.stunned(e.targets.primary()) || kickCooldown > 1e-9 || e.settings.bossKickDistance() == 0) return;
+        if (!e.targets.canAct(e.targets.primary()) || e.motionTick < kickReadyAt || kickCooldown > 1e-9 || e.settings.bossKickDistance() == 0) return;
         boolean kicked = false;
         double closest = Double.POSITIVE_INFINITY;
         int closestId = Integer.MAX_VALUE;
         for (Player p : e.players.values()) {
-            if (e.targets.stunned(e.targets.primary())) break;
+            if (!e.targets.canAct(e.targets.primary())) break;
             if (!e.vulnerable(p) || e.motionTick < p.forcedUntil) continue;
             if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
                     p.x - body().x, p.y - body().y, 0, 0, KICK_RADIUS)) continue;
@@ -185,7 +198,7 @@ final class TimurEncounter implements BossEncounter {
             }
             if (distance < 1e-9) { dx = Math.cos(body().angle); dy = Math.sin(body().angle); distance = 1; }
             Classes.hurt(e, p, e.combat().kick());
-            if (e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
+            if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
             kicked = true;
         }
         if (kicked) kickCooldown = KICK_COOLDOWN;
@@ -212,7 +225,10 @@ final class TimurEncounter implements BossEncounter {
             if (victim == null) return;
             target = victim.id == 0 ? e.pickups.decoyTarget(e,mouthX,mouthY) : victim.id;
             body().angle = Math.atan2(victim.y - mouthY, victim.x - mouthX);
-            bossCooldown = Math.max(0, bossCooldown - DT);
+            if (tongueReadyAt > 0) {
+                bossCooldown = Math.max(0, (tongueReadyAt - e.motionTick) * DT);
+                if (bossCooldown == 0) tongueReadyAt = 0;
+            } else bossCooldown = Math.max(0, bossCooldown - DT);
             if (bossCooldown <= 1e-9) {
                 attackId++; tongueHits.clear(); strikeLocked = false;
                 strikeX = victim.x; strikeY = victim.y; tipX = mouthX; tipY = mouthY;
@@ -269,7 +285,7 @@ final class TimurEncounter implements BossEncounter {
     void damageTongue(Engine e, double oldTipX, double oldTipY) {
         double mx = body().x + MOUTH_X, my = body().y + MOUTH_Y;
         for (Player p : e.players.values()) if (e.vulnerable(p) && !tongueHits.contains(p.id)) {
-            if (e.targets.stunned(e.targets.primary())) break;
+            if (!e.targets.canAct(e.targets.primary())) break;
             // Substeps sweep both the curved shaft and the tip against a moving fly.
             double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
             int steps = Math.max(1, (int)Math.ceil(travel / 4));
@@ -292,7 +308,7 @@ final class TimurEncounter implements BossEncounter {
             if (hit) {
                 Classes.hurt(e, p, e.combat().tongue(), mx, my); p.tongueHitTick = e.tick; tongueHits.add(p.id);
                 // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
-                if (e.vulnerable(p)) displace(e, p, mx - p.x, my - p.y);
+                if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) displace(e, p, mx - p.x, my - p.y);
             }
         }
     }

@@ -52,6 +52,8 @@ The kick uses cached upper-body/left-leg/right-leg texture views of those same c
 
 [Kirill.ts](../frontend/src/Kirill.ts) caches [Kirill's SVGs](../frontend/public/assets/kirill) during arena initialization for reuse across waves. The supplied idle and embarrassed poses share a mirrored book arm. The visual rig waddles during pursuit in preparation and in the final phase, and holds its footing during book swings, the interview and the transformation. The rig animates windup, strike and recovery from the authoritative swing step and room timings. Use configured radii for the stationary book markers, body outline and coconut rings. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
 
+Cancelled attacks follow the [authoritative cancellation records](networking.md#join-and-delta-lifecycle): clear warnings, tongue, beams, kick and book poses on receipt. Idle tongue never interpolates the previous attack back into view. Cryo full freeze and Volt share gameplay blocking while retaining their separate ice/electric status rigs.
+
 ## Health
 
 Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text when HP or maximum HP changes. Destroy owned crop textures without destroying their shared source. Keep fractional/numeric behavior shared with the React HUD under [UI](ui.md#health-display).

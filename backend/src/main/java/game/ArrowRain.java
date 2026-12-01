@@ -73,6 +73,7 @@ final class ArrowRain implements ArenaHazards.Source {
     void step(Engine e, double oldBossX, double oldBossY, boolean finalFight) {
         timeScale = e.pickups.timeScale(e);
         boolean timurAlive = e.body().hp > 0;
+        CombatTarget target = e.targets.primary();
         double elapsed = e.motionTick * Engine.DT;
         if (timurAlive && (nextSpawn -= Engine.DT) <= 1e-9) {
             spawnRandom(e, finalFight ? e.settings.rainEndSpeed() : speed(elapsed, e.settings));
@@ -84,11 +85,11 @@ final class ArrowRain implements ArenaHazards.Source {
             if (!timurAlive && a.mode != 0) { remove(index); continue; }
             System.arraycopy(a.x, 0, a.oldX, 0, NODES); System.arraycopy(a.y, 0, a.oldY, 0, NODES);
             // Anticipate the complete shaft, including its tail, before contact.
-            if (timurAlive && (a.mode != 0 || touchesBoss(a, e.body().x, e.body().y, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
+            if (timurAlive && (a.mode != 0 || e.targets.canAct(target) && touchesBoss(a, e.body().x, e.body().y, .28))) mouthOpenUntil = Math.max(mouthOpenUntil, e.motionTick + 18);
             double distance = a.speed * Engine.DT * timeScale;
             if (a.mode == 0) {
                 for (int n = 0; n < NODES; n++) { a.x[n] += a.vx * Engine.DT * timeScale; a.y[n] += a.vy * Engine.DT * timeScale; }
-                if (timurAlive && sweptBoss(a, oldBossX, oldBossY, e.body().x, e.body().y)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
+                if (timurAlive && e.targets.canAct(target) && sweptBoss(a, oldBossX, oldBossY, e.body().x, e.body().y)) { a.mode = 1; mouthOpenUntil = e.motionTick + 18; }
             } else {
                 if (a.mode == 1) {
                     double dx = mx - a.x[0], dy = my - a.y[0], length = Math.hypot(dx, dy);

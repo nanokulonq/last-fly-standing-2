@@ -15,6 +15,7 @@ final class KirillEncounter implements BossEncounter {
         return java.util.List.of(new CombatTarget.Primary(e) {
             double radiusX() { return e.settings.kirill().bodyRadiusX(); }
             double radiusY() { return e.settings.kirill().bodyRadiusY(); }
+            void interruptAttacks(Engine engine, int now) { kirill.interrupt(engine, now); }
         });
     }
     public void separateTeleport(Engine e, Engine.Player p) { Kirill.separateFromBody(e, p, e.body().x, e.body().y); }

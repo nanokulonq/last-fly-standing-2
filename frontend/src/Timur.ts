@@ -3,6 +3,7 @@ import type { Tongue } from './store';
 import { energyTextures } from './EnergyTextures';
 import { timurDirtLevel } from './timurCostume.mjs';
 import { timurKickPose } from './timurKick.mjs';
+import { tongueSample } from './tongueMotion.mjs';
 import { BossGait } from './BossGait';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
@@ -108,8 +109,7 @@ export class Timur extends Container {
       this.gait.reset();
     }
     const delay = (1 - alpha) * .05;
-    const transition = previous.phase !== current.phase || previous.attackId !== current.attackId;
-    const displayed = transition && current.time < delay ? previous : current;
+    const displayed = tongueSample(current, previous, alpha);
     const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
     const attacking = playing && displayed.phase !== 0;
     const kick = timurKickPose(playing ? kickTime : -1, kickLeft);

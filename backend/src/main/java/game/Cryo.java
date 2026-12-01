@@ -26,12 +26,13 @@ final class Cryo extends FlyClass {
         for (CombatTarget target : e.targets.all()) if (target.eligible() && target.effects.stacks > 0) {
             CombatTarget.Effects f = target.effects;
             freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks));
-            f.freezePower = Math.min(1, f.stacks * .1);
-            f.stacks = 0; f.freezeUntil = e.motionTick + 300;
+            target.freeze(e.motionTick, Math.min(1, f.stacks * .1), e.motionTick + 300);
+            f.stacks = 0;
             affected = true;
         }
         if (!affected) return;
         eReady = e.motionTick + e.settings.classes().eTicks(kind); eUntil = e.motionTick + 300;
+        e.targets.flushInterruptions();
         freezeDamage.apply(e, -p.id, Projectiles.ICE.styleId(), p.id);
         e.checkWaveClear();
     }
