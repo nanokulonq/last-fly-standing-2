@@ -57,7 +57,7 @@ Play only during a connected active match, including cutscenes and wave transiti
 
 Preload and decode all unique files on app mount, sharing concurrent loads and retaining successful buffers. Retry failed samples on interaction without decoding successful siblings again. Pointer/keyboard interaction unlocks the single AudioContext. Drop one-shot events while loading or blocked rather than replaying old actions later. Active sustained state can start once playback becomes available. SFX use no HTMLAudioElement and remain independent of music.
 
-Source samples share the offline loudness and true-peak limits in [the asset guide](../frontend/public/assets/sfx/README.md). Catalog gains and spatial mixing apply after normalization; the per-file peak ceiling does not limit the combined mix.
+Source sample levels and true-peak limits are specified in [the asset guide](../frontend/public/assets/sfx/README.md). Catalog gains and spatial mixing apply after offline mastering; the per-file peak ceiling does not limit the combined mix.
 
 Consume player-hit and positive-damage boss-impact deltas in [store.ts](../frontend/src/store.ts), outside the renderer. Include lethal hits and shared skill/nuke impacts. Ignore zero-damage deflections, stale frames, join-snapshot event history and player hits for absent actors. The server sends gameplay state/events only; audio adds no wire fields. Timur hurt uses random variants, Bruno has a unique hurt sample and Kirill shares Timur's bank.
 
