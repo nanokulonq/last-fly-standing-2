@@ -2,6 +2,7 @@ import { Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import questionsRu from './assets/java-core-questions.txt?raw';
 import questionsEn from './assets/java-core-questions-en.txt?raw';
 import { BossGait } from './BossGait';
+import { sharedLoad } from './sharedLoad.mjs';
 import { KirillEffect, KirillFlight, KirillPhase } from './protocol.mjs';
 import type { KirillSettings } from './KirillSettings';
 import type { KirillEffectSample, KirillFlightSample, KirillState } from './store';
@@ -12,11 +13,9 @@ const art = ['character_idle', 'character_embarrassed', 'book-arm', 'java-metodi
   'keyboard', 'bottle', 'terminator', 'coconut', 'coconut-cracking'] as const;
 type ArtName = typeof art[number];
 type Textures = Record<ArtName, Texture>;
-let cached: Promise<Textures> | undefined;
-export function kirillTextures() {
-  return cached ??= Promise.all(art.map(async name => [name, await Assets.load<Texture>(`/assets/kirill/${name}.svg`)]))
-    .then(entries => Object.fromEntries(entries) as Textures);
-}
+export const kirillTextures = sharedLoad(() =>
+  Promise.all(art.map(async name => [name, await Assets.load<Texture>(`/assets/kirill/${name}.svg`)]))
+    .then(entries => Object.fromEntries(entries) as Textures));
 
 const headline = { fontFamily: 'system-ui, sans-serif', fontSize: 30, fontWeight: '800' as const,
   fill: 0xffffff, align: 'center' as const, stroke: { color: 0x1c1211, width: 5, join: 'round' as const } };

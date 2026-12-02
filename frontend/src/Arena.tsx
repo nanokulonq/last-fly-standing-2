@@ -7,10 +7,11 @@ import { hitDefaults } from './hitStagger.mjs';
 import type { Fly } from './Fly';
 import { PlayerHealth } from './PlayerHealth';
 import { classProjectileStyle } from './projectiles.mjs';
-import { ProjectileViews } from './views/ProjectileViews';
-import { encounterViews, type EncounterView } from './views/EncounterViews';
-import { hazardViews, type HazardView } from './views/HazardViews';
-import { classViews, classSpeed, classDashCost, type ClassView, type ClassModule } from './views/ClassViews';
+import type { ProjectileViews } from './views/ProjectileViews';
+import type { EncounterView } from './views/EncounterViews';
+import type { HazardView } from './views/HazardViews';
+import { classSpeed, classDashCost, type ClassView, type ClassModule } from './views/ClassViews';
+import { loadGameAssets } from './GameAssets';
 import type { ViewFrame } from './views/types';
 import { ARENA_WIDTH, ARENA_HEIGHT, CENTER_X, CENTER_Y, VIEW_WIDTH, VIEW_HEIGHT, ArenaCamera, cursorWorldX, cursorWorldY, type CameraCue } from './arenaGeometry.mjs';
 
@@ -112,15 +113,13 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       const wall = new Graphics().rect(-14, -14, ARENA_WIDTH + 28, ARENA_HEIGHT + 28).stroke({ color: 0x49392f, width: 28 })
         .rect(-3, -3, ARENA_WIDTH + 6, ARENA_HEIGHT + 6).stroke({ color: 0xba9470, width: 6 });
       worldLayer.addChild(wall);
-      const [createProjectiles, encounterFactories, hazardFactories, classFactories] = await Promise.all([
-        ProjectileViews.load(app, arenaLayer), encounterViews.load(), hazardViews.load(), classViews.load(),
-      ]);
+      const { projectiles: createProjectiles, encounters: encounterFactories, hazards: hazardFactories, classes: classFactories } = await loadGameAssets();
       if (disposed) return;
       for (const factory of encounterFactories) {
         const view = factory.create(); encounters.set(factory.id, view); arenaLayer.addChild(view.background);
       }
       const mistLayer = new Container(); arenaLayer.addChild(mistLayer);
-      const projectilesView = projectiles = createProjectiles();
+      const projectilesView = projectiles = createProjectiles(app, arenaLayer);
       for (const factory of hazardFactories) {
         const view = factory.create(); hazards.push(view);
       }

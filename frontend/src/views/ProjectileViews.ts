@@ -57,8 +57,12 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
     }, place: noop, update: noop, reset: noop, destroy: noop };
   }
   static async load(app: Application, stage: Container = app.stage) {
+    const create = await ProjectileViews.loadResources();
+    return () => create(app, stage);
+  }
+  static async loadResources() {
     const [definitions, texture] = await Promise.all([projectileViews.load(), hostileTexture()]);
-    return () => {
+    return (app: Application, stage: Container = app.stage) => {
       const session = new ProjectileViews(stage, texture);
       for (const definition of definitions) session.modules.push(definition.create(app));
       for (const style of Object.values(ProjectileStyle)) {

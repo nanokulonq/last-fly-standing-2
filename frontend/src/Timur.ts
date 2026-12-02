@@ -6,6 +6,7 @@ import { timurKickPose } from './timurKick.mjs';
 import { tongueSample } from './tongueMotion.mjs';
 import { BossGait } from './BossGait';
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
+import { sharedLoad } from './sharedLoad.mjs';
 
 // SVG viewBox (20,-5,100,180), displayed at 1.2x. Keep the mouth and
 // quadratic control point in sync with Engine's authoritative tongue geometry.
@@ -22,16 +23,14 @@ function parts(texture: Texture) {
   });
   return { upper: crop(0, 0, 100, 134), left: crop(0, 134, 51, 46), right: crop(51, 134, 49, 46) };
 }
-let cachedTextures: Promise<{ idle: Texture; attack: Texture; idleParts: ReturnType<typeof parts>; attackParts: ReturnType<typeof parts> }[]> | undefined;
-export function timurTextures() {
-  return cachedTextures ??= Promise.all(['', '_dirt_1', '_dirt_2', '_dirt_3', '_dirt_4'].map(async suffix => {
+export const timurTextures = sharedLoad(() =>
+  Promise.all(['', '_dirt_1', '_dirt_2', '_dirt_3', '_dirt_4'].map(async suffix => {
     const [idle, attack] = await Promise.all([
       Assets.load<Texture>(`/assets/timur/character_idle${suffix}.svg`),
       Assets.load<Texture>(`/assets/timur/character_attack${suffix}.svg`),
     ]);
     return { idle, attack, idleParts: parts(idle), attackParts: parts(attack) };
-  }));
-}
+  })));
 
 export class Timur extends Container {
   readonly impacts = new Graphics();

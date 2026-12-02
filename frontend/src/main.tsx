@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Arena } from './Arena';
+import { loadGameAssets } from './GameAssets';
 import { ClassPicker, SkillBar, kits } from './Classes';
 import { HealthHearts } from './HealthHearts';
 import { MatchResults } from './MatchResults';
@@ -79,6 +80,10 @@ function MatchPicker() {
 function Lobby(music: MusicVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
   const [section, setSection] = useState('class');
+  useEffect(() => {
+    // Keep the lobby usable; Arena awaits the same load and retries a failed preload.
+    void loadGameAssets().catch(() => {});
+  }, []);
   if (!room) return null;
   const host = room.host === id;
   async function copy() {

@@ -2,13 +2,11 @@ import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BrunoPhase, BRUNO_Y, isBrunoActive } from './protocol.mjs';
 import type { BrunoState } from './store';
+import { sharedLoad } from './sharedLoad.mjs';
 
 const SIZE = 180, EYE_X = 68 * SIZE / 512, EYE_Y = BRUNO_Y - 43 * SIZE / 512;
 const WARNING_RED = 0xff625c, BEAM_CORE = 0xffe0dc;
-let cachedTexture: Promise<Texture> | undefined;
-export function brunoTexture() {
-  return cachedTexture ??= Assets.load<Texture>('/assets/bruno_blue_gem.svg');
-}
+export const brunoTexture = sharedLoad(() => Assets.load<Texture>('/assets/bruno_blue_gem.svg'));
 
 export class Bruno extends Container {
   private readonly beams = new Graphics();

@@ -1,8 +1,5 @@
 import { Application, Container, type Texture } from 'pixi.js';
-import { encounterViews } from '../src/views/EncounterViews';
-import { hazardViews } from '../src/views/HazardViews';
-import { classViews } from '../src/views/ClassViews';
-import { ProjectileViews } from '../src/views/ProjectileViews';
+import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
 import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room } from '../src/store';
 import { flyTextures } from '../src/Fly';
@@ -14,9 +11,13 @@ import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 
 const check = (condition: boolean, message: string) => { if (!condition) throw new Error(message); };
 async function run() {
-  const [encounterFactories, hazardFactories, classFactories, fly, timur, volt] = await Promise.all([
-    encounterViews.load(), hazardViews.load(), classViews.load(), flyTextures(), timurTextures(), voltTextures(),
-  ]);
+  const preload = loadGameAssets();
+  check(preload === loadGameAssets(), 'Preload and arena did not share pending graphics');
+  const assets = await preload;
+  check(await loadGameAssets() === assets, 'Successful graphics preload was not retained');
+  check(document.querySelector('canvas') === null, 'Preloading attached an arena canvas');
+  const { encounters: encounterFactories, hazards: hazardFactories, classes: classFactories } = assets;
+  const [fly, timur, volt] = await Promise.all([flyTextures(), timurTextures(), voltTextures()]);
   const room = { epoch: 1, encounter: 'TIMUR', state: 'PLAYING', players: [], bossMaxHp: 5000,
     settings: { tongueExtendDuration: .06, kirill: { bodyRadiusX: 51, bodyRadiusY: 91, bookSwingOffset: 88,
       bookSwingRadius: 64, bookCloseRadius: 48, bookWindup: .35, bookImpactDuration: .1, bookRecovery: .32,
@@ -39,7 +40,7 @@ async function run() {
     await app.init({ width: 1920, height: 1080, preference: 'webgl', background: '#160e0a' });
     document.getElementById('canvas')!.appendChild(app.canvas);
     const worldLayer = new Container(); app.stage.addChild(worldLayer);
-    const projectiles = (await ProjectileViews.load(app, worldLayer))(); worldLayer.addChild(projectiles.layer); projectiles.mountEffects();
+    const projectiles = assets.projectiles(app, worldLayer); worldLayer.addChild(projectiles.layer); projectiles.mountEffects();
     for (const style of [0, 1, 2, 3, 4]) check(projectiles.effects(style).layer.parent === worldLayer, 'Projectile effects escaped the camera container');
     const encounters = encounterFactories.map(f => f.create()), hazards = hazardFactories.map(f => f.create()), classes = classFactories.map(f => f.create());
     for (const view of encounters) {
@@ -129,6 +130,6 @@ async function run() {
     check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

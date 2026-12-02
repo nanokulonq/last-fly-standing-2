@@ -3,14 +3,14 @@ import { energyTextures } from './EnergyTextures';
 import { EffectPool, recoilAt } from './energyMotion.mjs';
 import type { Impact } from './store';
 import { projectileDefinition } from './projectiles.mjs';
+import { sharedLoad } from './sharedLoad.mjs';
 
 const assets = ['plasma_core', 'plasma_charge', 'electric_arc', 'impact_flash', 'shock_ring', 'spark'] as const;
 type Art = Record<typeof assets[number], Texture>;
-let cached: Promise<Art> | undefined;
 
 /** Rasterize the supplied SVGs once into a shared atlas, retained across arenas. */
-export function voltTextures(): Promise<Art> {
-  return cached ??= Promise.all(assets.map(name => new Promise<HTMLImageElement>((resolve, reject) => {
+export const voltTextures = sharedLoad((): Promise<Art> =>
+  Promise.all(assets.map(name => new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error(`Unable to load Volt ${name}`));
     image.src = `/assets/volt/${name}.svg`;
   }))).then(images => {
@@ -24,8 +24,7 @@ export function voltTextures(): Promise<Art> {
       x += image.width + 4;
     });
     source.update(); return art;
-  });
-}
+  }));
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => 1 - (1 - clamp(x)) ** 3;

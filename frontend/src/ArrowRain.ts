@@ -1,10 +1,8 @@
 import { Assets, Container, Mesh, MeshGeometry, Sprite, type Texture } from 'pixi.js';
 import type { Arrow } from './store';
+import { sharedLoad } from './sharedLoad.mjs';
 
-let cached: Promise<{ whole: Texture }> | undefined;
-export function arrowTextures() {
-  return cached ??= Assets.load<Texture>('/assets/flypaper.svg').then(whole => ({ whole }));
-}
+export const arrowTextures = sharedLoad(() => Assets.load<Texture>('/assets/flypaper.svg').then(whole => ({ whole })));
 
 /** One sprite in straight flight; a pooled 18-vertex strip while bending. No tessellation or allocation per frame. */
 class ArrowView extends Container {

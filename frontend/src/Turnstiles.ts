@@ -1,11 +1,9 @@
 import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import type { Turnstile } from './store';
+import { sharedLoad } from './sharedLoad.mjs';
 
 const WIDTH = 144, SPIN = Math.PI / 2;
-let cachedTexture: Promise<Texture> | undefined;
-export function turnstileTexture() {
-  return cachedTexture ??= Assets.load<Texture>('/assets/turnstile-arena.svg');
-}
+export const turnstileTexture = sharedLoad(() => Assets.load<Texture>('/assets/turnstile-arena.svg'));
 
 export class Turnstiles {
   readonly layer = new Container();

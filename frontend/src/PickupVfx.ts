@@ -2,9 +2,9 @@ import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { pickupIcon, pickupKinds } from './Pickups';
 import { Fly, type flyTextures } from './Fly';
 import { world } from './store';
+import { sharedLoad } from './sharedLoad.mjs';
 
-let cached: Promise<Texture[]> | undefined;
-export const pickupTextures = () => cached ??= Promise.all(pickupKinds.map((_,kind)=>Assets.load<Texture>(pickupIcon(kind))));
+export const pickupTextures = sharedLoad(() => Promise.all(pickupKinds.map((_,kind)=>Assets.load<Texture>(pickupIcon(kind)))));
 type DropView = { root:Container; icon:Sprite; kind:number };
 /** Small bounded pools, with shared SVG textures retained across arena remounts. */
 export class PickupVfx {
