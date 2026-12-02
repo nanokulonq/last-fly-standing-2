@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-Cooperative top-down browser bullet hell for 1–8 players. Create a private room, share its invite link and survive endless shuffled boss waves together, or choose Timur or Kirill for a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes) and [wave progression](specs/waves.md). Rooms live in memory; no accounts or database are required.
+Cooperative top-down browser bullet hell for 1–8 players. Create a private room, share its invite link and survive endless shuffled boss waves together, or choose Timur, Kirill or IT Mentor for a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes) and [wave progression](specs/waves.md). Rooms live in memory; no accounts or database are required.
 
 ## Documentation
 

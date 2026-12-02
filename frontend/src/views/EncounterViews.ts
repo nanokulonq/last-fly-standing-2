@@ -2,6 +2,7 @@ import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { Timur, timurTextures } from '../Timur';
 import { Bruno, brunoTexture } from '../Bruno';
 import { KirillView, kirillTextures } from '../Kirill';
+import { MentorView, mentorTextures } from '../Mentor';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
@@ -133,4 +134,31 @@ const kirillModule = {
     };
   },
 };
-export const encounterViews: Registry<string, void, EncounterView> = viewRegistry([timurModule, kirillModule]);
+type MentorArt = [Awaited<ReturnType<typeof mentorTextures>>, VoltArt, Texture];
+const mentorModule = {
+  id: 'MENTOR', load: () => Promise.all([mentorTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/mentor_background.webp')]),
+  create: ([art, volt, background]: MentorArt): EncounterView => {
+    const view = layers(background), mentor = new MentorView(art);
+    view.body.addChild(mentor.ground, mentor.flights, mentor.fighter); view.afterActors.addChild(mentor.effects);
+    const primary = status(volt, view.overlay);
+    let destroyed = false;
+    const reset = () => {
+      mentor.reset();
+      view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
+    };
+    reset();
+    return { ...view, reset, camera: () => false, clip: () => null,
+      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age, c.bossX, c.bossY),
+      update: c => {
+        const w = c.world;
+        view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = w.tick >= 0;
+        mentor.update(c);
+        const fighting = c.living && w.bossHp > 0;
+        primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
+        primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, fighting);
+      },
+      destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
+    };
+  },
+};
+export const encounterViews: Registry<string, void, EncounterView> = viewRegistry([timurModule, kirillModule, mentorModule]);

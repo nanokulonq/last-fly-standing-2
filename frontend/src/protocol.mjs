@@ -122,7 +122,7 @@ export function decodeFrame(buffer) {
   for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 2) throw new Error('Invalid impact style or boss');
+    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 3) throw new Error('Invalid impact style or boss');
   }
   reader.select(FrameSection.phase);
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
@@ -172,7 +172,7 @@ export function decodeFrame(buffer) {
     const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
     for (let n=0;n<nukes;n++) {
       const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
-      if (bomb.boss < 0 || bomb.boss > 2 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      if (bomb.boss < 0 || bomb.boss > 3 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
   }
@@ -186,7 +186,39 @@ export function decodeFrame(buffer) {
     if (int() !== FrameSection.kirill) throw new Error('Invalid Kirill section');
     kirill = readKirill(int, float, actors);
   }
-  if (!kirill && pickups.nukes.some(nuke => nuke.boss === 2)) throw new Error('Invalid nuke');
+  let mentor = null;
+  if (reader.optional(FrameSection.mentor)) {
+    if (int() !== FrameSection.mentor) throw new Error('Invalid Mentor section');
+    mentor = { beamPhase: int(), beamAxis: int(), beamTime: float(), facing: int(), walkTime: float(), count: int(),
+      flights: /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,target:number,angle:number}>} */ ([]),
+      removed: /** @type {number[]} */ ([]), money: /** @type {Array<{player:number,tick:number,x:number,y:number}>} */ ([]) };
+    if (mentor.beamPhase < 0 || mentor.beamPhase > 2 || mentor.beamAxis < 0 || mentor.beamAxis > 1 || mentor.beamTime < 0
+      || ![-1, 1].includes(mentor.facing) || mentor.walkTime < 0 || mentor.count < 0 || mentor.count > 128) throw new Error('Invalid Mentor state');
+    const updates = int(), seen = new Set();
+    if (updates < 0 || updates > mentor.count || updates * 32 > reader.remaining()) throw new Error('Invalid torpedo count');
+    for (let i = 0; i < updates; i++) {
+      const f = { id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), target: int(), angle: float() };
+      if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.target < 0 || Math.abs(f.vx) > 2001 || Math.abs(f.vy) > 2001
+        || f.x < -12 || f.x > ARENA_WIDTH + 12 || f.y < -12 || f.y > ARENA_HEIGHT + 12) throw new Error('Invalid torpedo');
+      seen.add(f.id); mentor.flights.push(f);
+    }
+    const removals = int();
+    if (removals < 0 || removals > 2048 || removals * 4 > reader.remaining()) throw new Error('Invalid torpedo removals');
+    const removed = new Set();
+    for (let i = 0; i < removals; i++) {
+      const id = int(); if (id <= 0 || removed.has(id) || seen.has(id)) throw new Error('Invalid torpedo removal');
+      removed.add(id); mentor.removed.push(id);
+    }
+    const count = int();
+    if (count < 0 || count > 128 || count * 16 > reader.remaining()) throw new Error('Invalid money events');
+    for (let i = 0; i < count; i++) {
+      const m = { player: int(), tick: int(), x: float(), y: float() };
+      if (m.player <= 0 || m.tick < 0 || m.tick > motionTick || m.x < 0 || m.x > ARENA_WIDTH || m.y < 0 || m.y > ARENA_HEIGHT) throw new Error('Invalid money event');
+      mentor.money.push(m);
+    }
+  }
+  if (kirill && mentor || !kirill && pickups.nukes.some(nuke => nuke.boss === 2)
+    || !mentor && pickups.nukes.some(nuke => nuke.boss === 3)) throw new Error('Invalid encounter target');
   const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
   if (reader.optional(0x564c5431)) {
     if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
@@ -219,7 +251,7 @@ export function decodeFrame(buffer) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
       if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 2010
-        || state.boss < -1 || state.boss > 2 || state.markUntil < 0 || state.linkUntil < 0
+        || state.boss < -1 || state.boss > 3 || state.markUntil < 0 || state.linkUntil < 0
         || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
         || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT
         || (state.boss === -1 ? state.markUntil !== 0 || state.rx !== 0 || state.ry !== 0 : actor.hp <= 0 || state.markUntil <= motionTick || state.rx <= 0 || state.ry <= 0)
@@ -237,7 +269,7 @@ export function decodeFrame(buffer) {
     }
   }
   reader.finish();
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, volt, symbiote };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, volt, symbiote };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

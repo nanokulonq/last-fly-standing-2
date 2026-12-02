@@ -7,7 +7,7 @@ import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idleP
 
 import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
-export type Encounter = 'TIMUR' | 'KIRILL';
+export type Encounter = 'TIMUR' | 'KIRILL' | 'MENTOR';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
@@ -23,6 +23,10 @@ type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];
 export type Turnstile = TurnstileSample & { previous?: TurnstileSample };
 export const turnstileState = new Map<number, Turnstile>();
 type KirillFrame = NonNullable<ReturnType<typeof decodeFrame>['kirill']>;
+export type MentorFrame = NonNullable<ReturnType<typeof decodeFrame>['mentor']>;
+export type MentorFlight = MentorFrame['flights'][number] & { previous?: MentorFrame['flights'][number] };
+export const mentorFlights = new Map<number, MentorFlight>();
+export const mentorMoney: MentorFrame['money'] = [];
 export type KirillState = Omit<KirillFrame, 'flights' | 'removed' | 'effects'>;
 export type KirillFlightSample = KirillFrame['flights'][number];
 export type KirillEffectSample = KirillFrame['effects'][number];
@@ -33,9 +37,10 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
+  world.mentor = null; mentorFlights.clear(); mentorMoney.length = 0;
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
   world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0;
   world.kickTime = -1; world.kickLeft = false;
@@ -91,7 +96,7 @@ export function connect(name: string, code?: string) {
       world.previousBossX = firstFrame ? frame.bossX : world.bossX;
       world.previousBossY = firstFrame ? frame.bossY : world.bossY;
       world.previousBossAngle = firstFrame ? frame.bossAngle : world.bossAngle;
-      const { arrows, removedArrows, turnstiles, removedTurnstiles, kirill, volt, ...snapshot } = frame;
+      const { arrows, removedArrows, turnstiles, removedTurnstiles, kirill, mentor, volt, ...snapshot } = frame;
       Object.assign(world, { ...snapshot, volt: { primaryStunUntil: volt.primaryStunUntil, brunoStunUntil: volt.brunoStunUntil }, received: performance.now() });
       for (const effect of volt.effects) if (effect.tick > snapshotTick && combatEvents.volt.length < 128) combatEvents.volt.push(effect);
       for (const heal of frame.symbiote.heals) if (heal.tick > snapshotTick && combatEvents.heals.length < 128) combatEvents.heals.push(heal);
@@ -117,6 +122,15 @@ export function connect(name: string, code?: string) {
       } else {
         world.kirill = null; kirillFlights.clear(); kirillEffects.length = 0;
       }
+      world.mentor = mentor;
+      if (mentor) {
+        for (const f of mentor.flights) {
+          const previous = mentorFlights.get(f.id); if (previous) previous.previous = undefined;
+          mentorFlights.set(f.id, { ...f, previous });
+        }
+        for (const id of mentor.removed) mentorFlights.delete(id);
+        for (const m of mentor.money) if (m.tick > snapshotMotionTick && mentorMoney.length < 128) mentorMoney.push(m);
+      } else { mentorFlights.clear(); mentorMoney.length = 0; }
       if (frame.state !== 1) clearHazards();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);

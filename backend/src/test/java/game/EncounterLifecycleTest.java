@@ -29,7 +29,7 @@ class EncounterLifecycleTest {
                 t.bruno.phase = Bruno.Phase.FIRING; t.rain.spawn(a, 100, 100, 0, 100);
                 assertEquals(TimurEncounter.TonguePhase.IDLE, timur(b).tonguePhase);
                 assertEquals(Bruno.Phase.DORMANT, timur(b).bruno.phase);
-            } else {
+            } else if (fight instanceof KirillEncounter) {
                 kirill(a).phase = Kirill.Phase.FINAL;
                 kirill(a).hazards.spawnCoconut(a, 100, 100);
                 assertEquals(Kirill.Phase.PREPARATION, kirill(b).phase);
@@ -42,7 +42,7 @@ class EncounterLifecycleTest {
             if (fight instanceof TimurEncounter t) {
                 assertEquals(TimurEncounter.Phase.OPENING, t.phase);
                 assertEquals(TimurEncounter.TonguePhase.IDLE, t.tonguePhase); assertEquals(0, t.kickCooldown);
-            } else assertEquals(Kirill.Phase.PREPARATION, kirill(a).phase);
+            } else if (fight instanceof KirillEncounter) assertEquals(Kirill.Phase.PREPARATION, kirill(a).phase);
         }
     }
 

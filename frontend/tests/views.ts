@@ -1,7 +1,9 @@
 import { Application, Container, Text, type Texture } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
-import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room } from '../src/store';
+import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorMoney, type Actor, type Room } from '../src/store';
+import { defaultSettings } from '../src/generated/settings.mjs';
+import { mentorTextures } from '../src/Mentor';
 import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
@@ -21,11 +23,12 @@ async function run() {
   const { encounters: encounterFactories, hazards: hazardFactories, classes: classFactories } = assets;
   const [fly, timur, volt] = await Promise.all([flyTextures(), timurTextures(), voltTextures()]);
   const room = { epoch: 1, encounter: 'TIMUR', state: 'PLAYING', players: [], bossMaxHp: 5000,
-    settings: { tongueExtendDuration: .06, kirill: { bodyRadiusX: 51, bodyRadiusY: 91, bookSwingOffset: 88,
+    settings: { ...defaultSettings, tongueExtendDuration: .06, kirill: { bodyRadiusX: 51, bodyRadiusY: 91, bookSwingOffset: 88,
       bookSwingRadius: 64, bookCloseRadius: 48, bookWindup: .35, bookImpactDuration: .1, bookRecovery: .32,
       coconutRadius: 32, coconutBlastRadius: 175, coconutPullRadius: 255, transformationDuration: 1 } },
   } as unknown as Room;
   world.tick = world.motionTick = 0; world.bossHp = 5000;
+  world.mentor = { beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
   world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1 };
   for (let i = 1; i <= 128; i++) {
     arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
@@ -51,7 +54,7 @@ async function run() {
       check(!view.background.visible, 'Inactive background was visible before its first frame');
       app.stage.addChildAt(view.background, 0);
     }
-    check(encounters[0].background.texture !== encounters[1].background.texture, 'Boss backgrounds must have independent asset identities');
+    check(new Set(encounters.map(v => v.background.texture)).size === encounters.length, 'Boss backgrounds must have independent asset identities');
     if (backgroundTextures) check(encounters.every((v, i) => v.background.texture === backgroundTextures![i]), 'Background texture cache changed across remounts');
     else backgroundTextures = encounters.map(v => v.background.texture);
     for (const view of encounters) app.stage.addChild(view.body, view.afterActors, view.overlay);
@@ -82,11 +85,11 @@ async function run() {
     world.kirill!.phase = KirillPhase.preparation; world.bruno.phase = BrunoPhase.dormant; world.fightPhase = FightPhase.opening;
     check(!encounters[0].camera(frame, cue) && !encounters[1].camera(frame, cue), 'Combat retained a cinematic camera');
     let shotViews = 0;
-    for (let wave = 0; wave < 4; wave++) {
+    for (let wave = 0; wave < encounters.length * 2; wave++) {
       for (const view of encounters) view.reset();
-      const encounter = encounters[wave % 2]; encounter.update(frame);
-      check(encounter.body.visible && !encounters[1 - wave % 2].body.visible, 'Inactive encounter leaked');
-      check(encounter.background.visible && !encounters[1 - wave % 2].background.visible, 'Encounter switch leaked a background');
+      const encounter = encounters[wave % encounters.length]; encounter.update(frame);
+      check(encounters.every(view => view.body.visible === (view === encounter)), 'Inactive encounter leaked');
+      check(encounters.every(view => view.background.visible === (view === encounter)), 'Encounter switch leaked a background');
       for (const view of hazards) view.update(frame);
       for (let i = 0; i < classActors.length; i++) {
         const actor = { id: i + 1, hp: 100, kit: { ...idleKit(), kind: i, stacks: 3, brood: 3, shield: 3 } } as Actor;
@@ -118,6 +121,30 @@ async function run() {
       check(projectiles.layer.children.every(view => !view.visible), 'Projectile reset left visible shots');
       for (const view of hazards) { view.reset(); view.reset(); }
       app.renderer.render(app.stage);
+    }
+    const mentorView = encounters[2];
+    let flightCapacity = 0, moneyCapacity = 0;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let id = 1; id <= 128; id++) {
+        mentorFlights.set(id, { id, tick: 0, x: 100 + id * 20, y: 100, vx: 270, vy: 0, angle: 0, target: 0 });
+        mentorMoney.push({ player: 1, tick: 0, x: 500, y: 500 });
+      }
+      mentorView.update(frame);
+      const flights = mentorView.body.children[1] as Container, fighter = mentorView.body.children[2] as Container;
+      const money = mentorView.afterActors.children[0] as Container;
+      check(flights.children.length === 128 && money.children.length === 96, 'Mentor pools exceeded or missed their bounds');
+      if (!pass) { flightCapacity = flights.children.length; moneyCapacity = money.children.length; }
+      check(flights.children.length === flightCapacity && money.children.length === moneyCapacity, 'Mentor pools grew after reset');
+      world.mentor!.facing = -1; world.mentor!.beamAxis = 1; mentorView.update(frame);
+      check(fighter.scale.x < 0 && fighter.scale.y > 0, 'Mentor did not mirror the complete walking rig');
+      const ground = mentorView.body.children[0] as Container;
+      check(ground.children.slice(2).every(c => c.rotation === Math.PI / 2), 'Mentor vertical beams did not span the other axis');
+      frame.displayMotion = 60; mentorView.update(frame);
+      check(Math.abs(Math.min(...flights.children.filter(v => v.visible).map(v => v.position.x)) - 390) < .001, 'Straight torpedo stopped extrapolating after its birth sample');
+      frame.displayMotion = 3;
+      mentorView.reset(); mentorView.reset();
+      check(!mentorView.body.visible && flights.children.every(v => !v.visible) && money.children.every(v => !v.visible), 'Mentor reset leaked decoration');
+      mentorFlights.clear(); mentorMoney.length = 0;
     }
     // Authoritative idle/cooldown must remove old attack geometry even before interpolation advances.
     const timurView = encounters[0], timurRig = timurView.body.children[0] as Container;
@@ -156,6 +183,7 @@ async function run() {
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
   check(Object.values(await symbioteTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Slime atlas destroyed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  check(Object.values(await mentorTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Mentor art destroyed across mounts');
+  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all three encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes and 96 money effects; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

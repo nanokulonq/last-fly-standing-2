@@ -35,6 +35,19 @@ export type Settings = {
   pickupNukePercent: number;
   bossKickDistance: number;
   kirillHp: number;
+  mentorAuraInterval: number;
+  mentorAuraRadius: number;
+  mentorBeamCooldown: number;
+  mentorBeamDuration: number;
+  mentorBeamHitInterval: number;
+  mentorBeamWarning: number;
+  mentorBeamWidth: number;
+  mentorHp: number;
+  mentorSpeed: number;
+  mentorTorpedoInterval: number;
+  mentorTorpedoLifetime: number;
+  mentorTorpedoSpeed: number;
+  mentorTorpedoTurnSpeed: number;
   classes?: ClassSettings;
   damage?: BossDamageSettings;
   scaling?: WaveScalingSettings;
@@ -95,6 +108,9 @@ export type BossDamageSettings = {
   question: number;
   keyboard: number;
   coconut: number;
+  mentorAura: number;
+  mentorBeam: number;
+  mentorTorpedo: number;
 };
 export type WaveScalingSettings = {
   timurHp: number;
@@ -110,6 +126,10 @@ export type WaveScalingSettings = {
   question: number;
   keyboard: number;
   coconut: number;
+  mentorAura: number;
+  mentorBeam: number;
+  mentorHp: number;
+  mentorTorpedo: number;
 };
 export type KirillSettings = {
   preparationDuration: number;

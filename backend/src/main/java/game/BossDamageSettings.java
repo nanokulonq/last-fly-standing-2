@@ -8,8 +8,11 @@ public record BossDamageSettings(
         double contact,
         double question,
         double keyboard,
-        double coconut) {
-    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0);
+        double coconut,
+        double mentorAura,
+        double mentorBeam,
+        double mentorTorpedo) {
+    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 1.0, 1.0);
     public static BossDamageSettings defaults() { return DEFAULTS; }
 
     public BossDamageSettings {
@@ -27,5 +30,11 @@ public record BossDamageSettings(
         keyboard = Engine.round(keyboard);
         Settings.check(coconut, 0.0, 100000.0);
         coconut = Engine.round(coconut);
+        Settings.check(mentorAura, 0.0, 100000.0);
+        mentorAura = Engine.round(mentorAura);
+        Settings.check(mentorBeam, 0.0, 100000.0);
+        mentorBeam = Engine.round(mentorBeam);
+        Settings.check(mentorTorpedo, 0.0, 100000.0);
+        mentorTorpedo = Engine.round(mentorTorpedo);
     }
 }

@@ -20,9 +20,9 @@ test('frame adapter skips historical/zero/departed hits and preserves lethal dam
   f.frame.playerHits = [{ player: 2, tick: 11, x: 300, y: 200 }, { player: 1, tick: 11, x: 100, y: 200 },
     { player: 1, tick: 10 }, { player: 3, tick: 11 }];
   f.frame.impacts = [{ boss: 0, tick: 11, damage: 0 }, { boss: 0, tick: 10, damage: 1 },
-    { boss: 1, tick: 11, damage: 2, x: 500, y: 300 }, { boss: 2, tick: 11, damage: 5, x: 900, y: 500 }];
+    { boss: 1, tick: 11, damage: 2, x: 500, y: 300 }, { boss: 2, tick: 11, damage: 5, x: 900, y: 500 }, { boss: 3, tick: 11, damage: 1, x: 1000, y: 500 }];
   f.receive();
-  assert.deepEqual(f.events.map(e => [e.type, e.own]), [['playerHurt', true], ['playerHurt', false], ['brunoHurt', false], ['kirillHurt', false]]);
+  assert.deepEqual(f.events.map(e => [e.type, e.own]), [['playerHurt', true], ['playerHurt', false], ['brunoHurt', false], ['kirillHurt', false], ['mentorHurt', false]]);
   assert(f.events.every(e => e.listenerX === 100 && e.listenerY === 200));
   f.events.length = 0; f.receive(10, 'TIMUR', 99);
   assert(f.events.every(e => !e.own && e.listenerX === 1000 && e.listenerY === 500));
@@ -77,7 +77,7 @@ test('laser follows firing state through slow duration and snapshots; death/cuts
 
 test('every configured sample exists as mono PCM; distinct boss/shot banks share only intended files', async () => {
   const urls = new Set(Object.values(soundCatalog).flatMap(d => d.files));
-  assert.equal(urls.size, 19);
+  assert.equal(urls.size, 25);
   for (const url of urls) {
     const bytes = await readFile(new URL(`../public${url}`, import.meta.url));
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
@@ -86,6 +86,9 @@ test('every configured sample exists as mono PCM; distinct boss/shot banks share
     assert.equal(bytes.readUInt32LE(24), 44100);
     assert(bytes.length > 44);
   }
+  assert.equal(soundCatalog.mentorHurt.files.length, 6);
+  assert.notDeepEqual(soundCatalog.mentorHurt.files, soundCatalog.timurHurt.files);
+  for (let i = 0; i < 6; i++) assert.deepEqual(await readFile(new URL(`../public${soundCatalog.mentorHurt.files[i]}`, import.meta.url)), await readFile(new URL(`../public${soundCatalog.timurHurt.files[i]}`, import.meta.url)));
   assert.equal(soundCatalog.shotIce.files.length, 4);
   assert.equal(soundCatalog.shotVolt.files.length, 4);
   assert.deepEqual(soundCatalog.kirillHurt.files, soundCatalog.timurHurt.files);

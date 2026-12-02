@@ -75,7 +75,7 @@ try {
   await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await spectator.wait(c => c.frame?.epoch === epoch + 1);
   assert.equal(spectator.room.wave, 2);
-  assert.equal(spectator.room.encounter, 'TIMUR');
+  assert.ok(['TIMUR', 'MENTOR'].includes(spectator.room.encounter));
   assert.equal(spectator.room.players.find(p => p.id === spectator.id).inRound, false);
   assert.equal(spectator.frame.kirill, null);
   assert.equal(spectator.frame.actors.length, 2);

@@ -82,7 +82,7 @@ function MatchPicker() {
     </select>
     {room.mode === 'BOSS' && <><label htmlFor="match-boss">Boss</label>
       <select id="match-boss" value={room.selectedBoss} disabled={room.host !== id} onChange={event => send({ type: 'match', mode: room.mode, boss: event.target.value })}>
-        <option value="TIMUR">Timur (with Bruno)</option><option value="KIRILL">Kirill</option>
+        <option value="TIMUR">Timur (with Bruno)</option><option value="KIRILL">Kirill</option><option value="MENTOR">IT Mentor</option>
       </select>
       <p>Complete all phases to win. Statistics are shown after victory or defeat.</p></>}
   </section>;
@@ -120,7 +120,7 @@ function Lobby(audio: AudioVolumeProps) {
         <div hidden={section !== 'class'}><ClassPicker/></div>
         <div hidden={section !== 'settings'}><GameSettings/></div>
         <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>Controls</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> Cast class abilities. Aimed abilities use your cursor.</p><p>Each heart represents 2 HP. Half a heart represents 1 HP.</p></section><PickupGuide/></div>
-        <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>{room.mode === 'BOSS' ? `Boss battle · ${room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno'}` : 'Endless shuffled boss waves'} · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
+        <div className="start-section"><div><strong>{host ? 'Squad ready?' : 'Waiting for the host'}</strong><p>{room.mode === 'BOSS' ? `Boss battle · ${room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno'}` : 'Endless shuffled boss waves'} · 1–8 players</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>Start match <span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>Leave room</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -204,7 +204,7 @@ function Match(audio: AudioVolumeProps) {
         <div className="match-top">
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? 'Boss battle' : `Wave ${room.wave}`}</div>
           <div className={dual && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name={kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
+            {(!showBruno || dual) && <BossHealth name={room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
               phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
           </div>
@@ -219,7 +219,7 @@ function Match(audio: AudioVolumeProps) {
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
-            {kirill ? <>Kirill hazards {kirillState?.count ?? 0}<br/></> : <>
+            {room.encounter === 'MENTOR' ? <>Mentor torpedoes {world.mentor?.count ?? 0}<br/>Beams {world.mentor?.beamPhase === 2 ? 'active' : world.mentor?.beamPhase === 1 ? 'projection' : 'cooldown'}<br/></> : kirill ? <>Kirill hazards {kirillState?.count ?? 0}<br/></> : <>
               Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
               {showBruno && <>Bruno {['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
               Encounter {['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase]} · {world.fightTime.toFixed(2)} s<br/>
@@ -228,7 +228,7 @@ function Match(audio: AudioVolumeProps) {
             </>}
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
-            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0)} / 10,000<br/>
+            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0)} / 10,000<br/>
             In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
             Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
           </div>
@@ -254,7 +254,7 @@ function Match(audio: AudioVolumeProps) {
           <div className="results-backdrop">
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? 'Victory' : 'Defeat'}</h1>
-              {room.mode === 'BOSS' ? <p>Boss battle: <strong>{kirill ? 'Kirill' : 'Timur & Bruno'}</strong></p> : <p>Waves reached: <strong>{room.wave}</strong></p>}
+              {room.mode === 'BOSS' ? <p>Boss battle: <strong>{room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? 'Kirill' : 'Timur & Bruno'}</strong></p> : <p>Waves reached: <strong>{room.wave}</strong></p>}
               <p>Duration: {time}</p>
               <MatchResults results={room.matchResults} localId={id}/>
               <ClassPicker/>

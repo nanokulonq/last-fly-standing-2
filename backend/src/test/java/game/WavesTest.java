@@ -10,7 +10,7 @@ class WavesTest {
     private static void clear(Engine e) {
         e.body().hp = 0;
         if ((e.encounter instanceof KirillEncounter)) kirill(e).phase = Kirill.Phase.FINAL;
-        else { timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0; }
+        else if (e.encounter instanceof TimurEncounter) { timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0; }
         e.checkWaveClear();
         assertTrue(e.waveCleared);
     }

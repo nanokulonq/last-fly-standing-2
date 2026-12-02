@@ -276,6 +276,32 @@ function sectionsOf(buffer) {
   }
   return sections;
 }
+
+function mentorPayload() {
+  const buffer = new ArrayBuffer(88), v = new DataView(buffer); let at = 0;
+  const i = n => { v.setInt32(at, n, true); at += 4; }, f = n => { v.setFloat32(at, n, true); at += 4; };
+  i(0x4d4e5431); i(2); i(1); f(.5); i(-1); f(1.25);
+  i(1); i(1); i(9); i(0); f(100); f(200); f(270); f(0); i(7); f(0);
+  i(0); i(1); i(7); i(0); f(120); f(220);
+  return new Uint8Array(buffer);
+}
+test('Mentor beams, gait, torpedo upserts and confirmed money decode in either envelope', () => {
+  const section = { id: 0x4d4e5431, flags: 1, payload: mentorPayload() };
+  const legacy = new Uint8Array(voltFrame().byteLength + section.payload.length);
+  // Encounter payloads precede Volt in legacy frames.
+  legacy.set(new Uint8Array(voltFrame(), 0, 340)); legacy.set(section.payload, 340);
+  legacy.set(new Uint8Array(voltFrame(), 340), 340 + section.payload.length);
+  const a = decodeFrame(legacy.buffer), b = decodeFrame(envelope([section, ...sectionsOf(sectionFrame()).reverse()]));
+  assert.deepEqual(a, b);
+  assert.equal(a.mentor.facing, -1); assert.equal(a.mentor.beamAxis, 1); assert.equal(a.mentor.beamPhase, 2);
+  assert.equal(a.mentor.flights[0].target, 7); assert.equal(a.mentor.money[0].player, 7);
+  for (const [offset, value, float = false] of [[4, 3], [8, 2], [12, -1, true], [16, 0], [20, NaN, true], [24, 129],
+    [28, 2], [32, 0], [36, 43], [40, Infinity, true], [48, 2002, true], [56, -1], [64, 2049], [68, 129], [72, 0], [76, 43]]) {
+    const payload = mentorPayload(), v = new DataView(payload.buffer); v[float ? 'setFloat32' : 'setInt32'](offset, value, true);
+    assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [{ ...section, payload }])));
+  }
+  for (let n = 0; n < section.payload.length; n++) assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [{ ...section, payload: section.payload.slice(0, n) }])));
+});
 test('v2 sections preserve legacy records, Blink serials, stuns and snapshot event suppression',()=>{
   const legacy=voltFrame();assert.deepEqual(decodeFrame(sectionFrame(legacy)),decodeFrame(legacy));
   const snapshot=legacy.slice(0,368);new DataView(snapshot).setInt32(364,0,true);

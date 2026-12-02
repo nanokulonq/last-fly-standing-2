@@ -2,7 +2,7 @@
 package game;
 
 /** Immutable, cached effective values; computed only when settings, wave or starting player count changes. */
-record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut) {
+record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut, double mentorAura, double mentorBeam, double mentorHp, double mentorTorpedo) {
     static final double LIMIT = 1_000_000_000_000d;
     static double scale(double base, double percent, int wave) {
         if (base == 0) return 0;
@@ -25,6 +25,10 @@ record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue
                 scale(s.damage().contact(), s.scaling().contact(), wave),
                 scale(s.damage().question(), s.scaling().question(), wave),
                 scale(s.damage().keyboard(), s.scaling().keyboard(), wave),
-                scale(s.damage().coconut(), s.scaling().coconut(), wave));
+                scale(s.damage().coconut(), s.scaling().coconut(), wave),
+                scale(s.damage().mentorAura(), s.scaling().mentorAura(), wave),
+                scale(s.damage().mentorBeam(), s.scaling().mentorBeam(), wave),
+                scale(s.mentorHp() * players, s.scaling().mentorHp(), wave),
+                scale(s.damage().mentorTorpedo(), s.scaling().mentorTorpedo(), wave));
     }
 }

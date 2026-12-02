@@ -14,6 +14,7 @@ export const soundCatalog = Object.freeze({
   timurHurt: define(timur, bossHurt),
   brunoHurt: define([`${root}bruno-hurt.wav`], bossHurt),
   kirillHurt: define(timur, bossHurt),
+  mentorHurt: define(files('mentor-hurt', 6), bossHurt),
   shotDefault: define([`${root}shot-default.wav`], shot),
   shotIce: define(files('shot-ice', 4), shot),
   shotVolt: define(files('shot-volt', 4), shot),
@@ -24,4 +25,4 @@ export const soundCatalog = Object.freeze({
 export const shotSounds = Object.freeze({ [ProjectileStyle.ace]: 'shotDefault', [ProjectileStyle.queen]: 'shotDefault',
   [ProjectileStyle.ice]: 'shotIce', [ProjectileStyle.volt]: 'shotVolt', [ProjectileStyle.empoweredVolt]: 'shotVolt',
   [ProjectileStyle.slime]: 'shotDefault' });
-export const bossHurtSounds = Object.freeze(['timurHurt', 'brunoHurt', 'kirillHurt']);
+export const bossHurtSounds = Object.freeze(['timurHurt', 'brunoHurt', 'kirillHurt', 'mentorHurt']);

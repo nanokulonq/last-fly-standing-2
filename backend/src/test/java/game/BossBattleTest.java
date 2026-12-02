@@ -20,7 +20,7 @@ class BossBattleTest {
         if (e.encounter instanceof TimurEncounter fight) {
             fight.phase = TimurEncounter.Phase.FINAL;
             fight.bruno.defeat(e); fight.bruno.hp = 0;
-        } else kirill(e).phase = Kirill.Phase.FINAL;
+        } else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.FINAL;
     }
 
     @Test void selectionIsAtomicHostOnlyAndLockedOutsideLobby() {
@@ -41,7 +41,7 @@ class BossBattleTest {
     }
 
     @Test void bothBossesFinishWithFrozenStatisticsAndNoNextWave() {
-        for (String boss : List.of("TIMUR", "KIRILL")) {
+        for (String boss : List.of("TIMUR", "KIRILL", "MENTOR")) {
             Engine e = arena(boss);
             assertEquals(boss, e.encounter.id());
             assertEquals(1, e.wave); assertEquals(e.bossMaxHp(), e.body().hp);

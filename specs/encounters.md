@@ -4,6 +4,8 @@ Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](wa
 
 ## Encounter sequence
 
+The separate [IT Mentor encounter](mentor.md) owns its walking, full-arena beam salvos, torpedoes and drain aura; it does not use Timur/Bruno phases.
+
 | Stage | Boss behavior and transition |
 | --- | --- |
 | Opening / Timur | Timur pursues and attacks. The first hit taking him to half maximum HP or less starts Bruno's intro. A lethal opening hit leaves up to 1 HP, at most half maximum, so it cannot skip the encounter. |

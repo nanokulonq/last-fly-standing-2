@@ -1,0 +1,23 @@
+{
+  "section": "IT Mentor",
+  "fields": [
+    {"path":"mentorSpeed","default":110,"min":0,"max":1500,"category":"mentor","label":"Walk speed","unit":"units/s","step":10},
+    {"path":"mentorBeamWidth","default":36,"min":14,"max":300,"category":"mentor","label":"Beam thickness","unit":"units","step":2},
+    {"path":"mentorBeamWarning","default":1,"min":0.1,"max":30,"category":"mentor","label":"Beam projection","unit":"s","step":0.1},
+    {"path":"mentorBeamDuration","default":5,"min":0.1,"max":60,"category":"mentor","label":"Beam duration","unit":"s","step":0.5},
+    {"path":"mentorBeamCooldown","default":3,"min":0.1,"max":60,"category":"mentor","label":"Cooldown after beams end","unit":"s","step":0.5},
+    {"path":"mentorBeamHitInterval","default":0.5,"min":0.05,"max":10,"category":"mentor","label":"Beam damage interval","unit":"s","step":0.05},
+    {"path":"mentorTorpedoInterval","default":3,"min":0.1,"max":60,"category":"mentor","label":"Torpedo volley interval","unit":"s","step":0.5},
+    {"path":"mentorTorpedoSpeed","default":270,"min":10,"max":2000,"category":"mentor","label":"Torpedo speed","unit":"units/s","step":10},
+    {"path":"mentorTorpedoTurnSpeed","default":0.65,"min":0,"max":6,"category":"mentor","label":"Torpedo tracking","unit":"rad/s","step":0.05},
+    {"path":"mentorTorpedoLifetime","default":10,"min":0.5,"max":30,"category":"mentor","label":"Torpedo lifetime","unit":"s","step":0.5},
+    {"path":"mentorAuraRadius","default":150,"min":0,"max":800,"category":"mentor","label":"Money drain radius","unit":"units","step":10},
+    {"path":"mentorAuraInterval","default":0.5,"min":0.05,"max":10,"category":"mentor","label":"Money drain interval","unit":"s","step":0.05}
+  ],
+  "stats": [
+    {"key":"mentorHp","label":"Mentor HP","base":"mentorHp","default":150,"health":true},
+    {"key":"mentorBeam","label":"Mentor beams","base":"damage.mentorBeam","default":1},
+    {"key":"mentorTorpedo","label":"Mentor torpedoes","base":"damage.mentorTorpedo","default":1},
+    {"key":"mentorAura","label":"Mentor money drain","base":"damage.mentorAura","default":1}
+  ]
+}

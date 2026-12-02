@@ -1,11 +1,12 @@
 // Development-only harness: exercises the production Arena with 10k moving sprites.
 import { createRoot } from 'react-dom/client';
+import { defaultSettings } from '../src/generated/settings.mjs';
 import { Arena } from '../src/Arena';
 import { idleKit } from '../src/protocol.mjs';
 import { metrics, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
-const settings = { playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, kirillHp: 5000, bossSpeed: 100, bossKickDistance: 300, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1, brunoHp: 150, brunoLaserSpeed: 600, playerStamina: 200, playerDashCost: 50, playerStaminaRegen: 10, playerDashSpeed: 800, turnstileInterval: .65, turnstileSpeed: 450, turnstileDamage: 1, pickupHeartInterval: 3, pickupUpgradeMinInterval: 7, pickupUpgradeMaxInterval: 15, pickupNukePercent: 20 };
+const settings = { ...defaultSettings, playerHp: 100, playerDamage: 10, playerRate: 100, playerSpeed: 300, playerBulletSpeed: 700, bossHp: 5000, kirillHp: 5000, bossSpeed: 100, bossKickDistance: 300, tongueDamage: 1, tongueCooldown: 3, tongueExtendDuration: .06, tongueChaseSpeed: 540, rainStartInterval: .42, rainEndInterval: .16, rainStartSpeed: 450, rainEndSpeed: 900, rainRampDuration: 120, rainDamage: 1, brunoHp: 150, brunoLaserSpeed: 600, playerStamina: 200, playerDashCost: 50, playerStaminaRegen: 10, playerDashSpeed: 800, turnstileInterval: .65, turnstileSpeed: 450, turnstileDamage: 1, pickupHeartInterval: 3, pickupUpgradeMinInterval: 7, pickupUpgradeMaxInterval: 15, pickupNukePercent: 20 };
 const players = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Benchmark ${i + 1}`, inRound: true, class: 'ACE' as const }));
 const room: Room = { code: 'RENDER', host: 1, state: 'PLAYING', epoch: 1, elapsed: 0, settings, players, wave: 1, mode: 'WAVES', selectedBoss: 'TIMUR', matchResults: [], bossMaxHp: 5000, brunoMaxHp: 150, encounter: 'TIMUR' };
 useGame.setState({ id: 1, room }); world.epoch = 1; world.bossHp = 5000;

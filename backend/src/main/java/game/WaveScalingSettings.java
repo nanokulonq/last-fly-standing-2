@@ -14,8 +14,12 @@ public record WaveScalingSettings(
         double contact,
         double question,
         double keyboard,
-        double coconut) {
-    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
+        double coconut,
+        double mentorAura,
+        double mentorBeam,
+        double mentorHp,
+        double mentorTorpedo) {
+    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
     public static WaveScalingSettings defaults() { return DEFAULTS; }
 
     public WaveScalingSettings {
@@ -33,5 +37,9 @@ public record WaveScalingSettings(
         Settings.check(question, 0.0, 1000.0);
         Settings.check(keyboard, 0.0, 1000.0);
         Settings.check(coconut, 0.0, 1000.0);
+        Settings.check(mentorAura, 0.0, 1000.0);
+        Settings.check(mentorBeam, 0.0, 1000.0);
+        Settings.check(mentorHp, 0.0, 1000.0);
+        Settings.check(mentorTorpedo, 0.0, 1000.0);
     }
 }

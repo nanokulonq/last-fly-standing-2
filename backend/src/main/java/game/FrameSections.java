@@ -8,7 +8,7 @@ final class FrameSections {
     static final int MAGIC = 0x4c465332, VERSION = 2;
     static final int CORE = 1, FLIGHT = 2, PHASE = 3;
     static final int CLASSES = 0x434c5331, HITS = 0x48555231, PICKUPS = 0x50555031,
-            KIRILL = 0x4b495232, VOLT = 0x564c5431, BRUNO_POSITION = 0x42525031, SYMBIOTE = Symbiote.MAGIC;
+            KIRILL = 0x4b495232, MENTOR = 0x4d4e5431, VOLT = 0x564c5431, BRUNO_POSITION = 0x42525031, SYMBIOTE = Symbiote.MAGIC;
     static final int HEADER_BYTES = 12, SECTION_BYTES = 12, REQUIRED = 1;
     private FrameSections() { }
 
