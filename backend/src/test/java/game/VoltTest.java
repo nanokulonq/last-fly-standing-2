@@ -105,7 +105,7 @@ class VoltTest {
         Classes.dash(e,p); Classes.dash(e,p); assertEquals(4,((Volt)p.kit).stacks);
         assertEquals(e.settings.playerDamage()*12,Classes.damage(e,p)); assertEquals(100,Classes.rate(e,p));
         e.skill(1,e.epoch,"Q",e.body().x,e.body().y); assertEquals(180,p.kit.qReady);
-        assertEquals(99987.7,e.body().hp); assertEquals(120,e.targets.primary().effects.stunUntil);
+        assertEquals(e.bossMaxHp()-12.3,e.body().hp); assertEquals(120,e.targets.primary().effects.stunUntil);
         e.skill(1,e.epoch,"E",0,0); assertEquals(480,p.kit.eReady); assertEquals(240,p.kit.eUntil); assertEquals(30,p.kit.qReady);
     }
     @Test void kirillStunPausesPhaseBookAndContactDamageButPreservesSolidBody() throws Exception {
@@ -148,8 +148,8 @@ class VoltTest {
         Engine e=arena("{\"voltDischargeDamage\":0.15}",false); var p=e.players.get(1);
         p.x=e.body().x; p.y=e.body().y; ((Volt)p.kit).stacks=4;
         Classes.hurt(e,p,.1); Classes.hurt(e,p,.1);
-        assertEquals(100000,e.body().hp); e.classes.flushReactions(e);
-        assertEquals(99999.6,e.body().hp,1e-9);
+        assertEquals(e.bossMaxHp(),e.body().hp); e.classes.flushReactions(e);
+        assertEquals(e.bossMaxHp()-.4,e.body().hp,1e-9);
     }
     @Test void blinkClearsIntersectingHazardsOnlyAtArrivalAndPreservesOrdinaryShotsAndDrops() throws Exception {
         Engine e=arena();

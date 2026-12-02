@@ -20,8 +20,12 @@ class WaveScalingTest {
         return json.treeToValue(node, Settings.class);
     }
     private static Engine arena(Encounters.Definition encounter, Settings settings, int wave) {
+        return arena(encounter, settings, wave, 1);
+    }
+    private static Engine arena(Encounters.Definition encounter, Settings settings, int wave, int players) {
         Engine e = new Engine(List.of(encounter)); e.settings = settings;
-        e.join(1, "Host"); e.start(1); e.wave = wave; e.body().hp = e.bossMaxHp();
+        for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
+        e.start(1); e.wave = wave; e.body().hp = e.bossMaxHp();
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
     }
@@ -53,33 +57,94 @@ class WaveScalingTest {
         assertEquals(2.4, stats.book()); assertEquals(1.2, stats.laser());
     }
 
-    @Test void healthRestorationAndPercentDamageUseTheScaledMaximumWithoutRescalingPhases() throws Exception {
-        Engine e = arena(Encounters.TIMUR, settings("{\"bossHp\":100,\"brunoHp\":50}"), 3);
-        assertEquals(121, e.body().hp);
-        timur(e).phase = TimurEncounter.Phase.ABSORPTION; timur(e).phaseStarted = 0; e.tick = 240;
-        e.encounter.advanceCutscene(e);
-        assertEquals(121, e.body().hp); assertEquals(60.5, timur(e).bruno.hp);
-        e.tick = 420; e.encounter.advanceCutscene(e);
-        timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
-        e.players.get(1).kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); e.targets.primary().effects.stacks = 10;
-        e.skill(1, e.epoch, "E", e.body().x, e.body().y);
-        assertEquals(108.9, e.body().hp, 1e-8);
-        e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);
-        e.motionTick = 45; e.pickups.step(e);
-        assertEquals(84.7, e.body().hp, 1e-8);
+    @Test void startingRosterScalesEveryBossInBothModesWithoutChangingSettingsOrDamage() {
+        for (Engine.MatchMode mode : Engine.MatchMode.values()) {
+            for (Encounters.Definition boss : Encounters.ALL) {
+                for (int players = 1; players <= 8; players++) {
+                    Engine e = new Engine(List.of(boss));
+                    Settings base = e.settings;
+                    WaveCombat preview = e.combat();
+                    for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
+                    e.selectMatch(1, mode.name(), boss.id()); e.start(1);
+                    assertEquals(150 * players, e.bossMaxHp());
+                    assertEquals(e.bossMaxHp(), e.body().hp);
+                    assertEquals(150 * players, e.combat().brunoHp());
+                    assertEquals(preview.tongue(), e.combat().tongue());
+                    assertEquals(preview.book(), e.combat().book());
+                    assertSame(base, e.settings);
+                    if (players > 1) {
+                        e.finish(Engine.State.DEFEAT); e.leave(players); e.start(1);
+                        assertEquals(150 * (players - 1), e.body().hp, "Restart refreshes a cached wave-1 maximum");
+                    }
+                }
+            }
+        }
+    }
 
-        Engine kirill = arena(Encounters.KIRILL, settings("{\"kirillHp\":200}"), 3);
-        kirill(kirill).transform(kirill); kirill.body().hp = 0;
-        kirill.tick = KirillSettings.ticks(kirill.settings.kirill().transformationDuration());
-        kirill(kirill).advanceCutscene(kirill);
-        assertEquals(242, kirill.body().hp);
-        kirill.body().hp = 240;
-        var coconut = kirill(kirill).hazards.spawnCoconut(kirill, kirill.body().x, kirill.body().y);
-        coconut.y = kirill.body().y;
-        kirill(kirill).hazards.step(kirill, kirill(kirill), kirill.body().x, kirill.body().y);
-        assertEquals(242, kirill.body().hp, "Coconut healing caps at the scaled maximum");
-        kirill.finish(Engine.State.DEFEAT); kirill.start(1);
-        assertEquals(1, kirill.wave); assertEquals(200, kirill.body().hp);
+    @Test void multiplierSurvivesDeathsMembershipChangesAndWavesButRefreshesOnRestart() {
+        for (Encounters.Definition boss : Encounters.ALL) {
+            Engine e = new Engine(List.of(boss));
+            e.join(1, "Host"); e.join(2, "Guest"); e.join(3, "Departing"); e.start(1);
+            WaveCombat original = e.combat();
+            e.players.get(2).hp = 0;
+            e.leave(3); e.join(4, "Waiting"); e.join(5, "Also waiting");
+            assertSame(original, e.combat()); assertEquals(450, e.bossMaxHp());
+            e.leave(2);
+            e.body().hp = 0;
+            if (e.encounter instanceof TimurEncounter fight) { fight.phase = TimurEncounter.Phase.FINAL; fight.bruno.hp = 0; }
+            else kirill(e).phase = Kirill.Phase.FINAL;
+            e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step();
+            assertEquals(2, e.wave); assertEquals(495, e.body().hp);
+            assertEquals(495, e.combat().brunoHp());
+            assertFalse(e.players.get(4).inRound); assertFalse(e.players.get(5).inRound);
+            e.finish(Engine.State.DEFEAT); e.leave(5); e.start(1);
+            assertEquals(1, e.wave); assertEquals(300, e.body().hp);
+            assertTrue(e.players.get(4).inRound);
+            e.finish(Engine.State.DEFEAT); e.lobby(1);
+            assertEquals(WaveCombat.from(e.settings, e.wave).timurHp(), e.bossMaxHp());
+            e.leave(4); e.start(1); assertEquals(150, e.body().hp);
+        }
+    }
+
+    @Test void playerAndWaveMultipliersRoundOnceAndSaturateTogether() throws Exception {
+        Settings base = settings("{\"bossHp\":1,\"kirillHp\":2,\"brunoHp\":3}");
+        WaveCombat combat = WaveCombat.from(base, 4, 3);
+        assertEquals(4, combat.timurHp()); assertEquals(8, combat.kirillHp()); assertEquals(12, combat.brunoHp());
+        assertEquals(WaveCombat.from(base, 4).book(), combat.book());
+        WaveCombat saturated = WaveCombat.from(base, Integer.MAX_VALUE, 8);
+        assertEquals(WaveCombat.LIMIT, saturated.timurHp());
+        assertEquals(WaveCombat.LIMIT, saturated.kirillHp()); assertEquals(WaveCombat.LIMIT, saturated.brunoHp());
+    }
+
+    @Test void healthRestorationAndPercentDamageUseTheScaledMaximumWithoutRescalingPhases() throws Exception {
+        for (int players : new int[] {1, 3}) {
+            Engine e = arena(Encounters.TIMUR, settings("{\"bossHp\":100,\"brunoHp\":50}"), 3, players);
+            assertEquals(121 * players, e.body().hp);
+            timur(e).phase = TimurEncounter.Phase.ABSORPTION; timur(e).phaseStarted = 0; e.tick = 240;
+            e.encounter.advanceCutscene(e);
+            assertEquals(121 * players, e.body().hp); assertEquals(60.5 * players, timur(e).bruno.hp);
+            e.tick = 420; e.encounter.advanceCutscene(e);
+            timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
+            e.players.get(1).kit = Classes.CRYO.create(e.settings.classes(), e.motionTick); e.targets.primary().effects.stacks = 10;
+            e.skill(1, e.epoch, "E", e.body().x, e.body().y);
+            assertEquals(108.9 * players, e.body().hp, 1e-8);
+            e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);
+            e.motionTick = 45; e.pickups.step(e);
+            assertEquals(84.7 * players, e.body().hp, 1e-8);
+
+            Engine kirill = arena(Encounters.KIRILL, settings("{\"kirillHp\":200}"), 3, players);
+            kirill(kirill).transform(kirill); kirill.body().hp = 0;
+            kirill.tick = KirillSettings.ticks(kirill.settings.kirill().transformationDuration());
+            kirill(kirill).advanceCutscene(kirill);
+            assertEquals(242 * players, kirill.body().hp);
+            kirill.body().hp = 242 * players - 2;
+            var coconut = kirill(kirill).hazards.spawnCoconut(kirill, kirill.body().x, kirill.body().y);
+            coconut.y = kirill.body().y;
+            kirill(kirill).hazards.step(kirill, kirill(kirill), kirill.body().x, kirill.body().y);
+            assertEquals(242 * players, kirill.body().hp, "Coconut healing caps at the scaled maximum");
+            kirill.finish(Engine.State.DEFEAT); kirill.start(1);
+            assertEquals(1, kirill.wave); assertEquals(200 * players, kirill.body().hp);
+        }
     }
 
     @Test void realKickBookContactAndCoconutDamageUseTheirOwnModifiers() throws Exception {

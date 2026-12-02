@@ -156,11 +156,11 @@ class SymbioteTest {
         Engine e = arena(2); var cryo = e.players.get(2);
         cryo.kit = Classes.CRYO.create(e.settings.classes(), e.motionTick);
         q(e); e.spawnOwned(cryo, e.body().x, e.body().y, 1); e.step();
-        assertEquals(148, e.body().hp); assertEquals(1, e.targets.primary().effects.stacks);
+        assertEquals(e.bossMaxHp() - 2, e.body().hp); assertEquals(1, e.targets.primary().effects.stacks);
         assertTrue(kit(e).marked(e, e.targets.primary()));
         e.targets.primary().effects.stacks = 10;
         e.skill(2, e.epoch, "E", 0, 0);
-        assertEquals(118, e.body().hp); assertTrue(e.targets.primary().effects.frozen(e.motionTick));
+        assertEquals(Engine.round(e.bossMaxHp() * .8 - 2), e.body().hp); assertTrue(e.targets.primary().effects.frozen(e.motionTick));
         assertTrue(kit(e).marked(e, e.targets.primary()));
         assertEquals(2, hit(e, 1, 1)); assertTrue(e.targets.primary().effects.frozen(e.motionTick));
     }

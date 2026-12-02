@@ -27,11 +27,12 @@ class BrunoTest {
 
     @Test void firstCrossingPausesCombatAndRestoresTimursRemainingHp() {
         Engine e = arena();
-        hit(e, e.body().x, e.body().y, 74);
+        double remainingHp = e.bossMaxHp() / 2 - 10;
+        hit(e, e.body().x, e.body().y, e.bossMaxHp() / 2 - 1);
         assertEquals(DORMANT, timur(e).bruno.phase);
         hit(e, e.body().x, e.body().y, 11);
         assertEquals(INTRO, timur(e).bruno.phase);
-        assertEquals(65, e.body().hp);
+        assertEquals(remainingHp, e.body().hp);
         assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
 
         Engine.Player p = e.players.get(1);
@@ -53,30 +54,30 @@ class BrunoTest {
         assertEquals(e.combat().brunoHp(), timur(e).bruno.hp);
 
         hit(e, e.body().x, e.body().y, 500);
-        assertEquals(65, e.body().hp);
+        assertEquals(remainingHp, e.body().hp);
         assertEquals(e.combat().brunoHp(), timur(e).bruno.hp);
         assertTrue(e.bullets.isEmpty(), "Timur destroys a shot while writing");
         assertTrue(arrow.x[0] > arrowX);
         assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
-        hit(e, timur(e).bruno.x, timur(e).bruno.y, 150);
+        hit(e, timur(e).bruno.x, timur(e).bruno.y, e.combat().brunoHp());
         assertEquals(OUTRO, timur(e).bruno.phase);
         assertEquals(0, timur(e).bruno.hp);
         assertEquals(Engine.State.PLAYING, e.state);
         assertTrue(timur(e).rain.arrows.isEmpty()); assertTrue(e.bullets.isEmpty());
         advance(e, 239);
         assertEquals(OUTRO, timur(e).bruno.phase);
-        assertEquals(65, e.body().hp);
+        assertEquals(remainingHp, e.body().hp);
         e.step();
         assertEquals(COMPLETE, timur(e).bruno.phase);
         hit(e, e.body().x, e.body().y, 20);
         assertEquals(COMPLETE, timur(e).bruno.phase);
-        assertEquals(45, e.body().hp);
-        hit(e, e.body().x, e.body().y, 90);
+        assertEquals(remainingHp - 20, e.body().hp);
+        hit(e, e.body().x, e.body().y, e.bossMaxHp());
         assertEquals(TimurEncounter.Phase.ABSORPTION, timur(e).phase);
         assertEquals(Engine.State.PLAYING, e.state);
         advance(e, 240 + 180);
-        hit(e, timur(e).bruno.x, timur(e).bruno.y, 150);
-        hit(e, e.body().x, e.body().y, 150);
+        hit(e, timur(e).bruno.x, timur(e).bruno.y, e.combat().brunoHp());
+        hit(e, e.body().x, e.body().y, e.bossMaxHp());
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         chooseUpgrades(e); e.step();
         assertEquals(DORMANT, timur(e).bruno.phase);
@@ -102,7 +103,7 @@ class BrunoTest {
         Engine e = arena();
         Engine.Player first = e.players.get(1), second = e.players.get(2);
         first.x = second.x = ArenaBounds.CENTER_X; first.y = second.y = 900;
-        hit(e, e.body().x, e.body().y, 75);
+        hit(e, e.body().x, e.body().y, e.bossMaxHp() / 2);
         advance(e, 180);
         assertEquals(APPROACH, timur(e).bruno.phase);
         timur(e).bruno.x = ArenaBounds.CENTER_X;
@@ -169,7 +170,7 @@ class BrunoTest {
         assertEquals(1600, e.targets.get(Engine.HitBoss.BRUNO).y());
         assertTrue(Double.isFinite(b.entry(3000, 1700, 3000, 1700, 3000, 1800)));
         assertEquals(Double.POSITIVE_INFINITY, b.entry(3000, Bruno.Y, 3000, Bruno.Y, 3000, 1600));
-        hit(e, b.x, b.y, 10); assertEquals(140, b.hp);
+        hit(e, b.x, b.y, 10); assertEquals(e.combat().brunoHp() - 10, b.hp);
     }
 
     @Test void introAndRevivalSpawnAboveTimursCurrentPositionWithArenaClearance() {

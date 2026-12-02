@@ -61,7 +61,7 @@ try {
   const final = await guest.wait(c => c.frame?.kirill?.phase === KirillPhase.final && c.frame);
   assert.equal(final.kirill.started - transform.kirill.started, tuned.transformationDuration * 60);
   assert.ok(final.motionTick - transform.motionTick <= 3);
-  assert.equal(final.bossHp, 12);
+  assert.equal(final.bossHp, 24);
 
   const burst = await host.wait(c => c.frame?.kirill?.effects.some(effect => effect.kind === KirillEffect.ban
     || effect.kind === KirillEffect.mock) && c.frame, 16_000);

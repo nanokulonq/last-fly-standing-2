@@ -22,6 +22,15 @@ try {
     host.send({ type: 'start' });
     await host.wait(c => c.frame?.epoch > previousEpoch && c.frame.epoch === c.room.epoch);
     assert.equal(host.room.encounter, boss); assert.equal(host.room.wave, 1);
+    assert.equal(host.room.bossMaxHp, 2); assert.equal(host.room.brunoMaxHp, 2);
+    assert.equal(host.frame.bossHp, 2);
+    const waiting = await open();
+    waiting.send({ type: 'join', name: 'Waiting observer', code: host.room.code });
+    await waiting.wait(c => c.room && c.frame);
+    assert.equal(waiting.room.bossMaxHp, 2); assert.equal(waiting.room.brunoMaxHp, 2);
+    assert.equal(waiting.room.players.find(p => p.id === waiting.id).inRound, false);
+    await waiting.close(); await host.wait(c => c.room.players.length === 2);
+    assert.equal(host.room.bossMaxHp, 2);
     host.send({ type: 'match', mode: 'WAVES', boss });
     await host.wait(c => c.messages.some(m => m.type === 'error' && /lobby/.test(m.message)));
     fire = setInterval(() => { if (host.room.state === 'PLAYING') host.shootBoss(); }, 40);

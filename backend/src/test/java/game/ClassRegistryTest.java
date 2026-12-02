@@ -115,10 +115,10 @@ class ClassRegistryTest {
     @Test void fifthClassFiresAndHitsThroughTheOrdinarySimulationAndKeepsItsBirthDefinitionAfterLeaving() {
         Engine e = arena(); var p = e.players.get(1); Probe kit = (Probe)p.kit;
         e.spawnOwned(p, e.body().x, e.body().y, Classes.damage(e, p)); e.step();
-        assertTrue(kit.events.contains("hit")); assertEquals(979, e.body().hp);
+        assertTrue(kit.events.contains("hit")); assertEquals(e.bossMaxHp() - 21, e.body().hp);
         e.spawnOwned(p, e.body().x, e.body().y, Classes.damage(e, p)); var shot = e.bullets.getLast();
         e.leave(1); e.step();
-        assertEquals(42, shot.definition.styleId()); assertEquals(958, e.body().hp);
+        assertEquals(42, shot.definition.styleId()); assertEquals(e.bossMaxHp() - 42, e.body().hp);
         e.statistics.finish(); assertEquals(42, e.statistics.results().getFirst().damage());
     }
 

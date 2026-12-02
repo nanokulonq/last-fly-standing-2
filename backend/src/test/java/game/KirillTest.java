@@ -129,7 +129,7 @@ class KirillTest {
         e.step();
         assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id));
         assertTrue(kirill(e).embarrassedUntil > e.motionTick);
-        assertEquals(e.settings.bossHp(), e.body().hp);
+        assertEquals(e.bossMaxHp(), e.body().hp);
 
         e.tick = e.motionTick = ticks(DEFAULTS.preparationDuration()) - 1;
         e.step();
@@ -364,7 +364,7 @@ class KirillTest {
         Engine.Player p = e.players.get(1);
         e.pickups.apply(e, p, Pickups.Kind.NUKE);
         e.step();
-        e.spawn(0, e.body().x, e.body().y, 0, 3000, 150, 0);
+        e.spawn(0, e.body().x, e.body().y, 0, 3000, e.bossMaxHp(), 0);
         e.step();
         assertEquals(TRANSFORMATION, kirill(e).phase);
         assertEquals(Engine.State.PLAYING, e.state);
@@ -378,13 +378,13 @@ class KirillTest {
         assertEquals(motion, e.motionTick);
         e.step();
         assertEquals(FINAL, kirill(e).phase);
-        assertEquals(150, e.body().hp);
+        assertEquals(e.bossMaxHp(), e.body().hp);
         e.step();
         assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == COCONUT));
         assertTrue(kirill(e).hazards.flights.stream().anyMatch(f -> f.kind == QUESTION));
         steps(e, 45);
-        assertEquals(150, e.body().hp);
-        e.spawn(0, e.body().x, e.body().y, 0, 3000, 150, 0);
+        assertEquals(e.bossMaxHp(), e.body().hp);
+        e.spawn(0, e.body().x, e.body().y, 0, 3000, e.bossMaxHp(), 0);
         e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         assertEquals(0, kirill(e).hazards.size());
@@ -402,7 +402,7 @@ class KirillTest {
         falling.y = e.body().y - DEFAULTS.bodyRadiusY() - DEFAULTS.coconutRadius() - 2;
         int fallingId = falling.id;
         e.step();
-        assertEquals(62, e.body().hp);
+        assertEquals(50 + e.bossMaxHp() * .08, e.body().hp);
         assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == fallingId));
 
         Engine.Player near = e.players.get(1), far = e.players.get(2);
@@ -446,7 +446,7 @@ class KirillTest {
             for (int i = 1; i <= hits; i++) {
                 e.spawn(0, 744, 540, 0, 3000, 100_000, 0);
                 e.step();
-                assertEquals(150, e.body().hp);
+                assertEquals(e.bossMaxHp(), e.body().hp);
                 if (i < hits) assertEquals(hits - i, coconut.variant);
             }
             assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id));

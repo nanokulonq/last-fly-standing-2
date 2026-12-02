@@ -24,7 +24,7 @@ Freeze results at match end, exposing the same totals to every room member, incl
 
 ## Initialization and boundaries
 
-Start/restart preserves connected membership, host, settings and class choices, but resets match duration, upgrades and wave progression. Wave initialization and the distinction between match and wave state belong to [waves](waves.md#transition-and-recovery).
+Start/restart preserves connected membership, host, settings and class choices, but resets match duration, upgrades and wave progression, and captures membership for [boss HP scaling](waves.md#hp-and-damage-scaling). Wave initialization and the distinction between match and wave state belong to [waves](waves.md#transition-and-recovery).
 
 ## Clocks and cutscenes
 

@@ -16,10 +16,10 @@ try {
   host.send({ type: 'settings', settings: { ...host.room.settings, brunoLaserSpeed: 5001 } });
   await host.wait(c => c.messages.some(m => m.type === 'error'));
 
-  host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 20, kirillHp: 20, bossSpeed: 0, brunoHp: 11,
+  host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 10, kirillHp: 10, bossSpeed: 0, brunoHp: 5.5,
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
     rainStartInterval: 10, rainEndInterval: 10 } });
-  await guest.wait(c => c.room.settings.brunoLaserSpeed === 300);
+  await guest.wait(c => c.room.settings.bossHp === 10 && c.room.settings.brunoHp === 5.5);
   await host.startEncounter('TIMUR', [guest]); await host.wait(c => c.frame?.epoch === 1);
   host.input();
   const intro = await waitPhase(host, BrunoPhase.intro);

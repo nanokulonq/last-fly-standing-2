@@ -60,6 +60,8 @@ public class SettingsFixtureTest {
         equal(5.3, changed.damage().probeAttack());
         equal(6.4, WaveCombat.from(changed, 2).probeAttack());
         equal(330, WaveCombat.from(changed, 2).probeHp());
+        equal(990, WaveCombat.from(changed, 2, 3).probeHp());
+        equal(6.4, WaveCombat.from(changed, 2, 3).probeAttack());
         equal(defaults.classes().voltQCooldown(), changed.classes().voltQCooldown());
         check(SettingsPatch.read(json, json.valueToTree(changed), changed).equals(changed), "Full payload roundtrip");
 

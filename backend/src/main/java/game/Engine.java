@@ -78,10 +78,12 @@ public final class Engine {
     private long completedTicks;
     private Settings combatSettings;
     private int combatWave = -1;
+    private int matchPlayers = 1, combatPlayers;
     private WaveCombat combat;
     WaveCombat combat() {
-        if (combatSettings != settings || combatWave != wave) {
-            combat = WaveCombat.from(settings, wave); combatSettings = settings; combatWave = wave;
+        if (combatSettings != settings || combatWave != wave || combatPlayers != matchPlayers) {
+            combat = WaveCombat.from(settings, wave, matchPlayers);
+            combatSettings = settings; combatWave = wave; combatPlayers = matchPlayers;
         }
         return combat;
     }
@@ -155,12 +157,14 @@ public final class Engine {
         hazards.endEncounter(this);
         for (Player p : players.values()) p.inRound = false;
         clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); encounter.clear(this); classes.reset(this); pickups.reset(this); state = State.LOBBY;
+        matchPlayers = 1;
         resetEncounter(); waveCleared = false;
     }
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
         upgrades.reset(this); waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
+        matchPlayers = Math.max(1, players.size());
         statistics.start(players.values());
         for (Player p : players.values()) p.inRound = true;
         beginWave();
