@@ -1,4 +1,4 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Texture } from 'pixi.js';
 import { encounterViews } from '../src/views/EncounterViews';
 import { hazardViews } from '../src/views/HazardViews';
 import { classViews } from '../src/views/ClassViews';
@@ -10,6 +10,7 @@ import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
 import { idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
 import type { CameraCue } from '../src/arenaGeometry.mjs';
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 
 const check = (condition: boolean, message: string) => { if (!condition) throw new Error(message); };
 async function run() {
@@ -32,6 +33,7 @@ async function run() {
   for (let i = 1; i <= 1000; i++) world.shots.set(i, {
     id: i, team: i % 2, kind: i % 5, x: i * 19 % 1920, y: i * 13 % 1080, vx: 100, vy: 0, owner: 1, tick: 0, born: 0,
   });
+  let backgroundTextures: Texture[] | undefined;
   for (let mount = 0; mount < 2; mount++) {
     const app = new Application();
     await app.init({ width: 1920, height: 1080, preference: 'webgl', background: '#160e0a' });
@@ -40,6 +42,15 @@ async function run() {
     const projectiles = (await ProjectileViews.load(app, worldLayer))(); worldLayer.addChild(projectiles.layer); projectiles.mountEffects();
     for (const style of [0, 1, 2, 3, 4]) check(projectiles.effects(style).layer.parent === worldLayer, 'Projectile effects escaped the camera container');
     const encounters = encounterFactories.map(f => f.create()), hazards = hazardFactories.map(f => f.create()), classes = classFactories.map(f => f.create());
+    for (const view of encounters) {
+      check(view.background.x === 0 && view.background.y === 0 && view.background.width === ARENA_WIDTH && view.background.height === ARENA_HEIGHT,
+        'Background does not cover the arena at world origin');
+      check(!view.background.visible, 'Inactive background was visible before its first frame');
+      app.stage.addChildAt(view.background, 0);
+    }
+    check(encounters[0].background.texture !== encounters[1].background.texture, 'Boss backgrounds must have independent asset identities');
+    if (backgroundTextures) check(encounters.every((v, i) => v.background.texture === backgroundTextures![i]), 'Background texture cache changed across remounts');
+    else backgroundTextures = encounters.map(v => v.background.texture);
     for (const view of encounters) app.stage.addChild(view.body, view.afterActors, view.overlay);
     for (const view of hazards) app.stage.addChild(view.layer);
     for (const view of classes) app.stage.addChild(view.layer);
@@ -68,6 +79,7 @@ async function run() {
       for (const view of encounters) view.reset();
       const encounter = encounters[wave % 2]; encounter.update(frame);
       check(encounter.body.visible && !encounters[1 - wave % 2].body.visible, 'Inactive encounter leaked');
+      check(encounter.background.visible && !encounters[1 - wave % 2].background.visible, 'Encounter switch leaked a background');
       for (const view of hazards) view.update(frame);
       for (let i = 0; i < classActors.length; i++) {
         const actor = { id: i + 1, hp: 100, kit: { ...idleKit(), kind: i, stacks: 3, brood: 3, shield: 3 } } as Actor;
@@ -113,9 +125,10 @@ async function run() {
     projectiles.destroy(); projectiles.destroy();
     for (const view of [...encounters, ...hazards, ...classes, ...classActors]) { view.destroy(); view.destroy(); }
     app.destroy(true, { children: true, texture: false });
+    check(backgroundTextures.every(texture => !texture.destroyed && texture.source.resource !== null), 'Shared background texture was destroyed');
     check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  document.getElementById('result')!.textContent = 'PASS: independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

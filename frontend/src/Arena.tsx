@@ -109,9 +109,6 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       // Hide hazard births/flight outside the wall without changing simulation.
       const boundary = new Graphics().rect(0, 0, ARENA_WIDTH, ARENA_HEIGHT).fill(0xffffff);
       worldLayer.addChild(boundary); arenaLayer.mask = boundary;
-      const grid = new Graphics().rect(0, 0, ARENA_WIDTH, ARENA_HEIGHT).fill(0x160e0a);
-      for (let x = 0; x <= ARENA_WIDTH; x += 120) for (let y = 0; y <= ARENA_HEIGHT; y += 120) grid.circle(x, y, 1.7).fill({ color: 0x9e8068, alpha: .12 });
-      arenaLayer.addChild(grid);
       const wall = new Graphics().rect(-14, -14, ARENA_WIDTH + 28, ARENA_HEIGHT + 28).stroke({ color: 0x49392f, width: 28 })
         .rect(-3, -3, ARENA_WIDTH + 6, ARENA_HEIGHT + 6).stroke({ color: 0xba9470, width: 6 });
       worldLayer.addChild(wall);
@@ -119,6 +116,9 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         ProjectileViews.load(app, arenaLayer), encounterViews.load(), hazardViews.load(), classViews.load(),
       ]);
       if (disposed) return;
+      for (const factory of encounterFactories) {
+        const view = factory.create(); encounters.set(factory.id, view); arenaLayer.addChild(view.background);
+      }
       const mistLayer = new Container(); arenaLayer.addChild(mistLayer);
       const projectilesView = projectiles = createProjectiles();
       for (const factory of hazardFactories) {
@@ -127,9 +127,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       for (const view of hazards) if (view.plane === 'ground') arenaLayer.addChild(view.layer);
       arenaLayer.addChild(projectilesView.layer);
       for (const view of hazards) if (view.plane === 'flight') arenaLayer.addChild(view.layer);
-      for (const factory of encounterFactories) {
-        const view = factory.create(); encounters.set(factory.id, view); arenaLayer.addChild(view.body);
-      }
+      for (const view of encounters.values()) arenaLayer.addChild(view.body);
       const actorLayer = new Container(); arenaLayer.addChild(actorLayer);
       for (const view of encounters.values()) arenaLayer.addChild(view.afterActors);
       projectilesView.mountEffects();

@@ -51,7 +51,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 | [classes.html](../frontend/tests/classes.html) | Default and maximum companion orbit/line/shield positions and saturated ice pools/shared-atlas remounts. |
 | [pickups.html](../frontend/tests/pickups.html) | Icons, decoy anchor, saturated drop/bomb replacement, empty state and shared-texture remounts. |
 | [render.html](../frontend/tests/render.html) | Production Arena with synthetic 10,000 moving projectiles; isolated renderer measurements. |
-| [views.html](../frontend/tests/views.html) | Automated production registry checks: two WebGL mounts, both encounters, every class/style, 1,000 pooled shots, saturated rain/gates, repeated wave resets/destroy and shared texture identity. |
+| [views.html](../frontend/tests/views.html) | Automated production registry checks: two WebGL mounts, both encounters, independently cached arena backgrounds, every class/style, 1,000 pooled shots, saturated rain/gates, repeated wave resets/destroy and shared texture identity. |
 
 For functionality changes, verify affected flows in the resulting game: entry/invite, host/guest controls, live arena, resizing/narrow HUD, outcome, restart/lobby and exit as applicable. Check console errors and cleanup. Remount/saturation checks complement gameplay checks; neither substitutes for the other.
 

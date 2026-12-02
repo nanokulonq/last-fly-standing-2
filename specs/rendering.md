@@ -2,7 +2,13 @@
 
 Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates registered views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
 
-World layers, including projectile muzzle/impact effects and encounter overlays, share one panning container under the [arena camera contract](arena.md). A single arena mask clips presentation to the floor; the boundary wall remains outside the masked content. Encounter views fill a reused camera cue with their scene focus/timing. View updates and server synchronization remain in world coordinates, including entities outside the viewport; panning does not remove simulation/network state. Arena teardown owns the container, floor, wall and mask, while view modules retain their normal reset/destroy responsibilities.
+World layers, including projectile muzzle/impact effects and encounter overlays, share one panning container under the [arena camera contract](arena.md). A single arena mask clips presentation to the floor; the boundary wall remains outside the masked content. Encounter views fill a reused camera cue with their scene focus/timing. View updates and server synchronization remain in world coordinates, including entities outside the viewport; panning does not remove simulation/network state. Arena teardown owns the container, wall and mask, while encounter views own the floor sprites and view modules retain their normal reset/destroy responsibilities.
+
+## Arena backgrounds
+
+Each encounter view owns a single background Sprite, placed at world origin and sized to the arena bounds beneath all world entities/effects. It pans with the camera and shares the arena mask; the external void and boundary wall remain separate. The supplied 4K artwork replaces the procedural brown floor/grid without tiling, tinting or parallax. [Timur's background](../frontend/public/assets/arenas/timur_background.png) and [Kirill's background](../frontend/public/assets/arenas/kirill_background.png) are independently replaceable PNG assets. Kirill currently uses an unchanged copy of Timur's artwork as a placeholder.
+
+Encounter definitions load/cache their background textures alongside other artwork before view creation. Reset hides each background, including inactive encounters; the active view reveals its own background after its first authoritative frame, including on results. Switching encounters never leaves the previous background visible. Destroy releases the arena-owned sprites without destroying cached textures, which survive wave resets and remounts. To give another boss its own background, load its asset and expose it through the encounter view's background layer; Arena needs no boss-ID branches.
 
 ## View registries
 
@@ -74,6 +80,6 @@ Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) preallocates tw
 
 ## Ownership and cleanup
 
-Preserve dark brown arena `#160e0a`, subtle warm grid/boundary marks and readable cartoon graphics. [Art.tsx](../frontend/src/Art.tsx) supplies menu SVG/CSS artwork; optional fonts fall back to system fonts. [generate-assets.ps1](../scripts/generate-assets.ps1) regenerates procedural PNGs; legacy player art remains available and missing projectile textures have runtime fallbacks.
+Preserve the supplied [arena backgrounds](#arena-backgrounds), readable boundary wall and cartoon graphics. [Art.tsx](../frontend/src/Art.tsx) supplies menu SVG/CSS artwork; optional fonts fall back to system fonts. [generate-assets.ps1](../scripts/generate-assets.ps1) regenerates procedural PNGs; legacy player art remains available and missing projectile textures have runtime fallbacks.
 
 Pool sprites and bounded effects; drop cosmetic decoration on saturation without affecting simulation. Clear round/room/epoch event state as specified in [networking](networking.md). Arena teardown releases owned meshes/buffers, sprites, subscriptions, listeners, timers and WebGL contexts. Shared PNG/SVG textures and atlases survive later arenas. Skip departed actors/impact owners when membership and snapshots arrive at different times. [Verification](verification.md) lists production-renderer remount/saturation harnesses.
