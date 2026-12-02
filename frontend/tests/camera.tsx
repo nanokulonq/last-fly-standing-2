@@ -7,19 +7,38 @@ import { arrowState, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
 const room: Room = { code: 'CAMERA', host: 1, state: 'PLAYING', epoch: 1, elapsed: 0, settings: structuredClone(defaultSettings),
-  players: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: i ? `Remote ${i}` : 'Local player', inRound: true, class: 'ACE' })),
+  players: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: i ? `Remote ${i}` : 'Local player', inRound: true, class: i ? 'ACE' : 'VOLT' })),
   wave: 1, mode: 'WAVES', selectedBoss: 'TIMUR', matchResults: [], bossMaxHp: 5000, brunoMaxHp: 150, encounter: 'TIMUR' };
 useGame.setState({ id: 1, room });
 world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossHp = 5000;
 world.actors = room.players.map((p, i) => ({ ...p, x: CENTER_X + Math.cos(i * Math.PI / 4) * 400,
   y: CENTER_Y + Math.sin(i * Math.PI / 4) * 400, hp: 10, angle: Math.PI, seq: 0, tongueHitTick: -100,
-  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: idleKit() }));
+  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: i ? 0 : 3 } }));
 world.previous = world.actors;
 let scene = '', sceneAt = 0;
+let pull: { x: number; y: number; started: number } | undefined;
 function place(x: number, y: number) {
+  pull = undefined; world.actors[0].forcedUntil = world.actors[0].forcedVx = world.actors[0].forcedVy = 0;
   scene = ''; world.bruno.phase = BrunoPhase.dormant; world.fightPhase = FightPhase.opening; world.kirill = null;
   room.encounter = 'TIMUR'; room.epoch++; world.actors[0].x = x; world.actors[0].y = y; world.actors[0].hp = 10;
   world.previous = structuredClone(world.actors);
+}
+function displace(kind: 'blink' | 'pull') {
+  scene = ''; room.encounter = 'TIMUR'; world.kirill = null;
+  world.bruno.phase = BrunoPhase.dormant; world.fightPhase = FightPhase.opening;
+  const player = world.actors[0]; player.hp = 10;
+  world.previous = structuredClone(world.actors);
+  if (kind === 'blink') {
+    pull = undefined; player.forcedUntil = player.forcedVx = player.forcedVy = 0;
+    player.x = CENTER_X + (player.x > CENTER_X ? -450 : 450);
+    player.y = CENTER_Y + (player.y > CENTER_Y ? -250 : 250);
+    player.kit.blinkSerial++;
+  } else {
+    pull = { x: player.x, y: player.y, started: performance.now() };
+    player.forcedVx = (CENTER_X - player.x) / .25; player.forcedVy = (CENTER_Y - player.y) / .25;
+    player.forcedUntil = world.motionTick + 15;
+  }
+  world.tick += 3; world.received = performance.now();
 }
 function cutscene(kind: string) {
   place(3500, 1800); scene = kind; sceneAt = performance.now();
@@ -42,6 +61,12 @@ setInterval(() => {
       if (age >= 7) { world.fightPhase = FightPhase.final; world.bruno.phase = BrunoPhase.approach; scene = ''; }
     }
   } else world.motionTick += 3;
+  if (pull) {
+    world.previous = structuredClone(world.actors);
+    const t = Math.min(1, (performance.now() - pull.started) / 250), player = world.actors[0];
+    player.x = pull.x + (CENTER_X - pull.x) * t; player.y = pull.y + (CENTER_Y - pull.y) * t;
+    if (t === 1) { pull = undefined; player.forcedUntil = player.forcedVx = player.forcedVy = 0; }
+  }
   // An outside birth must remain hidden in the void at the top-left wall.
   arrowState.set(1, { id: 1, mode: 0, tick: world.motionTick, speed: 0, vx: 0, vy: 0,
     points: Array.from({ length: 18 }, (_, n) => n % 2 ? 200 : -150 - Math.floor(n / 2) * 15) });
@@ -50,7 +75,9 @@ const root = createRoot(document.getElementById('root')!); let mount = 0;
 function render() { root.render(<div className="app app--match"><main className="match"><div className="arena-frame"><Arena key={mount}/></div>
   <nav aria-label="Camera scenarios" style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
     <button onClick={() => place(20, 20)}>Top left</button><button onClick={() => place(3820, 2140)}>Bottom right</button>
-    <button onClick={() => place(2320, 1080)}>Eight players</button><button onClick={() => cutscene('intro')}>Timur cutscene</button>
+    <button onClick={() => place(2320, 1080)}>Eight players</button>
+    <button onClick={() => displace('blink')}>Volt Blink</button><button onClick={() => displace('pull')}>Tongue pull</button>
+    <button onClick={() => cutscene('intro')}>Timur cutscene</button>
     <button onClick={() => cutscene('absorption')}>Absorption and revival</button><button onClick={() => cutscene('kirill')}>Kirill cutscene</button>
     <button onClick={() => { world.actors[0].hp = 0; }}>Death</button><button onClick={() => { useGame.setState({ id: 99 }); }}>Spectator</button>
     <button onClick={() => { useGame.setState({ id: 1 }); place(2320, 1080); }}>Reset</button>

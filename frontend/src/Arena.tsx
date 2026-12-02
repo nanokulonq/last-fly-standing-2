@@ -27,12 +27,12 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     const cameraCue: CameraCue = { key: '', age: 0, duration: 1, x: CENTER_X, y: CENTER_Y, hold: false };
     const viewport = { left: 0, top: 0, right: VIEW_WIDTH, bottom: VIEW_HEIGHT };
     let pointerX: number | undefined, pointerY: number | undefined, resetCamera = true;
-    function refreshAim(x = camera.x, y = camera.y) {
+    function refreshAim() {
       if (!initialized || pointerX === undefined || pointerY === undefined) return;
       const rect = app.canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      aimX = cursorWorldX(pointerX, rect, x);
-      aimY = cursorWorldY(pointerY, rect, y);
+      aimX = cursorWorldX(pointerX, rect, camera.x);
+      aimY = cursorWorldY(pointerY, rect, camera.y);
     }
     let localX = 0, localY = 0, lastTick = -1, localEpoch = -1, localRoom = '', previousFrame = performance.now(), fpsAt = previousFrame, frames = 0;
     let predictedDash: { seq: number; until: number; dx: number; dy: number } | undefined, lastRewind = -100;
@@ -138,6 +138,14 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       for (const view of encounters.values()) arenaLayer.addChild(view.overlay);
       const frame: ViewFrame = { room: useGame.getState().room!, world, actors, now: 0, dt: 0, elapsed: 0, alpha: 0,
         extrapolate: 0, flightExtrapolation: 0, displayMotion: 0, bossX: 0, bossY: 0, living: false, cinematic: false, clearingCombat: false, viewport };
+      function updateCamera(x: number, y: number, encounter: EncounterView) {
+        if (resetCamera) { camera.reset(x, y); if (world.tick >= 0) resetCamera = false; }
+        camera.update(x, y, frame.living && frame.cinematic && encounter.camera(frame, cameraCue) ? cameraCue : null, frame.elapsed);
+        worldLayer.position.set(VIEW_WIDTH / 2 - camera.x, VIEW_HEIGHT / 2 - camera.y);
+        viewport.left = camera.x - VIEW_WIDTH / 2; viewport.right = camera.x + VIEW_WIDTH / 2;
+        viewport.top = camera.y - VIEW_HEIGHT / 2; viewport.bottom = camera.y + VIEW_HEIGHT / 2;
+        refreshAim();
+      }
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
@@ -178,6 +186,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         frame.clearingCombat = clearingCombat;
         for (const view of hazards) view.update(frame);
         playerHits.update(cinematic ? 0 : frameMs / 1000);
+        let cameraFollowed = false;
         for (const player of world.actors) {
           // Room membership can update before the next combat snapshot.
           if (!room.players.some(p => p.id === player.id)) continue;
@@ -238,7 +247,8 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           }
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
           if (player.id === id) {
-            if (!cinematic) refreshAim(x, y);
+            // Aim and facing use the camera that will render this same frame.
+            updateCamera(x, y, encounter); cameraFollowed = true;
             if (player.hp <= 0) { lastTick = -1; predictedDash = undefined; keys.clear(); fire = false; }
           }
           const protectedNow = living && player.hp > 0 && world.motionTick < player.invulnerableUntil;
@@ -270,14 +280,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
-        const followed = actors.get(id)?.body;
-        const followX = followed?.x ?? bossX, followY = followed?.y ?? bossY;
-        if (resetCamera) { camera.reset(followX, followY); resetCamera = false; }
-        camera.update(followX, followY, living && cinematic && encounter.camera(frame, cameraCue) ? cameraCue : null);
-        worldLayer.position.set(VIEW_WIDTH / 2 - camera.x, VIEW_HEIGHT / 2 - camera.y);
-        viewport.left = camera.x - VIEW_WIDTH / 2; viewport.right = camera.x + VIEW_WIDTH / 2;
-        viewport.top = camera.y - VIEW_HEIGHT / 2; viewport.bottom = camera.y + VIEW_HEIGHT / 2;
-        refreshAim();
+        if (!cameraFollowed) updateCamera(bossX, bossY, encounter);
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
           effectsFor(shot.kind).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);

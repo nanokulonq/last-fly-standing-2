@@ -13,8 +13,9 @@ export function cursorWorldY(clientY, rect, cameraY) {
 
 const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 export const CAMERA_PAN_SECONDS = .4;
+export const CAMERA_FOLLOW_SECONDS = .12;
 
-/** Gameplay follows the displayed actor exactly; only cutscenes interpolate. */
+/** Time-based damping follows the actor; cutscenes keep their authored pans. */
 export class ArenaCamera {
   x = CENTER_X;
   y = CENTER_Y;
@@ -26,8 +27,13 @@ export class ArenaCamera {
     this.x = this.fromX = x; this.y = this.fromY = y; this.scene = '';
   }
 
-  update(playerX, playerY, cue) {
-    if (!cue) { this.reset(playerX, playerY); return; }
+  update(playerX, playerY, cue, elapsedSeconds) {
+    if (!cue) {
+      this.scene = '';
+      const follow = -Math.expm1(-Math.max(0, elapsedSeconds) / CAMERA_FOLLOW_SECONDS);
+      this.x += (playerX - this.x) * follow; this.y += (playerY - this.y) * follow;
+      return;
+    }
     if (this.scene !== cue.key) {
       this.scene = cue.key; this.fromX = this.x; this.fromY = this.y;
     }
