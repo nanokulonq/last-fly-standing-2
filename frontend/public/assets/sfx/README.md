@@ -1,7 +1,16 @@
-# Damage samples
+# Sound samples
 
-The WAV assets come from user-supplied player and Timur recordings: one player hurt sound and six Timur variants separated by silence. The prepared files trim those pauses, downmix to mono at 44.1 kHz/16-bit PCM and use short edge fades to avoid clicks. Game playback uses only these prepared WAV files.
+The WAV assets come from user-supplied recordings. Prepared files trim outer silence and downmix to mono at 44.1 kHz/16-bit PCM. One-shots use short edge fades; the laser uses a short crossfade across its loop seam. Game playback uses only these prepared assets; original MP3 files are not required.
 
-`player-hurt-1.wav` is the player bank; `timur-hurt-1.wav` through `timur-hurt-6.wav` are the Timur variants. Bruno and Kirill currently share these same files through separate banks in [damageSounds.ts](../../../src/damageSounds.ts). Replace those bank URLs when unique recordings are available; no duplicate download or decode is needed for shared URLs.
+| Files | Source and use |
+| --- | --- |
+| `player-hurt-1.wav` | Single player hurt recording. |
+| `timur-hurt-1.wav` through `timur-hurt-6.wav` | Six variants split at the original recording's silent gaps; also used by Kirill. |
+| `bruno-hurt.wav` | Unique Bruno hurt recording. |
+| `shot-default.wav` | Shared Ace/Broodmother shot. |
+| `shot-ice-1.wav` through `shot-ice-4.wav` | Four frozen-shot recordings. |
+| `shot-volt-1.wav` through `shot-volt-4.wav` | Four electric-shot recordings; also used by empowered Volt shots. |
+| `bruno-laser.wav` | Sustained, looping twin-laser audio. |
+| `timur-tongue.wav` | One-shot tongue extension audio. |
 
-Playback, spatial mixing, bounds and lifecycle belong to [the audio specification](../../../../specs/ui.md#damage-sounds).
+Register files and playback policy in [soundCatalog.mjs](../../../src/soundCatalog.mjs). Shared URLs are downloaded and decoded once. Connect gameplay triggers in [gameSoundEvents.mjs](../../../src/gameSoundEvents.mjs); adding a bank requires no audio-engine changes. Playback, spatial mixing, bounds and lifecycle belong to [the audio specification](../../../../specs/ui.md#sound-effects).

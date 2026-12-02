@@ -1,6 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { createSfxPlayer, enqueueDamageFrame, spatialMix, SFX_LIMITS } from '../src/sfx.mjs';
+import { createSfxPlayer, spatialMix, SFX_LIMITS } from '../src/sfx.mjs';
+
+const definition = (files, options = {}) => ({ files, gain: 1, worldGain: .3, minInterval: .09, sampleInterval: .04, priority: 100, loop: false, ...options });
+const toCatalog = samples => Object.fromEntries(Object.entries(samples).map(([type, files]) => [type, definition(files,
+  type.startsWith('boss') ? { worldGain: .45, minInterval: .24, priority: 70 } : {})]));
+const mix = (own, boss, x, y, listenerX, listenerY) => spatialMix({ own, x, y, listenerX, listenerY }, definition([], { worldGain: boss ? .45 : .3 }));
 
 class Node {
   connections = [];
@@ -12,16 +17,16 @@ class Node {
 class Source extends Node {
   starts = 0;
   stopped = false;
-  start() { assert.equal(this.starts++, 0, 'Sources must be one-shot'); }
-  stop() { this.stopped = true; }
-  end() { this.onended?.(); }
+  start(...args) { this.arguments = args; assert.equal(this.starts++, 0, 'Sources must be one-shot'); }
+  stop(when = 0) { this.stopAt = when; if (when === 0) this.stopped = true; }
+  end() { this.stopped = true; this.onended?.(); }
 }
 class Context {
   state = 'running'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = []; decoded = 0;
   createGain() { const n = new Node(); this.gains.push(n); return n; }
   createStereoPanner() { const n = new Node(); this.panners.push(n); return n; }
   createBufferSource() { const n = new Source(); this.sources.push(n); return n; }
-  async decodeAudioData(bytes) { this.decoded++; return { bytes }; }
+  async decodeAudioData(bytes) { this.decoded++; return { bytes, duration: .25 }; }
   async resume() { this.state = 'running'; }
   async close() { this.state = 'closed'; }
 }
@@ -29,7 +34,7 @@ async function setup(options = {}) {
   const context = new Context(), target = new EventTarget(), tasks = [], fetched = [];
   let contexts = 0;
   const samples = { player: ['player'], boss0: ['a', 'b', 'c'], boss1: ['a', 'b', 'c'], boss2: ['a', 'b', 'c'] };
-  const audio = createSfxPlayer({ samples, activationTarget: target, createContext: () => { contexts++; return context; },
+  const audio = createSfxPlayer({ catalog: toCatalog(options.samples ?? samples), activationTarget: target, createContext: () => { contexts++; return context; },
     fetchAudio: async url => { fetched.push(url); return { ok: true, arrayBuffer: async () => url }; },
     schedule: fn => tasks.push(fn), random: () => 0, ...options });
   await Promise.all([audio.preload(), audio.preload()]);
@@ -63,19 +68,19 @@ test('one context, one decode/download per shared sample, permanently connected 
 });
 
 test('personal audio is centered at full gain; world audio falls off radially with horizontal pan', () => {
-  assert.deepEqual(spatialMix(true, false, 99999, 99999, 0, 0), { gain: 1, pan: 0 });
-  const near = spatialMix(false, false, 100, 0, 0, 0), far = spatialMix(false, false, 600, 0, 0, 0);
+  assert.deepEqual(mix(true, false, 99999, 99999, 0, 0), { gain: 1, pan: 0 });
+  const near = mix(false, false, 100, 0, 0, 0), far = mix(false, false, 600, 0, 0, 0);
   assert(near.gain < .5 && far.gain < near.gain);
   assert(near.pan > 0);
-  assert(spatialMix(false, false, -100, 0, 0, 0).pan < 0);
-  assert.equal(spatialMix(false, true, 0, SFX_LIMITS.radius, 0, 0).gain, 0);
+  assert(mix(false, false, -100, 0, 0, 0).pan < 0);
+  assert.equal(mix(false, true, 0, SFX_LIMITS.radius, 0, 0).gain, 0);
 });
 
 test('world throttling never blocks own sample, and every source has an independent slot gain', async () => {
   const f = await setup();
   f.audio.enqueue(f.event()); f.audio.enqueue(f.event()); f.audio.enqueue(f.event({ own: true })); f.flush();
   assert.equal(f.context.sources.length, 2);
-  assert.equal(f.context.sources[0].connections[0].gain.value, SFX_LIMITS.teammateGain);
+  assert.equal(f.context.sources[0].connections[0].gain.value, .3);
   assert.equal(f.context.sources[1].connections[0].gain.value, 1);
   f.audio.enqueue(f.event({ own: true })); f.flush();
   assert.equal(f.context.sources.length, 2);
@@ -140,12 +145,12 @@ test('saturated voice pool evicts foreign first and world audio cannot stop pers
     f.audio.enqueue(f.event({ own: i !== 0 })); f.flush();
   }
   const staleEnded = f.context.sources[0].onended;
-  f.context.currentTime = 10;
+  f.context.currentTime = 20;
   f.audio.enqueue(f.event({ own: true })); f.flush();
   assert(f.context.sources[0].stopped);
   assert.equal(f.context.sources.filter(source => !source.stopped).length, SFX_LIMITS.voices);
   staleEnded();
-  f.context.currentTime = 11;
+  f.context.currentTime = 21;
   f.audio.enqueue(f.event()); f.flush();
   assert.equal(f.context.sources.length, SFX_LIMITS.voices + 1);
   f.audio.enqueue(f.event({ own: true })); f.flush();
@@ -217,7 +222,7 @@ test('failed loads retry without redecoding successful siblings; dispose aborts 
 test('disposing during a delayed download prevents late decoding and playback', async () => {
   let resolveFetch, signal;
   const context = new Context();
-  const audio = createSfxPlayer({ samples: { player: ['delayed'] }, activationTarget: new EventTarget(),
+  const audio = createSfxPlayer({ catalog: { player: definition(['delayed']) }, activationTarget: new EventTarget(),
     createContext: () => context, fetchAudio: (_, options) => {
       signal = options.signal;
       return new Promise(resolve => { resolveFetch = resolve; });
@@ -230,16 +235,81 @@ test('disposing during a delayed download prevents late decoding and playback', 
   assert.equal(context.state, 'closed');
 });
 
-test('accepted frame adapter skips snapshots, zero damage and departed actors; preserves lethal hits', () => {
-  const events = [], audio = { enqueue: event => events.push(event) };
-  const frame = { actors: [{ id: 1, x: 100, y: 200, hp: 0 }, { id: 2, x: 300, y: 200 }], bossX: 1000, bossY: 500,
-    playerHits: [{ player: 2, tick: 11, x: 300, y: 200 }, { player: 1, tick: 11, x: 100, y: 200 },
-      { player: 1, tick: 10 }, { player: 3, tick: 11 }],
-    impacts: [{ boss: 0, tick: 11, damage: 0 }, { boss: 0, tick: 10, damage: 1 },
-      { boss: 1, tick: 11, damage: 2, x: 500, y: 300 }, { boss: 2, tick: 11, damage: 5, x: 900, y: 500 }] };
-  enqueueDamageFrame(audio, frame, 1, 10);
-  assert.deepEqual(events.map(event => [event.type, event.own]), [['player', true], ['player', false], ['boss1', false], ['boss2', false]]);
-  assert(events.every(event => event.listenerX === 100 && event.listenerY === 200));
-  events.length = 0; enqueueDamageFrame(audio, frame, 99, 10);
-  assert(events.every(event => !event.own && event.listenerX === 1000 && event.listenerY === 500));
+test('a sustained source loops beyond its buffer and updates position without allocating more voices', async () => {
+  const f = await setup({ catalog: { laser: definition(['loop'], { loop: true, priority: 80 }) } });
+  f.audio.setLoop('beam', f.event({ type: 'laser', elapsed: .13 })); f.flush();
+  const source = f.context.sources[0];
+  assert(source.loop);
+  assert.equal(source.arguments[1], .13);
+  for (let i = 1; i < 200; i++) {
+    f.context.currentTime = i * .05;
+    f.audio.setLoop('beam', f.event({ type: 'laser', x: -300, elapsed: i * .05 })); f.flush();
+  }
+  assert.equal(f.context.sources.length, 1);
+  assert.equal(source.starts, 1);
+  assert.equal(source.stopAt, f.context.currentTime + SFX_LIMITS.loopLease);
+  assert(source.connections[0].connections[0].pan.value < 0);
+  f.audio.setLoop('beam', null); f.flush();
+  assert(source.stopped && source.onended === null && source.connections.length === 0);
+  f.audio.dispose();
+});
+
+test('muting/resuming a live loop works, and expired state cannot restart a stalled loop', async () => {
+  const f = await setup({ catalog: { laser: definition(['loop'], { loop: true }) } });
+  const beam = f.event({ type: 'laser', elapsed: .1 });
+  f.audio.setLoop('beam', beam); f.flush();
+  f.audio.setVolume(0);
+  assert(f.context.sources[0].stopped);
+  f.context.currentTime = .5;
+  f.audio.setLoop('beam', { ...beam, elapsed: .6 }); f.flush();
+  assert.equal(f.context.sources.length, 1);
+  f.audio.setVolume(1); f.flush();
+  assert.equal(f.context.sources.length, 2);
+  f.context.currentTime = 3;
+  f.audio.setVolume(.5); f.flush();
+  assert(f.context.sources[1].stopped);
+  assert.equal(f.context.sources.length, 2);
+  f.audio.dispose();
+});
+
+test('loop state is bounded, inaudible loops release voices, and reset prevents restart', async () => {
+  const f = await setup({ catalog: { laser: definition(['loop'], { loop: true }) } });
+  for (let i = 0; i < 100; i++) f.audio.setLoop(`beam${i}`, f.event({ type: 'laser' }));
+  f.flush(); assert.equal(f.context.sources.length, SFX_LIMITS.loops);
+  f.audio.setLoop('beam0', f.event({ type: 'laser', x: 2000 })); f.flush();
+  assert(f.context.sources[0].stopped);
+  f.audio.reset(); f.audio.setVolume(.8); f.flush();
+  assert(f.context.sources.every(source => source.stopped));
+  assert.equal(f.context.sources.length, SFX_LIMITS.loops);
+  f.audio.dispose();
+});
+
+test('catalog priority preserves a sustained world cue against low-priority shot pressure', async () => {
+  const f = await setup({ catalog: { laser: definition(['loop'], { loop: true, priority: 80 }),
+    shot: definition(['shot'], { minInterval: .04, priority: 20 }), hurt: definition(['hurt'], { priority: 100 }) } });
+  f.audio.setLoop('beam', f.event({ type: 'laser' })); f.flush();
+  const laser = f.context.sources[0];
+  for (let i = 0; i < 100; i++) {
+    f.context.currentTime = i * .05;
+    f.audio.setLoop('beam', f.event({ type: 'laser' }));
+    f.audio.enqueue(f.event({ type: 'shot' })); f.flush();
+  }
+  assert.equal(laser.stopped, false);
+  assert(f.context.sources.filter(source => !source.stopped).length <= SFX_LIMITS.voices);
+  f.audio.enqueue(f.event({ type: 'hurt', own: true })); f.flush();
+  assert(f.context.sources.some(source => source.buffer.bytes === 'hurt' && !source.stopped));
+  assert.equal(laser.stopped, false);
+  f.audio.dispose();
+});
+
+test('an arbitrary sound bank supplies its own gain, throttle and spatial policy', async () => {
+  const f = await setup({ catalog: { pickup: definition(['coin'], { gain: .6, minInterval: .5, spatial: false }) } });
+  const e = f.event({ type: 'pickup', x: 9999 });
+  f.audio.enqueue(e); f.flush();
+  assert.equal(f.context.sources[0].connections[0].gain.value, .6);
+  f.context.currentTime = .2; f.audio.enqueue(e); f.flush();
+  assert.equal(f.context.sources.length, 1);
+  f.context.currentTime = .6; f.audio.enqueue(e); f.flush();
+  assert.equal(f.context.sources.length, 2);
+  f.audio.dispose();
 });

@@ -9,7 +9,7 @@ import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
-import { mountDamageSounds, setSoundVolume } from './damageSounds';
+import { mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world } from './store';
 import './style.css';
@@ -268,7 +268,7 @@ function Match(audio: AudioVolumeProps) {
   );
 }
 function App() {
-  useEffect(mountDamageSounds, []);
+  useEffect(mountGameSounds, []);
   const { room, error, connected, ping } = useGame();
   const [volume, onVolumeChange] = useState(5);
   const [soundVolume, onSoundVolumeChange] = useState(100);

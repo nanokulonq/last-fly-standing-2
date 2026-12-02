@@ -28,7 +28,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Hazard interaction dispatch, ownership and sparse deltas | [ArenaHazards.java](../backend/src/main/java/game/ArenaHazards.java), [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java); extension and removal contract in [hazards](hazards.md#shared-hazard-interactions) |
 | Entry/lobby/settings/match/results | [main.tsx](../frontend/src/main.tsx), [style.css](../frontend/src/style.css), [Art.tsx](../frontend/src/Art.tsx) |
 | Socket, shared types, mutable world and event queues | [store.ts](../frontend/src/store.ts) |
-| Predecoded spatial damage audio, bounded voices and queue | [sfx.mjs](../frontend/src/sfx.mjs), [damageSounds.ts](../frontend/src/damageSounds.ts); [audio contract](ui.md#damage-sounds) |
+| Predecoded spatial audio, bounded voices and queue | [sfx.mjs](../frontend/src/sfx.mjs), [soundCatalog.mjs](../frontend/src/soundCatalog.mjs), [gameSoundEvents.mjs](../frontend/src/gameSoundEvents.mjs), [gameSounds.ts](../frontend/src/gameSounds.ts); [audio contract](ui.md#sound-effects) |
 | Binary decoder and shared input math | [protocol.mjs](../frontend/src/protocol.mjs) |
 | Pixi lifecycle, input, prediction/interpolation | [Arena.tsx](../frontend/src/Arena.tsx); concrete presentation dispatch in the [view registries](rendering.md#view-registries) |
 | Subsystem views, art and texture ownership | [Rendering source map](rendering.md) |
