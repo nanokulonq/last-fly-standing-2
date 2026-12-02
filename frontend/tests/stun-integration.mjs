@@ -64,7 +64,7 @@ try {
   for (const active of [false, true]) {
     await bruno.wait(c => c.frame.bruno.phase === (active ? BrunoPhase.firing : BrunoPhase.warning), 15000);
     bruno.input(0, 0, 960, 190, false);
-    const frame = await blink(bruno, bruno.frame.bruno.x, 190);
+    const frame = await blink(bruno, bruno.frame.bruno.x, bruno.frame.bruno.y);
     assert.ok(frame.volt.brunoStunUntil > frame.motionTick);
     await cancelled([bruno, brunoPeer], f => f.bruno.phase === BrunoPhase.cooldown && f.bruno.target === 0 && !f.bruno.locked);
     if (!active) {

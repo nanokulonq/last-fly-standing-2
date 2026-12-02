@@ -8,7 +8,7 @@ The authoritative arena is 3840 × 2160 world units. The fixed logical viewport 
 
 Each client follows its own displayed actor center exactly, including predicted movement, forced movement, dash, Blink and Rewind. Gameplay camera following has no smoothing delay and is never clamped to world bounds. Cosmetic fly bob/recoil does not move that center. A dead participant continues to view their actor's final position; revival resumes following. A waiting spectator without an actor follows the primary boss. Epoch/room changes reset the camera before presenting the new scene; results retain the participant's position.
 
-The server clamps player centers to collision-radius margins inside the arena. Boss clearance, spawns, drop placement, beam endpoints, projectile expiry and distance-based effects use the same world bounds, independently of any client's camera. Speeds, attack radii, spawn cadence and the player spawn-ring radius do not scale with the arena. Bruno patrols the full expanded top lane with the existing edge margins and speed.
+The server clamps player centers to collision-radius margins inside the arena. Boss clearance, spawns, drop placement, beam endpoints, projectile expiry and distance-based effects use the same world bounds, independently of any client's camera. Speeds, attack radii, spawn cadence and the player spawn-ring radius do not scale with the arena. Bruno pursues across the arena under his [encounter rules](encounters.md#brunos-twin-lasers), with hitbox clearance at every wall.
 
 ## Boundaries and aiming
 

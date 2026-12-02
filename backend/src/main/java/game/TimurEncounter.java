@@ -24,7 +24,7 @@ final class TimurEncounter implements BossEncounter {
     double bossCooldown, strikeX, strikeY, tipX, tipY, kickCooldown;
     boolean kickLeft;
     TonguePhase tonguePhase = TonguePhase.IDLE;
-    private double retractX, retractY, oldX, oldY, oldBrunoX;
+    private double retractX, retractY, oldX, oldY, oldBrunoX, oldBrunoY;
     private boolean strikeLocked;
     private final Set<Integer> tongueHits = new HashSet<>();
     public Body body() { return body; }
@@ -32,7 +32,7 @@ final class TimurEncounter implements BossEncounter {
     double tongueCooldown(Engine e) { return phase == Phase.TURNSTILES ? .5 : e.settings.tongueCooldown(); }
     void enter(Engine e, Phase next) { if (phase != next) e.targets.nextStage(); phase = next; phaseStarted = e.tick; }
     public boolean pickupBlocked(Engine e, double x, double y) {
-        return BossEncounter.super.pickupBlocked(e, x, y) || bruno.active() && Math.hypot(x-bruno.x,y-Bruno.Y) < 130;
+        return BossEncounter.super.pickupBlocked(e, x, y) || bruno.active() && Math.hypot(x-bruno.x,y-bruno.y) < 130;
     }
     public void pause(Engine e, boolean clearShots) { resetTongue(e); if (clearShots) rain.clear(); }
     private static final int ABSORPTION_TICKS = 240, REVIVAL_TICKS = 180;
@@ -45,7 +45,7 @@ final class TimurEncounter implements BossEncounter {
             void interruptAttacks(Engine engine, int now) { interruptTimur(engine, now); }
         }, new CombatTarget("TIMUR/bruno", HitBoss.BRUNO) {
             double x() { return bruno.x; }
-            double y() { return Bruno.Y; }
+            double y() { return bruno.y; }
             double radiusX() { return 70; }
             double radiusY() { return 53; }
             double hp() { return bruno.hp; }
@@ -90,7 +90,7 @@ final class TimurEncounter implements BossEncounter {
         }
     }
     public void step(Engine e) {
-        oldX = body.x; oldY = body.y; oldBrunoX = bruno.x;
+        oldX = body.x; oldY = body.y; oldBrunoX = bruno.x; oldBrunoY = bruno.y;
         if (vulnerable(e)) {
             if (e.classes.advance(e, e.targets.primary())) {
                 kickCooldown = Math.max(0, kickCooldown - DT);
@@ -118,7 +118,7 @@ final class TimurEncounter implements BossEncounter {
     public Contact contact(Engine e, Bullet shot, double nx, double ny) {
         double entry = e.body().hp > 0 ? ellipseEntry((shot.x - oldX) / 53, (shot.y - oldY) / 105,
                 (nx - e.body().x) / 53, (ny - e.body().y) / 105) : Double.POSITIVE_INFINITY;
-        double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX) : Double.POSITIVE_INFINITY;
+        double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX, oldBrunoY) : Double.POSITIVE_INFINITY;
         return gem < entry ? new Contact(HitBoss.BRUNO, gem) : new Contact(primaryBoss(), entry);
     }
     public double damage(Engine e, HitBoss boss, double amount) {
@@ -157,6 +157,11 @@ final class TimurEncounter implements BossEncounter {
         out.putFloat((float)strikeX).putFloat((float)strikeY).putFloat((float)tipX).putFloat((float)tipY);
     }
     public void flightFrame(Engine e, ByteBuffer out, boolean snapshot) { rain.frame(out, e.motionTick, snapshot); bruno.frame(out, e.tick); }
+    public int frameSectionId() { return FrameSections.BRUNO_POSITION; }
+    public int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return Bruno.POSITION_FRAME_BYTES; }
+    public void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
+        out.putInt(FrameSections.BRUNO_POSITION).putFloat((float)bruno.y);
+    }
     public void phaseFrame(Engine e, ByteBuffer out, boolean snapshot) {
         turnstiles.frame(e, out, snapshot, phase, phaseStarted);
         out.putFloat((float)(kickCooldown > 0 ? KICK_COOLDOWN - kickCooldown : -1)).putInt(kickLeft ? 1 : 0);

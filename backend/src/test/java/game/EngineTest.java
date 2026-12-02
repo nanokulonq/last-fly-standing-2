@@ -145,7 +145,7 @@ class EngineTest {
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(80); assertEquals(1, b.getInt()); b.position(144); assertEquals(1, b.getInt());
-        assertEquals(377, frame.length); assertEquals(340, e.frame().length);
+        assertEquals(385, frame.length); assertEquals(348, e.frame().length);
     }
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
         Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
@@ -161,7 +161,7 @@ class EngineTest {
                 (y - oldY - (e.body().y - oldY) * entry) / 105), .00001);
         assertEquals(oldY, y, .001);
         assertEquals(0, b.getFloat()); assertEquals(10, b.getFloat()); assertEquals(1, b.getInt()); assertEquals(0, b.getInt());
-        assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES), b.position()); assertEquals(340, e.frame().length);
+        assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES), b.position()); assertEquals(348, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesWaveClearButNotRestartOrLobby() {
         Engine e = engine(1); e.start(1); timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 3;
@@ -170,10 +170,10 @@ class EngineTest {
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(340, e.frame().length);
+        e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(348, e.frame().length);
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 1;
         e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 100, 0); e.step();
-        e.finish(Engine.State.DEFEAT); e.lobby(1); assertEquals(232, e.frame().length);
+        e.finish(Engine.State.DEFEAT); e.lobby(1); assertEquals(240, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
         Engine e = engine(1); e.start(1);

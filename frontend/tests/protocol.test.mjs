@@ -29,7 +29,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   assert.equal(frame.mouthOpenUntil, 90); assert.equal(frame.swallowedTick, 55); assert.equal(frame.arrowCount, 1);
   assert.deepEqual(frame.arrows[0], { id: 99, mode: 1, tick: 60, speed: 500, vx: 0, vy: 500, points: Array.from({ length: 18 }, (_, n) => n * 10) });
   assert.deepEqual(frame.removedArrows, [98]);
-  assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75, strikeX: 1300, strikeY: 700, locked: true });
+  assert.deepEqual(frame.bruno, { phase: BrunoPhase.firing, time: 1.25, x: 960, y: 190, hp: 125, target: 7, leftAngle: 1.5, rightAngle: 1.75, strikeX: 1300, strikeY: 700, locked: true });
   assert.equal(frame.motionTick, 42);
   assert.equal(frame.spawned[0].kind,2); assert.equal(frame.frost.timur.stacks,5); assert.equal(frame.frost.bruno.freezePower,1); assert.equal(frame.frost.bruno.scale,0);
   assert.equal(frame.fightPhase, FightPhase.absorption); assert.equal(frame.fightTime, 2); assert.equal(frame.turnstileCount, 1);
@@ -307,4 +307,22 @@ test('v2 keeps exact class validation and rejects non-finite values and mismatch
     sections.push({id,flags:1,payload:new Uint8Array(4)});
     assert.throws(()=>decodeFrame(envelope(sections)),/section/);
   }
+});
+
+
+test('Bruno position extension preserves legacy fields, validates bounds and decodes reordered sections', () => {
+  const payload = new Uint8Array(8), view = new DataView(payload.buffer);
+  view.setInt32(0, 0x42525031, true); view.setFloat32(4, 1700, true);
+  const section = { id: 0x42525031, flags: 1, payload };
+  assert.equal(decodeFrame(sectionFrame(voltFrame(), [section])).bruno.y, 1700);
+  assert.equal(decodeFrame(envelope([section, ...sectionsOf(sectionFrame()).reverse()])).bruno.y, 1700);
+  const base = voltFrame(), legacy = new Uint8Array(base.byteLength + 8);
+  legacy.set(new Uint8Array(base).slice(0,340)); legacy.set(payload,340); legacy.set(new Uint8Array(base).slice(340),348);
+  assert.equal(decodeFrame(legacy.buffer).bruno.y, 1700);
+  for (const y of [-1, ARENA_HEIGHT + 1, NaN, Infinity]) {
+    view.setFloat32(4,y,true);
+    assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [section])), /Bruno position/);
+  }
+  view.setFloat32(4,1700,true); view.setInt32(0,42,true);
+  assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [section])), /Bruno position section/);
 });

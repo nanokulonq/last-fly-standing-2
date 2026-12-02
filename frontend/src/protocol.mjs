@@ -97,7 +97,7 @@ export function decodeFrame(buffer) {
   const arrowRemovals = int(), removedArrows = [];
   if (arrowRemovals < 0 || arrowRemovals > 2048) throw new Error('Invalid arrow removal count');
   for (let i = 0; i < arrowRemovals; i++) removedArrows.push(int());
-  const bruno = { phase: int(), time: float(), x: float(), hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
+  const bruno = { phase: int(), time: float(), x: float(), y: BRUNO_Y, hp: float(), target: int(), leftAngle: float(), rightAngle: float(), strikeX: float(), strikeY: float(), locked: int() !== 0 };
   const motionTick = int();
   if (bruno.phase < BrunoPhase.dormant || bruno.phase > BrunoPhase.reviving) throw new Error('Invalid Bruno phase');
   reader.select(FrameSection.classes);
@@ -171,6 +171,11 @@ export function decodeFrame(buffer) {
       if (bomb.boss < 0 || bomb.boss > 2 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
+  }
+  if (reader.optional(FrameSection.brunoPosition)) {
+    if (int() !== FrameSection.brunoPosition) throw new Error('Invalid Bruno position section');
+    bruno.y = float();
+    if (!Number.isFinite(bruno.y) || bruno.y < 0 || bruno.y > ARENA_HEIGHT) throw new Error('Invalid Bruno position');
   }
   let kirill = null;
   if (reader.optional(0x4b495232)) {

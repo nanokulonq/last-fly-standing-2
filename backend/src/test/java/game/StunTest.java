@@ -51,12 +51,13 @@ class StunTest {
                 stun(e, e.targets.get(Engine.HitBoss.BRUNO), source);
                 assertEquals(Bruno.Phase.COOLDOWN, b.phase); assertEquals(0, b.target); assertFalse(b.strikeLocked);
                 double hp = e.players.get(2).hp;
-                for (int i = 0; i < 299; i++) {
+                int ready = source.equals("CRYO") ? 300 : 180;
+                for (int i = 0; i < ready - 1; i++) {
                     double before = b.x; e.step();
                     assertTrue(Math.abs(b.x - before) <= 5 + 1e-9); // No jump from an interrupted approach.
                 }
                 assertEquals(Bruno.Phase.COOLDOWN, b.phase); assertEquals(hp, e.players.get(2).hp);
-                e.step(); assertEquals(Bruno.Phase.APPROACH, b.phase);
+                e.step(); assertEquals(Bruno.Phase.WARNING, b.phase);
             }
         }
     }

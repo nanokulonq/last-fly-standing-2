@@ -58,7 +58,7 @@ The kick uses cached upper-body/left-leg/right-leg texture views of those same c
 
 [timurCostume.mjs](../frontend/src/timurCostume.mjs) selects clean plus four dirt levels at inclusive 80/60/40/20% configured maximum HP, using authoritative HP. Cache both matching closed/open 400 × 720 poses per level; swap the existing sprite texture, including during swallowing. Each round starts clean; late spectators render the boss after the first combat snapshot.
 
-[Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Keep warnings and beam geometry aligned to the authoritative [encounter](encounters.md).
+[Bruno.ts](../frontend/src/Bruno.ts) caches the supplied blue-gem SVG, renders the red warning/solid LOCKED marker and twin beams to the arena bounds. Interpolate both world coordinates; keep the sprite, eye origins, warnings, beams, impacts and status effects aligned to the authoritative [encounter](encounters.md).
 
 [Kirill.ts](../frontend/src/Kirill.ts) caches [Kirill's SVGs](../frontend/public/assets/kirill) during arena initialization for reuse across waves. The supplied idle and embarrassed poses share a mirrored book arm. The visual rig waddles during pursuit in preparation and in the final phase, and holds its footing during book swings, the interview and the transformation. The rig animates windup, strike and recovery from the authoritative swing step and room timings. Use configured radii for the stationary book markers, body outline and coconut rings. Props, typing text, Terminator overlay and the Hawaiian shirt follow [Kirill's phases](kirill.md). The stun marker follows authoritative actor status.
 

@@ -119,7 +119,7 @@ class PickupsTest {
     }
     @Test void joinSnapshotCarriesDropsBuffsDecoysAndBombsWithoutReplayingEffects() {
         Engine e=arena(1);give(e,Pickups.Kind.ACCELERATION);give(e,Pickups.Kind.DECOY);give(e,Pickups.Kind.NUKE);e.pickups.spawn(e,Pickups.Kind.HEART,100,100);
-        byte[] snap=e.snapshotFrame();int size=e.pickups.frameBytes(e);assertEquals(152,size);ByteBuffer b=ByteBuffer.wrap(snap).order(ByteOrder.LITTLE_ENDIAN);int at=snap.length-size;
+        byte[] snap=e.snapshotFrame();int size=e.pickups.frameBytes(e);assertEquals(152,size);ByteBuffer b=ByteBuffer.wrap(snap).order(ByteOrder.LITTLE_ENDIAN);int at=snap.length-size-Bruno.POSITION_FRAME_BYTES;
         assertEquals(Pickups.MAGIC,b.getInt(at));assertEquals(1,b.getInt(at+8));assertEquals(1,b.getInt(at+32));assertEquals(1,b.getInt(at+40));assertEquals(1,b.getInt(at+128));assertEquals(snap.length,e.frame().length);
     }
     @Test void nukeStartsAbsorptionAndBothNewCutscenesPausePickupTimersAndHistory() {
@@ -203,7 +203,7 @@ class PickupsTest {
         Engine e=arena(1);timur(e).phase=TimurEncounter.Phase.TURNSTILES;timur(e).bruno.defeat(e);timur(e).turnstiles.nextSpawn=1e9;
         Turnstiles.Gate gate=timur(e).turnstiles.spawn(e,100,100,60,0,0);e.frame();give(e,Pickups.Kind.SLOW_TIME);steps(e,60);
         assertEquals(130,gate.x,1e-8);assertEquals(Math.PI/2,gate.angle,1e-8);
-        ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);int tail=e.pickups.frameBytes(e)+TimurEncounter.KICK_FRAME_BYTES+Engine.PLAYER_HIT_HEADER_BYTES,at=b.limit()-tail-36;assertEquals(30,b.getFloat(at+16),1e-6);
+        ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);int tail=e.pickups.frameBytes(e)+TimurEncounter.KICK_FRAME_BYTES+Engine.PLAYER_HIT_HEADER_BYTES+Bruno.POSITION_FRAME_BYTES,at=b.limit()-tail-36;assertEquals(30,b.getFloat(at+16),1e-6);
         b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(1,b.getInt(b.limit()-tail-40));
         b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(0,b.getInt(b.limit()-tail-8));
         Engine.Player p=e.players.get(1);give(e,Pickups.Kind.GHOST);p.x=500;p.y=700;timur(e).turnstiles.spawn(e,p.x+65,p.y,0,0,0);e.step();assertEquals(10,p.hp);

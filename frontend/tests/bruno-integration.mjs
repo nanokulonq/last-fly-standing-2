@@ -24,6 +24,7 @@ try {
   host.input();
   const intro = await waitPhase(host, BrunoPhase.intro);
   assert.equal(intro.bossHp, 8);
+  assert.equal(intro.bruno.x, intro.bossX); assert.equal(intro.bruno.y, intro.bossY - 180);
   const savedActor = actor(host, host.id);
   host.input(1, 0, 1920, 900, true);
   await observer.open();
@@ -37,37 +38,37 @@ try {
   await host.wait(c => c.frame.bruno.time > .5);
   assert.deepEqual(actor(host, host.id), savedActor);
 
-  // Keep the opening-beam regression above Bruno after the world center moved.
-  await waitPhase(guest, BrunoPhase.approach);
-  const approach = setInterval(() => guest.input(0, -1, CENTER_X, BRUNO_Y, false), 60);
-  try { await guest.wait(c => actor(c, c.id).y <= 140); }
-  finally { clearInterval(approach); guest.input(0, 0, CENTER_X, BRUNO_Y, false); }
   const warning = await waitPhase(guest, BrunoPhase.warning);
-  assert.equal(warning.bruno.x, CENTER_X);
-  assert.equal(warning.bruno.target, guest.id);
   assert.equal(warning.bruno.hp, 11);
   assert.equal(warning.tongue.phase, 0);
-  assert.equal(warning.bruno.locked, false);
-  guest.input(1, 0, CENTER_X, BRUNO_Y, false);
-  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.time >= .25);
-  assert.ok(guest.frame.bruno.strikeX > warning.bruno.strikeX + 40);
-  const lock = await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked && c.frame);
-  guest.input(0, 0, CENTER_X, BRUNO_Y, false);
+  const nearest = [...warning.actors].sort((a,b) => Math.hypot(a.x-warning.bruno.x,a.y-warning.bruno.y)-Math.hypot(b.x-warning.bruno.x,b.y-warning.bruno.y))[0];
+  assert.equal(warning.bruno.target, nearest.id);
+  const tracked = nearest.id === guest.id ? guest : host;
+  tracked.input(1, 0, warning.bruno.x, warning.bruno.y, false);
+  const lock = await tracked.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked && c.frame);
+  tracked.input(0, 0, lock.bruno.x, lock.bruno.y, false);
   await observer.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.locked);
   assert.equal(observer.frame.bruno.strikeX, lock.bruno.strikeX);
   assert.equal(observer.frame.bruno.strikeY, lock.bruno.strikeY);
-  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame.bruno.time >= .55);
-  assert.equal(guest.frame.bruno.strikeX, lock.bruno.strikeX);
-  assert.equal(guest.frame.bruno.strikeY, lock.bruno.strikeY);
-  const firing = await waitPhase(guest, BrunoPhase.firing);
+  const firing = await waitPhase(tracked, BrunoPhase.firing);
   assert.equal(firing.bruno.locked, true);
-  assert.ok(firing.bruno.leftAngle < 0 && firing.bruno.rightAngle < 0, 'both eyes start toward the locked fly above Bruno');
-  await guest.wait(c => c.frame.bruno.phase === BrunoPhase.firing && actor(c, c.id).hp === 99);
-  assert.equal(actor(host, host.id).hp, 100, 'no accidental downward opening beam');
-  assert.ok(firing.tick - warning.tick >= 34 && firing.tick - warning.tick <= 38);
-  await observer.wait(c => c.frame.bruno.phase === BrunoPhase.firing);
-
-  guest.input(0, 0, CENTER_X, BRUNO_Y);
+  assert.ok(firing.tick - warning.tick >= 32 && firing.tick - warning.tick <= 38);
+  assert.ok(Math.abs(firing.bruno.leftAngle - Math.atan2(lock.bruno.strikeY - (firing.bruno.y - 43*180/512), lock.bruno.strikeX - (firing.bruno.x - 68*180/512))) < .02);
+  const cooldown = await waitPhase(tracked, BrunoPhase.cooldown);
+  assert.ok(cooldown.tick - firing.tick >= 178 && cooldown.tick - firing.tick <= 182);
+  const nextWarning = await waitPhase(tracked, BrunoPhase.warning);
+  assert.ok(nextWarning.tick - cooldown.tick >= 178 && nextWarning.tick - cooldown.tick <= 182, 'three-second cooldown without a center approach');
+  assert.ok(Math.abs(nextWarning.bruno.y - warning.bruno.y) > 100, 'Bruno pursues vertically toward the nearest fly');
+  const followSnapshot = new Client();
+  try {
+    await followSnapshot.open(); followSnapshot.send({ type:'join', code: host.room.code, name:'Moving snapshot' });
+    const frame = await followSnapshot.wait(c => c.frame);
+    assert.equal(frame.bruno.y, nextWarning.bruno.y);
+  } finally { await followSnapshot.close(); }
+  await waitPhase(tracked, BrunoPhase.firing);
+  const shootGem = setInterval(() => guest.shootBoss(), 33);
+  try { await waitPhase(guest, BrunoPhase.outro); }
+  finally { clearInterval(shootGem); guest.input(0,0,CENTER_X,BRUNO_Y,false); }
   const outro = await waitPhase(guest, BrunoPhase.outro);
   assert.equal(outro.bruno.hp, 0);
   assert.equal(outro.bossHp, 8);
@@ -101,7 +102,7 @@ try {
   assert.deepEqual(actor(host, host.id), frozen);
   assert.equal(half.motionTick, absorption.motionTick);
   const revival = await waitPhase(host, BrunoPhase.reviving);
-  assert.equal(revival.bossHp, 20); assert.equal(revival.bruno.hp, 11); assert.equal(revival.bruno.x, CENTER_X);
+  assert.equal(revival.bossHp, 20); assert.equal(revival.bruno.hp, 11); assert.equal(revival.bruno.x, revival.bossX); assert.equal(revival.bruno.y, revival.bossY - 180);
   assert.equal(revival.turnstileCount, 0); assert.equal(revival.motionTick, absorption.motionTick);
   await host.wait(c => c.frame.fightPhase === FightPhase.final);
   const fireAtTimur = setInterval(() => host.input(), 33);

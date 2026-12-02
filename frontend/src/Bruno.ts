@@ -1,10 +1,10 @@
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { BrunoPhase, BRUNO_Y, isBrunoActive } from './protocol.mjs';
+import { BrunoPhase, isBrunoActive } from './protocol.mjs';
 import type { BrunoState } from './store';
 import { sharedLoad } from './sharedLoad.mjs';
 
-const SIZE = 180, EYE_X = 68 * SIZE / 512, EYE_Y = BRUNO_Y - 43 * SIZE / 512;
+const SIZE = 180, EYE_X = 68 * SIZE / 512, EYE_Y = -43 * SIZE / 512;
 const WARNING_RED = 0xff625c, BEAM_CORE = 0xffe0dc;
 export const brunoTexture = sharedLoad(() => Assets.load<Texture>('/assets/bruno_blue_gem.svg'));
 
@@ -30,12 +30,14 @@ export class Bruno extends Container {
     this.lockLabel.visible = false;
     if (!this.visible) return;
     const x = isBrunoActive(previous.phase) ? previous.x + (current.x - previous.x) * alpha : current.x;
-    this.sprite.position.set(x, BRUNO_Y);
+    const y = isBrunoActive(previous.phase) ? previous.y + (current.y - previous.y) * alpha : current.y;
+    const eyeY = y + EYE_Y;
+    this.sprite.position.set(x, y);
     this.sprite.tint = flashing ? 0xafdcff : 0xffffff;
     if (current.phase === BrunoPhase.warning) {
       const opacity = current.locked ? 1 : .45 + .5 * Math.pow(Math.sin(current.time * Math.PI * 6), 2);
       for (const eye of [x - EYE_X, x + EYE_X])
-        this.beams.circle(eye, EYE_Y, 13).fill({ color: WARNING_RED, alpha: opacity * .45 });
+        this.beams.circle(eye, eyeY, 13).fill({ color: WARNING_RED, alpha: opacity * .45 });
       const mx = current.locked ? current.strikeX : target?.x ?? current.strikeX;
       const my = current.locked ? current.strikeY : target?.y ?? current.strikeY;
       this.beams.circle(mx, my, 35).fill({ color: WARNING_RED, alpha: opacity * .1 }).stroke({ color: WARNING_RED, width: current.locked ? 4 : 3, alpha: opacity });
@@ -47,18 +49,18 @@ export class Bruno extends Container {
       }
     } else if (current.phase === BrunoPhase.firing) {
       const blend = previous.phase === current.phase ? alpha : 1;
-      this.beam(x - EYE_X, previous.leftAngle + (current.leftAngle - previous.leftAngle) * blend);
-      this.beam(x + EYE_X, previous.rightAngle + (current.rightAngle - previous.rightAngle) * blend);
+      this.beam(x - EYE_X, eyeY, previous.leftAngle + (current.leftAngle - previous.leftAngle) * blend);
+      this.beam(x + EYE_X, eyeY, previous.rightAngle + (current.rightAngle - previous.rightAngle) * blend);
     }
   }
 
-  private beam(x: number, angle: number) {
+  private beam(x: number, eyeY: number, angle: number) {
     const dx = Math.cos(angle), dy = Math.sin(angle);
-    const length = Math.min(Math.abs(((dx < 0 ? 0 : ARENA_WIDTH) - x) / dx), Math.abs(((dy < 0 ? 0 : ARENA_HEIGHT) - EYE_Y) / dy));
-    const endX = x + length * dx, endY = EYE_Y + length * dy;
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff2028, width: 26, alpha: .25 });
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: 0xff3a35, width: 12 });
-    this.beams.moveTo(x, EYE_Y).lineTo(endX, endY).stroke({ color: BEAM_CORE, width: 4 });
-    this.beams.circle(x, EYE_Y, 5).fill(BEAM_CORE);
+    const length = Math.min(Math.abs(((dx < 0 ? 0 : ARENA_WIDTH) - x) / dx), Math.abs(((dy < 0 ? 0 : ARENA_HEIGHT) - eyeY) / dy));
+    const endX = x + length * dx, endY = eyeY + length * dy;
+    this.beams.moveTo(x, eyeY).lineTo(endX, endY).stroke({ color: 0xff2028, width: 26, alpha: .25 });
+    this.beams.moveTo(x, eyeY).lineTo(endX, endY).stroke({ color: 0xff3a35, width: 12 });
+    this.beams.moveTo(x, eyeY).lineTo(endX, endY).stroke({ color: BEAM_CORE, width: 4 });
+    this.beams.circle(x, eyeY, 5).fill(BEAM_CORE);
   }
 }

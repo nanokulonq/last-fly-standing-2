@@ -5,7 +5,7 @@ import { KirillView, kirillTextures } from '../Kirill';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
-import { BrunoPhase, BRUNO_Y, FightPhase, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT, type CameraCue } from '../arenaGeometry.mjs';
 import { kirillEffects, kirillFlights, type Impact } from '../store';
 import type { Lifecycle, Registry, ViewFrame } from './types';
@@ -57,7 +57,7 @@ const timurModule = {
         if (w.fightPhase === FightPhase.absorption)
           return cameraCue(cue, 'absorption', w.fightTime + c.extrapolate, 4, c.bossX, c.bossY, true);
         if (phase === BrunoPhase.reviving)
-          return cameraCue(cue, 'revival', w.bruno.time + c.extrapolate, 3, w.bruno.x, BRUNO_Y);
+          return cameraCue(cue, 'revival', w.bruno.time + c.extrapolate, 3, w.bruno.x, w.bruno.y);
         if (phase === BrunoPhase.intro || phase === BrunoPhase.outro)
           return cameraCue(cue, phase === BrunoPhase.intro ? 'intro' : 'outro', w.bruno.time + c.extrapolate,
             phase === BrunoPhase.intro ? 3 : 4, c.bossX, c.bossY);
@@ -66,7 +66,7 @@ const timurModule = {
       clip: () => null,
       hit: (hit, age, c, projectiles) => {
         const secondary = hit.boss === 1;
-        projectiles.effects(hit.kind).hit(hit, age, secondary ? c.world.bruno.x : c.bossX, secondary ? BRUNO_Y : c.bossY);
+        projectiles.effects(hit.kind).hit(hit, age, secondary ? c.world.bruno.x : c.bossX, secondary ? c.world.bruno.y : c.bossY);
         if (secondary) brunoHitAt = Math.max(brunoHitAt, c.now - age * 1000);
         else if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, c.now - age * 1000);
       },
@@ -86,9 +86,9 @@ const timurModule = {
           : phase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
         boss.write(writing, phaseTime);
         primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
-        secondary.frost.update(w.frost.bruno, w.motionTick, w.bruno.x, BRUNO_Y, c.living && gemActive, w.volt.brunoStunUntil > w.motionTick);
+        secondary.frost.update(w.frost.bruno, w.motionTick, w.bruno.x, w.bruno.y, c.living && gemActive, w.volt.brunoStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living && fighting);
-        secondary.stun.update(w.volt.brunoStunUntil, c.displayMotion, w.bruno.x, BRUNO_Y, c.living && gemActive);
+        secondary.stun.update(w.volt.brunoStunUntil, c.displayMotion, w.bruno.x, w.bruno.y, c.living && gemActive);
         bruno.update(w.bruno, w.previousBruno, c.alpha, c.actors.get(w.bruno.target)?.body.position, c.now - brunoHitAt < 85);
       },
       destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },

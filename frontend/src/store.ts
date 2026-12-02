@@ -3,7 +3,7 @@ import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { receiveDamageSounds, resetDamageSounds } from './damageSounds';
-import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
+import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
 
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT';
 export type Encounter = 'TIMUR' | 'KIRILL';
@@ -15,7 +15,7 @@ const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, s
 export type Shot = { id: number; team: number; x: number; y: number; vx: number; vy: number; tick: number; owner: number; born: number; kind: number };
 export type Impact = { id: number; x: number; y: number; angle: number; damage: number; tick: number; boss: number; kind: number };
 export type BrunoState = ReturnType<typeof decodeFrame>['bruno'];
-const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: CENTER_X, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: CENTER_X, strikeY: CENTER_Y, locked: false });
+const idleBruno = (): BrunoState => ({ phase: BrunoPhase.dormant, time: 0, x: CENTER_X, y: BRUNO_Y, hp: 0, target: 0, leftAngle: Math.PI / 2, rightAngle: Math.PI / 2, strikeX: CENTER_X, strikeY: CENTER_Y, locked: false });
 export type Arrow = { id: number; mode: number; tick: number; speed: number; vx: number; vy: number; points: number[]; previous?: Arrow };
 export const arrowState = new Map<number, Arrow>();
 type TurnstileSample = ReturnType<typeof decodeFrame>['turnstiles'][number];

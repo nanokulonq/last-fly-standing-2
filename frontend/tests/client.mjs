@@ -1,6 +1,6 @@
 import { ARENA_WIDTH, CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { WebSocket } from 'ws';
-import { BrunoPhase, BRUNO_Y, FightPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
+import { FightPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
 export const base = process.env.GAME_URL ?? 'http://localhost:8090';
 export class Client {
   constructor() { this.messages = []; this.frame = null; this.bytes = 0; this.frames = 0; this.spawned = 0; this.seq = 0; this.id = 0; this.room = null; this.waiters = new Set(); }
@@ -70,15 +70,16 @@ export class Client {
     if (!isBrunoActive(bruno.phase) || fightPhase === FightPhase.final && bossHp > 0 && !preferBruno) { this.input(0, 0, bossX, bossY); return; }
     const fly = actors.find(actor => actor.id === this.id);
     if (!fly) return;
-    const travelTime = Math.hypot(fly.x - bruno.x, fly.y - BRUNO_Y) / this.room.settings.playerBulletSpeed;
+    const travelTime = Math.hypot(fly.x - bruno.x, fly.y - bruno.y) / this.room.settings.playerBulletSpeed;
     const previous = this.previousFrame;
-    const velocity = previous?.bruno.phase === bruno.phase ? (bruno.x - previous.bruno.x) * 60 / (tick - previous.tick) : 0;
-    const predicted = bruno.x + travelTime * velocity;
-    const aimX = bruno.phase === BrunoPhase.approach && velocity ? (velocity > 0 ? Math.min(CENTER_X, predicted) : Math.max(CENTER_X, predicted)) : Math.max(160, Math.min(ARENA_WIDTH - 160, predicted));
+    const dt = previous && tick > previous.tick ? (tick - previous.tick) / 60 : 1;
+    const moving = previous?.bruno.phase === bruno.phase;
+    const aimX = Math.max(70, Math.min(ARENA_WIDTH - 70, bruno.x + (moving ? (bruno.x - previous.bruno.x) / dt * travelTime : 0)));
+    const aimY = bruno.y + (moving ? (bruno.y - previous.bruno.y) / dt * travelTime : 0);
     // When Timur blocks the shot, sidestep to get a clear line to the gem.
-    const cross = (bossY - fly.y) / (BRUNO_Y - fly.y);
+    const cross = (bossY - fly.y) / (bruno.y - fly.y);
     const blocked = bossHp > 0 && cross > 0 && cross < 1 && Math.abs(fly.x + (aimX - fly.x) * cross - bossX) < 90;
-    this.input(blocked ? (fly.x < bossX ? -1 : 1) : 0, 0, aimX, BRUNO_Y, !blocked);
+    this.input(blocked ? (fly.x < bossX ? -1 : 1) : 0, 0, aimX, aimY, !blocked);
   }
   async close() { if (this.ws.readyState >= 2) return; await new Promise(resolve => { this.ws.once('close', resolve); this.ws.close(); }); }
 }

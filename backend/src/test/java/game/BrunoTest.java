@@ -58,7 +58,7 @@ class BrunoTest {
         assertTrue(e.bullets.isEmpty(), "Timur destroys a shot while writing");
         assertTrue(arrow.x[0] > arrowX);
         assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
-        hit(e, timur(e).bruno.x, Bruno.Y, 150);
+        hit(e, timur(e).bruno.x, timur(e).bruno.y, 150);
         assertEquals(OUTRO, timur(e).bruno.phase);
         assertEquals(0, timur(e).bruno.hp);
         assertEquals(Engine.State.PLAYING, e.state);
@@ -75,7 +75,7 @@ class BrunoTest {
         assertEquals(TimurEncounter.Phase.ABSORPTION, timur(e).phase);
         assertEquals(Engine.State.PLAYING, e.state);
         advance(e, 240 + 180);
-        hit(e, timur(e).bruno.x, Bruno.Y, 150);
+        hit(e, timur(e).bruno.x, timur(e).bruno.y, 150);
         hit(e, e.body().x, e.body().y, 150);
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         e.step();
@@ -91,7 +91,7 @@ class BrunoTest {
         assertEquals(1, e.body().hp);
         advance(e, 180);
         Engine.Player p = e.players.get(1);
-        p.x = timur(e).bruno.x; p.y = Bruno.Y;
+        p.x = timur(e).bruno.x; p.y = timur(e).bruno.y;
         e.input(p.id, e.epoch, 1, 1, 0, 960, 540, false);
         e.step();
         assertTrue(p.x > 160);
@@ -103,20 +103,18 @@ class BrunoTest {
         Engine.Player first = e.players.get(1), second = e.players.get(2);
         first.x = second.x = ArenaBounds.CENTER_X; first.y = second.y = 900;
         hit(e, e.body().x, e.body().y, 75);
-        int approachTicks = (ArenaBounds.CENTER_X - 160) / 5;
-        advance(e, 180 + approachTicks - 1);
+        advance(e, 180);
         assertEquals(APPROACH, timur(e).bruno.phase);
-        assertEquals(ArenaBounds.CENTER_X - 5, timur(e).bruno.x);
+        timur(e).bruno.x = ArenaBounds.CENTER_X;
         e.step();
         assertEquals(WARNING, timur(e).bruno.phase);
-        assertEquals(ArenaBounds.CENTER_X, timur(e).bruno.x);
         assertEquals(first.id, timur(e).bruno.target);
         advance(e, 35);
         assertEquals(WARNING, timur(e).bruno.phase);
         assertEquals(100, first.hp);
         e.step();
         assertEquals(FIRING, timur(e).bruno.phase);
-        assertEquals(Math.atan2(900 - Bruno.EYE_Y, Bruno.EYE_X), timur(e).bruno.leftAngle);
+        assertEquals(Math.atan2(900 - timur(e).bruno.eyeY(), Bruno.EYE_X), timur(e).bruno.leftAngle);
         assertEquals(99, first.hp); assertEquals(99, second.hp);
         e.step();
         assertTrue(timur(e).bruno.leftAngle < Math.PI / 2);
@@ -129,44 +127,79 @@ class BrunoTest {
         advance(e, 150);
         assertEquals(COOLDOWN, timur(e).bruno.phase);
         assertEquals(94, first.hp); assertEquals(94, second.hp);
-        advance(e, 299);
-        assertEquals(ArenaBounds.CENTER_X + 1495, timur(e).bruno.x);
+        double fromY = timur(e).bruno.y;
+        first.y = second.y = 1300;
+        advance(e, 179);
         assertEquals(COOLDOWN, timur(e).bruno.phase);
+        assertEquals(1300, timur(e).bruno.y, 1e-8);
+        assertTrue(timur(e).bruno.y > fromY);
         e.step();
-        assertEquals(APPROACH, timur(e).bruno.phase);
-        assertEquals(ArenaBounds.CENTER_X + 1500, timur(e).bruno.x);
-        advance(e, 300);
         assertEquals(WARNING, timur(e).bruno.phase);
-        assertEquals(ArenaBounds.CENTER_X, timur(e).bruno.x);
+        assertEquals(first.id, timur(e).bruno.target);
     }
 
-    @Test void patrolReversesImmediatelyAtBothExpandedLaneEnds() {
+    @Test void bothLivesPursueTheNearestLivingFlyAcrossTheArenaAndStayInsideWalls() {
+        for (boolean finale : new boolean[] { false, true }) {
+            Engine e = arena(); Bruno b = timur(e).bruno;
+            if (finale) { timur(e).phase = TimurEncounter.Phase.FINAL; e.body().hp = 0; }
+            b.phase = COOLDOWN; b.started = e.tick; b.x = 2800; b.y = 1500;
+            Engine.Player first = e.players.get(1), second = e.players.get(2);
+            first.x = 3100; first.y = 1900; second.x = 500; second.y = 500;
+            e.step();
+            assertEquals(2803, b.x, 1e-8); assertEquals(1504, b.y, 1e-8);
+            second.x = b.x - 3; second.y = b.y - 4;
+            e.step();
+            assertEquals(second.x, b.x, 1e-8); assertEquals(second.y, b.y, 1e-8);
+            second.hp = 0;
+            e.step(); assertTrue(b.x > second.x && b.y > second.y);
+            first.x = first.y = 20; b.x = b.y = 71;
+            for (int i = 0; i < 30; i++) e.step();
+            assertTrue(b.x >= 199 * 180.0 / 512); assertTrue(b.y >= 148 * 180.0 / 512);
+            first.x = ArenaBounds.WIDTH - 20; first.y = ArenaBounds.HEIGHT - 20;
+            b.x = ArenaBounds.WIDTH - 71; b.y = ArenaBounds.HEIGHT - 53;
+            for (int i = 0; i < 30; i++) e.step();
+            assertTrue(b.x <= ArenaBounds.WIDTH - 199 * 180.0 / 512);
+            assertTrue(b.y <= ArenaBounds.HEIGHT - 148 * 180.0 / 512);
+        }
+    }
+
+    @Test void movingHexagonAndCombatTargetUseTheCurrentVerticalPosition() {
         Engine e = arena(); Bruno b = timur(e).bruno;
-        b.phase = FIRING; b.started = e.tick - 180; b.x = ArenaBounds.WIDTH - 165;
-        e.step(); assertEquals(COOLDOWN, b.phase);
-        e.step(); assertEquals(ArenaBounds.WIDTH - 160, b.x);
-        e.step(); assertEquals(ArenaBounds.WIDTH - 165, b.x);
-        b.phase = FIRING; b.started = e.tick - 180; b.x = 165;
-        e.step(); assertEquals(COOLDOWN, b.phase);
-        e.step(); assertEquals(160, b.x);
-        e.step(); assertEquals(165, b.x);
+        b.phase = COOLDOWN; b.x = 3000; b.y = 1600;
+        assertEquals(1600, e.targets.get(Engine.HitBoss.BRUNO).y());
+        assertTrue(Double.isFinite(b.entry(3000, 1700, 3000, 1700, 3000, 1800)));
+        assertEquals(Double.POSITIVE_INFINITY, b.entry(3000, Bruno.Y, 3000, Bruno.Y, 3000, 1600));
+        hit(e, b.x, b.y, 10); assertEquals(140, b.hp);
+    }
+
+    @Test void introAndRevivalSpawnAboveTimursCurrentPositionWithArenaClearance() {
+        Engine e = arena(); Bruno b = timur(e).bruno;
+        e.body().x = 2900; e.body().y = 1700;
+        b.intro(e); assertEquals(2900, b.x); assertEquals(1520, b.y);
+        e.body().x = 800; e.body().y = 1300;
+        b.revive(e); assertEquals(800, b.x); assertEquals(1120, b.y);
+        assertEquals(REVIVING, b.phase); assertEquals(e.combat().brunoHp(), b.hp);
+        e.body().x = 60; e.body().y = 110;
+        b.intro(e); assertEquals(199 * 180.0 / 512, b.x); assertEquals(148 * 180.0 / 512, b.y);
+        e.body().x = ArenaBounds.WIDTH - 60;
+        b.revive(e); assertEquals(ArenaBounds.WIDTH - 199 * 180.0 / 512, b.x);
     }
 
     @Test void beamSweepsFastCrossingsAndStopsAtEdge() {
         Engine.Player p = new Engine.Player(1, "Fast fly");
         p.beforeX = 700; p.x = 1200; p.beforeY = p.y = 500;
-        assertTrue(Bruno.sweptBeam(960, Math.PI / 2, Math.PI / 2, p));
+        assertTrue(Bruno.sweptBeam(960, Bruno.EYE_Y, Math.PI / 2, Math.PI / 2, p));
         p.beforeX = p.x = 1050;
-        assertTrue(Bruno.sweptBeam(960, .8, 1.9, p));
+        assertTrue(Bruno.sweptBeam(960, Bruno.EYE_Y, .8, 1.9, p));
         p.beforeY = p.y = 20;
-        assertFalse(Bruno.sweptBeam(960, Math.PI / 2, Math.PI / 2, p));
+        assertFalse(Bruno.sweptBeam(960, Bruno.EYE_Y, Math.PI / 2, Math.PI / 2, p));
         p.beforeX = p.x = ArenaBounds.WIDTH + 70; p.beforeY = p.y = Bruno.EYE_Y;
-        assertFalse(Bruno.sweptBeam(960, 0, 0, p));
+        assertFalse(Bruno.sweptBeam(960, Bruno.EYE_Y, 0, 0, p));
     }
 
     @Test void warningTracksThenLocksTheExactPointAndBothEyesStartThere() {
         Engine e = arena(); Engine.Player p = e.players.get(1), other = e.players.get(2);
-        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = ArenaBounds.CENTER_X;
+        timur(e).bruno.phase = APPROACH; timur(e).bruno.x = ArenaBounds.CENTER_X; timur(e).bruno.y = 1400;
         p.x = ArenaBounds.CENTER_X + 390; p.y = 600; other.x = 100; other.y = 1000;
         e.step(); int started = e.tick;
         assertEquals(WARNING, timur(e).bruno.phase); assertEquals(1, timur(e).bruno.target);
@@ -180,12 +213,12 @@ class BrunoTest {
         advance(e, 9); assertEquals(WARNING, timur(e).bruno.phase); assertEquals(locked, timur(e).bruno.strikeX);
         e.step(); assertEquals(started + 36, e.tick); assertEquals(FIRING, timur(e).bruno.phase);
         assertTrue(p.x > locked + 60);
-        double left = Math.atan2(600 - Bruno.EYE_Y, locked - (timur(e).bruno.x - Bruno.EYE_X));
-        double right = Math.atan2(600 - Bruno.EYE_Y, locked - (timur(e).bruno.x + Bruno.EYE_X));
+        double left = Math.atan2(600 - timur(e).bruno.eyeY(), locked - (timur(e).bruno.x - Bruno.EYE_X));
+        double right = Math.atan2(600 - timur(e).bruno.eyeY(), locked - (timur(e).bruno.x + Bruno.EYE_X));
         assertEquals(left, timur(e).bruno.leftAngle); assertEquals(right, timur(e).bruno.rightAngle);
-        e.step(); assertTrue(timur(e).bruno.leftAngle < left); assertTrue(timur(e).bruno.rightAngle < right);
-        double distance = Math.hypot(p.x - (timur(e).bruno.x - Bruno.EYE_X), p.y - Bruno.EYE_Y);
-        assertEquals(300 * Engine.DT / distance, left - timur(e).bruno.leftAngle, 1e-8);
+        e.step(); assertTrue(timur(e).bruno.leftAngle > left); assertTrue(timur(e).bruno.rightAngle > right);
+        double distance = Math.hypot(p.x - (timur(e).bruno.x - Bruno.EYE_X), p.y - timur(e).bruno.eyeY());
+        assertEquals(300 * Engine.DT / distance, timur(e).bruno.leftAngle - left, 1e-8);
     }
 
     @Test void openingBeamsDoNotSweepFromDownwardAndCanDamageImmediately() {

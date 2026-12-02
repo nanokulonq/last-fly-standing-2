@@ -7,12 +7,12 @@ Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](wa
 | Stage | Boss behavior and transition |
 | --- | --- |
 | Opening / Timur | Timur pursues and attacks. The first hit taking him to half maximum HP or less starts Bruno's intro. A lethal opening hit leaves up to 1 HP, at most half maximum, so it cannot skip the encounter. |
-| Bruno intro | 180 simulation ticks. Timur raises a pen/certificate and begins writing; Bruno enters from the side nearest Timur. |
+| Bruno intro | 180 simulation ticks. Timur raises a pen/certificate and begins writing; Bruno appears just above Timur's current position, clamped to arena hitbox margins. |
 | Bruno solo | Bruno is vulnerable; Timur stays still writing and shatters shots for zero damage. Bruno's first defeat clears arrows/shots and starts his outro. |
 | Bruno outro | Four seconds, split evenly between Timur's two subtitle lines. Then Timur resumes at his remaining HP. |
 | Turnstiles | Timur uses a fixed 0.5-second tongue cooldown. Gates replace arrows. Reaching zero HP starts absorption instead of clearing the wave. |
 | Absorption | Four seconds. Shots/rain clear; remaining gates are drawn harmlessly into Timur. His HP rises linearly from zero to full, including with no gates. |
-| Revival | Bruno returns at full HP at top center during a three-second pause. Both bosses have fresh Frost before the finale. |
+| Revival | Bruno returns at full HP just above Timur's current position (with the same arena clamp) during a three-second pause. Both bosses have fresh Frost before the finale. |
 | Final | Both bosses are independently vulnerable and attack together. Timur uses the configured normal tongue cooldown and final rain intensity. Defeated bosses stop attacking/blocking shots; the wave clears when both reach zero. |
 
 Timur encounter phases (`OPENING`, `TURNSTILES`, `ABSORPTION`, `REVIVAL`, `FINAL`) coexist with Bruno's phases (`DORMANT`, `INTRO`, `APPROACH`, `WARNING`, `FIRING`, `COOLDOWN`, `OUTRO`, `COMPLETE`, `REVIVING`). Do not treat Bruno's first `COMPLETE` as wave completion. Rain/gate lifecycle is specified in [hazards](hazards.md).
@@ -37,7 +37,7 @@ While fighting, Timur sweep-checks living, unprotected flies within 90 units of 
 
 ## Bruno's twin lasers
 
-Bruno moves only on the top lane; his body is passable. `APPROACH` moves to center, selects the nearest living fly (or preferred decoy), then enters `WARNING`. During cooldown he patrols the lane and reverses immediately at each end. After five seconds he approaches center again.
+In both his solo life and the joint finale, Bruno's body is passable and he can move throughout the arena. During the three-second cooldown after each laser salvo, he pursues the nearest living connected fly at his existing movement speed, reselecting as distances change; an eligible decoy takes priority. Movement cannot overshoot the target and keeps his hitbox inside the arena. At cooldown expiry he selects the nearest eligible target from his current position and enters `WARNING`, without returning to center. `APPROACH` is the initial target-selection step after intro/revival and starts the first warning immediately. Bruno stands still throughout warning and firing, retaining that attack's selected target.
 
 Warning tracks for 0.42 seconds and locks the exact sampled point for the final 0.18 seconds. At `FIRING`, both eyes aim directly at that point, allowing damage on the first firing tick. Never sweep from the previous/downward angles on that opening tick. Fire for three seconds, tracking the same target at the configured speed. If the target is lost, keep the last warning point or firing directions; do not retarget.
 
