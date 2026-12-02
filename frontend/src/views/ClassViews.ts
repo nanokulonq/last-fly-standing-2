@@ -15,9 +15,9 @@ export class ClassView {
   readonly effects: ClassVfx;
   private destroyed = false;
   constructor(art: Art, kind: number) { this.visual = new Fly(art, kind); this.effects = new ClassVfx(art); }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number, mistRadius = 155, aceMax = 10) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number, mistRadius = 155, aceMax = 10, shieldRadius = 85) {
     this.visual.setKind(classDefinition(actor.kit.kind).skin);
-    this.effects.update(actor, tick, dt, angle, playing, voltMax, mistRadius, aceMax);
+    this.effects.update(actor, tick, dt, angle, playing, voltMax, mistRadius, aceMax, shieldRadius);
   }
   reset() { this.visual.reset(); this.effects.reset(); }
   destroy() {
@@ -66,8 +66,9 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
   };
 }));
 // Lookup modifiers through the same explicit class ID, including before resources finish loading.
-export function classSpeed(actor: Actor, tick: number) {
-  return tick < actor.kit.qUntil ? classDefinition(actor.kit.kind).qSpeed : 1;
+export function classSpeed(actor: Actor, tick: number, afterburnSpeedPercent = 60) {
+  const base = classDefinition(actor.kit.kind).qSpeed;
+  return tick < actor.kit.qUntil ? base > 1 ? 1 + afterburnSpeedPercent / 100 : base : 1;
 }
 export function classDashCost(actor: Actor | undefined, tick: number) {
   return actor && tick < actor.kit.qUntil ? classDefinition(actor.kit.kind).qDashCost : 1;

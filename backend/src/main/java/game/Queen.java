@@ -24,7 +24,7 @@ final class Queen extends FlyClass {
     }
     @Override void died(Engine e, Engine.Player p) { super.died(e, p); shield = 0; }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
-        qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 360;
+        qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.HOLD_FORMATION));
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         if (brood == 0) return;
@@ -44,8 +44,8 @@ final class Queen extends FlyClass {
                 double a = e.motionTick * Engine.DT * 2 + i * Math.PI * 2 / brood;
                 x = p.x + Math.cos(a) * 65; y = p.y + Math.sin(a) * 65;
             }
-            e.spawnOwned(p, x, y, Classes.damage(e, p) * e.settings.classes().queenCompanionDamageMultiplier()
-                    * (focus ? e.settings.classes().queenFocusDamageMultiplier() : 1));
+            e.spawnOwned(p, x, y, Classes.damage(e, p) * Upgrades.value(e, p, Upgrades.Card.SELECT_BROOD)
+                    * (focus ? Upgrades.value(e, p, Upgrades.Card.COORDINATED_FIRE) : 1));
         }
     }
     @Override boolean interceptArrow(Engine e, Engine.Player p, ArrowRain.Arrow a) {
@@ -53,7 +53,7 @@ final class Queen extends FlyClass {
         for (int n = 1; n < ArrowRain.NODES; n++) {
             if (ArrowRain.sweptQuad(a.oldX[n - 1] - p.beforeX, a.oldY[n - 1] - p.beforeY,
                     a.oldX[n] - p.beforeX, a.oldY[n] - p.beforeY, a.x[n] - p.x, a.y[n] - p.y,
-                    a.x[n - 1] - p.x, a.y[n - 1] - p.y, SHIELD_RADIUS + ArrowRain.RADIUS)) {
+                    a.x[n - 1] - p.x, a.y[n - 1] - p.y, Upgrades.value(e, p, Upgrades.Card.WIDE_SHIELD) + ArrowRain.RADIUS)) {
                 shield--; shieldHit = e.motionTick;
                 if (shield == 0) eUntil = e.motionTick;
                 return true;

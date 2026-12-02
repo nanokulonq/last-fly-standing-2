@@ -46,7 +46,7 @@ export class ClassVfx {
     this.passive.visible = false;
     for (const companion of this.companions) companion.reset();
   }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155, aceMax = 10) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155, aceMax = 10, shieldRadius = 85) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;
     if (k.qReady>this.lastQ || k.eReady>this.lastE) this.castAge=0;
@@ -54,8 +54,8 @@ export class ClassVfx {
     if (k.shield<this.charges) this.pulseAge=0; this.charges=k.shield;
     this.castAge+=dt; this.pulseAge+=dt;
     this.cast.visible=k.kind!==3 && this.castAge<.5; this.cast.scale.set(1+this.castAge*4); this.cast.alpha=Math.max(0,1-this.castAge*2);
-    this.shieldPulse.visible=k.kind===1 && this.pulseAge<.3; this.shieldPulse.scale.set(1+this.pulseAge); this.shieldPulse.alpha=1-this.pulseAge/.3;
-    this.shield.visible=k.kind===1 && k.shield>0; this.shield.alpha=.55+.2*Math.sin(tick*.15);
+    this.shieldPulse.visible=k.kind===1 && this.pulseAge<.3; this.shieldPulse.scale.set(shieldRadius / 85 * (1+this.pulseAge)); this.shieldPulse.alpha=1-this.pulseAge/.3;
+    this.shield.visible=k.kind===1 && k.shield>0; this.shield.scale.set(shieldRadius / 85); this.shield.alpha=.55+.2*Math.sin(tick*.15);
     this.aura.visible=k.kind===0 && e; this.aura.scale.set(1+.08*Math.sin(tick*.3));
     for(let i=0;i<this.wind.length;i++) { this.wind[i].visible=k.kind===0 && q; this.wind[i].rotation=angle; this.wind[i].scale.set(1+i*.15); this.wind[i].alpha=.3+.3*Math.sin(tick*.3+i)**2; }
     const powered = k.kind===3 && (k.stacks>=voltMax || e);
@@ -72,7 +72,7 @@ export class ClassVfx {
       if(!f.visible) continue;
       let x,y;
       if(q && !k.shield) { const side=(i-(k.brood-1)/2)*52; x=Math.cos(angle)*50-Math.sin(angle)*side; y=Math.sin(angle)*50+Math.cos(angle)*side; }
-      else { const a=tick/60*2+i*Math.PI*2/k.brood; const r=k.shield ? 85 : 65; x=Math.cos(a)*r; y=Math.sin(a)*r; }
+      else { const a=tick/60*2+i*Math.PI*2/k.brood; const r=k.shield ? shieldRadius : 65; x=Math.cos(a)*r; y=Math.sin(a)*r; }
       f.update(dt,angle,true,0,0,0); f.position.set(x+f.x,y+f.y); f.body.tint=k.shield ? 0xadf49b : q ? 0xffe6a4 : 0xffffff;
     }
     if(this.mist.visible) {

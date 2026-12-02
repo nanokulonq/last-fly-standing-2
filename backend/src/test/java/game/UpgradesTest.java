@@ -155,4 +155,123 @@ class UpgradesTest {
         p.upgrades.common = List.of(QUICK_FEET, HARD_TO_KILL, EFFICIENT_DASH);
         choose(e, 1, QUICK_FEET); assertEquals(2, p.upgrades.count(QUICK_FEET));
     }
+
+    @Test void newCommonCardsImproveRealDashSweepsAndHealingWithoutChangingRevival() {
+        Engine e = arena("ACE"); var p = e.players.get(1);
+        add(p, JET_WINGS, 2); double x = p.x;
+        e.input(p.id, e.epoch, 1, 1, 0, p.x + 100, p.y, false, true); e.step();
+        assertEquals(x + e.settings.playerDashSpeed() * 1.16 * Engine.DT, p.x, 1e-8);
+        assertEquals(e.motionTick + Engine.DASH_TICKS, p.dashUntil);
+        assertEquals(e.motionTick + Engine.INVULNERABLE_TICKS, p.invulnerableUntil);
+        p.beforeX = p.x - 100; p.beforeY = p.y;
+        e.pickups.spawn(e, Pickups.Kind.HEART, p.x - 50, p.y + 47); p.hp = 1;
+        e.pickups.step(e); assertEquals(1, e.pickups.drops.size());
+        add(p, GRIPPING_FEET, 1); add(p, GOOD_ABSORPTION, 2);
+        e.pickups.step(e); assertTrue(e.pickups.drops.isEmpty()); assertEquals(2.3, p.hp);
+        p.hp = 0; e.pickups.apply(e, e.players.get(2), Pickups.Kind.REVIVE);
+        assertEquals(2, p.hp); assertEquals(2, p.upgrades.count(GOOD_ABSORPTION));
+        p.hp = 3; e.pickups.remember(e); p.hp = 1; p.buff.flags |= Pickups.REWIND;
+        assertTrue(Pickups.rewind(e, p, 100)); assertEquals(3, p.hp);
+    }
+
+    @Test void newAceCardsExtendRefreshAndHitLimitButNotInitialOverloadDuration() {
+        Engine e = arena("ACE"); var p = e.players.get(1); var a = (Ace)p.kit;
+        for (var c : List.of(COASTING, IMPACT_INERTIA, AFTERBURN_THRUST, RED_ZONE)) add(p, c, 2);
+        a.dash(e, p); assertEquals(126, a.stackUntil);
+        e.motionTick = 125; a.step(e, p); assertEquals(1, a.stacks);
+        e.motionTick = 126; a.step(e, p); assertEquals(0, a.stacks);
+        a.castQ(e, p, 0, 0); assertEquals(1.8, a.speed(e, p), 1e-8);
+        a.stacks = 5; assertEquals(1 + 5 * (e.settings.classes().aceStackDamagePercent() + 1) / 100, a.damage(e, p), 1e-8);
+        a.castE(e, p, 0, 0); assertEquals(e.motionTick + 240, a.eUntil);
+        var shot = new Engine.Bullet(); shot.definition = Projectiles.ACE;
+        for (int i = 0; i < 50; i++) a.hit(e, p, shot, e.targets.primary(), 1);
+        assertEquals(a.overloadStart + 600, a.eUntil); a.step(e, p);
+        assertEquals(a.eUntil + 126, a.stackUntil);
+    }
+
+    @Test void newQueenCardsAffectCompanionsOnlyAndExpandActualArrowInterception() {
+        Engine e = arena("QUEEN"); var p = e.players.get(1); var q = (Queen)p.kit;
+        for (var c : List.of(SELECT_BROOD, HOLD_FORMATION, COORDINATED_FIRE, WIDE_SHIELD)) add(p, c, 2);
+        q.castQ(e, p, 0, 0); assertEquals(480, q.qUntil); e.classes.shoot(e, p);
+        double own = Classes.damage(e, p);
+        assertEquals(own, e.bullets.getFirst().damage);
+        assertEquals(Engine.round(own * e.settings.classes().queenCompanionDamageMultiplier() * 1.24
+                * (e.settings.classes().queenFocusDamageMultiplier() + .4)), e.bullets.getLast().damage);
+        q.castE(e, p, 0, 0); var arrow = timur(e).rain.spawn(e, p.x, p.y + 114, 0, 0);
+        for (int i = 0; i < ArrowRain.NODES; i++) {
+            arrow.oldX[i] = arrow.x[i] = p.x + i;
+            arrow.oldY[i] = arrow.y[i] = p.y + 114;
+        }
+        add(p, WIDE_SHIELD, 0); assertFalse(q.interceptArrow(e, p, arrow));
+        add(p, WIDE_SHIELD, 2); int charges = q.shield;
+        assertTrue(q.interceptArrow(e, p, arrow)); assertEquals(charges - 1, q.shield);
+    }
+
+    @Test void newCryoCardsApplyCooldownDurationDamageAndFreezeToEveryTarget() {
+        Engine e = arena("CRYO"); var p = e.players.get(1); var c = (Cryo)p.kit;
+        for (var card : List.of(DENSE_MIST, COLD_FRONT, DEEP_CHILL, PERMAFROST)) add(p, card, 2);
+        c.castQ(e, p, 0, 0); assertEquals(480, c.mistUntil); assertEquals(480, c.qUntil);
+        assertEquals(Math.round(e.settings.classes().cryoQCooldown() * .81 * 60), c.qReady);
+        timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.FIRING;
+        e.targets.primary().effects.stacks = 10; e.targets.get(Engine.HitBoss.BRUNO).effects.stacks = 4;
+        double primary = e.body().hp, secondary = timur(e).bruno.hp;
+        c.castE(e, p, 0, 0);
+        assertEquals(Engine.round(primary - Engine.round(e.bossMaxHp() * (e.settings.classes().cryoFreezeDamagePercent() + .2) / 100 * 10)), e.body().hp);
+        assertEquals(Engine.round(secondary - Engine.round(e.combat().brunoHp() * (e.settings.classes().cryoFreezeDamagePercent() + .2) / 100 * 4)), timur(e).bruno.hp);
+        assertEquals(360, e.targets.primary().effects.freezeUntil); assertEquals(360, e.targets.primary().effects.freezeStunUntil);
+        assertEquals(360, e.targets.get(Engine.HitBoss.BRUNO).effects.freezeUntil); assertEquals(.4, e.targets.get(Engine.HitBoss.BRUNO).effects.freezePower, 1e-8);
+        assertEquals(360, c.eUntil);
+    }
+
+    @Test void newVoltCardsSampleEmpoweredShotsAndReduceBothBlinkCooldowns() {
+        Engine e = arena("VOLT"); var p = e.players.get(1); var v = (Volt)p.kit;
+        for (var c : List.of(HIGH_VOLTAGE, IMPULSE_ACCELERATOR, STABLE_OVERLOAD, SHORT_CIRCUIT)) add(p, c, 2);
+        v.stacks = e.settings.classes().voltMaxCharges();
+        assertEquals(e.settings.playerRate() * e.settings.classes().voltChargedFireRate() * 1.2, Classes.rate(e, p), 1e-8);
+        e.classes.shoot(e, p); var shot = e.bullets.getLast();
+        assertEquals(Engine.round(e.settings.playerDamage() * e.settings.classes().voltDamageMultiplier()
+                * (e.settings.classes().voltChargedDamageMultiplier() + .3)), shot.damage);
+        assertEquals(Projectiles.EMPOWERED_VOLT, shot.definition);
+        v.castQ(e, p, p.x, p.y); assertEquals(Math.round(e.settings.classes().voltQCooldown() * .81 * 60), v.qReady);
+        v.castE(e, p, 0, 0); assertEquals(Math.round((e.settings.classes().voltEDuration() + 2) * 60), v.eUntil);
+        long reduced = Math.round(Math.min(e.settings.classes().voltQCooldown(), e.settings.classes().voltOvervoltageQCooldown()) * .81 * 60);
+        assertEquals(reduced, v.qReady); v.qReady = 0; v.castQ(e, p, p.x, p.y); assertEquals(reduced, v.qReady);
+        v.stacks = 0; assertEquals(Projectiles.EMPOWERED_VOLT, shot.definition);
+    }
+
+    @Test void newSymbioteCardsComposeDonorAndRecipientHealingOnceAndPreserveFractions() {
+        Engine e = arena("SYMBIOTE"); var p = e.players.get(1); var ally = e.players.get(2); var s = (Symbiote)p.kit;
+        for (var c : List.of(LONG_CONTACT, STRONG_LINK, SHARED_BLOOD, GENEROUS_DONOR)) add(p, c, 2);
+        add(p, GOOD_ABSORPTION, 1); add(ally, GOOD_ABSORPTION, 2);
+        ally.x = p.x + 10; ally.y = p.y; p.hp = ally.hp = 1;
+        s.heart(e, p);
+        assertEquals(Engine.round(1 + e.settings.classes().symbioteHeartHeal() * 1.15), p.hp);
+        assertEquals(Engine.round(1 + e.settings.classes().symbioteAllyHeartHeal() * 1.3 * 1.3), ally.hp);
+        p.hp = Upgrades.maxHp(e, p); s.castQ(e, p, e.body().x, e.body().y);
+        assertEquals(Math.round((e.settings.classes().symbioteQDuration() + 2) * 60), s.qUntil);
+        s.castE(e, p, 0, 0); assertEquals(Math.round((e.settings.classes().symbioteEDuration() + 3) * 60), s.eUntil);
+        ally.hp = 1;
+        for (int i = 0; i < 10; i++) e.classes.dealtDamage(e, p.id, .1);
+        double healing = (e.settings.classes().symbioteLifestealPercent() + 4) / 100 * 1.3;
+        assertEquals(Engine.round(1 + Math.floor((healing + 1e-9) * 10) / 10), ally.hp);
+        assertEquals(healing - Math.floor((healing + 1e-9) * 10) / 10, s.allyRemainder, 1e-8);
+    }
+
+    @Test void extendedPoolsKeepAllSevenRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
+        assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
+        for (String kind : List.of("ACE", "QUEEN", "CRYO", "VOLT", "SYMBIOTE")) {
+            Engine e = arena(kind); e.leave(2); e.wave = 2; var p = e.players.get(1);
+            List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner)).toList();
+            assertEquals(7, pool.size());
+            for (var expected : pool) {
+                for (var c : pool) add(p, c, c == expected ? 0 : Upgrades.STACK_LIMIT);
+                e.upgrades.open(e); assertEquals(List.of(expected), p.upgrades.rare);
+            }
+        }
+        Engine e = arena("CRYO"); var p = e.players.get(1); e.wave = 2;
+        add(p, COLD_FRONT, 100); add(p, QUICK_FEET, 1000);
+        assertEquals(1.0 / 60, Upgrades.value(e, p, COLD_FRONT)); assertEquals(100, Upgrades.value(e, p, QUICK_FEET));
+        e.upgrades.open(e); assertFalse(p.upgrades.rare.contains(COLD_FRONT)); assertFalse(p.upgrades.common.contains(QUICK_FEET));
+    }
+
 }

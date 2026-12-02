@@ -8,6 +8,7 @@ import java.util.random.RandomGenerator;
 final class Pickups {
     enum Kind { HEART, ACCELERATION, NUKE, SLOW_TIME, REVIVE, COFFEE, GHOST, DECOY, LAST_CHANCE, REWIND }
     static final int MAGIC = 0x50555031, CAP = 48, BUFF_BYTES = 92;
+    static final double COLLECTION_RADIUS = 42;
     static final int ACCELERATION = 1, LAST_CHANCE = 2, REWIND = 4;
     record Drop(int id, Kind kind, double x, double y, int until) { }
     static final class Buff {
@@ -88,7 +89,7 @@ final class Pickups {
             Drop d = it.next();
             if (e.motionTick >= d.until || d.kind == Kind.REVIVE && dead(e).isEmpty()) { it.remove(); continue; }
             for (Engine.Player p : e.players.values()) if (p.alive() && (d.kind != Kind.HEART || p.kit.canCollectHeart(e, p))
-                    && Engine.intersects(p.beforeX,p.beforeY,p.x,p.y,d.x,d.y,42)) {
+                    && Engine.intersects(p.beforeX,p.beforeY,p.x,p.y,d.x,d.y,Upgrades.value(e, p, Upgrades.Card.GRIPPING_FEET))) {
                 apply(e,p,d.kind); it.remove(); break;
             }
             if (e.cinematic()) break;

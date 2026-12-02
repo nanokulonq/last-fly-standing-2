@@ -25,9 +25,9 @@ final class Volt extends FlyClass {
     @Override void dash(Engine e, Engine.Player p) {
         stacks = Math.min(e.settings.classes().voltMaxCharges(), stacks + e.settings.classes().voltDashCharges());
     }
-    @Override double rate(Engine e, Engine.Player p) { return charged(e) ? e.settings.classes().voltChargedFireRate() : 1; }
+    @Override double rate(Engine e, Engine.Player p) { return charged(e) ? Upgrades.voltChargedRate(e, p) : 1; }
     @Override double damage(Engine e, Engine.Player p) {
-        return charged(e) ? e.settings.classes().voltChargedDamageMultiplier() : 1;
+        return charged(e) ? Upgrades.value(e, p, Upgrades.Card.HIGH_VOLTAGE) : 1;
     }
     @Override Projectiles.Definition projectile(Engine e, Engine.Player p) { return charged(e) ? Projectiles.EMPOWERED_VOLT : kind.projectile(); }
     @Override void resources(ByteBuffer out) { out.putInt(stacks).putInt(0).putInt(0); }
@@ -45,14 +45,14 @@ final class Volt extends FlyClass {
         e.encounter.separateTeleport(e, p);
         p.beforeX = p.x; p.beforeY = p.y;
         blinkSerial++;
-        qReady = now + KirillSettings.ticks(overvoltage(e) ? Math.min(settings.voltQCooldown(), settings.voltOvervoltageQCooldown()) : settings.voltQCooldown());
+        qReady = now + Upgrades.ticks(Upgrades.voltBlinkCooldown(e, p, overvoltage(e)));
         discharge(e, p, 1, fromX, fromY);
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         ClassSettings settings = e.settings.classes(); int now = e.motionTick;
-        stacks = settings.voltMaxCharges(); eUntil = now + KirillSettings.ticks(settings.voltEDuration());
+        stacks = settings.voltMaxCharges(); eUntil = now + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.STABLE_OVERLOAD));
         eReady = now + settings.eTicks(kind);
-        qReady = Math.min(qReady, now + KirillSettings.ticks(settings.voltOvervoltageQCooldown()));
+        qReady = Math.min(qReady, now + Upgrades.ticks(Upgrades.voltBlinkCooldown(e, p, true)));
         effect(e, p, 2, p.x, p.y);
     }
     private void effect(Engine e, Engine.Player p, int kind, double fromX, double fromY) {

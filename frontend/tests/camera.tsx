@@ -58,7 +58,7 @@ function passives(custom = false, active = false) {
   room.players.forEach((p, i) => {
     p.class = i < 4 ? 'ACE' : 'VOLT'; p.name = ['Empty', 'Building', 'Full', 'E active'][i % 4];
     p.upgrades = i === 2 && custom ? { stacks: {}, stats: {}, classes: { aceMaxStacks: 150 }, common: [], rare: [],
-      commonPick: '', rarePick: '', ready: false, afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1,
+      commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8, focusSeconds: 6, shieldRadius: 85, mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42, afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1,
       frostDamagePercent: 0, fallenDamagePercent: 0 } : undefined;
     const a = world.actors[i], cap = i < 4 ? i === 2 && custom ? 150 : balance.aceMaxStacks : balance.voltMaxCharges;
     a.x = CENTER_X - 450 + i % 4 * 300; a.y = CENTER_Y + 100 + Math.floor(i / 4) * 320;

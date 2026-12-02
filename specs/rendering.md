@@ -90,7 +90,7 @@ Kirill's flight views reuse upright incoming question labels, rotating reflected
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 
-Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Hide unused views and keep all actual companions visible in orbit, line and shield layouts. Scale the cached mist geometry to the personal authoritative radius.
+Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Hide unused views and keep all actual companions visible in orbit, line and shield layouts. Scale the cached mist and Defensive Swarm geometry to their personal authoritative radii, including the shield pulse and companion shield orbit.
 
 ## Passive resource meters
 

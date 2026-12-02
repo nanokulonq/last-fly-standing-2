@@ -23,20 +23,20 @@ final class Cryo extends FlyClass {
     }
     @Override int projectileFrostTicks(Engine e, Engine.Player p) { return Upgrades.frostTicks(p); }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
-        qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 360;
-        mistX = Engine.clamp(x, 0, ArenaBounds.WIDTH); mistY = Engine.clamp(y, 0, ArenaBounds.HEIGHT); mistUntil = e.motionTick + 360;
+        qReady = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COLD_FRONT)); qUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.DENSE_MIST));
+        mistX = Engine.clamp(x, 0, ArenaBounds.WIDTH); mistY = Engine.clamp(y, 0, ArenaBounds.HEIGHT); mistUntil = qUntil;
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         boolean affected = false;
         for (CombatTarget target : e.targets.all()) if (target.eligible() && target.effects.stacks > 0) {
             CombatTarget.Effects f = target.effects;
-            freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks * (1 + projectileFrostDamage(e, p) * f.stacks)));
-            target.freeze(e.motionTick, Math.min(1, f.stacks * .1), e.motionTick + 300);
+            freezeDamage.add(target, Engine.round(target.maxHp() * Upgrades.value(e, p, Upgrades.Card.DEEP_CHILL) / 100 * f.stacks * (1 + projectileFrostDamage(e, p) * f.stacks)));
+            target.freeze(e.motionTick, Math.min(1, f.stacks * .1), e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.PERMAFROST)));
             f.stacks = 0;
             affected = true;
         }
         if (!affected) return;
-        eReady = e.motionTick + e.settings.classes().eTicks(kind); eUntil = e.motionTick + 300;
+        eReady = e.motionTick + e.settings.classes().eTicks(kind); eUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.PERMAFROST));
         e.targets.flushInterruptions();
         freezeDamage.apply(e, -p.id, Projectiles.ICE.styleId(), p.id);
         e.checkWaveClear();

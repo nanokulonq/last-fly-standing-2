@@ -48,7 +48,7 @@ final class Symbiote extends FlyClass {
     }
     @Override boolean canCollectHeart(Engine e, Engine.Player p) {
         if (p.hp < Upgrades.maxHp(e, p) && e.settings.classes().symbioteHeartHeal() > 0) return true;
-        if (e.settings.classes().symbioteAllyHeartHeal() <= 0) return false;
+        if (Upgrades.value(e, p, Upgrades.Card.GENEROUS_DONOR) <= 0) return false;
         for (Engine.Player other : e.players.values()) if (nearby(e, p, other) && other.hp < Upgrades.maxHp(e, other)) return true;
         return false;
     }
@@ -58,7 +58,7 @@ final class Symbiote extends FlyClass {
     @Override void heart(Engine e, Engine.Player p) {
         double own = Classes.heal(e, p, e.settings.classes().symbioteHeartHeal());
         e.classes.symbiote.heal(p.id, p.id, e.tick, own, 0);
-        for (Engine.Player other : e.players.values()) if (nearby(e, p, other)) heal(e, p.id, other, e.settings.classes().symbioteAllyHeartHeal(), 1);
+        for (Engine.Player other : e.players.values()) if (nearby(e, p, other)) heal(e, p.id, other, Upgrades.value(e, p, Upgrades.Card.GENEROUS_DONOR), 1);
     }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         ClassSettings s = e.settings.classes();
@@ -72,7 +72,7 @@ final class Symbiote extends FlyClass {
         // A voluntary cost bypasses enemy protection, damage reactions and Rewind, and can never kill.
         p.hp = Engine.round(p.hp - s.symbioteQHealthCost());
         mark = nearest; markLife = mark.life();
-        qUntil = e.motionTick + KirillSettings.ticks(s.symbioteQDuration()); qReady = e.motionTick + s.qTicks(kind);
+        qUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.LONG_CONTACT)); qReady = e.motionTick + s.qTicks(kind);
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         Engine.Player nearest = null; double distance = Double.POSITIVE_INFINITY;
@@ -82,7 +82,7 @@ final class Symbiote extends FlyClass {
         }
         if (nearest == null) return;
         allyId = nearest.id; selfRemainder = allyRemainder = 0;
-        eUntil = e.motionTick + KirillSettings.ticks(e.settings.classes().symbioteEDuration());
+        eUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.STRONG_LINK));
         eReady = e.motionTick + e.settings.classes().eTicks(kind);
     }
     @Override void dealtDamage(Engine e, Engine.Player p, int owner, double actual) {
@@ -90,7 +90,7 @@ final class Symbiote extends FlyClass {
         if (other == null || owner != p.id && owner != other.id) return;
         boolean self = owner == other.id;
         Engine.Player recipient = self ? p : other;
-        double total = (self ? selfRemainder : allyRemainder) + actual * e.settings.classes().symbioteLifestealPercent() / 100;
+        double total = (self ? selfRemainder : allyRemainder) + actual * Upgrades.value(e, p, Upgrades.Card.SHARED_BLOOD) / 100 * Upgrades.healingMultiplier(e, recipient);
         double amount = Math.floor((total + 1e-9) * 10) / 10;
         double remainder = recipient.hp >= Upgrades.maxHp(e, recipient) ? 0 : total - amount;
         if (self) selfRemainder = remainder; else allyRemainder = remainder;
@@ -98,7 +98,7 @@ final class Symbiote extends FlyClass {
         if (recipient.hp >= Upgrades.maxHp(e, recipient)) { if (self) selfRemainder = 0; else allyRemainder = 0; }
     }
     private static void heal(Engine e, int source, Engine.Player recipient, double amount, int kind) {
-        double actual = Classes.heal(e, recipient, amount);
+        double actual = kind == 2 ? Classes.healReceived(e, recipient, amount) : Classes.heal(e, recipient, amount);
         if (actual > 0) e.classes.symbiote.heal(source, recipient.id, e.tick, actual, kind);
     }
 

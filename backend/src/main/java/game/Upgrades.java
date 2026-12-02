@@ -15,6 +15,29 @@ final class Upgrades {
         EFFICIENT_DASH(null, "Efficient Dash", "−8% dash cost.", "stamina"),
         BALLISTICS(null, "Ballistics", "+15% projectile speed.", "units/s"),
         ENERGY_RESERVE(null, "Energy Reserve", "+10% maximum stamina.", "stamina"),
+        JET_WINGS(null, "Jet Wings", "+8% dash speed; dash duration and immunity stay unchanged.", "units/s"),
+        GOOD_ABSORPTION(null, "Good Absorption", "+15% healing received from hearts and abilities; excludes revival and Rewind.", "%"),
+        GRIPPING_FEET(null, "Gripping Feet", "+15% pickup collection radius.", "units"),
+        COASTING("ACE", "Coasting", "Inertia lasts 0.3 seconds longer without a refresh.", "s"),
+        IMPACT_INERTIA("ACE", "Impact Inertia", "+0.5 percentage points of damage per Inertia stack.", "%/stack"),
+        AFTERBURN_THRUST("ACE", "Afterburn Thrust", "+10 percentage points to Afterburner movement speed bonus.", "%"),
+        RED_ZONE("ACE", "Red Zone", "+1 second to Overload's hit-extension limit; initial duration stays 4 seconds.", "s"),
+        SELECT_BROOD("QUEEN", "Select Brood", "+12% companion damage; does not increase the owner's shot damage.", "×"),
+        HOLD_FORMATION("QUEEN", "Hold Formation", "On Target! lasts 1 second longer.", "s"),
+        COORDINATED_FIRE("QUEEN", "Coordinated Fire", "+0.2 to the On Target! companion damage multiplier.", "×"),
+        WIDE_SHIELD("QUEEN", "Wide Shield", "+10% Defensive Swarm arrow interception radius.", "units"),
+        DENSE_MIST("CRYO", "Dense Mist", "Icy Mist lasts 1 second longer.", "s"),
+        COLD_FRONT("CRYO", "Cold Front", "−10% Icy Mist cooldown.", "s"),
+        DEEP_CHILL("CRYO", "Deep Chill", "+0.1 percentage points of boss maximum HP damage per Frost stack consumed by Deep Freeze.", "% boss HP/stack"),
+        PERMAFROST("CRYO", "Permafrost", "Deep Freeze slow or full freeze lasts 0.5 seconds longer.", "s"),
+        HIGH_VOLTAGE("VOLT", "High Voltage", "+0.15 to the full-charge weapon damage multiplier.", "×"),
+        IMPULSE_ACCELERATOR("VOLT", "Impulse Accelerator", "+10% full-charge fire rate; capped at 100 shots/s.", "shots/s"),
+        STABLE_OVERLOAD("VOLT", "Stable Overload", "Overvoltage lasts 1 second longer.", "s"),
+        SHORT_CIRCUIT("VOLT", "Short Circuit", "−10% Blink cooldown, both normally and during Overvoltage.", "s"),
+        LONG_CONTACT("SYMBIOTE", "Long Contact", "Symbiosis Mark lasts 1 second longer.", "s"),
+        STRONG_LINK("SYMBIOTE", "Strong Link", "Common Cause lasts 1.5 seconds longer.", "s"),
+        SHARED_BLOOD("SYMBIOTE", "Shared Blood", "+2 percentage points to Common Cause healing from boss damage.", "%"),
+        GENEROUS_DONOR("SYMBIOTE", "Generous Donor", "+15% heart healing given to allies; excludes the collector's own healing.", "HP/ally"),
         RED_BULL("ACE", "Red Bull", "+1 maximum Inertia stack.", "stacks"),
         EXTRA_TANK("ACE", "Extra Tank", "Afterburner lasts 1 second longer.", "s"),
         OVERCLOCKED_REACTOR("ACE", "Overclocked Reactor", "−20% Overload cooldown.", "s"),
@@ -51,6 +74,14 @@ final class Upgrades {
     boolean active;
     int revision;
     static double finite(double value) { return Math.min(VALUE_LIMIT, Math.max(0, value)); }
+    static double cooldown(double base, double factor, int count) { return Math.max(1, Math.round(base * Math.pow(factor, count) * 60)) / 60.0; }
+    static int ticks(double seconds) { return Math.max(1, (int)Math.round(seconds * 60)); }
+    static double healingMultiplier(Engine e, Engine.Player p) { return value(e, p, Card.GOOD_ABSORPTION) / 100; }
+    static double voltChargedRate(Engine e, Engine.Player p) { return p.upgrades.increased(Card.IMPULSE_ACCELERATOR, e.settings.classes().voltChargedFireRate(), .1); }
+    static double voltBlinkCooldown(Engine e, Engine.Player p, boolean overvoltage) {
+        double base = overvoltage ? Math.min(e.settings.classes().voltQCooldown(), e.settings.classes().voltOvervoltageQCooldown()) : e.settings.classes().voltQCooldown();
+        return cooldown(base, .9, p.upgrades.count(Card.SHORT_CIRCUIT));
+    }
     static double maxHp(Engine e, Engine.Player p) { return finite(e.settings.playerHp() + p.upgrades.count(Card.HARD_TO_KILL)); }
     static double stamina(Engine e, Engine.Player p) { return p.upgrades.increased(Card.ENERGY_RESERVE, e.settings.playerStamina(), .1); }
     static int broodTicks(Engine e, Engine.Player p) {
@@ -68,13 +99,13 @@ final class Upgrades {
         active = true; revision++;
         for (Engine.Player p : e.players.values()) if (p.inRound) {
             Progress u = p.upgrades;
-            u.clearOffers(); u.common = offer(p, false);
-            if (e.wave % 2 == 0) u.rare = offer(p, true);
+            u.clearOffers(); u.common = offer(e, p, false);
+            if (e.wave % 2 == 0) u.rare = offer(e, p, true);
         }
     }
-    private List<Card> offer(Engine.Player p, boolean rare) {
+    private List<Card> offer(Engine e, Engine.Player p, boolean rare) {
         List<Card> cards = new ArrayList<>();
-        for (Card c : Card.values()) if ((rare ? p.kit.kind.name().equals(c.owner) : c.owner == null) && p.upgrades.count(c) < STACK_LIMIT) cards.add(c);
+        for (Card c : Card.values()) if ((rare ? p.kit.kind.name().equals(c.owner) : c.owner == null) && p.upgrades.count(c) < STACK_LIMIT && value(e, p, c) != value(e, p, c, STACK_LIMIT)) cards.add(c);
         Collections.shuffle(cards, random);
         return List.copyOf(cards.subList(0, Math.min(3, cards.size())));
     }
@@ -103,6 +134,7 @@ final class Upgrades {
         stats.put("playerDamage", p.upgrades.increased(Card.HEAVY_CALIBER, e.settings.playerDamage(), .1));
         stats.put("playerStaminaRegen", value(e, p, Card.SECOND_WIND)); stats.put("playerDashCost", value(e, p, Card.EFFICIENT_DASH));
         stats.put("playerBulletSpeed", value(e, p, Card.BALLISTICS));
+        stats.put("playerDashSpeed", value(e, p, Card.JET_WINGS));
         Map<String, Object> classes = new LinkedHashMap<>();
         ClassSettings balance = e.settings.classes();
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
@@ -112,6 +144,29 @@ final class Upgrades {
         classes.put("voltDischargeStunDuration", dischargeStun(e, p));
         classes.put("symbioteMaxDamageBonusPercent", balance.symbioteMaxDamageBonusPercent() + 20 * p.upgrades.count(Card.VITAL_SURGE));
         classes.put("symbioteQDamageBonusPercent", balance.symbioteQDamageBonusPercent() + 10 * p.upgrades.count(Card.DEEP_MARK));
+        classes.put("aceStackDamagePercent", value(e, p, Card.IMPACT_INERTIA));
+        classes.put("queenCompanionDamageMultiplier", value(e, p, Card.SELECT_BROOD));
+        classes.put("queenFocusDamageMultiplier", value(e, p, Card.COORDINATED_FIRE));
+        classes.put("cryoQCooldown", value(e, p, Card.COLD_FRONT));
+        classes.put("cryoFreezeDamagePercent", value(e, p, Card.DEEP_CHILL));
+        classes.put("voltChargedDamageMultiplier", value(e, p, Card.HIGH_VOLTAGE));
+        classes.put("voltChargedFireRate", voltChargedRate(e, p));
+        classes.put("voltEDuration", value(e, p, Card.STABLE_OVERLOAD));
+        classes.put("voltQCooldown", voltBlinkCooldown(e, p, false));
+        classes.put("voltOvervoltageQCooldown", voltBlinkCooldown(e, p, true));
+        classes.put("symbioteQDuration", value(e, p, Card.LONG_CONTACT));
+        classes.put("symbioteEDuration", value(e, p, Card.STRONG_LINK));
+        classes.put("symbioteLifestealPercent", value(e, p, Card.SHARED_BLOOD));
+        classes.put("symbioteAllyHeartHeal", value(e, p, Card.GENEROUS_DONOR));
+        result.put("inertiaSeconds", value(e, p, Card.COASTING));
+        result.put("afterburnSpeedPercent", value(e, p, Card.AFTERBURN_THRUST));
+        result.put("overloadMaxSeconds", value(e, p, Card.RED_ZONE));
+        result.put("focusSeconds", value(e, p, Card.HOLD_FORMATION));
+        result.put("shieldRadius", value(e, p, Card.WIDE_SHIELD));
+        result.put("mistSeconds", value(e, p, Card.DENSE_MIST));
+        result.put("freezeSeconds", value(e, p, Card.PERMAFROST));
+        result.put("healingReceivedPercent", value(e, p, Card.GOOD_ABSORPTION));
+        result.put("pickupRadius", value(e, p, Card.GRIPPING_FEET));
         result.put("stats", stats); result.put("classes", classes);
         result.put("afterburnSeconds", value(e, p, Card.EXTRA_TANK)); result.put("mistRadius", mistRadius(p));
         result.put("frostSeconds", frostTicks(p) / 60.0); result.put("frostDamagePercent", value(e, p, Card.BITTER_COLD));
@@ -130,10 +185,10 @@ final class Upgrades {
         }
         return result;
     }
-    private double value(Engine e, Engine.Player p, Card c) {
+    static double value(Engine e, Engine.Player p, Card c) {
         return value(e, p, c, p.upgrades.count(c));
     }
-    private double value(Engine e, Engine.Player p, Card c, int count) {
+    private static double value(Engine e, Engine.Player p, Card c, int count) {
         ClassSettings s = e.settings.classes();
         return switch (c) {
             case HEAVY_CALIBER -> finite(e.settings.playerDamage() * s.damage(p.kit.kind) * (1 + .1 * count));
@@ -144,6 +199,30 @@ final class Upgrades {
             case EFFICIENT_DASH -> Math.max(1.0 / 60, e.settings.playerDashCost() * Math.pow(.92, count));
             case BALLISTICS -> finite(e.settings.playerBulletSpeed() * (1 + .15 * count));
             case ENERGY_RESERVE -> finite(e.settings.playerStamina() * (1 + .1 * count));
+            case JET_WINGS -> finite(e.settings.playerDashSpeed() * (1 + .08 * count));
+            case GOOD_ABSORPTION -> 100 + 15 * count;
+            case GRIPPING_FEET -> finite(Pickups.COLLECTION_RADIUS * (1 + .15 * count));
+            case COASTING -> 1.5 + .3 * count;
+            case IMPACT_INERTIA -> s.aceStackDamagePercent() + .5 * count;
+            case AFTERBURN_THRUST -> 60 + 10 * count;
+            case RED_ZONE -> 8 + count;
+            case SELECT_BROOD -> finite(s.queenCompanionDamageMultiplier() * (1 + .12 * count));
+            case HOLD_FORMATION -> 6 + count;
+            case COORDINATED_FIRE -> s.queenFocusDamageMultiplier() + .2 * count;
+            case WIDE_SHIELD -> finite(Queen.SHIELD_RADIUS * (1 + .1 * count));
+            case DENSE_MIST -> 6 + count;
+            case COLD_FRONT -> cooldown(s.cryoQCooldown(), .9, count);
+            case DEEP_CHILL -> s.cryoFreezeDamagePercent() + .1 * count;
+            case PERMAFROST -> 5 + .5 * count;
+            case HIGH_VOLTAGE -> s.voltChargedDamageMultiplier() + .15 * count;
+            case IMPULSE_ACCELERATOR -> Math.min(100, p.upgrades.increased(Card.QUICK_FEET, e.settings.playerRate(), .08)
+                    * finite(s.voltChargedFireRate() * (1 + .1 * count)));
+            case STABLE_OVERLOAD -> s.voltEDuration() + count;
+            case SHORT_CIRCUIT -> cooldown(s.voltQCooldown(), .9, count);
+            case LONG_CONTACT -> s.symbioteQDuration() + count;
+            case STRONG_LINK -> s.symbioteEDuration() + 1.5 * count;
+            case SHARED_BLOOD -> s.symbioteLifestealPercent() + 2 * count;
+            case GENEROUS_DONOR -> finite(s.symbioteAllyHeartHeal() * (1 + .15 * count));
             case RED_BULL -> s.aceMaxStacks() + count;
             case EXTRA_TANK -> 4 + count;
             case OVERCLOCKED_REACTOR -> Math.max(1, Math.round(Math.max(1.0 / 60, s.aceECooldown() * Math.pow(.8, count)) * 60)) / 60.0;

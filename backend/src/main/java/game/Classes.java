@@ -71,6 +71,10 @@ final class Classes {
         for (Engine.Player p : e.players.values()) if (p.alive()) p.kit.dealtDamage(e, p, owner, actual);
     }
     static double heal(Engine e, Engine.Player p, double amount) {
+        return p == null ? 0 : healReceived(e, p, amount * Upgrades.healingMultiplier(e, p));
+    }
+    /** Amount already includes the recipient multiplier, before one-decimal HP rounding. */
+    static double healReceived(Engine e, Engine.Player p, double amount) {
         if (p == null || !p.alive() || amount <= 0) return 0;
         double before = p.hp;
         p.hp = Engine.round(Math.min(Upgrades.maxHp(e, p), p.hp + amount));

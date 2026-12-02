@@ -225,10 +225,10 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
             const motion = world.motionTick + Math.min(.15, (now - world.received) / 1000) * 60;
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
-            const speed = playerSettings(room, player.id).playerSpeed * classSpeed(player, world.motionTick);
+            const speed = playerSettings(room, player.id).playerSpeed * classSpeed(player, world.motionTick, room.players.find(p => p.id === player.id)?.upgrades?.afterburnSpeedPercent ?? 60);
             const forced = !predictedDash && motion < player.forcedUntil;
-            const vx = forced ? player.forcedVx : dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
-            const vy = forced ? player.forcedVy : dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
+            const vx = forced ? player.forcedVx : dash ? dash.dx * playerSettings(room, player.id).playerDashSpeed : input.dx * speed;
+            const vy = forced ? player.forcedVy : dash ? dash.dy * playerSettings(room, player.id).playerDashSpeed : input.dy * speed;
             if (lastTick !== world.tick) {
               const lead = Math.min(.1, ping / 2000, forced ? Math.max(0, (player.forcedUntil - world.motionTick) / 60) : .1);
               const tx = player.x + vx * lead, ty = player.y + vy * lead;
@@ -281,7 +281,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.health.update(player.hp, playerSettings(room, player.id).playerHp);
           const balance = playerSettings(room, player.id).classes;
           entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, balance?.voltMaxCharges ?? 10,
-            room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10);
+            room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10, room.players.find(p => p.id === player.id)?.upgrades?.shieldRadius ?? 85);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
         if (!cameraFollowed) updateCamera(bossX, bossY, encounter);

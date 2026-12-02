@@ -282,8 +282,8 @@ public final class Engine {
             } else if (!stunned) {
                 double length = Math.max(1, Math.hypot(p.dx, p.dy));
                 boolean dashing = motionTick < p.dashUntil;
-                double vx = dashing ? p.dashX * settings.playerDashSpeed() : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
-                double vy = dashing ? p.dashY * settings.playerDashSpeed() : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
+                double vx = dashing ? p.dashX * Upgrades.value(this, p, Upgrades.Card.JET_WINGS) : p.dx / length * settings.playerSpeed() * Classes.speed(this, p);
+                double vy = dashing ? p.dashY * Upgrades.value(this, p, Upgrades.Card.JET_WINGS) : p.dy / length * settings.playerSpeed() * Classes.speed(this, p);
                 p.x = clamp(p.x + vx * DT, PLAYER_RADIUS, ArenaBounds.WIDTH - PLAYER_RADIUS);
                 p.y = clamp(p.y + vy * DT, PLAYER_RADIUS, ArenaBounds.HEIGHT - PLAYER_RADIUS);
             }
