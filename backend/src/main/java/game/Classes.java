@@ -8,11 +8,12 @@ import java.util.Map;
 /** Immutable room registry and shared dispatch; kit mechanics live in per-player implementations. */
 final class Classes {
     static final ClassDefinition ACE = Ace.DEFINITION, QUEEN = Queen.DEFINITION,
-            CRYO = Cryo.DEFINITION, VOLT = Volt.DEFINITION;
-    static final List<ClassDefinition> ALL = List.of(ACE, QUEEN, CRYO, VOLT);
+            CRYO = Cryo.DEFINITION, VOLT = Volt.DEFINITION, SYMBIOTE = Symbiote.DEFINITION;
+    static final List<ClassDefinition> ALL = List.of(ACE, QUEEN, CRYO, VOLT, SYMBIOTE);
     static final int FRAME_MAGIC = 0x434C5331, PLAYER_BYTES = 48;
     private final Map<String, ClassDefinition> definitions;
     final Volt.Events volt = new Volt.Events();
+    final Symbiote.Events symbiote = new Symbiote.Events();
 
     Classes() { this(ALL); }
     Classes(List<ClassDefinition> definitions) {
@@ -50,6 +51,24 @@ final class Classes {
         return e.settings.playerDamage() * e.settings.classes().damage(p.kit.kind) * p.kit.damage(e, p) * Pickups.damage(e, p);
     }
     static void dash(Engine e, Engine.Player p) { p.kit.dash(e, p); }
+    double incomingDamage(Engine e, CombatTarget target) {
+        double multiplier = 1;
+        for (Engine.Player p : e.players.values()) if (p.alive())
+            multiplier = Math.max(multiplier, p.kit.incomingDamage(e, p, target));
+        return multiplier;
+    }
+    void dealtDamage(Engine e, int owner, double actual) {
+        Engine.Player source = e.players.get(owner);
+        if (e.state != Engine.State.PLAYING || actual <= 0 || source == null || !source.alive()) return;
+        for (Engine.Player p : e.players.values()) if (p.alive()) p.kit.dealtDamage(e, p, owner, actual);
+    }
+    static double heal(Engine e, Engine.Player p, double amount) {
+        if (p == null || !p.alive() || amount <= 0) return 0;
+        double before = p.hp;
+        p.hp = Engine.round(Math.min(e.settings.playerHp(), p.hp + amount));
+        return Engine.round(p.hp - before);
+    }
+    void memberLost(Engine e, int id) { for (Engine.Player p : e.players.values()) p.kit.memberLost(e, id); }
     void step(Engine e) {
         for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
         for (Engine.Player p : e.players.values()) if (p.alive()) p.kit.step(e, p);
@@ -67,7 +86,7 @@ final class Classes {
         if (Pickups.rewind(e, p, damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
-        if (!p.alive()) { p.kit.died(e, p); Engine.clearDisplacement(p); }
+        if (!p.alive()) { p.kit.died(e, p); e.classes.memberLost(e, p.id); Engine.clearDisplacement(p); }
         return damage > 0;
     }
     void cast(Engine e, Engine.Player p, String slot, double x, double y) {

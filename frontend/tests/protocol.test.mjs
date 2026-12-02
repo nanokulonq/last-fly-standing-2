@@ -35,17 +35,20 @@ test('binary frame decodes header, actor, projectile and removal', () => {
   assert.equal(frame.fightPhase, FightPhase.absorption); assert.equal(frame.fightTime, 2); assert.equal(frame.turnstileCount, 1);
   assert.deepEqual(frame.turnstiles, [{ id: 13, tick: 42, x: 120, y: 350, vx: 0, vy: 0, angle: 1.25, scale: .75 }]);
   assert.deepEqual(frame.removedTurnstiles, [12]); assert.equal(frame.kickTime, .25); assert.equal(frame.kickLeft, true);
-  for (const kind of [0, 1, 2, 3]) {
+  for (const kind of [0, 1, 2, 3, 4]) {
     for (const offset of [classAt + 12, classAt + 88, classAt + 92]) v.setInt32(offset, kind, true);
     const decoded = decodeFrame(buffer);
     assert.equal(decoded.actors[0].kit.kind, kind); assert.equal(decoded.spawned[0].kind, kind); assert.equal(decoded.impacts[0].kind, kind);
   }
   for (const offset of [classAt + 12, classAt + 88, classAt + 92]) {
-    for (const invalid of [-1, offset === classAt + 12 ? 4 : 5, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
+    for (const invalid of [-1, offset === classAt + 12 ? 5 : 6, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
     v.setInt32(offset, 3, true);
   }
   v.setInt32(classAt + 88, 4, true); v.setInt32(classAt + 92, 4, true);
   assert.equal(decodeFrame(buffer).spawned[0].kind,4); assert.equal(decodeFrame(buffer).impacts[0].kind,4);
+  v.setInt32(classAt + 12, 4, true); v.setInt32(classAt + 88, 5, true); v.setInt32(classAt + 92, 5, true);
+  assert.equal(decodeFrame(buffer).actors[0].kit.kind,4);
+  assert.equal(decodeFrame(buffer).spawned[0].kind,5); assert.equal(decodeFrame(buffer).impacts[0].kind,5);
 });
 
 function voltFrame() {
@@ -204,7 +207,7 @@ test('class extension rejects unknown versions, unmatched actors, out-of-range k
   const actor=new ArrayBuffer(340), a=new DataView(actor);
   a.setInt32(76,1,true);a.setInt32(80,7,true);a.setInt32(216,0x434c5331,true);a.setInt32(220,1,true);a.setInt32(224,8,true);
   assert.throws(()=>decodeFrame(actor),/class state/);
-  a.setInt32(224,7,true);a.setInt32(228,4,true);assert.throws(()=>decodeFrame(actor),/class state/);
+  a.setInt32(224,7,true);a.setInt32(228,5,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(228,1,true);a.setInt32(240,121,true);assert.throws(()=>decodeFrame(actor),/class state/);
   a.setInt32(332,0x48555231,true); a.setInt32(240,9,true);assert.equal(decodeFrame(actor).actors[0].kit.shield,9);
   a.setInt32(232,30,true); a.setInt32(236,12,true); a.setInt32(240,120,true); a.setInt32(272,30,true);

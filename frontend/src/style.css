@@ -249,6 +249,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .class-option--queen.selected { border-color: #91bb7b; background: #263522; }
 .class-option--cryo.selected { border-color: #73c8ec; background: #19313c; }
 .class-option--volt.selected { border-color: #ffd64c; background: #343025; }
+.class-option--symbiote.selected { border-color: #c390ef; background: #30243c; }
 .passive-art { width: 40px; height: 40px; display: inline-flex; flex: none; align-items: center; justify-content: center; color: #aaeaff; font-size: 36px; }
 .passive-art--volt { color: #ffd64c; }
 .passive-art svg,.passive-art img { width: 100%; height: 100%; }

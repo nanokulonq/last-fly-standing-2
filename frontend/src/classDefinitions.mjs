@@ -4,6 +4,7 @@ export const classDefinitions = Object.freeze([
   Object.freeze({ id: 1, skin: 1, projectile: 1, qSpeed: 1, qDashCost: 1 }),
   Object.freeze({ id: 2, skin: 2, projectile: 2, qSpeed: 1, qDashCost: 1 }),
   Object.freeze({ id: 3, skin: 3, projectile: 3, qSpeed: 1, qDashCost: 1 }),
+  Object.freeze({ id: 4, skin: 4, projectile: 5, qSpeed: 1, qDashCost: 1 }),
 ]);
 const definitions = new Map(classDefinitions.map(definition => [definition.id, definition]));
 export const isClassId = id => definitions.has(id);

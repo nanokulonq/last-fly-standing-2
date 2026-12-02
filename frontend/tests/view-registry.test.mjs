@@ -24,7 +24,7 @@ test('failed resource loading creates no owned views and class metadata uses exa
   let created = 0;
   const registry = viewRegistry([{ id: 1, load: async () => { throw new Error('load failed'); }, create: () => created++ }]);
   await assert.rejects(registry.load(), /load failed/); assert.equal(created, 0);
-  assert.deepEqual(classDefinitions.map(d => d.id), [0, 1, 2, 3]);
+  assert.deepEqual(classDefinitions.map(d => d.id), [0, 1, 2, 3, 4]);
   assert.equal(classDefinition(0).qSpeed, 1.6); assert.equal(classDefinition(0).qDashCost, .5);
-  for (const id of [-1, 4, 42, 1.5, NaN]) { assert.equal(isClassId(id), false); assert.throws(() => classDefinition(id)); }
+  for (const id of [-1, 5, 42, 1.5, NaN]) { assert.equal(isClassId(id), false); assert.throws(() => classDefinition(id)); }
 });

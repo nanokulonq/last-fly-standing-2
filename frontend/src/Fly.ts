@@ -5,7 +5,7 @@ import { sharedLoad } from './sharedLoad.mjs';
 
 // Shared across players, epochs and Arena remounts; never destroy these textures.
 export const flyTextures = sharedLoad(() =>
-  Promise.all(['fly', 'acefly', 'queenfly', 'cryofly', 'electricfly'].map(async name => {
+  Promise.all(['fly', 'acefly', 'queenfly', 'cryofly', 'electricfly', 'symbiotefly'].map(async name => {
     const [body, wing] = await Promise.all([
       Assets.load<Texture>(`/assets/fly/${name}_body.svg`),
       Assets.load<Texture>(`/assets/fly/${name}_wing.svg`),
@@ -40,7 +40,7 @@ export class Fly extends Container {
     this.setKind(kind);
   }
 
-  /** Snapshot kit order: ACE, QUEEN, CRYO, VOLT. Helpers retain the original fly. */
+  /** Explicit class skin indices. Helpers retain the original fly. */
   setKind(kind: number) {
     const skin = this.textures.skins[kind] ?? this.textures;
     if (this.body.texture === skin.body) return;

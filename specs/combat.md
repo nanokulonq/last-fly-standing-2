@@ -10,7 +10,7 @@ Living participants hold fire toward their latest arena cursor point. The server
 
 Player projectiles expire at the arena boundary or their lifetime limit. Preserve the shared active-projectile/hazard budget in [architecture](architecture.md#resource-bounds). Swap-and-pop removal and pooling avoid growing allocation; objects referenced by pending birth deltas cannot be recycled before encoding.
 
-There is no friendly fire or projectile/projectile collision. Timur does not emit aimed enemy shots; synthetic fixtures may inject both projectile teams. Cyan energy, ice and electric plasma charge is cosmetic and overlaps flight, never delaying a shot or replacing its configured velocity; see [rendering](rendering.md#energy-and-ice).
+There is no friendly fire or projectile/projectile collision. Timur does not emit aimed enemy shots; synthetic fixtures may inject both projectile teams. Cyan energy, ice, electric plasma and slime charge is cosmetic and overlaps flight, never delaying a shot or replacing its configured velocity; see [rendering](rendering.md#energy-ice-and-slime).
 
 ## Boss intersections
 

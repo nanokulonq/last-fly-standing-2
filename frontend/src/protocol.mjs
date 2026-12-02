@@ -15,6 +15,10 @@ export const isCutscene = (bruno, fight, kirill = -1) =>
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
+export const idleSymbiote = () => ({
+  states: /** @type {Map<number,{id:number,bonus:number,boss:number,markUntil:number,x:number,y:number,rx:number,ry:number,ally:number,linkUntil:number}>} */ (new Map()),
+  heals: /** @type {Array<{source:number,recipient:number,tick:number,amount:number,kind:number}>} */ ([]),
+});
 export const idlePickups = () => ({ slowUntil: 0,
   drops: /** @type {Array<{id:number,kind:number,x:number,y:number,until:number}>} */ ([]),
   buffs: /** @type {Array<{id:number,flags:number,coffeeUntil:number,ghostUntil:number,decoyUntil:number,decoyX:number,decoyY:number,rewindTick:number,trailCount:number,lastKind:number,lastTick:number,trail:number[]}>} */ ([]),
@@ -206,8 +210,34 @@ export function decodeFrame(buffer) {
       volt.effects.push(event);
     }
   }
+  const symbiote = idleSymbiote();
+  if (reader.optional(FrameSection.symbiote)) {
+    if (int() !== FrameSection.symbiote) throw new Error('Invalid Symbiote section');
+    const count = int();
+    if (count < 0 || count > 8 || count * 40 > reader.remaining()) throw new Error('Invalid Symbiote actor count');
+    for (let i = 0; i < count; i++) {
+      const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
+      const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
+      if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 10
+        || state.boss < -1 || state.boss > 2 || state.markUntil < 0 || state.linkUntil < 0
+        || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
+        || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT
+        || (state.boss === -1 ? state.markUntil !== 0 || state.rx !== 0 || state.ry !== 0 : actor.hp <= 0 || state.markUntil <= motionTick || state.rx <= 0 || state.ry <= 0)
+        || (state.ally === 0 ? state.linkUntil !== 0 : !ally || ally.id === actor.id || ally.hp <= 0 || actor.hp <= 0 || state.linkUntil <= motionTick)) throw new Error('Invalid Symbiote state');
+      symbiote.states.set(state.id, state);
+    }
+    if (count !== actors.filter(a => a.kit.kind === 4).length) throw new Error('Invalid Symbiote actor count');
+    const countHeals = int();
+    if (countHeals < 0 || countHeals > 128 || countHeals * 20 > reader.remaining()) throw new Error('Invalid Symbiote heal count');
+    for (let i = 0; i < countHeals; i++) {
+      const heal = { source: int(), recipient: int(), tick: int(), amount: float(), kind: int() };
+      if (heal.source <= 0 || heal.recipient <= 0 || heal.tick < 0 || heal.tick > frame.tick || heal.kind < 0 || heal.kind > 2
+        || !Number.isFinite(heal.amount) || heal.amount < 0 || heal.amount === 0 && heal.kind !== 0) throw new Error('Invalid Symbiote heal');
+      symbiote.heals.push(heal);
+    }
+  }
   reader.finish();
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, volt };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, volt, symbiote };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

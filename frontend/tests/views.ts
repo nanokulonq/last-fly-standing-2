@@ -5,6 +5,7 @@ import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room
 import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
+import { symbioteTextures } from '../src/SymbioteVfx';
 import { idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
 import type { CameraCue } from '../src/arenaGeometry.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
@@ -32,7 +33,7 @@ async function run() {
   }
   kirillFlights.set(1, { id: 1, kind: 0, variant: 42, tick: 0, x: 900, y: 350, vx: 30, vy: 0, until: 600 });
   for (let i = 1; i <= 1000; i++) world.shots.set(i, {
-    id: i, team: i % 2, kind: i % 5, x: i * 19 % 1920, y: i * 13 % 1080, vx: 100, vy: 0, owner: 1, tick: 0, born: 0,
+    id: i, team: i % 7 === 0 ? 1 : 0, kind: i % 6, x: i * 19 % 1920, y: i * 13 % 1080, vx: 100, vy: 0, owner: 1, tick: 0, born: 0,
   });
   let backgroundTextures: Texture[] | undefined;
   for (let mount = 0; mount < 2; mount++) {
@@ -41,7 +42,7 @@ async function run() {
     document.getElementById('canvas')!.appendChild(app.canvas);
     const worldLayer = new Container(); app.stage.addChild(worldLayer);
     const projectiles = assets.projectiles(app, worldLayer); worldLayer.addChild(projectiles.layer); projectiles.mountEffects();
-    for (const style of [0, 1, 2, 3, 4]) check(projectiles.effects(style).layer.parent === worldLayer, 'Projectile effects escaped the camera container');
+    for (const style of [0, 1, 2, 3, 4, 5]) check(projectiles.effects(style).layer.parent === worldLayer, 'Projectile effects escaped the camera container');
     const encounters = encounterFactories.map(f => f.create()), hazards = hazardFactories.map(f => f.create()), classes = classFactories.map(f => f.create());
     for (const view of encounters) {
       check(view.background.x === 0 && view.background.y === 0 && view.background.width === ARENA_WIDTH && view.background.height === ARENA_HEIGHT,
@@ -55,6 +56,10 @@ async function run() {
     for (const view of encounters) app.stage.addChild(view.body, view.afterActors, view.overlay);
     for (const view of hazards) app.stage.addChild(view.layer);
     for (const view of classes) app.stage.addChild(view.layer);
+    for (const view of classes) if (view.overlay) {
+      app.stage.addChild(view.overlay);
+      check(encounters.every(e => app.stage.getChildIndex(view.overlay!) > app.stage.getChildIndex(e.overlay)), 'Class mark overlay is below boss statuses');
+    }
     const actors = new Map<number, { body: Container; visual: ReturnType<typeof classes[number]['createActor']>['visual'] }>();
     const classActors = classes.map((view, i) => {
       const actor = view.createActor(), body = new Container();
@@ -130,6 +135,7 @@ async function run() {
     check(!fly.body.destroyed && fly.body.source.resource !== null, 'Shared fly texture was destroyed');
   }
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; four classes; all five projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
+  check(Object.values(await symbioteTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Slime atlas destroyed across mounts');
+  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; both encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

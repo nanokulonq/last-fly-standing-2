@@ -4,6 +4,7 @@ import { ClassVfx } from '../ClassVfx';
 import { combatEvents, type Actor } from '../store';
 import { VoltSkillVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
+import { SymbioteSkillVfx, symbioteSkillTextures } from '../SymbioteSkillVfx';
 import type { Lifecycle, Registry, ViewFrame } from './types';
 import { viewRegistry } from './registry.mjs';
 import { classDefinition, classDefinitions } from '../classDefinitions.mjs';
@@ -28,6 +29,7 @@ export class ClassView {
 }
 export interface ClassModule extends Lifecycle<ViewFrame> {
   layer: Container;
+  overlay?: Container;
   createActor(): ClassView;
 }
 // Global skill decoration has one bounded pool per arena, independent of actor count.
@@ -39,22 +41,25 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
   const skills = skillModules.get(definition.id);
   return {
     id: definition.id,
-    load: () => Promise.all([flyTextures(), skills?.load()]),
-    create: ([art, skillArt]: [Art, Awaited<ReturnType<typeof voltTextures>> | undefined]): ClassModule => {
+    load: () => Promise.all([flyTextures(), skills?.load(), definition.id === 4 ? symbioteSkillTextures() : undefined]),
+    create: ([art, skillArt, symbioteArt]: [Art, Awaited<ReturnType<typeof voltTextures>> | undefined, Awaited<ReturnType<typeof symbioteSkillTextures>> | undefined]): ClassModule => {
       const effects = skills && skillArt ? skills.create(skillArt) : undefined;
-      const layer = effects?.layer ?? new Container();
+      const symbiote = symbioteArt ? new SymbioteSkillVfx(symbioteArt) : undefined;
+      const layer = symbiote?.layer ?? effects?.layer ?? new Container();
       let destroyed = false;
-      return { layer, createActor: () => new ClassView(art, definition.skin),
+      return { layer, overlay: symbiote?.overlay, createActor: () => new ClassView(art, definition.skin),
         update: c => {
+          symbiote?.update(c);
           if (!effects) return;
           if (!c.clearingCombat) for (const event of combatEvents.volt)
             effects.trigger(event, Math.max(0, (c.world.tick - event.tick) / 60 + c.extrapolate));
           effects.update(c.cinematic ? 0 : c.elapsed);
         },
-        reset: () => effects?.reset(),
+        reset: () => { effects?.reset(); symbiote?.reset(); },
         destroy: () => {
           if (destroyed) return; destroyed = true;
-          effects?.reset(); layer.destroy({ children: true, texture: false });
+          effects?.reset(); symbiote?.reset(); layer.destroy({ children: true, texture: false });
+          symbiote?.overlay.destroy({ children: true, texture: false });
         },
       };
     },

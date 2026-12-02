@@ -30,10 +30,10 @@ test('frame adapter skips historical/zero/departed hits and preserves lethal dam
 
 test('shots use immutable projectile style, including empowered Volt, and ignore old/enemy births', () => {
   const f = fixture();
-  for (let kind = 0; kind < 5; kind++) f.frame.spawned.push({ kind, team: 0, born: 11, owner: kind % 2 + 1, x: 400, y: 300 });
+  for (let kind = 0; kind < 6; kind++) f.frame.spawned.push({ kind, team: 0, born: 11, owner: kind % 2 + 1, x: 400, y: 300 });
   f.frame.spawned.push({ kind: 2, team: 1, born: 11 }, { kind: 3, team: 0, born: 10 });
   f.receive();
-  assert.deepEqual(f.events.map(e => [e.type, e.own]), [['shotDefault', true], ['shotIce', true], ['shotVolt', true], ['shotDefault', false], ['shotVolt', false]]);
+  assert.deepEqual(f.events.map(e => [e.type, e.own]), [['shotDefault', true], ['shotIce', true], ['shotVolt', true], ['shotDefault', false], ['shotVolt', false], ['shotDefault', false]]);
   assert.equal(shotSounds[0], shotSounds[1]);
   assert.equal(shotSounds[3], shotSounds[4]);
 });

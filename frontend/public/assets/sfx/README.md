@@ -11,7 +11,7 @@ Before processing, copy every audio file recursively into the ignored root `soun
 | `player-hurt-1.wav` | Single player hurt recording. |
 | `timur-hurt-1.wav` through `timur-hurt-6.wav` | Six variants split at the original recording's silent gaps; also used by Kirill. |
 | `bruno-hurt.wav` | Unique Bruno hurt recording. |
-| `shot-default.wav` | Shared Ace/Broodmother shot. |
+| `shot-default.wav` | Shared Ace/Broodmother/Symbiote shot. |
 | `shot-ice-1.wav` through `shot-ice-4.wav` | Four frozen-shot recordings. |
 | `shot-volt-1.wav` through `shot-volt-4.wav` | Four electric-shot recordings; also used by empowered Volt shots. |
 | `bruno-laser.wav` | Sustained, looping twin-laser audio. |

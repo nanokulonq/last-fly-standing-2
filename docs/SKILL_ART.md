@@ -30,3 +30,21 @@ Volt adds three 256 × 256 PNG icons using the built-in imagegen tool. These req
 Volt skill animations compose the supplied electric SVG atlas procedurally in the renderer; they are separate from these icons.
 
 Ice combat textures reproduce the supplied ice-shot reference paths and snowflake/particle shapes in a shared canvas atlas; they are separate from these menu/HUD icons. Flight always uses server-configured projectile speed.
+
+## Symbiote
+
+Generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each icon used this full shared prompt, followed by its subject:
+
+> Use case: stylized-concept. Asset type: one square fantasy action game ability icon for the Symbiote fly class. Hand-painted crisp cartoon game art, strong readable silhouette, dark brown-black background, high contrast, restrained painterly detail, centered close-up, full bleed square, no text, no letters, no UI frame, no watermark. Designed to remain clear at 64 pixels. This icon belongs to a coherent existing set for a cartoon fly bullet-hell game. Palette: deep purple chitin, violet slime, pale lavender wings and luminous mint-green healing energy. Create exactly one icon, not a contact sheet.
+
+| Asset | Subject |
+| --- | --- |
+| [lifeforce.png](../frontend/public/assets/skills/lifeforce.png) | A fierce cute dark-purple cartoon fly with pale lavender wings absorbing green life wisps from three small cracked red heart shapes around it; its abdomen glows with strong violet vitality. Clear central fly and surrounding wounded-heart energy. |
+| [symbiosis-mark.png](../frontend/public/assets/skills/symbiosis-mark.png) | A glowing violet organic symbiote sigil shaped like a slime eye and four curved tendrils, stamped onto a dark monster silhouette, two sharp purple damage rays converging on the sigil. A readable bright magenta-purple target brand, not a weapon. |
+| [common-cause.png](../frontend/public/assets/skills/common-cause.png) | Two cute cartoon flies, one dark-purple symbiote with pale lavender wings and one olive-green ally, joined by a thick curved luminous violet living tendril. Two bright mint-green heart-shaped wisps flow in opposite directions along the tendril to communicate mutual healing. |
+
+The transparent [mark-eye.png](../frontend/public/assets/symbiote/mark-eye.png) was generated as an edit using the Symbiosis Mark icon as a reference, then resized to 256 × 256 with alpha preserved. Its full prompt:
+
+> Use case: precise-object-edit. Input image is the style and shape reference. Create one isolated game VFX sprite of ONLY the purple symbiote eye sigil from the center of the provided ability icon. Keep its brilliant violet/lavender organic almond-shaped eye, dark vertical slit pupil, four curved slime tendrils, small viscous droplets and bright crisp painterly edge highlights. Remove monster, attack beams, background and all unrelated elements. Center the entire sigil with generous transparent padding; no clipping. The eye must remain readable at 64px and sit visibly over icy blue boss effects. One square sprite, no text, no frame, no contact sheet. Truly transparent background, no solid dark backdrop.
+
+Runtime pulse, links, healing and their separate boss-status layer are procedural sprite animations under the [rendering contract](../specs/rendering.md#symbiote-skill-effects).

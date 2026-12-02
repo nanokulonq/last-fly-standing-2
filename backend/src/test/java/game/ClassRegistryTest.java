@@ -13,7 +13,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ClassRegistryTest {
-    /** A real fifth registration, with its own state and every extension callback. */
+    /** An additional registration, with its own state and every extension callback. */
     private static final class Probe extends FlyClass {
         static final ClassDefinition DEFINITION = new ClassDefinition("PROBE", 17, 2,
                 new Projectiles.Definition(42, Projectiles.HitBehavior.NONE), Probe::new, s -> 7, s -> .1, s -> .2);

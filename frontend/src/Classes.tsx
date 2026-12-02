@@ -3,8 +3,12 @@ import { FlyArt } from './Art';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
-export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT'] as const;
+export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT', 'SYMBIOTE'] as const;
 export const kits = {
+  SYMBIOTE: { name: 'Symbiote', role: 'Team vitality & healing', passive: 'Life Force',
+    description: 'Gain weapon damage as allies lose health. Hearts heal you and nearby allies.',
+    q: { name: 'Symbiosis Mark', icon: 'symbiosis-mark', cooldown: 20, description: 'Mark the boss nearest the cursor to amplify all incoming damage. Costs health.' },
+    e: { name: 'Common Cause', icon: 'common-cause', cooldown: 60, description: 'Link to the nearest living ally. Each partner heals the other by dealing boss damage.' } },
   VOLT: { name: 'Volt', role: 'Electric plasma', passive: 'Capacitor',
     description: 'Dash stores permanent charges. At full charge, fire faster and deal double weapon damage. Taking damage spends charges to stun nearby enemies.',
     q: { name: 'Blink', icon: 'blink', cooldown: 6, description: 'Teleport instantly to the cursor and discharge on arrival. No charge cost.' },
@@ -27,6 +31,9 @@ function balancedKits(c: ClassSettings, baseDamage: number) {
   const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
   const weapon = (multiplier: number) => ' Weapon damage: ' + (baseDamage * multiplier).toFixed(1) + ' HP before buffs.';
   return {
+    SYMBIOTE: { ...kits.SYMBIOTE, description: 'Gain up to +' + c.symbioteMaxDamageBonusPercent + '% weapon damage, scaling linearly as other combatants lose health. Full bonus at ' + c.symbioteFullBonusTeamHealthPercent + '% combined ally HP or less. Fallen allies count as zero HP; you and waiting players are excluded. No allies means no bonus. Hearts heal you for ' + c.symbioteHeartHeal + ' HP and living allies within ' + c.symbioteHeartRadius + ' units for ' + c.symbioteAllyHeartHeal + ' HP, without overhealing or revival.' + weapon(c.symbioteDamageMultiplier),
+      q: { ...kits.SYMBIOTE.q, cooldown: c.symbioteQCooldown, description: 'Mark the living vulnerable boss nearest the cursor for ' + c.symbioteQDuration + ' s. All incoming damage increases by ' + c.symbioteQDamageBonusPercent + '%. Costs ' + c.symbioteQHealthCost + ' HP, bypassing protection. Requires more HP than the cost. No target means no cost or cooldown. Multiple marks use the strongest bonus; marks end on boss phase change or caster death.' },
+      e: { ...kits.SYMBIOTE.e, cooldown: c.symbioteECooldown, description: 'Link to the nearest living ally for ' + c.symbioteEDuration + ' s, at any distance. Your boss damage heals them and their boss damage heals you for ' + c.symbioteLifestealPercent + '% of actual HP lost, including companions and abilities. No overhealing or revival. Death or departure breaks the link. No ally means no cooldown.' } },
     VOLT: { ...kits.VOLT, description: 'Each successful dash stores ' + c.voltDashCharges + ' charge(s), up to ' + c.voltMaxCharges + ', without decay. Actual damage triggers a ' + c.voltDischargeRadius + '-unit discharge, stunning enemies for ' + c.voltDischargeStunDuration + ' s and dealing ' + c.voltDischargeDamage.toFixed(1) + ' HP. It costs ' + c.voltDischargeCost + ' charges and clears nearby hazards, including coconuts without detonating them. At full charge: weapon damage ×' + c.voltChargedDamageMultiplier + ', fire rate ×' + c.voltChargedFireRate + ' (100 shots/s maximum).' + weapon(c.voltDamageMultiplier),
       q: { ...kits.VOLT.q, cooldown: c.voltQCooldown, description: 'Teleport to the cursor anywhere inside the arena and discharge on arrival: radius ' + c.voltDischargeRadius + ', stun ' + c.voltDischargeStunDuration + ' s, damage ' + c.voltDischargeDamage.toFixed(1) + ' HP. Clears nearby hazards, including coconuts without detonating them. Costs no charges.' },
       e: { ...kits.VOLT.e, cooldown: c.voltECooldown, description: 'For ' + c.voltEDuration + ' s: fill Capacitor to ' + c.voltMaxCharges + ' charges and prevent charge consumption. Blink cooldown is at most ' + Math.min(c.voltQCooldown,c.voltOvervoltageQCooldown) + ' s, including any remaining cooldown.' } },
@@ -42,9 +49,9 @@ function balancedKits(c: ClassSettings, baseDamage: number) {
   };
 }
 
-function skillIcon(icon: string) { return icon === 'placeholder' ? '/assets/volt/ability_placeholder.svg' : `/assets/skills/${icon}.png`; }
+function skillIcon(icon: string) { return icon === 'placeholder' ? '/assets/symbiote/ability_placeholder.svg' : `/assets/skills/${icon}.png`; }
 function PassiveIcon({ kind }: { kind: ClassName }) {
-  return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'VOLT' ? <img src="/assets/skills/capacitor.png" alt=""/> : kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
+  return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'SYMBIOTE' ? <img src="/assets/skills/lifeforce.png" alt=""/> : kind === 'VOLT' ? <img src="/assets/skills/capacitor.png" alt=""/> : kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
@@ -76,13 +83,16 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
   const both = finale && world.bossHp > 0 && gemActive;
   const frostLabel = both ? `Timur ${timurStacks}/${balance.cryoMaxStacks}, Bruno ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
-  const passive = kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
+  const passive = kind === 'SYMBIOTE' ? `+${Math.round((world.symbiote.states.get(actor.id)?.bonus ?? 0) * 100)}%` : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={`${kit.name} abilities`}>
     <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>
     {(['q', 'e'] as const).map(slot => {
-      const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady, until = slot === 'q' ? state.qUntil : state.eUntil;
+      const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
+      const symbiote = world.symbiote.states.get(actor.id);
+      const until = kind === 'SYMBIOTE' ? slot === 'q' ? symbiote?.markUntil ?? 0 : symbiote?.linkUntil ?? 0 : slot === 'q' ? state.qUntil : state.eUntil;
       const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
-      const unavailable = slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
+      const unavailable = kind === 'SYMBIOTE' ? slot === 'q' ? actor.hp <= balance.symbioteQHealthCost || !world.bossHp && !gemActive : !world.actors.some(a => a.id !== actor.id && a.hp > 0)
+        : slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
       return <div className="skill-slot" key={slot}><button type="button" aria-label={`${skill.name} (${slot.toUpperCase()})${cooldown > 0 ? `, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
         disabled={!canCast || cooldown > 0 || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>

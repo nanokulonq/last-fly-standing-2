@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { ProjectileStyle, classProjectileStyle, isProjectileStyle, projectileDefinition, projectilePool } from '../src/projectiles.mjs';
 
 test('stable projectile definitions select effects, power and compatible sprite pools explicitly', () => {
-  assert.deepEqual(ProjectileStyle, { ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4 });
+  assert.deepEqual(ProjectileStyle, { ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4, slime: 5 });
   for (const [style, effect, pool, empowered] of [[0, 'energy', 0, false], [1, 'energy', 0, false],
-    [2, 'ice', 2, false], [3, 'volt', 3, false], [4, 'volt', 3, true]]) {
+    [2, 'ice', 2, false], [3, 'volt', 3, false], [4, 'volt', 3, true], [5, 'slime', 4, false]]) {
     assert.ok(isProjectileStyle(style));
     assert.deepEqual(projectileDefinition(style), { effect, pool, empowered });
     assert.equal(projectilePool(0, style), pool); assert.equal(projectilePool(1, style), 1);
@@ -14,12 +14,12 @@ test('stable projectile definitions select effects, power and compatible sprite 
 });
 
 test('a fifth class ID cannot turn into empowered Volt through class order or numeric ranges', () => {
-  const fifthClass = { id: 4, projectile: ProjectileStyle.ace };
+  const fifthClass = { id: 4, projectile: ProjectileStyle.slime };
   assert.equal(classProjectileStyle(fifthClass.id), fifthClass.projectile);
-  assert.equal(projectileDefinition(classProjectileStyle(fifthClass.id)).effect, 'energy');
+  assert.equal(projectileDefinition(classProjectileStyle(fifthClass.id)).effect, 'slime');
   assert.equal(projectileDefinition(classProjectileStyle(fifthClass.id)).empowered, false);
   assert.equal(projectileDefinition(ProjectileStyle.empoweredVolt).empowered, true);
-  for (const id of [-1, 5, 42, NaN, 3.5]) {
+  for (const id of [-1, 6, 42, NaN, 3.5]) {
     assert.equal(isProjectileStyle(id), false); assert.throws(() => projectileDefinition(id), /style/);
   }
 });

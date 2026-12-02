@@ -73,6 +73,19 @@ export type ClassSettings = {
   voltECooldown: number;
   voltEDuration: number;
   voltOvervoltageQCooldown: number;
+  symbioteAllyHeartHeal: number;
+  symbioteDamageMultiplier: number;
+  symbioteECooldown: number;
+  symbioteEDuration: number;
+  symbioteFullBonusTeamHealthPercent: number;
+  symbioteHeartHeal: number;
+  symbioteHeartRadius: number;
+  symbioteLifestealPercent: number;
+  symbioteMaxDamageBonusPercent: number;
+  symbioteQCooldown: number;
+  symbioteQDamageBonusPercent: number;
+  symbioteQDuration: number;
+  symbioteQHealthCost: number;
 };
 export type BossDamageSettings = {
   kick: number;

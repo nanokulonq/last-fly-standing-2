@@ -3,9 +3,9 @@ import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
-import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
+import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
 
-export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT';
+export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
 export type Encounter = 'TIMUR' | 'KIRILL';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
 export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
@@ -30,8 +30,9 @@ export const kirillEffects: KirillEffectSample[] = [];
 // Bounded presentation queue: preserves spawn-and-hit events between render frames.
 export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][number];
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
-export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
+export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
+export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
@@ -42,6 +43,7 @@ function clearHazards() {
 function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; }
 function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); world.frost = { timur: idleFrost(), bruno: idleFrost() }; }
 function clearClasses() {
+  world.symbiote = idleSymbiote();
   world.volt = { primaryStunUntil: 0, brunoStunUntil: 0 };
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
   for (const actor of [...world.actors, ...world.previous]) actor.kit = { ...idleKit(), kind: actor.kit.kind };
@@ -91,6 +93,7 @@ export function connect(name: string, code?: string) {
       const { arrows, removedArrows, turnstiles, removedTurnstiles, kirill, volt, ...snapshot } = frame;
       Object.assign(world, { ...snapshot, volt: { primaryStunUntil: volt.primaryStunUntil, brunoStunUntil: volt.brunoStunUntil }, received: performance.now() });
       for (const effect of volt.effects) if (effect.tick > snapshotTick && combatEvents.volt.length < 128) combatEvents.volt.push(effect);
+      for (const heal of frame.symbiote.heals) if (heal.tick > snapshotTick && combatEvents.heals.length < 128) combatEvents.heals.push(heal);
       for (const update of arrows) {
         const old = arrowState.get(update.id);
         // Retain one sample only; never chain past snapshots across a long fight.
@@ -139,7 +142,7 @@ export function connect(name: string, code?: string) {
         resetGameSounds(message.state === 'PLAYING');
         snapshotTick = snapshotMotionTick = -1;
         world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.bossMaxHp; world.epoch = message.epoch;
-        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
+        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
         world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
@@ -153,14 +156,14 @@ export function connect(name: string, code?: string) {
     if (socket !== ws) return;
     resetGameSounds(false);
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
-    combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
+    combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
   resetGameSounds(false);
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
-  combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
+  combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
   if (reset) history.replaceState(null, '', '/');

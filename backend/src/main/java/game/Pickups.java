@@ -87,7 +87,7 @@ final class Pickups {
         for (Iterator<Drop> it = drops.iterator(); it.hasNext();) {
             Drop d = it.next();
             if (e.motionTick >= d.until || d.kind == Kind.REVIVE && dead(e).isEmpty()) { it.remove(); continue; }
-            for (Engine.Player p : e.players.values()) if (p.alive() && (d.kind != Kind.HEART || p.hp < e.settings.playerHp())
+            for (Engine.Player p : e.players.values()) if (p.alive() && (d.kind != Kind.HEART || p.kit.canCollectHeart(e, p))
                     && Engine.intersects(p.beforeX,p.beforeY,p.x,p.y,d.x,d.y,42)) {
                 apply(e,p,d.kind); it.remove(); break;
             }
@@ -105,7 +105,7 @@ final class Pickups {
     void apply(Engine e, Engine.Player p, Kind kind) {
         Buff b = p.buff; int now = e.motionTick; b.lastKind = kind.ordinal(); b.lastTick = now;
         switch (kind) {
-            case HEART -> p.hp = Engine.round(Math.min(e.settings.playerHp(),p.hp+1));
+            case HEART -> p.kit.heart(e, p);
             case ACCELERATION -> b.flags |= ACCELERATION;
             case LAST_CHANCE -> b.flags |= LAST_CHANCE;
             case REWIND -> b.flags |= REWIND;

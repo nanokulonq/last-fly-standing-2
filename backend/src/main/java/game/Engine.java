@@ -124,6 +124,7 @@ public final class Engine {
     }
     public void leave(int id) {
         players.remove(id);
+        classes.memberLost(this, id);
         if (host == id) host = players.keySet().stream().findFirst().orElse(0);
         if (state == State.PLAYING && players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
     }
@@ -149,7 +150,7 @@ public final class Engine {
         statistics.clear();
         hazards.endEncounter(this);
         for (Player p : players.values()) p.inRound = false;
-        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); encounter.clear(this); classes.reset(this); pickups.reset(this); state = State.LOBBY;
+        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); encounter.clear(this); classes.reset(this); pickups.reset(this); state = State.LOBBY;
         resetEncounter(); waveCleared = false;
     }
     public void start(int id) {
@@ -170,7 +171,7 @@ public final class Engine {
         hazards.endEncounter(this);
         encounter.clear(this);
         encounter = encounters.get(mode == MatchMode.BOSS ? selectedBoss : waves.next().id()); wave++; waveCleared = false;
-        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0;
+        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0;
         encodedBulletScale = 1;
         body().reset(bossMaxHp());
         classes.reset(this); pickups.reset(this, continuing);
@@ -345,16 +346,18 @@ public final class Engine {
         return damageBoss(boss, amount, id, x, y, angle, kind, 0);
     }
     double damageBoss(HitBoss boss, double amount, int id, double x, double y, double angle, int kind, int owner) {
-        double damage = encounter.damage(this, boss, amount);
+        double damage = encounter.damage(this, boss, amount * classes.incomingDamage(this, targets.get(boss)));
         if (state == State.PLAYING) statistics.damage(owner, round(damage));
+        classes.dealtDamage(this, owner, round(damage));
         impacts.add(new Impact(id, x, y, angle, round(damage), tick, boss, kind));
         return round(damage);
     }
 
     double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
         double x = target.x(), y = target.y();
-        double damage = round(target.damage(amount));
+        double damage = round(target.damage(amount * classes.incomingDamage(this, target)));
         if (state == State.PLAYING) statistics.damage(owner, damage);
+        classes.dealtDamage(this, owner, damage);
         impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));
         return damage;
     }
@@ -410,7 +413,7 @@ public final class Engine {
     public byte[] frame() { return frame(false); }
     byte[] frame(boolean sections) {
         byte[] frame = encodeFrame(false, sections);
-        impacts.clear(); playerHits.clear(); classes.volt.clearEvents();
+        impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents();
         spawned.clear(); removed.clear(); pool.addAll(retired); retired.clear();
         return frame;
     }
@@ -433,13 +436,14 @@ public final class Engine {
         int pickupBytes = pickups.frameBytes(this);
         int encounterBytes = encounter.frameBytes(this, actorCount, snapshot, flightScale);
         int voltBytes = classes.volt.frameBytes(this, snapshot);
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0);
+        int symbioteBytes = classes.symbiote.frameBytes(this, snapshot);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes
+                + voltBytes + symbioteBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -497,6 +501,11 @@ public final class Engine {
         if (voltBytes > 0) {
             section = FrameSections.begin(b, sections, FrameSections.VOLT);
             classes.volt.frame(this, b, snapshot);
+            FrameSections.end(b, section);
+        }
+        if (symbioteBytes > 0) {
+            section = FrameSections.begin(b, sections, FrameSections.SYMBIOTE);
+            classes.symbiote.frame(this, b, snapshot);
             FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");

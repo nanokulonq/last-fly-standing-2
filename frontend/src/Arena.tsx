@@ -136,6 +136,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       }
       const playerHits = new PlayerHitVfx(); arenaLayer.addChild(playerHits.layer);
       for (const view of encounters.values()) arenaLayer.addChild(view.overlay);
+      for (const view of classes.values()) if (view.overlay) arenaLayer.addChild(view.overlay);
       const frame: ViewFrame = { room: useGame.getState().room!, world, actors, now: 0, dt: 0, elapsed: 0, alpha: 0,
         extrapolate: 0, flightExtrapolation: 0, displayMotion: 0, bossX: 0, bossY: 0, living: false, cinematic: false, clearingCombat: false, viewport };
       function updateCamera(x: number, y: number, encounter: EncounterView) {
@@ -289,7 +290,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           encounter.hit(hit, age, frame, projectilesView);
         }
         for (const view of classes.values()) view.update(frame);
-        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
+        combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
         encounter.update(frame);
         projectilesView.updateEffects(cinematic ? 0 : frameMs / 1000, actors);
         projectilesView.update(frame);

@@ -1,13 +1,14 @@
 import { Assets, Container, Sprite, Texture, type Application } from 'pixi.js';
 import { CombatVfx } from '../CombatVfx';
 import { VoltVfx, voltTextures } from '../VoltVfx';
+import { SymbioteVfx, symbioteTextures } from '../SymbioteVfx';
 import { energyTextures, frostTextures } from '../EnergyTextures';
 import { projectileDefinition, projectilePool, ProjectileStyle } from '../projectiles.mjs';
 import type { Shot } from '../store';
 import type { DisplayActor, Lifecycle, Registry, ViewFrame } from './types';
 import { viewRegistry } from './registry.mjs';
 
-type Effects = CombatVfx | VoltVfx;
+type Effects = CombatVfx | VoltVfx | SymbioteVfx;
 interface ProjectileView extends Lifecycle<void> {
   effects?: Effects;
   create(): Container;
@@ -41,12 +42,17 @@ export const projectileViews: Registry<string, Application, ProjectileView> = vi
     view.place = (sprite, shot, age) => effects.updateProjectile(sprite, age, Math.hypot(shot.vx, shot.vy), projectileDefinition(shot.kind).empowered);
     return view;
   } },
+  { id: 'slime', load: symbioteTextures, create: (art: Awaited<ReturnType<typeof symbioteTextures>>) => {
+    const effects = new SymbioteVfx(art), view = ordinary(effects);
+    view.place = (sprite, shot, age) => effects.updateProjectile(sprite, age, Math.hypot(shot.vx, shot.vy));
+    return view;
+  } },
 ]);
 
 export class ProjectileViews implements Lifecycle<ViewFrame> {
   readonly layer = new Container();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
-  private readonly unused: Container[][] = [[], [], [], []];
+  private readonly unused: Container[][] = [[], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
   private readonly modules: ProjectileView[] = [];
   private readonly hostile: ProjectileView;

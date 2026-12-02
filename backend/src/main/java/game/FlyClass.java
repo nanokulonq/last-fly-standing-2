@@ -23,6 +23,7 @@ abstract class FlyClass {
     void castQ(Engine e, Engine.Player p, double x, double y) { }
     void castE(Engine e, Engine.Player p, double x, double y) { }
     void died(Engine e, Engine.Player p) { qUntil = eUntil = 0; }
+    void memberLost(Engine e, int id) { }
     void flushReactions(Engine e, Engine.Player p) { }
 
     double speed(Engine e, Engine.Player p) { return 1; }
@@ -30,6 +31,10 @@ abstract class FlyClass {
     double regen(Engine e, Engine.Player p) { return 1; }
     double rate(Engine e, Engine.Player p) { return 1; }
     double damage(Engine e, Engine.Player p) { return 1; }
+    double incomingDamage(Engine e, Engine.Player p, CombatTarget target) { return 1; }
+    void dealtDamage(Engine e, Engine.Player p, int owner, double actual) { }
+    boolean canCollectHeart(Engine e, Engine.Player p) { return p.hp < e.settings.playerHp(); }
+    void heart(Engine e, Engine.Player p) { Classes.heal(e, p, 1); }
     Projectiles.Definition projectile(Engine e, Engine.Player p) { return kind.projectile(); }
     // Overlapping zones use the strongest modifier, preserving non-stacking Icy Mist.
     double targetScale(Engine e, Engine.Player p, CombatTarget target) { return 1; }

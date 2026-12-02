@@ -72,6 +72,16 @@ class ProjectilesTest {
         assertTrue(styles(e.frame()).hits().isEmpty());
     }
 
+    @Test void slimeBirthSnapshotAndDepartedOwnerImpactKeepTheirIndependentStyle() {
+        Engine e = arena("SYMBIOTE"); var p = e.players.get(1);
+        e.spawnOwned(p, e.body().x, e.body().y, 1);
+        assertEquals(List.of(5), styles(e.snapshotFrame()).shots());
+        e.leave(1); e.step();
+        var frame = styles(e.frame());
+        assertEquals(List.of(5), frame.shots()); assertEquals(List.of(5), frame.hits());
+        assertTrue(styles(e.frame()).hits().isEmpty());
+    }
+
     @Test void frostAndInertiaEligibilityFollowBirthDefinitionAfterOwnerChangesClass() {
         Engine e = arena("CRYO"); var p = e.players.get(1);
         e.spawnOwned(p, e.body().x, e.body().y, 1);
