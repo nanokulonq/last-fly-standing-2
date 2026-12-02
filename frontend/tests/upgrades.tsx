@@ -1,0 +1,70 @@
+import { createRoot } from 'react-dom/client';
+import { Arena } from '../src/Arena';
+import { UpgradeChoices } from '../src/Upgrades';
+import { useGame, world, type Room } from '../src/store';
+import type { Progression, UpgradeCard } from '../src/progression';
+import { defaultSettings } from '../src/generated/settings.mjs';
+import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
+import { idleKit } from '../src/protocol.mjs';
+import '../src/style.css';
+
+const query = new URLSearchParams(location.search);
+const common: UpgradeCard[] = [
+  { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% ordinary projectile damage.', unit: 'HP', current: 1, next: 1.1, stacks: 0, rarity: 'COMMON' },
+  { id: 'GOOD_ABSORPTION', title: 'Good Absorption', description: '+15% healing received from hearts and abilities; excludes revival and Rewind.', unit: '%', current: 115, next: 130, stacks: 1, rarity: 'COMMON' },
+  { id: 'JET_WINGS', title: 'Jet Wings', description: '+8% dash speed; dash duration and immunity stay unchanged.', unit: 'units/s', current: 1100, next: 1188, stacks: 0, rarity: 'COMMON' },
+];
+const rare: UpgradeCard[] = [
+  { id: 'DEEP_CHILL', title: 'Deep Chill', description: '+0.1 percentage points of boss maximum HP damage per Frost stack consumed by Deep Freeze.', unit: '% boss HP/stack', current: 1, next: 1.1, stacks: 0, rarity: 'RARE' },
+  { id: 'PERMAFROST', title: 'Permafrost', description: 'Deep Freeze slow or full freeze lasts 0.5 seconds longer.', unit: 's', current: 5, next: 5.5, stacks: 0, rarity: 'RARE' },
+  { id: 'BITTER_COLD', title: 'Bitter Cold', description: '+1% personal boss damage per Frost stack.', unit: '%/stack', current: 0, next: 1, stacks: 0, rarity: 'RARE' },
+];
+const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
+  commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,
+  focusSeconds: 6, shieldRadius: 85, mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
+  afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1, frostDamagePercent: 0, fallenDamagePercent: 0 };
+const room: Room = { code: 'PREVIEW', host: 1, state: 'PLAYING', epoch: 1, elapsed: 90, wave: 2, choosingUpgrades: true,
+  mode: 'WAVES', selectedBoss: 'TIMUR', encounter: 'TIMUR', settings: structuredClone(defaultSettings), bossMaxHp: 5000,
+  brunoMaxHp: 150, matchResults: [], players: Array.from({ length: 8 }, (_, i) => ({ id: i + 1,
+    name: ['Local player', 'Wingmate', 'Electric fly', 'Broodmother', 'Cryofly', 'Ace Fly', 'Symbiote', 'Last survivor'][i],
+    class: 'CRYO', inRound: true, upgrades: { ...progress, ready: i > 0 && i < 6 } })) };
+if (query.has('selected')) { room.players[0].upgrades = { ...progress, commonPick: common[1].id, rarePick: rare[0].id, ready: true }; }
+useGame.setState({ room, id: query.has('spectator') ? 99 : 1, connected: true });
+world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossHp = 0;
+world.actors = [{ id: 1, x: CENTER_X + 400, y: CENTER_Y, angle: -Math.PI / 2, hp: 10, seq: 0, tongueHitTick: -100,
+  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: 2 } }];
+world.previous = world.actors;
+
+// Extra rows are layout-only clones, not new gameplay categories or offers.
+if (query.get('rows') === '4') {
+  const observer = new MutationObserver(() => {
+    const rows = document.querySelector('.upgrade-rows');
+    if (!rows || rows.children.length !== 2) return;
+    observer.disconnect();
+    for (let i = 0; i < 2; i++) {
+      const row = rows.children[i].cloneNode(true) as HTMLElement;
+      row.setAttribute('aria-label', `Layout preview row ${i + 3}`);
+      row.querySelector('h2')!.firstChild!.textContent = `Future row ${i + 3}`;
+      row.querySelectorAll('button').forEach(button => { button.tabIndex = -1; button.style.pointerEvents = 'none'; });
+      rows.appendChild(row);
+    }
+  });
+  observer.observe(document.getElementById('root')!, { childList: true, subtree: true });
+}
+// Simulate server acknowledgements so independent row selection can be inspected without a server.
+document.addEventListener('click', event => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('.upgrade-card');
+  if (!button || button.disabled) return;
+  const card = [...common, ...rare].find(card => button.textContent?.includes(card.title));
+  if (!card) return;
+  queueMicrotask(() => {
+    const next = structuredClone(useGame.getState().room!);
+    const p = next.players[0].upgrades!;
+    if (card.rarity === 'COMMON') p.commonPick = card.id; else p.rarePick = card.id;
+    p.ready = !!p.commonPick && (!p.rare.length || !!p.rarePick);
+    useGame.setState({ room: next });
+  });
+}, true);
+createRoot(document.getElementById('root')!).render(<div className="app app--match"><main className="match"><div className="arena-frame">
+  <Arena inputBlocked/><UpgradeChoices onSurrender={() => { document.querySelector('.upgrade-heading strong')!.textContent = 'Surrender requested (preview)'; }}/>
+</div></main></div>);

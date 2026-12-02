@@ -39,7 +39,7 @@ Symbiote uses generated Life Force, Symbiosis Mark and Common Cause icons in pic
 
 ## Upgrade choices
 
-After endless wave clears, show the personal [card-choice dialog](upgrades.md), including readiness for every remaining participant and spectators. Block gameplay controls and prediction throughout the shared pause. Keep gray Common and blue Rare choices independently selectable, show current/next permanent values and owned counts, and preserve keyboard focus and scrolling on narrow screens.
+After endless wave clears, show personal [upgrade choices](upgrades.md) directly over a strongly darkened arena. Use a frameless fullscreen overlay with compact three-card rows and rarity labels beside them on desktop; the layout leaves room for four rows without introducing additional reward categories. Common is gray and Rare blue. Cards show their title, full description, current → next permanent value with units and owned count. Keep the wave heading, squad readiness and room actions compact; put the longer bonus explanation in an optional disclosure. At ordinary desktop sizes, current offers fit without scrolling. On narrow or short screens, wrap the layout and scroll the fullscreen overlay as needed, with no separately scrolling inner window or clipped descriptions. Preserve modal keyboard focus, initially focus the heading without scrolling, and keep background controls inert. Block gameplay controls and prediction throughout the shared pause. Show progress to spectators and keep categories independently selectable under the upgrade contract.
 
 ## Health display
 

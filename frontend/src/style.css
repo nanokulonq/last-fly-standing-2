@@ -416,35 +416,46 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   .start-section { flex-direction: column; align-items: stretch; }
   .start-section .primary { margin: 0; }
 }
-.upgrade-dialog { width: min(1120px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow-y: auto; padding: 28px; color: #e7edf1; background: #10161f; border: 1px solid #495363; border-radius: 20px; box-shadow: 0 24px 100px #000b; }
-.upgrade-dialog::backdrop { background: #05080dd9; backdrop-filter: blur(7px); }
-.upgrade-heading { height: auto; min-height: 0; padding-bottom: 14px; display: flex; justify-content: space-between; gap: 20px; align-items: center; }
-.upgrade-heading small { color: #bdcf94; letter-spacing: .16em; font-weight: 700; }
-.upgrade-heading h1 { margin: 8px 0; font-size: clamp(24px, 3vw, 36px); }
-.upgrade-heading > strong { white-space: nowrap; padding: 10px 16px; border: 1px solid #475841; border-radius: 24px; color: #cce89e; }
-.upgrade-dialog > p { margin: 10px 0; line-height: 1.5; color: #c2cbd5; }
-.upgrade-dialog .upgrade-note { font-size: 12px; color: #9daaba; }
-.upgrade-category { --card-accent: #bbc1ca; margin-top: 24px; }
-.upgrade-category--rare { --card-accent: #67b3ff; }
-.upgrade-category h2 { margin-bottom: 10px; display: flex; align-items: center; gap: 14px; font-size: 18px; color: var(--card-accent); }
-.upgrade-category h2 span { color: #b6c1cc; font-size: 12px; font-weight: 400; }
-.upgrade-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.upgrade-card { display: flex; flex-direction: column; min-width: 0; padding: 20px; text-align: left; color: #edf2f7; background: #1a222e; border: 1px solid #505d6e; border-top: 3px solid var(--card-accent); border-radius: 12px; cursor: pointer; transition: background .15s, border-color .15s; }
-.upgrade-card:hover:enabled, .upgrade-card:focus-visible { background: #263345; border-color: var(--card-accent); outline: 2px solid var(--card-accent); outline-offset: 3px; }
-.upgrade-card:disabled { opacity: .55; cursor: default; }
-.upgrade-card.upgrade-card--selected { opacity: 1; background: #25372d; border-color: #b7de8c; }
-.upgrade-rarity { display: flex; justify-content: space-between; gap: 6px; color: var(--card-accent); font-size: 10px; letter-spacing: .08em; }
-.upgrade-rarity > span { color: #a7b3c2; letter-spacing: 0; }
-.upgrade-card h3 { margin: 18px 0 8px; font-size: 20px; }
-.upgrade-card p { margin: 0 0 16px; min-height: 42px; font-size: 13px; line-height: 1.6; color: #ccd5de; }
-.upgrade-card dl { width: 100%; margin: auto 0 18px; font-size: 13px; }
-.upgrade-card dl > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; padding: 7px 0; border-top: 1px solid #ffffff15; }
-.upgrade-card dt { color: #aeb9c7; }
-.upgrade-card dd { margin: 0; font-weight: 700; }
-.upgrade-card dd small { font-size: 10px; font-weight: 400; }
-.upgrade-select { color: var(--card-accent); font-size: 12px; }
-.upgrade-dialog footer { display: block; color: #c2cbd5; font-size: 13px; letter-spacing: normal; margin-top: 24px; border-top: 1px solid #ffffff20; padding-top: 12px; }
-.upgrade-roster { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 18px; color: #a6b0bd; font-size: 13px; }
+.upgrade-overlay { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: clamp(16px, 3vh, 32px) clamp(20px, 4vw, 64px); overflow: auto; overscroll-behavior: contain; color: #edf2f7; background: transparent; border: 0; outline: 0; }
+.upgrade-overlay[open] { display: flex; }
+.upgrade-overlay::backdrop { background: #03070cec; backdrop-filter: blur(4px); }
+.upgrade-content { width: min(1200px, 100%); min-width: 0; margin: auto; }
+.upgrade-heading { height: auto; min-height: 0; border: 0; margin-bottom: 24px; display: flex; justify-content: space-between; gap: 24px; align-items: center; }
+.upgrade-heading small { color: #c8ed83; font-size: 11px; letter-spacing: .18em; font-weight: 700; }
+.upgrade-heading h1 { margin: 5px 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.04em; outline: none; }
+.upgrade-heading p { color: #a8b3c0; font-size: 13px; }
+.upgrade-heading > strong { flex: none; font-size: 12px; font-weight: 500; padding: 8px 12px; border: 1px solid #c8ed8333; border-radius: 20px; color: #d3ecae; background: #c8ed8308; }
+.upgrade-rows { display: grid; gap: 12px; }
+.upgrade-category { --card-accent: #bdc5d1; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 18px; }
+.upgrade-category--rare { --card-accent: #75baff; }
+.upgrade-category h2 { display: flex; flex-direction: column; gap: 6px; font-size: 16px; color: var(--card-accent); }
+.upgrade-category h2 span, .upgrade-category h2 small { color: #a1aebb; font-size: 10px; font-weight: 400; }
+.upgrade-category h2 small { color: #718aa5; }
+.upgrade-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.upgrade-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; text-align: left; color: #edf2f7; background: linear-gradient(125deg, #25303fe8, #131c28f5); border: 1px solid #ffffff24; border-left: 3px solid var(--card-accent); border-radius: 10px; box-shadow: 0 8px 24px #0005; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
+.upgrade-card:hover:enabled, .upgrade-card:focus-visible { background: #293b50; border-color: var(--card-accent); box-shadow: 0 0 24px #9dcfff15; outline: 2px solid var(--card-accent); outline-offset: 3px; }
+.upgrade-card:disabled { opacity: .4; cursor: default; }
+.upgrade-card.upgrade-card--selected { opacity: 1; background: linear-gradient(125deg, #2d4028, #17251d); border-color: #b7de8c; }
+.upgrade-card-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.upgrade-card h3 { min-width: 0; margin: 0; font-size: 16px; line-height: 1.25; }
+.upgrade-owned { flex: none; font-size: 10px; color: #9baabb; }
+.upgrade-selected { margin-left: auto; font-size: 10px; color: #c8ed83; }
+.upgrade-card p { margin: 0; font-size: 12px; line-height: 1.4; color: #bdc9d6; }
+.upgrade-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; margin-top: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+.upgrade-values > span:first-child { color: #a2b0c1; }
+.upgrade-value-arrow { color: #687d94; }
+.upgrade-values strong { color: var(--card-accent); }
+.upgrade-values small { font-size: 10px; color: #95a5b8; }
+.upgrade-footer { height: auto; min-height: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: #b9c5d2; font-size: 12px; letter-spacing: normal; margin-top: 20px; border-top: 1px solid #ffffff16; padding-top: 12px; }
+.upgrade-roster { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px 14px; color: #8291a3; font-size: 11px; }
 .upgrade-roster .is-ready { color: #c4e79c; }
-.upgrade-actions { display: flex; justify-content: flex-end; gap: 16px; margin-top: 12px; }
-@media (max-width: 620px) { .upgrade-dialog { padding: 18px; } .upgrade-cards { grid-template-columns: 1fr; } .upgrade-heading { align-items: flex-start; gap: 8px; } .upgrade-heading > strong { font-size: 12px; padding: 8px; } .upgrade-card { padding: 16px; } .upgrade-card p { min-height: 0; } .upgrade-category h2 { flex-wrap: wrap; } }
+.upgrade-actions { display: flex; gap: 16px; }
+.upgrade-actions .text-button { font-size: 12px; }
+.upgrade-waiting { padding: 36px 0; color: #b9c5d2; }
+.upgrade-error { margin-top: 12px; color: #ffb59b; }
+.upgrade-help { margin-top: 10px; color: #8291a3; font-size: 11px; }
+.upgrade-help summary { width: fit-content; cursor: pointer; }
+.upgrade-help p { max-width: 760px; margin-top: 8px; line-height: 1.6; }
+@media (min-width: 901px) and (max-height: 800px) { .upgrade-overlay { padding-top: 16px; padding-bottom: 16px; } .upgrade-heading { margin-bottom: 12px; } .upgrade-card { padding: 12px 14px; gap: 6px; } .upgrade-footer { margin-top: 12px; } }
+@media (max-width: 900px) { .upgrade-category { grid-template-columns: 1fr; gap: 8px; } .upgrade-category h2 { flex-direction: row; align-items: baseline; gap: 12px; } .upgrade-card-heading { flex-wrap: wrap; gap: 4px; } }
+@media (max-width: 620px) { .upgrade-overlay { padding: 20px 16px; } .upgrade-heading { gap: 12px; align-items: flex-start; } .upgrade-heading > strong { font-size: 10px; white-space: nowrap; padding: 7px 9px; } .upgrade-heading p { font-size: 12px; line-height: 1.5; } .upgrade-cards { grid-template-columns: 1fr; gap: 10px; } .upgrade-rows { gap: 24px; } .upgrade-card { padding: 14px 16px; } .upgrade-card-heading { flex-wrap: nowrap; } .upgrade-footer { align-items: flex-start; } }

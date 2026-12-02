@@ -46,6 +46,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 
 | Harness | Purpose |
 | --- | --- |
+| [upgrades.html](../frontend/tests/upgrades.html) | Production paused Arena and upgrade overlay with long descriptions and eight-player readiness. Query options: `rows=4` adds two layout-only cloned rows without gameplay categories; `commonOnly`, `selected` and `spectator` preview the corresponding states. Check desktop fit, narrow/short-screen fullscreen scrolling, keyboard focus/Escape, independent selections and room actions. |
 | [camera.html](../frontend/tests/camera.html) | Production Arena with eight actors, both extreme corners, same-epoch Volt Blink and forced pull, clipped outside hazard, Timur/Kirill pans, linked absorption/revival, death, spectator fallback and resets. Passive scenarios show Ace/Volt empty, partial, full and active-E meters, custom room caps and a personal card-upgraded Ace cap. Check smooth following, aim during camera lag, wall/void, resize and screen-space controls. |
 | [energy.html](../frontend/tests/energy.html) | Reference-timing scrubber and VFX pool saturation/reuse. |
 | [timur-kick.html](../frontend/tests/timur-kick.html) | Production fixed-angle left/right kick poses, all dirt levels, concurrent tongue alignment and shared crop/source survival through remounts. |
