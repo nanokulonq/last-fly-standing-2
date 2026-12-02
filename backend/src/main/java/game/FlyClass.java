@@ -12,6 +12,8 @@ abstract class FlyClass {
         qReady = eReady = qUntil = eUntil = 0;
         resetState(settings, now);
     }
+    final void reset(Engine e, Engine.Player p) { reset(e.settings.classes(), e.motionTick); prepared(e, p); }
+    void prepared(Engine e, Engine.Player p) { }
     void resetState(ClassSettings settings, int now) { }
     void step(Engine e, Engine.Player p) { }
     void dash(Engine e, Engine.Player p) { }
@@ -26,14 +28,18 @@ abstract class FlyClass {
     void memberLost(Engine e, int id) { }
     void flushReactions(Engine e, Engine.Player p) { }
 
+    double projectileBossHpFraction(Engine e, Engine.Player p) { return 0; }
+    double projectileFrostDamage(Engine e, Engine.Player p) { return 0; }
+    int projectileFrostTicks(Engine e, Engine.Player p) { return 60; }
     double speed(Engine e, Engine.Player p) { return 1; }
     double dashCost(Engine e, Engine.Player p) { return 1; }
     double regen(Engine e, Engine.Player p) { return 1; }
     double rate(Engine e, Engine.Player p) { return 1; }
     double damage(Engine e, Engine.Player p) { return 1; }
+    double bossDamage(Engine e, Engine.Player p, CombatTarget target) { return 1; }
     double incomingDamage(Engine e, Engine.Player p, CombatTarget target) { return 1; }
     void dealtDamage(Engine e, Engine.Player p, int owner, double actual) { }
-    boolean canCollectHeart(Engine e, Engine.Player p) { return p.hp < e.settings.playerHp(); }
+    boolean canCollectHeart(Engine e, Engine.Player p) { return p.hp < Upgrades.maxHp(e, p); }
     void heart(Engine e, Engine.Player p) { Classes.heal(e, p, 1); }
     Projectiles.Definition projectile(Engine e, Engine.Player p) { return kind.projectile(); }
     // Overlapping zones use the strongest modifier, preserving non-stacking Icy Mist.

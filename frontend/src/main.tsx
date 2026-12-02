@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { UpgradeChoices } from './Upgrades';
+import { playerSettings } from './progression';
 import { Arena } from './Arena';
 import { loadGameAssets } from './GameAssets';
 import { ClassPicker, SkillBar, kits } from './Classes';
@@ -65,7 +67,7 @@ function AudioVolumes({ volume, onVolumeChange, soundVolume, onSoundVolumeChange
 function WaveGuide() {
   return <section className="encounter-picker" aria-label="Match modes">
     <h2>Match modes</h2>
-    <p>Endless waves: every boss appears once per shuffled cycle. Clear a wave to revive and fully heal your squad.</p>
+    <p>Endless waves: every boss appears once per shuffled cycle. Clear a wave to choose one of three Common upgrades; every second wave also offers one of three Rare class upgrades. Everyone must choose before the next wave revives and fully heals the squad.</p>
     <p>Boss battle: fight Timur or Kirill through every phase. Defeat the chosen boss to win. Timur includes Bruno and their shared finale.</p>
   </section>;
 }
@@ -177,6 +179,7 @@ function Match(audio: AudioVolumeProps) {
   const canSurrender = room?.state === 'PLAYING' && room.host === id;
   useEffect(() => { if (!canSurrender) setConfirmSurrender(false); }, [canSurrender]);
   if (!room) return null;
+  const personal = playerSettings(room, id);
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const kirill = room.encounter === 'KIRILL', kirillState = world.kirill;
@@ -187,8 +190,9 @@ function Match(audio: AudioVolumeProps) {
   return (
     <main className="match">
       <div className="arena-frame">
-        <Arena spectator={waiting || me?.hp === 0 || ended} inputBlocked={canSurrender && confirmSurrender}/>
+        <Arena spectator={waiting || me?.hp === 0 || ended} inputBlocked={!!room.choosingUpgrades || canSurrender && confirmSurrender}/>
 
+        {room.choosingUpgrades && !ended && <UpgradeChoices key={`${room.epoch}-${room.wave}`} onSurrender={() => setConfirmSurrender(true)}/>}
         {canSurrender && <button type="button" className="surrender-button match-surrender" onClick={() => setConfirmSurrender(true)}>Surrender</button>}
         {canSurrender && confirmSurrender && <SurrenderConfirmation onCancel={() => setConfirmSurrender(false)} onConfirm={() => {
           setConfirmSurrender(false);
@@ -231,11 +235,11 @@ function Match(audio: AudioVolumeProps) {
         {!ended && (
           <div className="match-bottom">
             {!waiting && <div className="player-vitals">
-              <div className="your-hp"><HealthHearts hp={me?.hp ?? room.settings.playerHp} maxHp={room.settings.playerHp}/></div>
+              <div className="your-hp"><HealthHearts hp={me?.hp ?? personal.playerHp} maxHp={personal.playerHp}/></div>
               <div className="stamina-status">
-                <span>Stamina <strong>{Math.floor(me?.stamina ?? room.settings.playerStamina)} / {room.settings.playerStamina}</strong></span>
-                <div className="stamina-bar" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={room.settings.playerStamina} aria-valuenow={me?.stamina ?? room.settings.playerStamina}>
-                  <i style={{ width: `${Math.max(0, Math.min(1, (me?.stamina ?? room.settings.playerStamina) / room.settings.playerStamina)) * 100}%` }}/>
+                <span>Stamina <strong>{Math.floor(me?.stamina ?? personal.playerStamina)} / {personal.playerStamina}</strong></span>
+                <div className="stamina-bar" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={personal.playerStamina} aria-valuenow={me?.stamina ?? personal.playerStamina}>
+                  <i style={{ width: `${Math.max(0, Math.min(1, (me?.stamina ?? personal.playerStamina) / personal.playerStamina)) * 100}%` }}/>
                 </div>
               </div>
             </div>}

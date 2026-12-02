@@ -1,3 +1,4 @@
+import { playerSettings } from './progression';
 import { useGame, world, type Actor } from './store';
 
 export const pickupKinds = [
@@ -21,12 +22,12 @@ export function PickupGuide() {
 }
 
 export function PickupStatus({ actor }: { actor?: Actor }) {
-  const id=useGame(s=>s.id), tick=world.motionTick, buff=world.pickups.buffs.find(b=>b.id===id);
+  const { id, room } = useGame(), tick=world.motionTick, buff=world.pickups.buffs.find(b=>b.id===id);
   const entries: { kind:number; value:string }[]=[];
   if (world.pickups.slowUntil > tick) entries.push({kind:3,value:`${((world.pickups.slowUntil-tick)/60).toFixed(1)}s · team`});
   if (buff && actor && actor.hp>0) {
     if (buff.flags&1) entries.push({kind:1,value:'×1–2'});
-    if (buff.flags&2) entries.push({kind:8,value:`×${(1+2*(1-actor.hp/(useGame.getState().room?.settings.playerHp??10))).toFixed(2)}`});
+    if (buff.flags&2) entries.push({kind:8,value:`×${(1+2*(1-actor.hp/(room ? playerSettings(room, id).playerHp : 10))).toFixed(2)}`});
     if (buff.flags&4) entries.push({kind:9,value:'1 charge'});
     for (const [kind,until] of [[5,buff.coffeeUntil],[6,buff.ghostUntil],[7,buff.decoyUntil]])
       if (until>tick) entries.push({kind,value:`${((until-tick)/60).toFixed(1)}s`});

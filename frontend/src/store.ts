@@ -5,10 +5,11 @@ import { create } from 'zustand';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
 
+import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
 export type Encounter = 'TIMUR' | 'KIRILL';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName }[] };
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: CENTER_X + 1.2, strikeY: CENTER_Y - 26.4, tipX: CENTER_X + 1.2, tipY: CENTER_Y - 26.4 });

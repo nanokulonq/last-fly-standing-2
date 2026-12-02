@@ -44,6 +44,7 @@ try {
   await host.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4, 30000); clearInterval(timer);
   await guest.wait(c => c.frame?.bossHp === 0 && c.frame.bruno.hp === 0 && c.frame.fightPhase === 4);
   assert.equal(host.frame.arrowCount, 0); assert.equal(host.frame.mouthOpenUntil, -1);
+  await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await guest.wait(c => c.frame?.epoch === 2);
   assert.equal(guest.frame.swallowedTick, -100); assert.ok(guest.frame.tick < 25);
   assert.equal(guest.frame.arrowCount, guest.frame.arrows.length);

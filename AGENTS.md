@@ -42,6 +42,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 | Selection, abilities, companions, boss slowing | [Classes](specs/classes.md) |
 | Boss AI, phases, cutscenes, vulnerability | [Encounters](specs/encounters.md) |
 | Flypaper rain, turnstiles, swallowing/absorption | [Arena hazards](specs/hazards.md) |
+| Between-wave cards, permanent attempt stat bonuses | [Upgrades](specs/upgrades.md) |
 | Drops, round upgrades, temporary effects, revival | [Items](specs/items.md) |
 | Rooms, host, membership, late joins | [Multiplayer](specs/multiplayer.md) |
 | Subsystem boundaries, clocks, settings, resource ownership | [Architecture](specs/architecture.md) |

@@ -16,6 +16,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Encounters](encounters.md) | Timur/Bruno state machines, vulnerability, cutscenes and finale. |
 | [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions and coconuts. |
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
+| [Between-wave upgrades](upgrades.md) | Paused personal Common/Rare choices, stacking, stat composition and attempt lifecycle. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
 | [Content settings](content-settings.md) | Canonical class/boss/attack parameters, build generation, validation and adding content. |
@@ -25,6 +26,6 @@ These documents describe the current agreed behavior and architectural contracts
 | [Rendering](rendering.md) | Artwork contracts, rigs, VFX, interpolation and resource cleanup. |
 | [Verification](verification.md) | Selecting automated/browser checks and interpreting performance evidence. |
 
-Matches offer [endless waves](waves.md) or a [single boss battle](game-loop.md#states-and-outcomes). There is no card-draft progression. Match upgrades belong to [items](items.md); arena intensity belongs to [hazards](hazards.md) and the active encounter.
+Matches offer [endless waves](waves.md) or a [single boss battle](game-loop.md#states-and-outcomes). Between-wave card progression belongs to [upgrades](upgrades.md). World pickup upgrades belong to [items](items.md); arena intensity belongs to [hazards](hazards.md) and the active encounter.
 
 Setup belongs to the [root README](../README.md); operational instructions belong to [deployment](../docs/DEPLOYMENT.md). [Ability art prompts](../docs/SKILL_ART.md) are asset provenance. [Performance results](../docs/PERFORMANCE.md) and adjacent raw measurements are historical evidence, not specifications or proof of current verification.

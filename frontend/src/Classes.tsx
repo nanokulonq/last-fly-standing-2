@@ -1,3 +1,5 @@
+import { playerSettings } from './progression';
+import type { Progression } from './progression';
 import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
 import { FlyArt } from './Art';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
@@ -27,24 +29,24 @@ export const kits = {
     e: { name: 'Deep Freeze', icon: 'freeze', cooldown: 25, description: 'Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals 1% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.' } },
 };
 
-function balancedKits(c: ClassSettings, baseDamage: number) {
+function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progression) {
   const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
   const weapon = (multiplier: number) => ' Weapon damage: ' + (baseDamage * multiplier).toFixed(1) + ' HP before buffs.';
   return {
-    SYMBIOTE: { ...kits.SYMBIOTE, description: 'Gain up to +' + c.symbioteMaxDamageBonusPercent + '% weapon damage, scaling linearly as other combatants lose health. Full bonus at ' + c.symbioteFullBonusTeamHealthPercent + '% combined ally HP or less. Fallen allies count as zero HP; you and waiting players are excluded. No allies means no bonus. Hearts heal you for ' + c.symbioteHeartHeal + ' HP and living allies within ' + c.symbioteHeartRadius + ' units for ' + c.symbioteAllyHeartHeal + ' HP, without overhealing or revival.' + weapon(c.symbioteDamageMultiplier),
+    SYMBIOTE: { ...kits.SYMBIOTE, description: 'Gain up to +' + c.symbioteMaxDamageBonusPercent + '% weapon damage, scaling linearly as other combatants lose health. Full bonus at ' + c.symbioteFullBonusTeamHealthPercent + '% combined ally HP or less. Fallen allies count as zero HP; you and waiting players are excluded. No allies means no bonus. Each currently fallen ally also adds ' + (progress?.fallenDamagePercent ?? 0) + '% of the hit boss maximum HP to each ordinary projectile. Hearts heal you for ' + c.symbioteHeartHeal + ' HP and living allies within ' + c.symbioteHeartRadius + ' units for ' + c.symbioteAllyHeartHeal + ' HP, without overhealing or revival.' + weapon(c.symbioteDamageMultiplier),
       q: { ...kits.SYMBIOTE.q, cooldown: c.symbioteQCooldown, description: 'Mark the living vulnerable boss nearest the cursor for ' + c.symbioteQDuration + ' s. All incoming damage increases by ' + c.symbioteQDamageBonusPercent + '%. Costs ' + c.symbioteQHealthCost + ' HP, bypassing protection. Requires more HP than the cost. No target means no cost or cooldown. Multiple marks use the strongest bonus; marks end on boss phase change or caster death.' },
       e: { ...kits.SYMBIOTE.e, cooldown: c.symbioteECooldown, description: 'Link to the nearest living ally for ' + c.symbioteEDuration + ' s, at any distance. Your boss damage heals them and their boss damage heals you for ' + c.symbioteLifestealPercent + '% of actual HP lost, including companions and abilities. No overhealing or revival. Death or departure breaks the link. No ally means no cooldown.' } },
     VOLT: { ...kits.VOLT, description: 'Each successful dash stores ' + c.voltDashCharges + ' charge(s), up to ' + c.voltMaxCharges + ', without decay. Actual damage triggers a ' + c.voltDischargeRadius + '-unit discharge, stunning enemies for ' + c.voltDischargeStunDuration + ' s and dealing ' + c.voltDischargeDamage.toFixed(1) + ' HP. It costs ' + c.voltDischargeCost + ' charges and clears nearby hazards, including coconuts without detonating them. At full charge: weapon damage ×' + c.voltChargedDamageMultiplier + ', fire rate ×' + c.voltChargedFireRate + ' (100 shots/s maximum).' + weapon(c.voltDamageMultiplier),
       q: { ...kits.VOLT.q, cooldown: c.voltQCooldown, description: 'Teleport to the cursor anywhere inside the arena and discharge on arrival: radius ' + c.voltDischargeRadius + ', stun ' + c.voltDischargeStunDuration + ' s, damage ' + c.voltDischargeDamage.toFixed(1) + ' HP. Clears nearby hazards, including coconuts without detonating them. Costs no charges.' },
       e: { ...kits.VOLT.e, cooldown: c.voltECooldown, description: 'For ' + c.voltEDuration + ' s: fill Capacitor to ' + c.voltMaxCharges + ' charges and prevent charge consumption. Blink cooldown is at most ' + Math.min(c.voltQCooldown,c.voltOvervoltageQCooldown) + ' s, including any remaining cooldown.' } },
     ACE: { ...ace, description: 'Boss hits and successful dashes grant Inertia, up to ' + c.aceMaxStacks + ' stacks. Each adds 8% fire rate and ' + c.aceStackDamagePercent + '% damage. Stacks expire after 1.5 s without a refresh.' + weapon(c.aceDamageMultiplier),
-      q: { ...ace.q, cooldown: c.aceQCooldown },
+      q: { ...ace.q, cooldown: c.aceQCooldown, description: 'For ' + (progress?.afterburnSeconds ?? 4) + ' s: movement speed ×1.6, dash cost ×0.5 and stamina regeneration +50%.' },
       e: { ...ace.e, cooldown: c.aceECooldown, description: 'For 4 s: fire rate ×' + c.aceOverloadRate + ' and ' + c.aceMaxStacks + ' pinned Inertia stacks. Boss hits add 0.2 s, up to 8 s from activation. Fire rate is capped at 100 shots/s.' } },
     QUEEN: { ...queen, description: 'Start each wave with one companion. Gain one every ' + c.queenSpawnInterval + ' s without taking damage, up to ' + c.queenMaxBrood + '. Damage removes one. Each copies your weapon at ×' + c.queenCompanionDamageMultiplier + ' damage.' + weapon(c.queenDamageMultiplier),
       q: { ...queen.q, cooldown: c.queenQCooldown, description: 'For 6 s: companions form a line across your aim direction and deal ×' + c.queenFocusDamageMultiplier + ' companion damage.' },
       e: { ...queen.e, cooldown: c.queenECooldown, description: 'Gain ' + c.queenShieldCharges + ' charges per companion, up to ' + c.queenShieldCharges * c.queenMaxBrood + ', for up to 15 s. Companions stop shooting and destroy nearby flypaper arrows, spending one charge each. Tongue and lasers pass through. Requires a companion.' } },
-    CRYO: { ...cryo, description: 'Icy hits apply up to ' + c.cryoMaxStacks + ' Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.' + weapon(c.cryoDamageMultiplier),
-      q: { ...cryo.q, cooldown: c.cryoQCooldown },
+    CRYO: { ...cryo, description: 'Icy hits apply up to ' + c.cryoMaxStacks + ' Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every ' + (progress?.frostSeconds ?? 1) + ' s. Personal boss damage increases by ' + (progress?.frostDamagePercent ?? 0) + '% per Frost stack. Frost and abilities multiply remaining speed. Arena hazards keep moving.' + weapon(c.cryoDamageMultiplier),
+      q: { ...cryo.q, cooldown: c.cryoQCooldown, description: 'Create a ' + (progress?.mistRadius ?? 155) + '-unit-radius mist at the cursor for 6 s. Bosses touching it move and attack 50% slower.' },
       e: { ...cryo.e, cooldown: c.cryoECooldown, description: 'Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals ' + c.cryoFreezeDamagePercent + '% maximum HP and slows movement and attacks by 10% for 5 s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.' } },
   };
 }
@@ -73,10 +75,11 @@ export function ClassPicker() {
 
 export function SkillBar({ actor }: { actor?: Actor }) {
   const { room, connected } = useGame(); if (!room || !actor) return null;
-  const balance = room.settings.classes ?? defaultClassSettings;
-  const kind = classNames[actor.kit.kind], kit = balancedKits(balance, room.settings.playerDamage)[kind], state = actor.kit, tick = world.motionTick;
+  const personal = playerSettings(room, actor.id);
+  const balance = personal.classes ?? defaultClassSettings;
+  const kind = classNames[actor.kit.kind], kit = balancedKits(balance, personal.playerDamage, room.players.find(p => p.id === actor.id)?.upgrades)[kind], state = actor.kit, tick = world.motionTick;
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
-  const canCast = connected && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
+  const canCast = connected && !room.choosingUpgrades && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
     && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase);
   const gemActive = isBrunoActive(world.bruno.phase) && world.bruno.hp > 0, finale = world.fightPhase === FightPhase.final;
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;

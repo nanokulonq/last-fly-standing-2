@@ -22,9 +22,9 @@ Effective values saturate at the finite limit in `WaveCombat.LIMIT` to keep arbi
 
 ## Transition and recovery
 
-The server sends the clearing wave's final frame, including its lethal hit, before transitioning on the next simulation step. The room remains `PLAYING`. Cancel further input/casts during that completed-wave interval. Match defeat takes priority if no living participant remains.
+The server sends the clearing wave's final frame, including its lethal hit, before opening the [paused upgrade choice](upgrades.md) and transitioning after every remaining participant has chosen. The room remains `PLAYING`. Cancel further input/casts during that completed-wave interval. Match defeat takes priority if no living participant remains.
 
-At the next wave, all connected match participants, including dead flies, return to configured maximum HP and stamina, positioned evenly on a radius-400 circle around the boss at world center. Class choices remain. Waiting spectators remain outside combat until a new match; see [multiplayer](multiplayer.md#join-timing).
+At the next wave, all connected match participants, including dead flies, return to personal upgraded maximum HP and stamina, positioned evenly on a radius-400 circle around the boss at world center. Class choices and [permanent card bonuses](upgrades.md) remain. Waiting spectators remain outside combat until a new match; see [multiplayer](multiplayer.md#join-timing).
 
 Reset wave-local simulation/motion ticks, actor input/dash/control state, class cooldowns/growth/Frost, temporary pickup effects/history, drops, nukes, projectiles and encounter hazards. Keep permanent match upgrade flags (Acceleration, Last Chance and an unspent Rewind charge); clear them on match end, lobby or a new match. Reset hazard/projectile IDs only with the new epoch, retaining bounded pools. Newly initialized boss phases use their ordinary configured rules.
 

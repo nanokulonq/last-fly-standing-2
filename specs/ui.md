@@ -37,9 +37,13 @@ Results show authoritative outcome/duration, **Waves reached** in endless mode o
 
 Symbiote uses generated Life Force, Symbiosis Mark and Common Cause icons in picker/HUD. Descriptions and cooldowns reflect all room parameters under [classes](classes.md#symbiote--symbiote). Its passive counter shows the authoritative damage bonus percentage. Disable Q when HP cannot safely pay the configured cost and E when no other living combatant exists; server target/cast validation remains authoritative. Show active/cooldown timers using ordinary motion-time HUD behavior.
 
+## Upgrade choices
+
+After endless wave clears, show the personal [card-choice dialog](upgrades.md), including readiness for every remaining participant and spectators. Block gameplay controls and prediction throughout the shared pause. Keep gray Common and blue Rare choices independently selectable, show current/next permanent values and owned counts, and preserve keyboard focus and scrolling on narrow screens.
+
 ## Health display
 
-HUD and overhead player health share [healthDisplay.mjs](../frontend/src/healthDisplay.mjs), [HealthHearts.tsx](../frontend/src/HealthHearts.tsx) and [PlayerHealth.ts](../frontend/src/PlayerHealth.ts). Each heart represents 2 HP; 1 HP is half. Show at most five slots, including empty slots. If configured maximum HP exceeds 10, always show one heart plus current/maximum numbers, even after current HP falls below 10. Keep fractional health truthful and labels accessible; boss health remains numeric with a bar.
+HUD and overhead player health share [healthDisplay.mjs](../frontend/src/healthDisplay.mjs), [HealthHearts.tsx](../frontend/src/HealthHearts.tsx) and [PlayerHealth.ts](../frontend/src/PlayerHealth.ts). Each heart represents 2 HP; 1 HP is half. Show at most five slots, including empty slots. If personal maximum HP exceeds 10, always show one heart plus current/maximum numbers, even after current HP falls below 10. Keep fractional health truthful and labels accessible; boss health remains numeric with a bar.
 
 Use one decimal in numeric HP/damage values. Keep the tongue warning's target label above name/hearts, or below the target near the top boundary. Overhead rendering caches/crop cleanup belong to [rendering](rendering.md#health).
 

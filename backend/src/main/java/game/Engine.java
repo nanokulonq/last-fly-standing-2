@@ -27,6 +27,7 @@ public final class Engine {
         public double forcedVx, forcedVy;
         boolean dashHeld, dashRequested;
         FlyClass kit = new Ace();
+        final Upgrades.Progress upgrades = new Upgrades.Progress();
         final Pickups.Buff buff;
         public Player(int id, String name) { this(id,name,true); }
         Player(int id, String name, boolean combatant) { this.id = id; this.name = name; this.buff = combatant ? new Pickups.Buff() : null; }
@@ -38,6 +39,8 @@ public final class Engine {
         int id, team, born, owner; double x, y, vx, vy, damage, age, travelled, edgeDistance;
         Projectiles.Definition definition = Projectiles.ACE;
         boolean acceleration;
+        double bossHpDamageFraction, frostDamagePerStack;
+        int frostMeltTicks = 60;
     }
     enum HitBoss { TIMUR, BRUNO, KIRILL }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
@@ -57,6 +60,7 @@ public final class Engine {
     final Classes classes;
     final CombatTargets targets = new CombatTargets(this);
     final Pickups pickups = new Pickups();
+    final Upgrades upgrades = new Upgrades();
     final MatchStatistics statistics = new MatchStatistics();
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
     private final ArrayList<Bullet> spawned = new ArrayList<>();
@@ -147,7 +151,7 @@ public final class Engine {
     public void lobby(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
-        statistics.clear();
+        statistics.clear(); upgrades.reset(this);
         hazards.endEncounter(this);
         for (Player p : players.values()) p.inRound = false;
         clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); encounter.clear(this); classes.reset(this); pickups.reset(this); state = State.LOBBY;
@@ -156,7 +160,7 @@ public final class Engine {
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
-        waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
+        upgrades.reset(this); waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
         statistics.start(players.values());
         for (Player p : players.values()) p.inRound = true;
         beginWave();
@@ -168,6 +172,7 @@ public final class Engine {
     }
     private void beginWave() {
         boolean continuing = wave > 0;
+        upgrades.close(this);
         hazards.endEncounter(this);
         encounter.clear(this);
         encounter = encounters.get(mode == MatchMode.BOSS ? selectedBoss : waves.next().id()); wave++; waveCleared = false;
@@ -182,8 +187,8 @@ public final class Engine {
             double angle = Math.PI / 2 + 2 * Math.PI * i++ / count;
             p.x = p.beforeX = ArenaBounds.CENTER_X + Math.cos(angle) * 400; p.y = p.beforeY = ArenaBounds.CENTER_Y + Math.sin(angle) * 400;
             p.angle = Math.atan2(ArenaBounds.CENTER_Y - p.y, ArenaBounds.CENTER_X - p.x); p.aimX = ArenaBounds.CENTER_X; p.aimY = ArenaBounds.CENTER_Y;
-            p.hp = round(settings.playerHp()); p.cooldown = 0; p.dx = p.dy = 0; p.fire = false; p.sequence = 0; p.tongueHitTick = -100;
-            p.stamina = settings.playerStamina(); p.dashUntil = p.invulnerableUntil = 0;
+            p.hp = round(Upgrades.maxHp(this, p)); p.cooldown = 0; p.dx = p.dy = 0; p.fire = false; p.sequence = 0; p.tongueHitTick = -100;
+            p.stamina = Upgrades.stamina(this, p); p.dashUntil = p.invulnerableUntil = 0;
             p.dashX = p.dashY = 0; p.dashHeld = p.dashRequested = false; p.nextLaserHitTick = 0;
         }
         state = State.PLAYING;
@@ -198,7 +203,7 @@ public final class Engine {
     void finish(State result) {
         statistics.finish();
         hazards.endEncounter(this);
-        waveCleared = false; encounter.clear(this);
+        waveCleared = false; upgrades.close(this); encounter.clear(this);
         state = result; clearBullets(); classes.reset(this); pickups.reset(this); resetPlayerEffects();
     }
     HitBoss primaryBoss() { return encounter.primaryBoss(); }
@@ -235,6 +240,7 @@ public final class Engine {
         if (state != State.PLAYING) return;
         if (waveCleared) {
             if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
+            if (!upgrades.complete(this)) return;
             completedTicks += tick;
             beginWave();
             return;
@@ -250,7 +256,7 @@ public final class Engine {
             if (!p.alive()) continue;
             p.beforeX = p.x; p.beforeY = p.y;
             if (now - p.inputAt > 500_000_000L) { p.dx = p.dy = 0; p.fire = false; p.dashRequested = false; }
-            p.stamina = Math.min(settings.playerStamina(), p.stamina + settings.playerStaminaRegen() * Classes.regen(this, p) * (motionTick < p.buff.coffeeUntil ? 2 : 1) * DT);
+            p.stamina = Math.min(Upgrades.stamina(this, p), p.stamina + settings.playerStaminaRegen() * Classes.regen(this, p) * (motionTick < p.buff.coffeeUntil ? 2 : 1) * DT);
             boolean stunned = p.stunned(motionTick), pulled = p.pulled(motionTick);
             if (p.dashRequested) {
                 p.dashRequested = false;
@@ -326,6 +332,8 @@ public final class Engine {
         hazards.endEncounter(this);
         encounter.clear(this);
         clearBullets(); resetPlayerEffects();
+        for (Player p : players.values()) { p.dx = p.dy = 0; p.fire = p.dashRequested = p.dashHeld = false; }
+        upgrades.open(this);
     }
 
     private boolean hitBoss(Bullet shot, double nx, double ny) {
@@ -336,7 +344,8 @@ public final class Engine {
         if (!Double.isFinite(entry)) return false;
 
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
-        double damage = damageBoss(boss, shot.damage * growth, shot.id, shot.x + (nx - shot.x) * entry,
+        double damage = applyBossDamage(boss, shot.damage * growth * (1 + shot.frostDamagePerStack * (targets.get(boss) == null ? 0 : targets.get(boss).effects.stacks))
+                + (targets.get(boss) == null ? 0 : targets.get(boss).maxHp() * shot.bossHpDamageFraction), shot.id, shot.x + (nx - shot.x) * entry,
                 shot.y + (ny - shot.y) * entry, Math.atan2(shot.vy, shot.vx), shot.definition.styleId(), shot.owner);
         classes.hit(this, shot, targets.get(boss), damage);
         return true;
@@ -346,6 +355,9 @@ public final class Engine {
         return damageBoss(boss, amount, id, x, y, angle, kind, 0);
     }
     double damageBoss(HitBoss boss, double amount, int id, double x, double y, double angle, int kind, int owner) {
+        return applyBossDamage(boss, amount * classes.bossDamage(this, owner, targets.get(boss)), id, x, y, angle, kind, owner);
+    }
+    private double applyBossDamage(HitBoss boss, double amount, int id, double x, double y, double angle, int kind, int owner) {
         double damage = encounter.damage(this, boss, amount * classes.incomingDamage(this, targets.get(boss)));
         if (state == State.PLAYING) statistics.damage(owner, round(damage));
         classes.dealtDamage(this, owner, round(damage));
@@ -355,7 +367,7 @@ public final class Engine {
 
     double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
         double x = target.x(), y = target.y();
-        double damage = round(target.damage(amount * classes.incomingDamage(this, target)));
+        double damage = round(target.damage(amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target)));
         if (state == State.PLAYING) statistics.damage(owner, damage);
         classes.dealtDamage(this, owner, damage);
         impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));
@@ -387,7 +399,7 @@ public final class Engine {
         spawnOwned(p, x, y, damage, Projectiles.sample(this, p));
     }
     void spawnOwned(Player p, double x, double y, double damage, Projectiles.Definition definition) {
-        spawn(0, x, y, p.angle, settings.playerBulletSpeed(), damage, 25, p, definition);
+        spawn(0, x, y, p.angle, p.upgrades.increased(Upgrades.Card.BALLISTICS, settings.playerBulletSpeed(), .15), damage, 25, p, definition);
     }
     int projectileCount() { return hazards.size(); }
     private void spawn(int team, double x, double y, double angle, double speed, double damage, double offset, Player player, Projectiles.Definition definition) {
@@ -396,6 +408,9 @@ public final class Engine {
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = player == null ? 0 : player.id; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
         b.definition = definition;
+        b.bossHpDamageFraction = player == null ? 0 : player.kit.projectileBossHpFraction(this, player);
+        b.frostDamagePerStack = player == null ? 0 : player.kit.projectileFrostDamage(this, player);
+        b.frostMeltTicks = player == null ? 60 : player.kit.projectileFrostTicks(this, player);
         b.acceleration = player != null && (player.buff.flags & Pickups.ACCELERATION) != 0; b.travelled = 0;
         double ux = Math.cos(angle), uy = Math.sin(angle);
         b.edgeDistance = Math.max(1, Math.min(Math.abs(ux) < 1e-9 ? Double.POSITIVE_INFINITY : ((ux > 0 ? ArenaBounds.WIDTH : 0)-b.x)/ux,

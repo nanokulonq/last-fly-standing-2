@@ -6,7 +6,7 @@ Owns match states, wave boundaries and shared pause/reset semantics. Implementat
 
 - A room begins in `LOBBY`. The host chooses endless waves (default) or a single boss battle, then starts the match, moving it to `PLAYING`. Selection is shared room state, editable only by the host in the lobby; it survives results, restart, lobby entry and host migration. Unknown modes/boss IDs reject the entire selection.
 - Only the host may start/restart or return results to the lobby. Starting or returning to the lobby during play is rejected. Settings are locked while playing; see [multiplayer](multiplayer.md).
-- In endless mode, defeating an encounter clears its wave and automatically starts the next wave. [Waves](waves.md) owns boss ordering, counters and recovery.
+- In endless mode, defeating an encounter clears its wave, pauses for [personal upgrade choices](upgrades.md), and starts the next wave when every remaining participant is ready. [Waves](waves.md) owns boss ordering, counters and recovery.
 - `DEFEAT` occurs when no living connected match participant remains, including after a disconnect. Waiting members do not keep a match alive. If the last fly and boss die in the same step, defeat takes priority.
 - Endless matches have no final victory. A boss battle runs the selected registered encounter at base (wave-1) balance, including all lives, transformations and cutscenes. Timur includes Bruno and the shared finale. Completing that encounter ends in `VICTORY`, using the same cleanup and frozen statistics as defeat, without scheduling another encounter or recovery. Elimination and surrender still end in `DEFEAT`.
 - During `PLAYING`, the current host may surrender for the whole room, including while dead, spectating or in a cutscene. Surrender uses the same defeat finalization, cleanup and frozen statistics as elimination; it does not inflict artificial damage or alter recorded HP. Reject surrender outside a running match or from a non-host. [UI](ui.md#match-and-results) owns confirmation.
@@ -28,7 +28,7 @@ Start/restart preserves connected membership, host, settings and class choices, 
 
 ## Clocks and cutscenes
 
-Simulation/network ticks continue during `PLAYING`, including cutscenes; total match duration includes those pauses and all waves. Simulation and motion ticks are local to the current wave. The motion tick advances only outside cutscenes. Use motion time for player movement, flight, dash/immunity, stamina regeneration, pickup timers/history and class timers. Boss-local slow scaling is described in [classes](classes.md).
+Simulation/network ticks continue during `PLAYING`, including cutscenes; total match duration includes cutscenes and all waves. Between-wave card choices freeze simulation/motion ticks, duration and survival statistics. Simulation and motion ticks are local to the current wave. The motion tick advances only outside cutscenes. Use motion time for player movement, flight, dash/immunity, stamina regeneration, pickup timers/history and class timers. Boss-local slow scaling is described in [classes](classes.md).
 
 All cutscenes pause controls, movement, dash, firing, damage and motion timers. Entry clears held movement/fire/dash requests so input cannot accumulate through a pause. See [Timur and Bruno](encounters.md), [arena hazards](hazards.md) and [Kirill](kirill.md#final-phase) for flight clearing and absorption. Music continues throughout a connected active match, including wave transitions; see [UI](ui.md#music).
 

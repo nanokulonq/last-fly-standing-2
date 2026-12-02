@@ -110,7 +110,7 @@ export function decodeFrame(buffer) {
   for (let i = 0; i < count; i++) {
     const id = int(), actor = actors.find(a => a.id === id);
     const kit = { ...idleKit(), kind: int(), stacks: int(), brood: int(), shield: int(), qReady: int(), eReady: int(), qUntil: int(), eUntil: int(), mistX: float(), mistY: float(), mistUntil: int() };
-    if (!actor || seen.has(id) || !isClassId(kit.kind) || kit.stacks < 0 || kit.stacks > 30 || kit.brood < 0 || kit.brood > 12 || kit.shield < 0 || kit.shield > 120) throw new Error('Invalid class state');
+    if (!actor || seen.has(id) || !isClassId(kit.kind) || kit.stacks < 0 || kit.stacks > (kit.kind === 0 ? 10030 : 30) || kit.brood < 0 || kit.brood > 10012 || kit.shield < 0 || kit.shield > 100220120) throw new Error('Invalid class state');
     actor.kit = kit; seen.add(id);
   }
   const frostState = () => {
@@ -206,7 +206,7 @@ export function decodeFrame(buffer) {
       if (event.owner <= 0 || event.kind < 0 || event.kind > 2 || event.tick < 0 || event.tick > frame.tick
           || ![event.x,event.y,event.fromX,event.fromY,event.radius].every(Number.isFinite)
           || event.x < 0 || event.x > ARENA_WIDTH || event.y < 0 || event.y > ARENA_HEIGHT || event.fromX < 0 || event.fromX > ARENA_WIDTH
-          || event.fromY < 0 || event.fromY > ARENA_HEIGHT || event.radius < 0 || event.radius > 1000) throw new Error('Invalid Volt effect');
+          || event.fromY < 0 || event.fromY > ARENA_HEIGHT || event.radius < 0 || event.radius > 1001000) throw new Error('Invalid Volt effect');
       volt.effects.push(event);
     }
   }
@@ -218,7 +218,7 @@ export function decodeFrame(buffer) {
     for (let i = 0; i < count; i++) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
-      if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 10
+      if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 2010
         || state.boss < -1 || state.boss > 2 || state.markUntil < 0 || state.linkUntil < 0
         || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
         || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT

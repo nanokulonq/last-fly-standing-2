@@ -53,13 +53,13 @@ class WavesTest {
                 if (e.encounter instanceof TimurEncounter fight) fight.rain.spawn(e, 100, 200, 0, 450);
                 e.tick = 60; e.elapsed = (e.wave * 60) * Engine.DT;
                 int oldEpoch = e.epoch, oldWave = e.wave;
-                clear(e); e.frame(); e.step();
+                clear(e); e.frame(); chooseUpgrades(e); e.step();
                 assertEquals(Engine.State.PLAYING, e.state);
                 assertEquals(oldWave + 1, e.wave); assertEquals(oldEpoch + 1, e.epoch);
                 assertEquals(oldWave, e.elapsed, 1e-8);
                 assertEquals(0, e.tick); assertEquals(0, e.motionTick);
-                assertEquals(e.settings.playerHp(), host.hp); assertEquals(e.settings.playerHp(), fallen.hp);
-                assertEquals(e.settings.playerStamina(), host.stamina);
+                assertEquals(Upgrades.maxHp(e, host), host.hp); assertEquals(Upgrades.maxHp(e, fallen), fallen.hp);
+                assertEquals(Upgrades.stamina(e, host), host.stamina);
                 assertEquals(Classes.QUEEN, fallen.kit.kind); assertEquals(1, ((Queen)fallen.kit).brood);
                 assertEquals(7, host.buff.flags); assertEquals(0, host.buff.ghostUntil);
                 assertTrue(e.bullets.isEmpty()); assertEquals(0, e.projectileCount()); assertTrue(e.pickups.drops.isEmpty()); assertTrue(e.pickups.nukes.isEmpty());
@@ -96,7 +96,7 @@ class WavesTest {
         Engine e = new Engine(List.of(training("THIRD")));
         e.join(1, "Host"); e.start(1);
         assertEquals("THIRD", e.encounter.id());
-        e.body().hp = 0; e.checkWaveClear(); e.frame(); e.step();
+        e.body().hp = 0; e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step();
         assertEquals(2, e.wave); assertEquals("THIRD", e.encounter.id());
         assertEquals(e.bossMaxHp(), e.body().hp);
     }

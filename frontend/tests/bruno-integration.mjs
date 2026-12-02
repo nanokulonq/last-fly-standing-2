@@ -114,6 +114,7 @@ try {
   finally { clearInterval(fireAtBruno); }
   assert.equal(observer.frame.bossHp, 0); assert.equal(observer.frame.bruno.hp, 0);
 
+  await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await observer.wait(c => c.frame.epoch === 2);
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
   assert.equal(observer.frame.bruno.locked, false);

@@ -11,15 +11,16 @@ final class Queen extends FlyClass {
     @Override void resetState(ClassSettings settings, int now) {
         brood = 1; broodAt = now + settings.broodTicks(); shield = 0; shieldHit = -100;
     }
+    @Override void prepared(Engine e, Engine.Player p) { broodAt = e.motionTick + Upgrades.broodTicks(e, p); }
     @Override void step(Engine e, Engine.Player p) {
         if (e.motionTick >= broodAt) {
-            brood = Math.min(e.settings.classes().queenMaxBrood(), brood + 1);
-            broodAt = e.motionTick + e.settings.classes().broodTicks();
+            brood = Math.min(Upgrades.broodCap(e, p), brood + 1);
+            broodAt = e.motionTick + Upgrades.broodTicks(e, p);
         }
         if (e.motionTick >= eUntil) shield = 0;
     }
     @Override void hurt(Engine e, Engine.Player p, double actual) {
-        brood = Math.max(0, brood - 1); broodAt = e.motionTick + e.settings.classes().broodTicks();
+        brood = Math.max(0, brood - 1); broodAt = e.motionTick + Upgrades.broodTicks(e, p);
     }
     @Override void died(Engine e, Engine.Player p) { super.died(e, p); shield = 0; }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
@@ -28,12 +29,12 @@ final class Queen extends FlyClass {
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
         if (brood == 0) return;
         eReady = e.motionTick + e.settings.classes().eTicks(kind); eUntil = e.motionTick + 900;
-        shield = e.settings.classes().queenShieldCharges() * brood;
+        shield = (e.settings.classes().queenShieldCharges() + p.upgrades.count(Upgrades.Card.DENSE_SWARM)) * brood;
     }
     @Override void shoot(Engine e, Engine.Player p) {
         if (shield > 0) return;
         boolean focus = e.motionTick < qUntil;
-        for (int i = 0; i < brood; i++) {
+        for (int i = 0; i < brood && e.projectileCount() < Engine.CAP; i++) {
             double x, y;
             if (focus) {
                 double side = (i - (brood - 1) / 2.0) * 52;

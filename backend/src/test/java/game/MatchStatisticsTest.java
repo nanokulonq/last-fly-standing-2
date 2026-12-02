@@ -93,7 +93,7 @@ class MatchStatisticsTest {
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         e.damageBoss(Engine.HitBoss.TIMUR, 1e6, 1, 960, 540, 0, 0, 1);
         double damage = e.bossMaxHp();
-        e.checkWaveClear(); e.frame();
+        e.checkWaveClear(); e.frame(); chooseUpgrades(e);
         assertTrue(e.statistics.results().isEmpty());
         e.step(); assertEquals(2, e.wave); assertTrue(e.players.get(2).alive());
         steps(e, 6); defeat(e);

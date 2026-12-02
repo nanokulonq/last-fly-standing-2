@@ -56,7 +56,7 @@ final class Volt extends FlyClass {
         effect(e, p, 2, p.x, p.y);
     }
     private void effect(Engine e, Engine.Player p, int kind, double fromX, double fromY) {
-        if (e.classes.volt.effects.size() < EFFECT_LIMIT) e.classes.volt.effects.add(new Effect(p.id, kind, e.tick, p.x, p.y, fromX, fromY, e.settings.classes().voltDischargeRadius()));
+        if (e.classes.volt.effects.size() < EFFECT_LIMIT) e.classes.volt.effects.add(new Effect(p.id, kind, e.tick, p.x, p.y, fromX, fromY, Upgrades.dischargeRadius(e, p)));
     }
     void discharge(Engine e, Engine.Player p, int kind, double fromX, double fromY) {
         effect(e, p, kind, fromX, fromY);
@@ -64,11 +64,11 @@ final class Volt extends FlyClass {
         if (kind == 0) {
             // Coalesce hits at this actor's position until the current collision traversal ends.
             dischargeClearPending = true;
-            dischargeX = p.x; dischargeY = p.y; dischargeRadius = settings.voltDischargeRadius();
-        } else clearHazards(e, p.x, p.y, settings.voltDischargeRadius());
-        int until = e.motionTick + KirillSettings.ticks(settings.voltDischargeStunDuration());
-        double damage = Engine.round(settings.voltDischargeDamage());
-        for (CombatTarget target : e.targets.all()) if (target.eligible() && target.touches(p.x, p.y, settings.voltDischargeRadius())) {
+            dischargeX = p.x; dischargeY = p.y; dischargeRadius = Upgrades.dischargeRadius(e, p);
+        } else clearHazards(e, p.x, p.y, Upgrades.dischargeRadius(e, p));
+        int until = e.motionTick + KirillSettings.ticks(Upgrades.dischargeStun(e, p));
+        double damage = Engine.round(Upgrades.dischargeDamage(e, p));
+        for (CombatTarget target : e.targets.all()) if (target.eligible() && target.touches(p.x, p.y, Upgrades.dischargeRadius(e, p))) {
             target.stun(e.motionTick, until);
             // Phase cleanup must wait until the collision traversal delivering reactive hits ends.
             if (damage > 0) (kind == 0 ? reactiveDamage : blinkDamage).add(target, damage);

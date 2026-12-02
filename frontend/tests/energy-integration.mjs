@@ -31,6 +31,7 @@ try {
   assert.ok(spawned.length > 0 && spawned.every(s => s.owner === host.id && s.born <= host.frame.tick));
   assert.equal(hits[0].at(-1).tick, host.frame.tick);
   assert.ok(received[0].some(f => f.bossHp === 0 && f.bruno.hp === 0 && f.impacts.length === 1));
+  await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await host.wait(c => c.frame?.epoch === 2);
   assert.deepEqual(host.frame.impacts, []);
   console.log('Energy integration: ownership, synchronized surface hits, actual damage, lethal hit and epoch cleanup passed.');

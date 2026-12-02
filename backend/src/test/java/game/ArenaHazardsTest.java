@@ -69,7 +69,7 @@ class ArenaHazardsTest {
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = e.body().hp = 0;
         e.checkWaveClear();
         assertTrue(e.waveCleared); assertFalse(hazard.active); assertEquals(ENCOUNTER_END, hazard.removedBy);
-        hazard.spawn(100, 100); e.step(); assertFalse(hazard.active); // Fresh wave boundary.
+        hazard.spawn(100, 100); chooseUpgrades(e); e.step(); assertFalse(hazard.active); // Fresh wave boundary.
         e.finish(Engine.State.DEFEAT); hazard.spawn(100, 100); e.lobby(1); assertFalse(hazard.active);
     }
 

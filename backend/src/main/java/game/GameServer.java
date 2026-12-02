@@ -111,6 +111,13 @@ public class GameServer implements WebSocketHandler {
                         sendFrame(p.room); broadcast(p.room);
                     }
                 }
+                case "upgrade" -> {
+                    if (!m.path("epoch").isIntegralNumber() || !m.path("epoch").canConvertToInt()
+                            || !m.path("wave").isIntegralNumber() || !m.path("wave").canConvertToInt() || !m.path("card").isTextual())
+                        throw new IllegalArgumentException("Invalid upgrade choice.");
+                    e.upgrades.choose(e, p.id, m.path("epoch").asInt(), m.path("wave").asInt(), m.path("card").asText());
+                    broadcast(p.room);
+                }
                 case "start" -> { e.start(p.id); broadcast(p.room); }
                 case "surrender" -> { e.surrender(p.id); sendFrame(p.room); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
@@ -137,11 +144,11 @@ public class GameServer implements WebSocketHandler {
             while (accumulator >= Engine.DT && steps++ < 5) {
                 for (Room room : rooms.values()) {
                     Engine e = room.engine; if (e.state != Engine.State.PLAYING) continue;
-                    Engine.State before = e.state; int previousEpoch = e.epoch; long begin = System.nanoTime(); e.step();
+                    Engine.State before = e.state; int previousEpoch = e.epoch, previousUpgradeRevision = e.upgrades.revision, previousTick = e.tick; long begin = System.nanoTime(); e.step();
                     e.tickMs = (System.nanoTime() - begin) / 1e6;
                     if (previousEpoch != e.epoch) broadcast(room);
-                    if (e.tick % 3 == 0 || before != e.state || e.waveCleared || previousEpoch != e.epoch) { sendFrame(room); }
-                    if (before != e.state) broadcast(room);
+                    if (e.tick != previousTick && e.tick % 3 == 0 || before != e.state || previousUpgradeRevision != e.upgrades.revision || previousEpoch != e.epoch) { sendFrame(room); }
+                    if (before != e.state || previousUpgradeRevision != e.upgrades.revision && previousEpoch == e.epoch) broadcast(room);
                 }
                 accumulator -= Engine.DT;
             }
@@ -162,8 +169,9 @@ public class GameServer implements WebSocketHandler {
             Engine e = r.engine;
             Map<String, Object> info = new LinkedHashMap<>(Map.of("type", "room", "code", r.code, "host", e.host,
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
-                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name())).toList()));
+                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name(), "upgrades", e.upgrades.snapshot(e, p))).toList()));
             info.put("wave", e.wave);
+            info.put("choosingUpgrades", e.upgrades.active);
             info.put("mode", e.mode.name());
             info.put("selectedBoss", e.selectedBoss);
             info.put("matchResults", e.statistics.results());

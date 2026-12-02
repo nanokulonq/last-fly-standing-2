@@ -15,9 +15,9 @@ export class ClassView {
   readonly effects: ClassVfx;
   private destroyed = false;
   constructor(art: Art, kind: number) { this.visual = new Fly(art, kind); this.effects = new ClassVfx(art); }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number, mistRadius = 155) {
     this.visual.setKind(classDefinition(actor.kit.kind).skin);
-    this.effects.update(actor, tick, dt, angle, playing, voltMax);
+    this.effects.update(actor, tick, dt, angle, playing, voltMax, mistRadius);
   }
   reset() { this.visual.reset(); this.effects.reset(); }
   destroy() {

@@ -15,8 +15,13 @@ final class Cryo extends FlyClass {
     static void frostHit(Engine e, CombatTarget target) {
         if (target == null) return;
         CombatTarget.Effects f = target.effects;
-        f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltAt = e.motionTick + 60;
+        f.stacks = Math.min(e.settings.classes().cryoMaxStacks(), f.stacks + 1); f.meltInterval = 60; f.meltAt = e.motionTick + 60;
     }
+    @Override double projectileFrostDamage(Engine e, Engine.Player p) { return .01 * p.upgrades.count(Upgrades.Card.BITTER_COLD); }
+    @Override double bossDamage(Engine e, Engine.Player p, CombatTarget target) {
+        return target == null ? 1 : 1 + projectileFrostDamage(e, p) * target.effects.stacks;
+    }
+    @Override int projectileFrostTicks(Engine e, Engine.Player p) { return Upgrades.frostTicks(p); }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 360;
         mistX = Engine.clamp(x, 0, ArenaBounds.WIDTH); mistY = Engine.clamp(y, 0, ArenaBounds.HEIGHT); mistUntil = e.motionTick + 360;
@@ -25,7 +30,7 @@ final class Cryo extends FlyClass {
         boolean affected = false;
         for (CombatTarget target : e.targets.all()) if (target.eligible() && target.effects.stacks > 0) {
             CombatTarget.Effects f = target.effects;
-            freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks));
+            freezeDamage.add(target, Engine.round(target.maxHp() * e.settings.classes().cryoFreezeDamagePercent() / 100 * f.stacks * (1 + projectileFrostDamage(e, p) * f.stacks)));
             target.freeze(e.motionTick, Math.min(1, f.stacks * .1), e.motionTick + 300);
             f.stacks = 0;
             affected = true;
@@ -37,7 +42,7 @@ final class Cryo extends FlyClass {
         e.checkWaveClear();
     }
     @Override double targetScale(Engine e, Engine.Player p, CombatTarget target) {
-        return e.motionTick < mistUntil && target.touches(mistX, mistY, MIST_RADIUS) ? .5 : 1;
+        return e.motionTick < mistUntil && target.touches(mistX, mistY, Upgrades.mistRadius(p)) ? .5 : 1;
     }
     @Override void area(ByteBuffer out) { out.putFloat((float)mistX).putFloat((float)mistY).putInt(mistUntil); }
 }

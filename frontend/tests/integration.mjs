@@ -45,14 +45,35 @@ try {
     order.push(host.room.encounter);
     const oldEpoch = host.room.epoch;
     fire = setInterval(() => host.shootBoss(), 33);
-    await host.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch, 35000);
+    await host.wait(c => c.room.choosingUpgrades, 35000);
+    clearInterval(fire);
+    await guest.wait(c => c.room.choosingUpgrades);
+    assert.equal(host.room.wave, wave); assert.equal(host.room.epoch, oldEpoch);
+    const offer = member(host, host).upgrades;
+    assert.equal(offer.common.length, 3); assert.equal(new Set(offer.common.map(c => c.id)).size, 3);
+    assert.equal(offer.rare.length, wave % 2 === 0 ? 3 : 0);
+    assert.ok(offer.common.every(c => c.rarity === 'COMMON' && Number.isFinite(c.current) && Number.isFinite(c.next)));
+    const frozenTick = host.frame.tick, frozenElapsed = host.frame.elapsed, frozenFrames = host.frames;
+    host.send({ type: 'upgrade', epoch: oldEpoch - 1, wave, card: offer.common[0].id });
+    observer.send({ type: 'upgrade', epoch: oldEpoch, wave, card: offer.common[0].id });
+    await pause(200);
+    assert.equal(host.frame.tick, frozenTick); assert.equal(host.frame.elapsed, frozenElapsed); assert.equal(host.frames, frozenFrames);
+    assert.equal(member(host, host).upgrades.commonPick, '');
+    for (const category of ['common', 'rare']) if (offer[category].length)
+      host.send({ type: 'upgrade', epoch: oldEpoch, wave, card: offer[category][0].id });
+    await host.wait(c => member(c, c).upgrades.ready);
+    await pause(120); assert.equal(host.room.wave, wave); assert.ok(host.room.choosingUpgrades);
+    const guestOffer = member(guest, guest).upgrades;
+    for (const category of ['common', 'rare']) if (guestOffer[category].length)
+      guest.send({ type: 'upgrade', epoch: oldEpoch, wave, card: guestOffer[category][0].id });
+    await host.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     clearInterval(fire);
     await guest.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     await observer.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     assert.equal(host.room.state, 'PLAYING'); assert.equal(host.room.epoch, oldEpoch + 1);
     assert.deepEqual(host.room.matchResults, []);
     assert.equal(host.frame.tick, 0); assert.ok(Math.abs(host.frame.bossHp - host.room.bossMaxHp) < 1e-5); assert.equal(host.room.bossMaxHp, [1.1, 1.2, 1.3, 1.5][wave - 1]); assert.equal(host.room.settings.bossHp, 1); assert.equal(host.room.settings.kirillHp, 1); assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
-    assert.ok(host.frame.actors.every(a => a.hp === 1000));
+    assert.ok(host.frame.actors.every(a => a.hp === host.room.players.find(p => p.id === a.id).upgrades.stats.playerHp));
     assert.equal(host.frame.actors.length, 2); assert.equal(member(observer, observer).inRound, false);
     assert.equal(host.frame.spawned.length, 0); assert.deepEqual(host.frame.impacts, []);
     host.send({ type: 'input', epoch: oldEpoch, seq: 1000000, dx: 1, dy: 0, x: 0, y: 0, fire: true });
@@ -101,5 +122,5 @@ try {
   await pause(100);
   const missing = await open(); missing.send({ type: 'join', code, name: 'Returning' });
   await missing.wait(c => c.messages.some(m => /not found/.test(m.message ?? '')));
-  console.log('Integration: randomized unique cycles, wave JSON/frame ordering, health, stale input, spectators, capacity, permissions, defeat, host migration, results, restart and room deletion passed.');
+  console.log('Integration: paused personal Common/Rare choices, stale/spectator rejection, frozen frame cadence, readiness, randomized unique cycles, wave JSON/frame ordering, health, stale input, spectators, capacity, permissions, defeat, host migration, results, restart and room deletion passed.');
 } finally { clearInterval(fire); await Promise.all(clients.map(c => c.close())); }

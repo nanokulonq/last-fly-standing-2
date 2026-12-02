@@ -16,7 +16,7 @@ Only living current-round actors may act. Reject stale epochs/sequences and non-
 
 - A fresh Shift press locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.
 - Dash movement lasts 30 motion ticks; immunity to every damage source lasts 60 motion ticks from dash start. Hitting an arena boundary does not cancel protection.
-- Use the configured absolute dash speed, stamina capacity/cost and continuous regeneration. Regeneration clamps at capacity and composes with [class](classes.md) and [item](items.md) multipliers.
+- Use the configured absolute dash speed and personal upgraded stamina capacity/cost and continuous regeneration. Regeneration clamps at capacity and composes with [class](classes.md) and [item](items.md) multipliers.
 - Reject a press during an active dash or without enough stamina. Do not queue it for later. Holding Shift cannot repeat; a cost above capacity disables dashing, while a zero cost is allowed.
 - Cutscenes pause dash, immunity and regeneration. Rounds reset dash state and refill stamina. Rewind/revival can also change protection and dash state under [items](items.md).
 
@@ -26,7 +26,7 @@ Client dash/movement prediction is cosmetic. Stamina, protection and collisions 
 
 ## Health and death
 
-All HP settings, health mutations and actual damage round to one decimal. Healing cannot exceed configured maximum HP. Shared [combat protection](combat.md#damage-and-protection) precedes damage; Rewind intercepts an otherwise lethal hit before health is reduced.
+All HP settings, health mutations and actual damage round to one decimal. Healing cannot exceed personal maximum HP, including [attempt upgrades](upgrades.md). Shared [combat protection](combat.md#damage-and-protection) precedes damage; Rewind intercepts an otherwise lethal hit before health is reduced.
 
 At zero HP, a player cannot move, shoot, cast or collect. The player remains a room member and watches the arena. Connected dead combatants can be revived; waiting spectators cannot. The match ends when nobody eligible is alive, so revival cannot rescue it after defeat. Changing class after defeat applies to the next match. Health/stamina reset on match start and between [waves](waves.md#transition-and-recovery), reviving dead match participants.
 

@@ -33,4 +33,4 @@ Timur and Bruno prefer the nearest active decoy when choosing a target for a new
 
 ## Shared contracts
 
-The [combat](combat.md) damage gate covers Ghost, Rewind and revival immunity for every hazard. [Classes](classes.md) supplies owner/companion firing and boss slow composition. [Networking](networking.md) defines optional pickup state and join snapshots; absence of that section clears client item state. There is no separate persistent progression or upgrade-card system.
+The [combat](combat.md) damage gate covers Ghost, Rewind and revival immunity for every hazard. [Classes](classes.md) supplies owner/companion firing and boss slow composition. [Networking](networking.md) defines optional pickup state and join snapshots; absence of that section clears client item state. Between-wave permanent stat cards are a separate [attempt-upgrade system](upgrades.md); pickup revival and healing preserve those bonuses and use personal upgraded capacity.

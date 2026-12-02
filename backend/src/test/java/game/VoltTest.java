@@ -130,7 +130,7 @@ class VoltTest {
         timur(e).bruno.phase=Bruno.Phase.COMPLETE; timur(e).bruno.hp=0; e.body().hp=1;
         e.skill(1,e.epoch,"Q",e.body().x,e.body().y); assertTrue(e.waveCleared); assertEquals(0,e.body().hp);
         assertEquals(1,e.classes.volt.effects.size());
-        e.step(); assertEquals(0,((Volt)e.players.get(1).kit).stacks); assertTrue(e.classes.volt.effects.isEmpty());
+        chooseUpgrades(e); e.step(); assertEquals(0,((Volt)e.players.get(1).kit).stacks); assertTrue(e.classes.volt.effects.isEmpty());
     }
     @Test void reactiveDamageCannotClearAHazardListDuringItsCollisionTraversal() throws Exception {
         for(boolean lethal : new boolean[]{false,true}) {

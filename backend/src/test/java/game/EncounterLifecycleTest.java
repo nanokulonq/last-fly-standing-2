@@ -81,7 +81,7 @@ class EncounterLifecycleTest {
         finalFrame.position(finalFrame.position() + 16);
         assertEquals(100, finalFrame.getFloat());
         assertEquals(0, impactCount(e.frame()));
-        e.step(); assertEquals(2, e.wave); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.tick);
+        chooseUpgrades(e); e.step(); assertEquals(2, e.wave); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.tick);
         assertSame(fight, e.encounter); assertEquals(100, e.body().hp);
         e.step(); assertEquals(1, fight.arena.allocated); assertNotNull(fight.arena.active);
     }
@@ -106,7 +106,7 @@ class EncounterLifecycleTest {
                 e.body().hp = 0; e.checkWaveClear();
                 assertTrue(e.waveCleared); assertEquals(0, e.projectileCount());
                 current.clear(e); assertEquals(0, e.projectileCount());
-                int epoch = e.epoch; e.frame(); e.step();
+                int epoch = e.epoch; e.frame(); chooseUpgrades(e); e.step();
                 assertEquals(epoch + 1, e.epoch); assertEquals(0, e.projectileCount());
             }
         }

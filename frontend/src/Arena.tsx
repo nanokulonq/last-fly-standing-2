@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { BrunoPhase, isCutscene, movement, dashDirection } from './protocol.mjs';
 import { combatEvents, metrics, send, useGame, world } from './store';
+import { playerSettings } from './progression';
 import { PlayerHitVfx } from './PlayerHitVfx';
 import { hitDefaults } from './hitStagger.mjs';
 import type { Fly } from './Fly';
@@ -56,7 +57,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
         const motion = world.motionTick + (now - world.received) * .06;
         const status = world.kirill?.statuses.get(id);
-        const cost = room ? room.settings.playerDashCost * classDashCost(player, world.motionTick) : Infinity;
+        const cost = room ? playerSettings(room, id).playerDashCost * classDashCost(player, world.motionTick) : Infinity;
         if (room && player && world.motionTick >= Math.max(status?.stunnedUntil ?? 0, status?.pullUntil ?? 0)
           && player.stamina >= cost && motion >= player.dashUntil && (!predictedDash || now >= predictedDash.until)) {
           predictedDash = { ...dashDirection(movement(keys), localX, localY, aimX, aimY, player.angle), seq: sequence + 1, until: now + 500 };
@@ -90,7 +91,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
     function controlledRoom() {
       const { room, id } = useGame.getState();
-      return room?.state === 'PLAYING' && !isCutscene(world.bruno.phase, world.fightPhase, world.kirill?.phase)
+      return room?.state === 'PLAYING' && !room.choosingUpgrades && !isCutscene(world.bruno.phase, world.fightPhase, world.kirill?.phase)
         && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
     }
     function transmit() {
@@ -170,7 +171,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
         const living = room.state === 'PLAYING';
         const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
-        const cinematic = isCutscene(brunoPhase, fightPhase, world.kirill?.phase);
+        const cinematic = !!room.choosingUpgrades || isCutscene(brunoPhase, fightPhase, world.kirill?.phase);
         const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
           frozen = cinematic;
@@ -224,7 +225,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
             const motion = world.motionTick + Math.min(.15, (now - world.received) / 1000) * 60;
             const dash = predictedDash && now < predictedDash.until ? predictedDash
               : motion < player.dashUntil ? { dx: player.dashX, dy: player.dashY } : undefined;
-            const speed = room.settings.playerSpeed * classSpeed(player, world.motionTick);
+            const speed = playerSettings(room, player.id).playerSpeed * classSpeed(player, world.motionTick);
             const forced = !predictedDash && motion < player.forcedUntil;
             const vx = forced ? player.forcedVx : dash ? dash.dx * room.settings.playerDashSpeed : input.dx * speed;
             const vy = forced ? player.forcedVy : dash ? dash.dy * room.settings.playerDashSpeed : input.dy * speed;
@@ -277,8 +278,8 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           }
           entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees, bodyTint,
             cinematic || hitThisFrame ? 0 : frameMs / 1000);
-          entity.health.update(player.hp, room.settings.playerHp);
-          entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10);
+          entity.health.update(player.hp, playerSettings(room, player.id).playerHp);
+          entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10, room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
         if (!cameraFollowed) updateCamera(bossX, bossY, encounter);

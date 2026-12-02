@@ -30,21 +30,26 @@ final class Symbiote extends FlyClass {
         if (allyId != 0 && ally(e, p) == null) { allyId = 0; eUntil = 0; selfRemainder = allyRemainder = 0; }
     }
     double bonus(Engine e, Engine.Player p) {
-        double hp = 0; int count = 0;
-        for (Engine.Player other : e.players.values()) if (other != p && other.inRound) { hp += other.hp; count++; }
+        double hp = 0, maxHp = 0; int count = 0;
+        for (Engine.Player other : e.players.values()) if (other != p && other.inRound) { hp += other.hp; maxHp += Upgrades.maxHp(e, other); count++; }
         if (count == 0) return 0;
         ClassSettings s = e.settings.classes();
-        double missing = 1 - hp / (count * e.settings.playerHp());
-        return s.symbioteMaxDamageBonusPercent() / 100 * Engine.clamp(missing / (1 - s.symbioteFullBonusTeamHealthPercent() / 100), 0, 1);
+        double missing = 1 - hp / maxHp;
+        return (s.symbioteMaxDamageBonusPercent() + 20 * p.upgrades.count(Upgrades.Card.VITAL_SURGE)) / 100 * Engine.clamp(missing / (1 - s.symbioteFullBonusTeamHealthPercent() / 100), 0, 1);
+    }
+    @Override double projectileBossHpFraction(Engine e, Engine.Player p) {
+        int fallen = 0;
+        for (Engine.Player other : e.players.values()) if (other != p && other.inRound && !other.alive()) fallen++;
+        return .005 * p.upgrades.count(Upgrades.Card.FALLEN_ALLIES) * fallen;
     }
     @Override double damage(Engine e, Engine.Player p) { return 1 + bonus(e, p); }
     @Override double incomingDamage(Engine e, Engine.Player p, CombatTarget target) {
-        return marked(e, target) ? 1 + e.settings.classes().symbioteQDamageBonusPercent() / 100 : 1;
+        return marked(e, target) ? 1 + (e.settings.classes().symbioteQDamageBonusPercent() + 10 * p.upgrades.count(Upgrades.Card.DEEP_MARK)) / 100 : 1;
     }
     @Override boolean canCollectHeart(Engine e, Engine.Player p) {
-        if (p.hp < e.settings.playerHp() && e.settings.classes().symbioteHeartHeal() > 0) return true;
+        if (p.hp < Upgrades.maxHp(e, p) && e.settings.classes().symbioteHeartHeal() > 0) return true;
         if (e.settings.classes().symbioteAllyHeartHeal() <= 0) return false;
-        for (Engine.Player other : e.players.values()) if (nearby(e, p, other) && other.hp < e.settings.playerHp()) return true;
+        for (Engine.Player other : e.players.values()) if (nearby(e, p, other) && other.hp < Upgrades.maxHp(e, other)) return true;
         return false;
     }
     private boolean nearby(Engine e, Engine.Player p, Engine.Player other) {
@@ -87,10 +92,10 @@ final class Symbiote extends FlyClass {
         Engine.Player recipient = self ? p : other;
         double total = (self ? selfRemainder : allyRemainder) + actual * e.settings.classes().symbioteLifestealPercent() / 100;
         double amount = Math.floor((total + 1e-9) * 10) / 10;
-        double remainder = recipient.hp >= e.settings.playerHp() ? 0 : total - amount;
+        double remainder = recipient.hp >= Upgrades.maxHp(e, recipient) ? 0 : total - amount;
         if (self) selfRemainder = remainder; else allyRemainder = remainder;
         heal(e, owner, recipient, amount, 2);
-        if (recipient.hp >= e.settings.playerHp()) { if (self) selfRemainder = 0; else allyRemainder = 0; }
+        if (recipient.hp >= Upgrades.maxHp(e, recipient)) { if (self) selfRemainder = 0; else allyRemainder = 0; }
     }
     private static void heal(Engine e, int source, Engine.Player recipient, double amount, int kind) {
         double actual = Classes.heal(e, recipient, amount);

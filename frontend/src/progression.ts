@@ -1,0 +1,22 @@
+import type { Room, Settings } from './store';
+import { defaultClassSettings } from './ClassBalanceSettings';
+
+export type UpgradeCard = { id: string; title: string; description: string; rarity: 'COMMON' | 'RARE'; unit: string; current: number; next: number; stacks: number };
+export type Progression = {
+  stacks: Record<string, number>; stats: Partial<Settings>; classes: Partial<Settings['classes']>;
+  common: UpgradeCard[]; rare: UpgradeCard[]; commonPick: string; rarePick: string; ready: boolean;
+  afterburnSeconds: number; mistRadius: number; frostSeconds: number; frostDamagePercent: number; fallenDamagePercent: number;
+};
+const cache = new WeakMap<Room, Map<number, Settings>>();
+/** Use authoritative permanent values for HUD, descriptions and prediction. */
+export function playerSettings(room: Room, id: number): Settings {
+  let players = cache.get(room);
+  if (!players) { players = new Map(); cache.set(room, players); }
+  let settings = players.get(id);
+  if (!settings) {
+    const progress = room.players.find(p => p.id === id)?.upgrades;
+    settings = progress ? { ...room.settings, ...progress.stats, classes: { ...(room.settings.classes ?? defaultClassSettings), ...progress.classes } } : room.settings;
+    players.set(id, settings);
+  }
+  return settings;
+}

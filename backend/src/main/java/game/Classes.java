@@ -29,7 +29,9 @@ final class Classes {
     }
     void reset(Engine e) {
         e.targets.resetEffects();
-        for (Engine.Player p : e.players.values()) p.kit.reset(e.settings.classes(), e.motionTick);
+        for (Engine.Player p : e.players.values()) {
+            p.kit.reset(e, p);
+        }
     }
     void select(Engine e, int id, String name) {
         if (e.state != Engine.State.LOBBY && e.state != Engine.State.DEFEAT)
@@ -42,15 +44,21 @@ final class Classes {
         if (reserved >= definition.maxPlayers())
             throw new IllegalArgumentException(definition.name() + " is already selected by the maximum number of players.");
         p.kit = definition.create(e.settings.classes(), e.motionTick);
+        p.kit.prepared(e, p);
     }
-    static double dashCost(Engine e, Engine.Player p) { return e.settings.playerDashCost() * p.kit.dashCost(e, p); }
-    static double speed(Engine e, Engine.Player p) { return p.kit.speed(e, p); }
-    static double regen(Engine e, Engine.Player p) { return p.kit.regen(e, p); }
-    static double rate(Engine e, Engine.Player p) { return Math.min(100, e.settings.playerRate() * p.kit.rate(e, p)); }
+    static double dashCost(Engine e, Engine.Player p) { return p.upgrades.reduced(Upgrades.Card.EFFICIENT_DASH, e.settings.playerDashCost(), .92) * p.kit.dashCost(e, p); }
+    static double speed(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.LIGHT_WINGS, 1, .06) * p.kit.speed(e, p); }
+    static double regen(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.SECOND_WIND, 1, .12) * p.kit.regen(e, p); }
+    static double rate(Engine e, Engine.Player p) { return Math.min(100, p.upgrades.increased(Upgrades.Card.QUICK_FEET, e.settings.playerRate(), .08) * p.kit.rate(e, p)); }
     static double damage(Engine e, Engine.Player p) {
-        return e.settings.playerDamage() * e.settings.classes().damage(p.kit.kind) * p.kit.damage(e, p) * Pickups.damage(e, p);
+        return Upgrades.finite(p.upgrades.increased(Upgrades.Card.HEAVY_CALIBER, e.settings.playerDamage(), .1)
+                * e.settings.classes().damage(p.kit.kind) * p.kit.damage(e, p) * Pickups.damage(e, p));
     }
     static void dash(Engine e, Engine.Player p) { p.kit.dash(e, p); }
+    double bossDamage(Engine e, int owner, CombatTarget target) {
+        Engine.Player p = e.players.get(owner);
+        return p == null ? 1 : p.kit.bossDamage(e, p, target);
+    }
     double incomingDamage(Engine e, CombatTarget target) {
         double multiplier = 1;
         for (Engine.Player p : e.players.values()) if (p.alive())
@@ -65,7 +73,7 @@ final class Classes {
     static double heal(Engine e, Engine.Player p, double amount) {
         if (p == null || !p.alive() || amount <= 0) return 0;
         double before = p.hp;
-        p.hp = Engine.round(Math.min(e.settings.playerHp(), p.hp + amount));
+        p.hp = Engine.round(Math.min(Upgrades.maxHp(e, p), p.hp + amount));
         return Engine.round(p.hp - before);
     }
     void memberLost(Engine e, int id) { for (Engine.Player p : e.players.values()) p.kit.memberLost(e, id); }
@@ -77,6 +85,10 @@ final class Classes {
         if (actual <= 0) return;
         // Birth behavior survives class changes and owner departure; owner callbacks follow it.
         shot.definition.hitBehavior().hitTarget(e, target);
+        if (target != null && shot.definition.hitBehavior() == Projectiles.HitBehavior.FROST) {
+            target.effects.meltInterval = shot.frostMeltTicks;
+            target.effects.meltAt = e.motionTick + shot.frostMeltTicks;
+        }
         Engine.Player p = e.players.get(shot.owner);
         if (p != null && p.alive()) p.kit.hit(e, p, shot, target, actual);
     }

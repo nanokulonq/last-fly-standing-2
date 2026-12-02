@@ -81,5 +81,12 @@ export class Client {
     const blocked = bossHp > 0 && cross > 0 && cross < 1 && Math.abs(fly.x + (aimX - fly.x) * cross - bossX) < 90;
     this.input(blocked ? (fly.x < bossX ? -1 : 1) : 0, 0, aimX, aimY, !blocked);
   }
+  async chooseUpgrades() {
+    await this.wait(c => c.room?.choosingUpgrades);
+    const progress = this.room.players.find(p => p.id === this.id)?.upgrades;
+    if (!progress) throw new Error('Missing personal upgrade state');
+    for (const category of ['common', 'rare']) if (progress[category].length)
+      this.send({ type: 'upgrade', epoch: this.room.epoch, wave: this.room.wave, card: progress[category][0].id });
+  }
   async close() { if (this.ws.readyState >= 2) return; await new Promise(resolve => { this.ws.once('close', resolve); this.ws.close(); }); }
 }

@@ -34,7 +34,7 @@ class WaveBroadcastTest {
             assertEquals(2, sent.size(), "Only the clearing cast sends its final frame and room state");
             assertFalse(peer.closed);
             e.step();
-            assertEquals(2, e.wave);
+            assertEquals(1, e.wave); chooseUpgrades(e); e.step(); assertEquals(2, e.wave);
         } finally { subscription.dispose(); }
     }
 }

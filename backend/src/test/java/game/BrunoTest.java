@@ -78,7 +78,7 @@ class BrunoTest {
         hit(e, timur(e).bruno.x, timur(e).bruno.y, 150);
         hit(e, e.body().x, e.body().y, 150);
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
-        e.step();
+        chooseUpgrades(e); e.step();
         assertEquals(DORMANT, timur(e).bruno.phase);
         assertEquals(e.combat().brunoHp(), timur(e).bruno.hp);
         assertEquals(0, e.motionTick);

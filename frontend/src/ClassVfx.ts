@@ -10,7 +10,7 @@ function text(size: number, color: number) {
 }
 function ring(radius: number, color: number, width = 2) { return new Graphics().circle(0,0,radius).stroke({color,width,alpha:.65}); }
 
-/** Fixed geometry and twelve reusable companion rigs per player; transforms only in the render loop. */
+/** Fixed geometry and lazily grown reusable companion rigs per player; transforms only in the render loop. */
 export class ClassVfx {
   readonly root = new Container();
   readonly mist = new Container();
@@ -20,6 +20,7 @@ export class ClassVfx {
   });
   private readonly label = text(15,0xffdc79);
   private readonly companions: Fly[];
+  private readonly art: Awaited<ReturnType<typeof flyTextures>>;
   private readonly shield = ring(85,0xa9e87e,3);
   private readonly shieldPulse = ring(85,0xe6ffad,5);
   private readonly voltAura = ring(45,0xffd94e,2);
@@ -32,6 +33,7 @@ export class ClassVfx {
   private lastQ = 0; private lastE = 0; private castAge = 1; private pulseAge = 1; private charges = 0;
   constructor(fly: Awaited<ReturnType<typeof flyTextures>>) {
     this.root.eventMode = this.mist.eventMode = 'none';
+    this.art = fly;
     this.companions = Array.from({length:12}, () => { const f = new Fly(fly); f.scale.set(.4); return f; });
     this.label.y = 52;
     this.root.addChild(this.voltAura,...this.voltBolts,this.aura,...this.wind,this.shield,this.shieldPulse,...this.dots,...this.companions,this.label,this.cast);
@@ -45,7 +47,7 @@ export class ClassVfx {
     this.root.visible = this.mist.visible = false;
     for (const companion of this.companions) companion.reset();
   }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;
     if (k.qReady>this.lastQ || k.eReady>this.lastE) this.castAge=0;
@@ -66,6 +68,9 @@ export class ClassVfx {
     }
     const label=k.kind===0 && k.stacks>0 ? `${k.stacks} INERTIA` : k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : k.kind===3 ? (e ? 'OVERVOLTAGE' : `${k.stacks}/${voltMax} CHARGE`) : '';
     if(this.label.text!==label) this.label.text=label;
+    while (this.companions.length < Math.min(10012, k.brood)) {
+      const companion = new Fly(this.art); companion.scale.set(.4); this.companions.push(companion); this.root.addChild(companion);
+    }
     for(let i=0;i<this.companions.length;i++) {
       const f=this.companions[i]; f.visible=k.kind===1 && i<k.brood;
       if(!f.visible) continue;
@@ -75,6 +80,7 @@ export class ClassVfx {
       f.update(dt,angle,true,0,0,0); f.position.set(x+f.x,y+f.y); f.body.tint=k.shield ? 0xadf49b : q ? 0xffe6a4 : 0xffffff;
     }
     if(this.mist.visible) {
+      this.mist.scale.set(mistRadius / 155);
       this.mist.position.set(k.mistX,k.mistY); this.mist.alpha=Math.min(1,(k.mistUntil-tick)/30);
       this.fog.rotation=tick/60*.16;
       for(let i=0;i<this.fogflakes.length;i++) { const s=this.fogflakes[i]; s.rotation=-tick/60*.25; s.alpha=.25+.25*Math.sin(tick*.035+i)**2; }

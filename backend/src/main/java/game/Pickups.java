@@ -109,7 +109,7 @@ final class Pickups {
             case ACCELERATION -> b.flags |= ACCELERATION;
             case LAST_CHANCE -> b.flags |= LAST_CHANCE;
             case REWIND -> b.flags |= REWIND;
-            case COFFEE -> { p.stamina = e.settings.playerStamina(); b.coffeeUntil = now + 720; }
+            case COFFEE -> { p.stamina = Upgrades.stamina(e, p); b.coffeeUntil = now + 720; }
             case GHOST -> b.ghostUntil = now + 480;
             case SLOW_TIME -> slowUntil = now + 300 + random.nextInt(121);
             case DECOY -> {
@@ -120,11 +120,11 @@ final class Pickups {
                 List<Engine.Player> fallen = dead(e);
                 if (!fallen.isEmpty()) {
                     Engine.Player ally = fallen.get(random.nextInt(fallen.size()));
-                    ally.buff.reset(); ally.kit.reset(e.settings.classes(), e.motionTick); ally.hp = Engine.round(Math.min(2,e.settings.playerHp()));
+                    ally.buff.reset(); ally.kit.reset(e, ally); ally.hp = Engine.round(Math.min(2,Upgrades.maxHp(e, ally)));
                     ally.x = ally.beforeX = p.x; ally.y = ally.beforeY = p.y;
                     ally.dx = ally.dy = 0; ally.fire = ally.dashHeld = ally.dashRequested = false;
                     ally.stunnedUntil = ally.pullUntil = 0;
-                    ally.dashUntil = 0; ally.invulnerableUntil = now + 60; ally.stamina = e.settings.playerStamina(); ally.cooldown = 0;
+                    ally.dashUntil = 0; ally.invulnerableUntil = now + 60; ally.stamina = Upgrades.stamina(e, ally); ally.cooldown = 0;
                     Engine.clearDisplacement(ally);
                 }
             }
@@ -143,7 +143,7 @@ final class Pickups {
         }
     }
     static double damage(Engine e, Engine.Player p) {
-        return (p.buff.flags & LAST_CHANCE) != 0 ? 1 + 2 * (1 - Engine.clamp(p.hp/e.settings.playerHp(),0,1)) : 1;
+        return (p.buff.flags & LAST_CHANCE) != 0 ? 1 + 2 * (1 - Engine.clamp(p.hp/Upgrades.maxHp(e, p),0,1)) : 1;
     }
     static boolean rewind(Engine e, Engine.Player p, double damage) {
         Buff b = p.buff;
@@ -155,7 +155,7 @@ final class Pickups {
             b.trail[i*2] = b.hx[at]; b.trail[i*2+1] = b.hy[at];
         }
         b.trailCount = 6; b.rewindTick = e.motionTick;
-        p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(e.settings.playerHp(), b.hp[index]));
+        p.x = p.beforeX = b.hx[index]; p.y = p.beforeY = b.hy[index]; p.hp = Engine.round(Math.min(Upgrades.maxHp(e, p), b.hp[index]));
         e.encounter.separateTeleport(e, p);
         p.beforeX = p.x; p.beforeY = p.y;
         p.invulnerableUntil = e.motionTick + 60; p.dashUntil = 0; p.dashRequested = false;
