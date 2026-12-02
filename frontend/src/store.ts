@@ -2,6 +2,7 @@ import { CENTER_X, CENTER_Y } from './arenaGeometry.mjs';
 import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
+import { receiveDamageSounds, resetDamageSounds } from './damageSounds';
 import { BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups } from './protocol.mjs';
 
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT';
@@ -121,6 +122,7 @@ export function connect(name: string, code?: string) {
         if (hit.tick > snapshotTick && combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
       for (const hit of frame.playerHits)
         if (hit.tick > snapshotTick && combatEvents.playerHits.length < 256) combatEvents.playerHits.push(hit);
+      receiveDamageSounds(frame, useGame.getState().id, snapshotTick);
       useGame.setState(s => ({ revision: s.revision + 1 })); return;
     }
     metrics.incoming += new TextEncoder().encode(event.data).length;
@@ -134,13 +136,14 @@ export function connect(name: string, code?: string) {
     if (message.type === 'room') {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
+        resetDamageSounds(message.state === 'PLAYING');
         snapshotTick = snapshotMotionTick = -1;
         world.shots.clear(); clearHazards(); clearFight(); world.actors = []; world.previous = []; world.tick = -1; world.elapsed = 0; world.bossHp = message.bossMaxHp; world.epoch = message.epoch;
         combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
         world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossAngle = world.previousBossAngle = 0;
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
-      if (message.state !== 'PLAYING') { world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
+      if (message.state !== 'PLAYING') { resetDamageSounds(false); world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }
@@ -148,12 +151,14 @@ export function connect(name: string, code?: string) {
   ws.onerror = () => useGame.setState({ error: 'Could not reach the server. Check your connection and try again.' });
   ws.onclose = () => {
     if (socket !== ws) return;
+    resetDamageSounds(false);
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
     combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
   };
 }
 export function disconnect(reset = true) {
+  resetDamageSounds(false);
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
   combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();

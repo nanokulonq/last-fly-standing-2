@@ -9,6 +9,7 @@ import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
+import { mountDamageSounds, setSoundVolume } from './damageSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world } from './store';
 import './style.css';
@@ -39,18 +40,26 @@ function Entry() {
     <div className="entry-bottom"><span>1–8 players</span><Controls/></div>
   </main>;
 }
-type MusicVolumeProps = { volume: number; onVolumeChange: (volume: number) => void };
+type AudioVolumeProps = { volume: number; onVolumeChange: (volume: number) => void;
+  soundVolume: number; onSoundVolumeChange: (volume: number) => void };
 
-function MusicVolume({ volume, onVolumeChange, sliderOnly = false }: MusicVolumeProps & { sliderOnly?: boolean }) {
+function AudioVolume({ volume, onVolumeChange, label, compact = false }: {
+  volume: number; onVolumeChange: (volume: number) => void; label: 'Music' | 'Sound'; compact?: boolean;
+}) {
   return <label className="music-volume">
-    {!sliderOnly && <>
-      <span>Music volume</span>
-      <span aria-hidden="true" className="music-volume-value">{volume}%</span>
-    </>}
-    <input type="range" min={0} max={100} value={volume} aria-label="Music volume" aria-valuetext={`${volume}%`}
+    <span>{compact ? label === 'Sound' ? 'SFX' : label : `${label} volume`}</span>
+    {!compact && <span aria-hidden="true" className="music-volume-value">{volume}%</span>}
+    <input type="range" min={0} max={100} value={volume} aria-label={`${label} volume`} aria-valuetext={`${volume}%`}
       onChange={event => onVolumeChange(event.currentTarget.valueAsNumber)}
       onKeyDown={event => { if (event.key.startsWith('Arrow')) event.stopPropagation(); }}/>
   </label>;
+}
+
+function AudioVolumes({ volume, onVolumeChange, soundVolume, onSoundVolumeChange, compact = false }: AudioVolumeProps & { compact?: boolean }) {
+  return <div className={`audio-volumes${compact ? ' audio-volumes--compact' : ''}`}>
+    <AudioVolume label="Music" volume={volume} onVolumeChange={onVolumeChange} compact={compact}/>
+    <AudioVolume label="Sound" volume={soundVolume} onVolumeChange={onSoundVolumeChange} compact={compact}/>
+  </div>;
 }
 
 function WaveGuide() {
@@ -77,7 +86,7 @@ function MatchPicker() {
   </section>;
 }
 
-function Lobby(music: MusicVolumeProps) {
+function Lobby(audio: AudioVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
   const [section, setSection] = useState('class');
   useEffect(() => {
@@ -90,7 +99,7 @@ function Lobby(music: MusicVolumeProps) {
     try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
-  return <main className="lobby"><div className="page-heading lobby-heading"><h1>Lobby</h1><MusicVolume {...music}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div>
+  return <main className="lobby"><div className="page-heading lobby-heading"><h1>Lobby</h1><AudioVolumes {...audio}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>Players</h2><span className="count">{room.players.length} / 8</span></div>
     <div className="players-list">
       {Array.from({ length: 8 }, (_, i) => {
         const player = room.players[i];
@@ -162,7 +171,7 @@ function SurrenderConfirmation({ onCancel, onConfirm }: { onCancel: () => void; 
   </dialog>;
 }
 
-function Match(music: MusicVolumeProps) {
+function Match(audio: AudioVolumeProps) {
   const { room, id, revision, debug, ping } = useGame(); void revision;
   const [confirmSurrender, setConfirmSurrender] = useState(false);
   const canSurrender = room?.state === 'PLAYING' && room.host === id;
@@ -231,7 +240,7 @@ function Match(music: MusicVolumeProps) {
               </div>
             </div>}
             {!waiting && <SkillBar actor={me}/>}
-            <MusicVolume {...music} sliderOnly/>
+            <AudioVolumes {...audio} compact/>
           </div>
         )}
 
@@ -248,7 +257,7 @@ function Match(music: MusicVolumeProps) {
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>Back to lobby</button>
                 <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>Play again <span>↻</span></button>
               </div>
-              <div className="result-music"><MusicVolume {...music}/></div>
+              <div className="result-music"><AudioVolumes {...audio}/></div>
               {room.host !== id && <small>Waiting for the host</small>}
               <button className="text-button result-leave" onClick={() => disconnect()}>Leave room</button>
             </section>
@@ -259,10 +268,13 @@ function Match(music: MusicVolumeProps) {
   );
 }
 function App() {
+  useEffect(mountDamageSounds, []);
   const { room, error, connected, ping } = useGame();
   const [volume, onVolumeChange] = useState(5);
+  const [soundVolume, onSoundVolumeChange] = useState(100);
+  useEffect(() => { setSoundVolume(soundVolume); }, [soundVolume]);
   useBackgroundMusic(connected ? room?.state : undefined, volume);
-  const music = { volume, onVolumeChange };
+  const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header>
     <a className="brand" href="/" aria-label="Last Fly Standing">
@@ -272,7 +284,7 @@ function App() {
     <div className="header-right">{connected && <span className="connection"><i className="online"/>{ping} ms · Connected</span>}{room && <button className="text-button" onClick={() => disconnect()}>Leave room</button>}</div>
   </header>}
     {error && <div className="error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => useGame.setState({ error: '' })}>×</button></div>}
-    {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...music}/> : <Match {...music}/>}
+    {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>Connection lost</h2><p>{error || 'Your connection to the room has closed.'}</p><button className="primary" onClick={() => disconnect()}>Back to start</button></section></div>}
     </div>;
 }
