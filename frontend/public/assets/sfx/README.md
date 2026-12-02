@@ -2,6 +2,10 @@
 
 The WAV assets come from user-supplied recordings. Prepared files trim outer silence and downmix to mono at 44.1 kHz/16-bit PCM. One-shots use short edge fades; the laser uses a short crossfade across its loop seam. Game playback uses only these prepared assets; original MP3 files are not required.
 
+All samples are normalized to -16 LUFS integrated (within 0.1 LU) with a maximum true peak of -1 dBTP, measured with FFmpeg's BS.1770 loudness filter. Clips shorter than the 400 ms measurement window are zero-padded to that window for measurement only; the stored files retain their original duration. Gain adjustment preserves dynamics where possible; samples that would exceed the peak ceiling use a limiter at 192 kHz before returning to 44.1 kHz. These are per-file levels before the catalog gains, spatial attenuation and simultaneous playback are applied.
+
+Before processing, copy every audio file recursively into the ignored root `sounds_backup/` directory, retaining paths relative to this directory. Keep existing backups intact. Recheck loudness and true peak on the final PCM files and preserve sample rate, channel count and frame count, including the laser loop length. Local backups and measurement reports are not game assets and must not be committed.
+
 | Files | Source and use |
 | --- | --- |
 | `player-hurt-1.wav` | Single player hurt recording. |

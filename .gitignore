@@ -1,5 +1,6 @@
 .idea
 .tools/
+/sounds_backup/
 .gradle/
 build/
 backend/build/

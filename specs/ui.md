@@ -57,6 +57,8 @@ Play only during a connected active match, including cutscenes and wave transiti
 
 Preload and decode all unique files on app mount, sharing concurrent loads and retaining successful buffers. Retry failed samples on interaction without decoding successful siblings again. Pointer/keyboard interaction unlocks the single AudioContext. Drop one-shot events while loading or blocked rather than replaying old actions later. Active sustained state can start once playback becomes available. SFX use no HTMLAudioElement and remain independent of music.
 
+Source samples share the offline loudness and true-peak limits in [the asset guide](../frontend/public/assets/sfx/README.md). Catalog gains and spatial mixing apply after normalization; the per-file peak ceiling does not limit the combined mix.
+
 Consume player-hit and positive-damage boss-impact deltas in [store.ts](../frontend/src/store.ts), outside the renderer. Include lethal hits and shared skill/nuke impacts. Ignore zero-damage deflections, stale frames, join-snapshot event history and player hits for absent actors. The server sends gameplay state/events only; audio adds no wire fields. Timur hurt uses random variants, Bruno has a unique hurt sample and Kirill shares Timur's bank.
 
 All friendly projectile births, including local shots, use authoritative immutable projectile styles: Ace/Broodmother share the default bank; Cryo and normal/empowered Volt each randomly choose from their four variants. Do not infer the bank from the owner's current class or play old projectiles from a join snapshot. Shot bursts, including Broodmother companion volleys, coalesce by bank/channel, rather than producing a sound for every projectile. Existing predicted muzzle graphics do not trigger another shot sound.
