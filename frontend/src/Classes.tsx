@@ -1,7 +1,6 @@
 import { playerSettings } from './progression';
 import type { Progression } from './progression';
 import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
-import { FlyArt } from './Art';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
@@ -54,8 +53,20 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
 }
 
 function skillIcon(icon: string) { return icon === 'placeholder' ? '/assets/symbiote/ability_placeholder.svg' : `/assets/skills/${icon}.png`; }
+const classSkins: Record<ClassName, string> = { ACE: 'acefly', QUEEN: 'queenfly', CRYO: 'cryofly', VOLT: 'electricfly', SYMBIOTE: 'symbiotefly' };
+const passiveIcons: Record<ClassName, string> = { ACE: 'inertia', QUEEN: 'brood', CRYO: 'frost', VOLT: 'capacitor', SYMBIOTE: 'lifeforce' };
+
+function ClassPortrait({ kind }: { kind: ClassName }) {
+  const skin = `/assets/fly/${classSkins[kind]}`;
+  return <svg className="class-portrait" viewBox="-40 -40 320 320" aria-hidden="true">
+    <image href={`${skin}_body.svg`} width="240" height="240"/>
+    <g transform="translate(107 115) rotate(32)"><image href={`${skin}_wing.svg`} x="-108" y="-12" width="120" height="150"/></g>
+    <g transform="translate(133 115) rotate(-32) scale(-1 1)"><image href={`${skin}_wing.svg`} x="-108" y="-12" width="120" height="150"/></g>
+  </svg>;
+}
+
 function PassiveIcon({ kind }: { kind: ClassName }) {
-  return <span className={`passive-art passive-art--${kind.toLowerCase()}`} aria-hidden="true">{kind === 'SYMBIOTE' ? <img src="/assets/skills/lifeforce.png" alt=""/> : kind === 'VOLT' ? <img src="/assets/skills/capacitor.png" alt=""/> : kind === 'CRYO' ? '❄' : <FlyArt/>}</span>;
+  return <span className="passive-art" aria-hidden="true"><img src={skillIcon(passiveIcons[kind])} alt=""/></span>;
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
@@ -66,7 +77,7 @@ export function ClassPicker() {
     <div className="class-options">{classNames.map(kind => <button key={kind} type="button" aria-pressed={kind === selected}
       className={`class-option class-option--${kind.toLowerCase()}${kind === selected ? ' selected' : ''}`} disabled={kind === 'CRYO' && !!cryoOwner}
       onClick={() => { useGame.setState({ error: '' }); send({ type: 'class', class: kind }); }}>
-      <PassiveIcon kind={kind}/><span><strong>{kits[kind].name}</strong><small>{kind === 'CRYO' && cryoOwner ? `Selected by ${cryoOwner.name}` : kits[kind].role}</small></span><b>{kind === selected ? '✓' : '+'}</b>
+      <ClassPortrait kind={kind}/><span><strong>{kits[kind].name}</strong><small>{kind === 'CRYO' && cryoOwner ? `Selected by ${cryoOwner.name}` : kits[kind].role}</small></span><b>{kind === selected ? '✓' : '+'}</b>
     </button>)}</div>
     <div className="class-descriptions">
       <article><PassiveIcon kind={selected}/><div><h3>{kit.passive}<small>Passive</small></h3><p>{kit.description}</p></div></article>

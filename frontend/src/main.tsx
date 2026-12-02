@@ -181,6 +181,8 @@ function Match(audio: AudioVolumeProps) {
   if (!room) return null;
   const personal = playerSettings(room, id);
   const me = world.actors.find(p => p.id === id), waiting = room.players.some(p => p.id === id && !p.inRound);
+  const stamina = me?.stamina ?? personal.playerStamina;
+  const staminaLabel = `${stamina.toFixed(1)} / ${personal.playerStamina.toFixed(1)}`;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const kirill = room.encounter === 'KIRILL', kirillState = world.kirill;
   const brunoPhase = world.bruno.phase;
@@ -237,9 +239,9 @@ function Match(audio: AudioVolumeProps) {
             {!waiting && <div className="player-vitals">
               <div className="your-hp"><HealthHearts hp={me?.hp ?? personal.playerHp} maxHp={personal.playerHp}/></div>
               <div className="stamina-status">
-                <span>Stamina <strong>{Math.floor(me?.stamina ?? personal.playerStamina)} / {personal.playerStamina}</strong></span>
-                <div className="stamina-bar" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={personal.playerStamina} aria-valuenow={me?.stamina ?? personal.playerStamina}>
-                  <i style={{ width: `${Math.max(0, Math.min(1, (me?.stamina ?? personal.playerStamina) / personal.playerStamina)) * 100}%` }}/>
+                <span>Stamina <strong>{staminaLabel}</strong></span>
+                <div className="stamina-bar" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={personal.playerStamina} aria-valuenow={stamina} aria-valuetext={staminaLabel}>
+                  <i style={{ width: `${Math.max(0, Math.min(1, stamina / personal.playerStamina)) * 100}%` }}/>
                 </div>
               </div>
             </div>}

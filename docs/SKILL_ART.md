@@ -17,6 +17,20 @@ Each request used this shared prompt, inserting the subject below:
 | `mist.png` | A spreading swirling pool of blue-white icy mist with a bright snowflake above it. |
 | `freeze.png` | A large angular blue ice crystal encasing a shadow of a boss, exploding white snowflake at center. |
 
+## Inertia, Brood and Frost passives
+
+Generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each request used this full shared prompt, followed by its subject:
+
+> Use case: stylized-concept. Asset type: one square fantasy action game passive ability icon. Hand-painted crisp cartoon game art matching the game's existing ability set: chunky dark outlines, luminous saturated highlights, dark brown-black background, high contrast, restrained painterly detail, centered close-up, full bleed square, no text, no letters, no UI frame, no watermark. Designed to remain clear at 48 pixels. Create exactly one square icon, not a contact sheet.
+
+| Asset | Subject |
+| --- | --- |
+| [inertia.png](../frontend/public/assets/skills/inertia.png) | A fierce cute dark blue-gray cartoon fly with bright amber orange eyes and pale wings speeding diagonally forward, three compact layered golden arrow-shaped momentum streaks building behind it. Clear central fly silhouette and bright amber accumulating kinetic energy. Distinct from a rocket: no flames, no jet engines. |
+| [brood.png](../frontend/public/assets/skills/brood.png) | Three cute cartoon flies grouped in a compact triangular brood formation: a slightly larger green and purple mother fly above two small blue-gray companion flies, pale translucent wings and bright red eyes, a soft green circular growth glow connecting the close-knit group. Strong simple silhouettes, a feeling of growing companions, no shield and no targeting reticle. |
+| [frost.png](../frontend/public/assets/skills/frost.png) | One large intricate but readable six-pointed cyan-white snowflake above three overlapping angular blue ice shards, a compact icy blue spiral of tiny frost motes accumulating around the central snowflake. Crisp white crystalline highlights and deep blue shadows. No characters, no encased boss and no mist cloud. |
+
+## Volt
+
 Volt adds three 256 × 256 PNG icons using the built-in imagegen tool. These requests used this full shared prompt, inserting each subject below:
 
 > Use case: stylized-concept. Asset type: one square fantasy action game ability icon for the Volt fly class. {subject} Hand-painted crisp cartoon game art, strong readable silhouette, dark brown-black background, high contrast, restrained painterly detail, centered close-up, full bleed square, no text, no letters, no UI frame, no watermark. Designed to remain clear at 64 pixels. This icon belongs to a coherent existing set for a cartoon fly bullet-hell game. Palette: golden yellow and white electricity, blue fly body, subtle cyan wing highlights. Create exactly one icon, not a contact sheet.
