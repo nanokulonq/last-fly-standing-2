@@ -3,6 +3,7 @@ import { Fly, type flyTextures } from './Fly';
 import { frostTextures } from './EnergyTextures';
 import type { Actor } from './store';
 import { idleFrost } from './protocol.mjs';
+import { PassiveMeter } from './PassiveMeter';
 
 function text(size: number, color: number) {
   const t = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: size, fontWeight: 'bold', fill: color, stroke: { color: 0x101719, width: 4 } } });
@@ -14,10 +15,7 @@ function ring(radius: number, color: number, width = 2) { return new Graphics().
 export class ClassVfx {
   readonly root = new Container();
   readonly mist = new Container();
-  private readonly dots = Array.from({length:30}, (_,i) => {
-    const dot = new Graphics().circle(0,0,3.3).fill(0xffd76a); const a = Math.PI+i*Math.PI/29;
-    dot.position.set(Math.cos(a)*34, 28+Math.sin(a)*15); return dot;
-  });
+  private readonly passive = new PassiveMeter();
   private readonly label = text(15,0xffdc79);
   private readonly companions: Fly[];
   private readonly art: Awaited<ReturnType<typeof flyTextures>>;
@@ -36,7 +34,7 @@ export class ClassVfx {
     this.art = fly;
     this.companions = Array.from({length:12}, () => { const f = new Fly(fly); f.scale.set(.4); return f; });
     this.label.y = 52;
-    this.root.addChild(this.voltAura,...this.voltBolts,this.aura,...this.wind,this.shield,this.shieldPulse,...this.dots,...this.companions,this.label,this.cast);
+    this.root.addChild(this.voltAura,...this.voltBolts,this.aura,...this.wind,this.shield,this.shieldPulse,...this.companions,this.label,this.cast,this.passive);
     const base = new Graphics().circle(0,0,155).fill({color:0x70cfee,alpha:.10}).stroke({color:0xa4eaff,width:2,alpha:.55});
     this.fog.addChild(new Graphics().circle(0,0,135).fill({color:0xa7e7ff,alpha:.035}),ring(115,0x97eaff,1));
     this.fogflakes = Array.from({length:12}, (_,i) => { const s = new Sprite(frostTextures().particle.texture); s.anchor.set(.5); const a=i*2.399963; const r=40+(i%4)*28; s.position.set(Math.cos(a)*r,Math.sin(a)*r); s.scale.set(.4+i%3*.2); s.alpha=.4; this.fog.addChild(s); return s; });
@@ -45,9 +43,10 @@ export class ClassVfx {
   reset() {
     this.lastQ = this.lastE = this.charges = 0; this.castAge = this.pulseAge = 1;
     this.root.visible = this.mist.visible = false;
+    this.passive.visible = false;
     for (const companion of this.companions) companion.reset();
   }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155, aceMax = 10) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;
     if (k.qReady>this.lastQ || k.eReady>this.lastE) this.castAge=0;
@@ -62,11 +61,8 @@ export class ClassVfx {
     const powered = k.kind===3 && (k.stacks>=voltMax || e);
     this.voltAura.visible=powered; this.voltAura.alpha=.3+.3*Math.sin(tick*.14)**2;
     for(let i=0;i<this.voltBolts.length;i++) { const bolt=this.voltBolts[i], a=tick*.04+i*Math.PI/4; bolt.visible=powered; bolt.position.set(Math.cos(a)*39,Math.sin(a)*39); bolt.rotation=a; bolt.alpha=.4+.6*Math.sin(tick*.3+i)**2; }
-    for(let i=0;i<this.dots.length;i++) {
-      const dot=this.dots[i]; dot.visible=(k.kind===0 || k.kind===3) && i<k.stacks;
-      const a=Math.PI+i*Math.PI/(k.kind===3 ? Math.max(1,voltMax-1) : 29); dot.position.set(Math.cos(a)*34,28+Math.sin(a)*15);
-    }
-    const label=k.kind===0 && k.stacks>0 ? `${k.stacks} INERTIA` : k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : k.kind===3 ? (e ? 'OVERVOLTAGE' : `${k.stacks}/${voltMax} CHARGE`) : '';
+    this.passive.update(k.kind, k.stacks, k.kind===3 ? voltMax : aceMax, e, tick);
+    const label=k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : '';
     if(this.label.text!==label) this.label.text=label;
     while (this.companions.length < Math.min(10012, k.brood)) {
       const companion = new Fly(this.art); companion.scale.set(.4); this.companions.push(companion); this.root.addChild(companion);

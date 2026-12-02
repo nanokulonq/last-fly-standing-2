@@ -46,7 +46,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 
 | Harness | Purpose |
 | --- | --- |
-| [camera.html](../frontend/tests/camera.html) | Production Arena with eight actors, both extreme corners, same-epoch Volt Blink and forced pull, clipped outside hazard, Timur/Kirill pans, linked absorption/revival, death, spectator fallback and resets. Check smooth following, aim during camera lag, wall/void, resize and screen-space controls. |
+| [camera.html](../frontend/tests/camera.html) | Production Arena with eight actors, both extreme corners, same-epoch Volt Blink and forced pull, clipped outside hazard, Timur/Kirill pans, linked absorption/revival, death, spectator fallback and resets. Passive scenarios show Ace/Volt empty, partial, full and active-E meters, custom room caps and a personal card-upgraded Ace cap. Check smooth following, aim during camera lag, wall/void, resize and screen-space controls. |
 | [energy.html](../frontend/tests/energy.html) | Reference-timing scrubber and VFX pool saturation/reuse. |
 | [timur-kick.html](../frontend/tests/timur-kick.html) | Production fixed-angle left/right kick poses, all dirt levels, concurrent tongue alignment and shared crop/source survival through remounts. |
 | [fly.html](../frontend/tests/fly.html) | Original and five class skins: three sprites, intrinsic SVG/wing size, mirrored hinges, immediate aim facing, energy/ice attachment, hit-stagger timeline/repeated-hit composition/tint restoration, bounded hit pools, sprite reuse and texture survival through remounts. |
@@ -58,7 +58,7 @@ Run Vite and open the corresponding `/tests/*.html` page. These development-only
 | [classes.html](../frontend/tests/classes.html) | Default and maximum companion orbit/line/shield positions and saturated ice pools/shared-atlas remounts. |
 | [pickups.html](../frontend/tests/pickups.html) | Icons, decoy anchor, saturated drop/bomb replacement, empty state and shared-texture remounts. |
 | [render.html](../frontend/tests/render.html) | Production Arena with synthetic 10,000 moving projectiles; isolated renderer measurements. |
-| [views.html](../frontend/tests/views.html) | Automated production registry checks: shared graphics preload before renderer creation, two WebGL mounts, both encounters, independently cached arena backgrounds, every class/style, 1,000 pooled shots, saturated rain/gates, repeated wave resets/destroy and shared texture identity. |
+| [views.html](../frontend/tests/views.html) | Automated production registry checks: shared graphics preload before renderer creation, two WebGL mounts, both encounters, independently cached arena backgrounds, every class/style, passive meter exact counts/proportional fill at custom and upgraded caps, fixed object capacity, death/inactive/reset hiding, 1,000 pooled shots, saturated rain/gates, repeated wave resets/destroy and shared texture identity. |
 
 For functionality changes, verify affected flows in the resulting game: entry/invite, host/guest controls, live arena, resizing/narrow HUD, outcome, restart/lobby and exit as applicable. Check console errors and cleanup. Remount/saturation checks complement gameplay checks; neither substitutes for the other.
 

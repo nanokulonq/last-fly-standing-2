@@ -1,4 +1,4 @@
-import { Application, Container, type Texture } from 'pixi.js';
+import { Application, Container, Text, type Texture } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
 import { world, arrowState, turnstileState, kirillFlights, type Actor, type Room } from '../src/store';
@@ -9,6 +9,7 @@ import { symbioteTextures } from '../src/SymbioteVfx';
 import { idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
 import type { CameraCue } from '../src/arenaGeometry.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
+import { PassiveMeter } from '../src/PassiveMeter';
 
 const check = (condition: boolean, message: string) => { if (!condition) throw new Error(message); };
 async function run() {
@@ -89,7 +90,26 @@ async function run() {
       for (const view of hazards) view.update(frame);
       for (let i = 0; i < classActors.length; i++) {
         const actor = { id: i + 1, hp: 100, kit: { ...idleKit(), kind: i, stacks: 3, brood: 3, shield: 3 } } as Actor;
-        classActors[i].update(actor, 3, .016, 0, true, 10); classActors[i].reset();
+        const view = classActors[i], meter = view.effects.root.getChildByLabel('passive-meter') as PassiveMeter;
+        const capacity = meter.children.length;
+        for (const [stacks, cap] of [[0, 1], [3, 7], [29, 30], [150, 150], [10010, 10010]]) {
+          actor.kit.stacks = stacks;
+          view.update(actor, 3, .016, 0, true, cap, 155, cap);
+          check(meter.visible === (i === 0 || i === 3), 'Passive meter leaked into another class');
+          if (meter.visible) {
+            const label = meter.children.find(c => c instanceof Text) as Text;
+            check(label.text === `${stacks}/${cap}`, 'Passive meter lost exact personal resource count');
+            check(label.width <= 60.01, 'Upgraded passive count escaped its badge');
+            const fill = meter.children.slice(-10).reduce((sum, segment) => sum + segment.children[1].scale.x, 0);
+            check(Math.abs(fill - stacks / cap * 10) < .001, 'Passive meter misrepresented a custom cap');
+          }
+          check(meter.children.length === capacity, 'Passive meter allocated more display objects');
+        }
+        actor.hp = 0; view.update(actor, 3, .016, 0, true, 10);
+        check(!view.effects.root.visible, 'Dead actor retained class decoration');
+        actor.hp = 10; view.update(actor, 3, .016, 0, false, 10);
+        check(!view.effects.root.visible, 'Inactive play retained class decoration');
+        view.reset(); check(!meter.visible, 'Reset retained passive meter');
       }
       projectiles.update(frame); projectiles.updateEffects(.016, actors);
       if (!shotViews) shotViews = projectiles.layer.children.length;

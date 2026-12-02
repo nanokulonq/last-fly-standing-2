@@ -49,6 +49,27 @@ function cutscene(kind: string) {
   } else if (kind === 'absorption') world.fightPhase = FightPhase.absorption;
   else world.bruno.phase = BrunoPhase.intro;
 }
+function passives(custom = false, active = false) {
+  place(CENTER_X, CENTER_Y);
+  world.bossY = world.previousBossY = CENTER_Y - 300;
+  const balance = room.settings.classes!;
+  balance.aceMaxStacks = custom ? 30 : 10;
+  balance.voltMaxCharges = custom ? 7 : 10;
+  room.players.forEach((p, i) => {
+    p.class = i < 4 ? 'ACE' : 'VOLT'; p.name = ['Empty', 'Building', 'Full', 'E active'][i % 4];
+    p.upgrades = i === 2 && custom ? { stacks: {}, stats: {}, classes: { aceMaxStacks: 150 }, common: [], rare: [],
+      commonPick: '', rarePick: '', ready: false, afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1,
+      frostDamagePercent: 0, fallenDamagePercent: 0 } : undefined;
+    const a = world.actors[i], cap = i < 4 ? i === 2 && custom ? 150 : balance.aceMaxStacks : balance.voltMaxCharges;
+    a.x = CENTER_X - 450 + i % 4 * 300; a.y = CENTER_Y + 100 + Math.floor(i / 4) * 320;
+    a.hp = 10; a.angle = -Math.PI / 2;
+    a.kit = { ...idleKit(), kind: i < 4 ? 0 : 3, stacks: i % 4 === 0 ? 0 : i % 4 === 1 ? 3 : cap,
+      eUntil: active || i % 4 === 3 ? world.motionTick + 36000 : 0 };
+  });
+  useGame.setState({ id: 2, room: { ...room } });
+  world.previous = structuredClone(world.actors);
+  mount++; render();
+}
 setInterval(() => {
   world.tick += 3; world.received = performance.now();
   if (scene) {
@@ -76,6 +97,8 @@ function render() { root.render(<div className="app app--match"><main className=
   <nav aria-label="Camera scenarios" style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
     <button onClick={() => place(20, 20)}>Top left</button><button onClick={() => place(3820, 2140)}>Bottom right</button>
     <button onClick={() => place(2320, 1080)}>Eight players</button>
+    <button onClick={() => passives()}>Passive meters</button><button onClick={() => passives(true)}>Custom passive caps</button>
+    <button onClick={() => passives(true, true)}>Passive E states</button>
     <button onClick={() => displace('blink')}>Volt Blink</button><button onClick={() => displace('pull')}>Tongue pull</button>
     <button onClick={() => cutscene('intro')}>Timur cutscene</button>
     <button onClick={() => cutscene('absorption')}>Absorption and revival</button><button onClick={() => cutscene('kirill')}>Kirill cutscene</button>

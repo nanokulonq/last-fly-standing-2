@@ -279,7 +279,9 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.visual.update(cinematic ? 0 : dt, angle, living && player.hp > 0, recoil, playerEffects.options.recoilDistance, playerEffects.options.recoilDegrees, bodyTint,
             cinematic || hitThisFrame ? 0 : frameMs / 1000);
           entity.health.update(player.hp, playerSettings(room, player.id).playerHp);
-          entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, room.settings.classes?.voltMaxCharges ?? 10, room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155);
+          const balance = playerSettings(room, player.id).classes;
+          entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, balance?.voltMaxCharges ?? 10,
+            room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
         if (!cameraFollowed) updateCamera(bossX, bossY, encounter);
