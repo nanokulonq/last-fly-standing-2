@@ -40,7 +40,7 @@ function release(view: ReturnType<typeof layers>) {
 }
 type TimurArt = [Awaited<ReturnType<typeof timurTextures>>, Awaited<ReturnType<typeof brunoTexture>>, VoltArt, Texture];
 const timurModule = {
-  id: 'TIMUR', load: () => Promise.all([timurTextures(), brunoTexture(), voltTextures(), Assets.load<Texture>('/assets/arenas/timur_background.png')]),
+  id: 'TIMUR', load: () => Promise.all([timurTextures(), brunoTexture(), voltTextures(), Assets.load<Texture>('/assets/arenas/timur_background.webp')]),
   create: ([art, gem, volt, background]: TimurArt): EncounterView => {
     const view = layers(background), boss = new Timur(art), bruno = new Bruno(gem);
     view.body.addChild(boss, bruno); view.afterActors.addChild(boss.impacts);
@@ -97,7 +97,7 @@ const timurModule = {
 };
 type KirillArt = [Awaited<ReturnType<typeof kirillTextures>>, VoltArt, Texture];
 const kirillModule = {
-  id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/kirill_background.png')]),
+  id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/kirill_background.webp')]),
   create: ([art, volt, background]: KirillArt): EncounterView => {
     const view = layers(background), kirill = new KirillView(art);
     view.body.addChild(kirill.flights, kirill.fighter);
