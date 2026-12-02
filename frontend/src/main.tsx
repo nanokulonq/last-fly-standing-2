@@ -9,7 +9,7 @@ import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { useBackgroundMusic } from './useBackgroundMusic';
-import { mountGameSounds, setSoundVolume } from './gameSounds';
+import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
 import { connect, disconnect, metrics, send, useGame, world } from './store';
 import './style.css';
@@ -271,7 +271,7 @@ function App() {
   useEffect(mountGameSounds, []);
   const { room, error, connected, ping } = useGame();
   const [volume, onVolumeChange] = useState(5);
-  const [soundVolume, onSoundVolumeChange] = useState(100);
+  const [soundVolume, onSoundVolumeChange] = useState(DEFAULT_SOUND_VOLUME);
   useEffect(() => { setSoundVolume(soundVolume); }, [soundVolume]);
   useBackgroundMusic(connected ? room?.state : undefined, volume);
   const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };

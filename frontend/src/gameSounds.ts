@@ -3,9 +3,10 @@ import { soundCatalog } from './soundCatalog.mjs';
 import { createGameSoundEvents } from './gameSoundEvents.mjs';
 import type { decodeFrame } from './protocol.mjs';
 
+export const DEFAULT_SOUND_VOLUME = 50;
 let player: ReturnType<typeof createSfxPlayer> | undefined;
 let events: ReturnType<typeof createGameSoundEvents> | undefined;
-let playing = false, volume = 100;
+let playing = false, volume = DEFAULT_SOUND_VOLUME;
 
 export function mountGameSounds() {
   const audio = createSfxPlayer({ catalog: soundCatalog, activationTarget: window });
