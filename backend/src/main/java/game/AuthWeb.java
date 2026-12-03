@@ -41,6 +41,14 @@ class AuthWeb {
     @Bean RouterFunction<ServerResponse> authRoutes() {
         return RouterFunctions.route()
                 .GET("/api/auth/me", request -> ServerResponse.ok().bodyValue(profile((AuthSession) request.attributes().get(ATTRIBUTE))))
+                .GET("/api/statistics/me", request -> database.statistics(((AuthSession) request.attributes().get(ATTRIBUTE)).userId)
+                        .flatMap(stats -> ServerResponse.ok().bodyValue(stats)))
+                .GET("/api/leaderboard", request -> {
+                    AuthDatabase.StatisticMetric metric;
+                    try { metric = AuthDatabase.StatisticMetric.valueOf(request.queryParam("metric").orElse("maxWave")); }
+                    catch (IllegalArgumentException ex) { return Mono.error(new AuthFailure(400, "Unknown leaderboard metric.")); }
+                    return database.leaderboard(metric).flatMap(entries -> ServerResponse.ok().bodyValue(Map.of("entries", entries)));
+                })
                 .GET("/api/auth/telegram", request -> Mono.defer(() -> {
                     TelegramLogin.Start start = telegram.start(request.queryParam("room").orElse(null), cookie(request, settings.flowCookieName()));
                     return ServerResponse.temporaryRedirect(URI.create(start.location())).cookie(cookie(settings.flowCookieName(), start.cookie(), AuthSettings.LOGIN_SECONDS)).build();
@@ -76,14 +84,15 @@ class AuthWeb {
     @Bean @Order(Ordered.HIGHEST_PRECEDENCE) WebFilter authentication() {
         return (exchange, chain) -> {
             String path = exchange.getRequest().getPath().value();
-            if (path.startsWith("/api/auth/") || path.equals("/api/profile")) {
+            boolean statistics = path.equals("/api/statistics/me") || path.equals("/api/leaderboard");
+            if (path.startsWith("/api/auth/") || path.equals("/api/profile") || statistics) {
                 exchange.getResponse().getHeaders().setCacheControl("no-store");
                 exchange.getResponse().getHeaders().set("Referrer-Policy", "no-referrer");
             }
             boolean socket = path.equals("/ws");
             boolean me = path.equals("/api/auth/me");
             boolean mutation = path.equals("/api/profile") || path.equals("/api/auth/logout");
-            if (!socket && !me && !mutation) return chain.filter(exchange);
+            if (!socket && !me && !mutation && !statistics) return chain.filter(exchange);
             if ((socket || mutation) && !settings.publicOrigin.equals(exchange.getRequest().getHeaders().getOrigin())) return reject(exchange, 403, "Request origin is not allowed.");
             HttpCookie cookie = exchange.getRequest().getCookies().getFirst(settings.cookieName());
             return database.authenticate(cookie == null ? null : cookie.getValue(), false)

@@ -26,6 +26,9 @@ async function rejectedSocket(cookie, origin, status) {
 const clients = [];
 try {
   const anonymous = await api('/api/auth/me'); assert.equal(anonymous.headers.get('cache-control'), 'no-store'); assert.equal((await anonymous.json()).user, null);
+  for (const path of ['/api/statistics/me', '/api/leaderboard']) {
+    const response = await api(path); assert.equal(response.status, 401); assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
   await rejectedSocket(null, base, 401);
   const pending = await login(`pending-${suffix}`, { pending: '1', room: 'ABCDEF' });
   assert.ok(pending.authenticated); assert.equal(pending.user.username, null); assert.equal(pending.user.role, 'user'); assert.equal(pending.location, '/?room=ABCDEF');
@@ -44,6 +47,15 @@ try {
   assert.equal((await api('/api/profile', second, 'PUT', { username: name.toUpperCase() })).status, 409);
   const again = await login(`pending-${suffix}`, { pending: '1' });
   assert.equal(again.user.id, pending.user.id); assert.equal(again.user.username, name); assert.equal(again.user.role, 'user');
+  const statistics = await api('/api/statistics/me', again);
+  assert.equal(statistics.status, 200); assert.equal(statistics.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await statistics.json(), { maxWave: 0, totalWaves: 0, damage: 0, deaths: 0, kills: 0 });
+  for (const metric of ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd']) {
+    const response = await api(`/api/leaderboard?metric=${metric}`, again);
+    assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.ok(Array.isArray((await response.json()).entries));
+  }
+  assert.equal((await api('/api/leaderboard?metric=damage%20DESC', again)).status, 400);
   for (const fault of ['issuer', 'audience', 'expiry', 'nonce', 'subject', 'signature']) {
     const invalid = await login(`fault-${suffix}`, { pending: '1', fault }); assert.equal(invalid.authenticated, false, fault); assert.match(invalid.location, /authError=telegram/);
   }
@@ -62,6 +74,19 @@ try {
   assert.equal(host.room.players[0].name, name); assert.equal(host.room.players[0].telegram_sub, undefined);
   const duplicate = new Client(); duplicate.cookie = again.cookie; await duplicate.open(); clients.push(duplicate);
   duplicate.send({ type: 'join', code: host.room.code }); await duplicate.wait(c => c.messages.some(m => /another tab/.test(m.message ?? '')));
+  host.send({ type: 'start' }); await host.wait(c => c.room?.state === 'PLAYING');
+  host.send({ type: 'surrender' }); await host.wait(c => c.room?.state === 'DEFEAT');
+  let saved;
+  for (let i = 0; i < 50; i++) {
+    saved = await (await api('/api/statistics/me', again)).json();
+    if (saved.deaths === 1) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(saved.deaths, 1, 'Match completion is available through the personal statistics API');
+  const leaders = (await (await api('/api/leaderboard?metric=deaths', again)).json()).entries;
+  const ranked = leaders.find(entry => entry.id === again.user.id);
+  assert.equal(ranked.username, name); assert.deepEqual(ranked.statistics, saved);
+  assert.deepEqual(Object.keys(ranked).sort(), ['id', 'statistics', 'username']);
   const closed = Promise.all([host, duplicate].map(c => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Logout did not close the active session socket')), 5000);
     c.ws.once('close', () => { clearTimeout(timer); resolve(); });

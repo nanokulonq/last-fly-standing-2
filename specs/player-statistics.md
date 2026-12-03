@@ -1,6 +1,6 @@
 # Persistent player statistics
 
-Owns lifetime account counters without a public API or UI. Existing [match results](game-loop.md#match-statistics) keep their current wire shape and presentation. Implementation: [MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java), [Engine.java](../backend/src/main/java/game/Engine.java) and [AuthDatabase.java](../backend/src/main/java/game/AuthDatabase.java).
+Owns lifetime account counters and authenticated personal statistics/leaderboards. Existing [match results](game-loop.md#match-statistics) keep their current wire shape and presentation. Implementation: [MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java), [Engine.java](../backend/src/main/java/game/Engine.java), [AuthDatabase.java](../backend/src/main/java/game/AuthDatabase.java) and [AuthWeb.java](../backend/src/main/java/game/AuthWeb.java). Menu presentation belongs to [UI](ui.md#entry-and-lobby).
 
 ## Counters
 
@@ -11,6 +11,14 @@ Owns lifetime account counters without a public API or UI. Existing [match resul
 - Kills count one per won wave for each participant alive and connected at its completion, regardless of damage contribution or last hit. A fallen participant gets no kill. Intermediate boss lives, companions and transformations do not count as separate kills.
 
 Both endless and single-boss modes count; a completed boss battle awards wave 1. Waiting spectators receive no counters. The starting roster captures verified internal account IDs separately from ephemeral actor IDs; reconnecting during a match remains a waiting identity and does not replace the departed roster entry.
+
+## Read API and rankings
+
+`GET /api/statistics/me` requires a valid cookie session and returns `{maxWave, totalWaves, damage, deaths, kills}` for the authenticated account, defaulting to zero before its first completed match. No request parameter can select another account's personal statistics.
+
+`GET /api/leaderboard?metric=maxWave` requires a valid session and returns `{entries: [{id, username, statistics}]}` with the same counter shape. Allowed metrics are `maxWave` (default), `totalWaves`, `damage`, `deaths`, `kills` and `kd`; unknown values return 400. Each category returns at most 100 named accounts with persisted match statistics, sorted by its raw value descending, then account ID ascending. K/D is `kills / max(deaths, 1)`, so zero and one death use the same denominator. It is derived rather than stored. Equal raw values share competition ranks in the UI; rounding display values does not create ties. Deaths ranks by the greatest total, like the other categories. Accounts with no completed matches and unfinished profiles do not appear in rankings.
+
+Both routes return 401 without a session and use `Cache-Control: no-store`. They expose game usernames, internal account IDs and counters only. Reads run on the existing bounded database worker, outside Netty and simulation threads; ranking expressions come from a fixed enum and the result limit cannot be changed by callers.
 
 ## Persistence and bounds
 

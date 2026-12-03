@@ -22,6 +22,15 @@ import java.util.concurrent.ConcurrentHashMap;
 final class AuthDatabase {
     record User(long id, String username, String role) {}
     record Login(String token, AuthSession session) {}
+    record Statistics(int maxWave, long totalWaves, double damage, long deaths, long kills) {}
+    record LeaderboardEntry(long id, String username, Statistics statistics) {}
+
+    enum StatisticMetric {
+        maxWave("s.max_wave"), totalWaves("s.total_waves"), damage("s.damage"),
+        deaths("s.deaths"), kills("s.kills"), kd("CAST(s.kills AS REAL) / MAX(s.deaths, 1)");
+        final String order;
+        StatisticMetric(String order) { this.order = order; }
+    }
     private final String url;
     private final SecureRandom random = new SecureRandom();
     private final Scheduler io = Schedulers.newBoundedElastic(1, 128, "auth-database");
@@ -122,6 +131,32 @@ final class AuthDatabase {
                 catch (SQLException ex) { if (ex.getErrorCode() == 19) throw new AuthFailure(409, "This username is already taken."); throw ex; }
                 return new User(auth.userId, username, auth.role);
             }
+        });
+    }
+    private Statistics statistics(ResultSet r) throws SQLException {
+        return new Statistics(r.getInt("max_wave"), r.getLong("total_waves"), r.getDouble("damage"), r.getLong("deaths"), r.getLong("kills"));
+    }
+    Mono<Statistics> statistics(long userId) {
+        return execute(() -> {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("SELECT max_wave,total_waves,damage,deaths,kills FROM player_statistics WHERE user_id=?")) {
+                p.setLong(1, userId);
+                try (ResultSet r = p.executeQuery()) { return r.next() ? statistics(r) : new Statistics(0, 0, 0, 0, 0); }
+            }
+        });
+    }
+    Mono<List<LeaderboardEntry>> leaderboard(StatisticMetric metric) {
+        return execute(() -> {
+            List<LeaderboardEntry> entries = new ArrayList<>();
+            // Only enum-owned expressions enter SQL; requests cannot supply a column or limit.
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
+                    SELECT u.id,u.username,s.max_wave,s.total_waves,s.damage,s.deaths,s.kills
+                    FROM player_statistics s JOIN users u ON u.id=s.user_id
+                    WHERE u.username IS NOT NULL
+                    ORDER BY %s DESC,u.id ASC LIMIT 100
+                    """.formatted(metric.order)); ResultSet r = p.executeQuery()) {
+                while (r.next()) entries.add(new LeaderboardEntry(r.getLong("id"), r.getString("username"), statistics(r)));
+            }
+            return List.copyOf(entries);
         });
     }
     Mono<Void> recordStatistics(List<MatchStatistics.AccountResult> results) {

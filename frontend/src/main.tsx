@@ -11,13 +11,15 @@ import { MatchResults } from './MatchResults';
 import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
+import { Entry } from './Home';
 import { useBackgroundMusic } from './useBackgroundMusic';
 import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
-import { connect, disconnect, metrics, send, useGame, world } from './store';
+import { disconnect, metrics, send, useGame, world } from './store';
 import { LanguageSwitch, useLanguage } from './LanguageSwitch';
 import './style.css';
-import { chooseUsername, loadAuth, logout, refreshAuth, useAuth } from './auth';
+import './home.css';
+import { loadAuth, logout, useAuth } from './auth';
 
 applyDocumentLanguage();
 
@@ -25,45 +27,6 @@ const KIRILL_NAME = 'Kirill Zhukov';
 const kirillPhaseLabels = ['Interview preparation', 'Interview', '', 'Joining the client'];
 function Controls() {
   return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("Move")}</span><span><b className="mouse-icon">↖</b> {t("Aim")}</span><span><b className="mouse-icon">◧</b> {t("Hold to shoot")}</span><span><kbd>Shift</kbd> {t("Dash")}</span><span><kbd>F3</kbd> {t("Diagnostics")}</span></div>;
-}
-function Entry() {
-  const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
-  const { user, status, loginAvailable } = useAuth();
-  const [name, setName] = useState('');
-  const [saving, setSaving] = useState(false);
-  const connecting = useGame(s => s.connecting || s.connected);
-  const nickname = name.trim();
-  const disabled = saving || !/^[A-Za-z0-9_]{2,20}$/.test(nickname);
-  function enter(roomCode?: string) {
-    if (connecting || !user?.username) return;
-    void connect(roomCode);
-  }
-  async function saveName() {
-    if (disabled) return;
-    setSaving(true);
-    try { await chooseUsername(nickname); }
-    catch (error) { useAuth.setState({ error: (error as Error).message }); }
-    finally { setSaving(false); }
-  }
-  return <main className="entry"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
-    {status === 'loading' ? <p role="status">{t("Loading profile…")}</p> : status === 'error' ? <button className="secondary large" onClick={() => { useAuth.setState({ status: 'loading', error: '' }); void loadAuth(); }}>{t("Try again")}</button> : !user ?
-      <div className="entry-form"><p>{t("Sign in with Telegram to play.")}</p>
-        {loginAvailable ? <a className="primary large telegram-login" href={`/api/auth/telegram${code ? `?room=${encodeURIComponent(code)}` : ''}`}>{t("Sign in with Telegram")}</a> : <p role="status">{t("Telegram login is not configured.")}</p>}
-      </div> : !user.username ?
-      <form className="entry-form" onSubmit={event => { event.preventDefault(); void saveName(); }}>
-        <label htmlFor="username">{t("Choose your username")}</label>
-        <p id="username-help">{t("2–20 Latin letters, digits or underscores. Your username must be unique.")}</p>
-        <div className="entry-input"><span>✦</span><input id="username" autoComplete="username" aria-describedby="username-help" minLength={2} maxLength={20} pattern="[A-Za-z0-9_]{2,20}" required value={name} onChange={event => setName(event.target.value)} autoCapitalize="none" spellCheck={false}/><small>{name.length}/20</small></div>
-        <button type="submit" className="primary large" disabled={disabled}>{saving ? t("Saving…") : t("Save username")}</button>
-      </form> :
-    <form onSubmit={event => { event.preventDefault(); enter(code); }} className="entry-form">
-      <p className="profile-name">{t("Your username")}<strong>{user.username}</strong></p>
-      <button type="submit" className="primary large" disabled={connecting}>{connecting ? t("Connecting…") : code ? t`Join room ${code}` : t("Create a room")}<span aria-hidden="true">＋</span></button>
-      {code && <button type="button" className="secondary large" disabled={connecting} onClick={() => enter()}>{t("Create a room")}<span aria-hidden="true">＋</span></button>}
-    </form>}
-  </section><section className="encounter-art" aria-label={t("A squad of flies faces Timur")}><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt={t("Timur")}/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }</section>
-    <div className="entry-bottom"><span>{t("1–8 players")}</span><Controls/></div>
-  </main>;
 }
 type AudioVolumeProps = { volume: number; onVolumeChange: (volume: number) => void;
   soundVolume: number; onSoundVolumeChange: (volume: number) => void };

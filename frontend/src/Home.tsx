@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import { FlyArt } from './Art';
+import { chooseUsername, loadAuth, request, useAuth } from './auth';
+import { connect, useGame } from './store';
+import { t } from './i18n.mjs';
+import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
+import type { Statistics, StatisticMetric } from './statistics.mjs';
+
+type Screen = 'home' | 'play' | 'statistics' | 'leaderboard';
+type Leader = { id: number; username: string; statistics: Statistics };
+const metrics: StatisticMetric[] = ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd'];
+function metricLabel(metric: StatisticMetric) {
+  switch (metric) {
+    case 'maxWave': return t('Best wave');
+    case 'totalWaves': return t('Total waves');
+    case 'damage': return t('Lifetime damage');
+    case 'deaths': return t('Deaths');
+    case 'kills': return t('Kills');
+    case 'kd': return t('K/D');
+  }
+}
+
+function MenuIcon({ kind }: { kind: 'play' | 'arsenal' | 'shop' | 'statistics' | 'leaderboard' }) {
+  return <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {kind === 'play' ? <path d="m12 7 14 9-14 9V7Z"/> : kind === 'arsenal' ? <><path d="m6 24 18-18 3 3L9 27l-3-3ZM5 18l9 9M18 5l9 9"/><path d="m5 5 7 7M22 22l5 5"/></> : kind === 'shop' ? <><path d="M6 12h20l-2 15H8L6 12ZM11 12V9a5 5 0 0 1 10 0v3"/><path d="M12 18v3M20 18v3"/></> : kind === 'statistics' ? <><path d="M5 27h23M8 22v-7h4v7M16 22V6h4v16M24 22v-11h4v11"/></> : <><path d="M10 5h12v8a6 6 0 0 1-12 0V5ZM10 8H5v4a5 5 0 0 0 6 5M22 8h5v4a5 5 0 0 1-6 5M16 19v7M11 27h10"/></>}
+  </svg>;
+}
+
+function useResource<T>(path: string) {
+  const [attempt, retry] = useState(0);
+  const [result, setResult] = useState<{ path: string; data?: T; failed?: boolean }>({ path: '' });
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult({ path });
+    void request(path, 'GET', undefined, controller.signal).then(data => {
+      if (!controller.signal.aborted) setResult({ path, data });
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ path, failed: true });
+    });
+    return () => controller.abort();
+  }, [path, attempt]);
+  return { data: result.path === path ? result.data : undefined, failed: result.path === path && result.failed, retry: () => retry(value => value + 1) };
+}
+
+function MetricNumber({ stats, metric, compact = true }: { stats: Statistics; metric: StatisticMetric; compact?: boolean }) {
+  const value = statisticValue(stats, metric);
+  const full = formatStatistic(value, metric, false);
+  return <span className="metric-number" title={full} aria-label={full}>{formatStatistic(value, metric, compact)}</span>;
+}
+
+function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; userId: number }) {
+  const [metric, setMetric] = useState<StatisticMetric>('maxWave');
+  const [compact, setCompact] = useState(true);
+  const path = leaderboard ? `/api/leaderboard?metric=${metric}` : '/api/statistics/me';
+  const { data, failed, retry } = useResource<Statistics | { entries: Leader[] }>(path);
+  const entries = data && 'entries' in data ? data.entries : undefined;
+  const columns = [metric, ...metrics.filter(key => key !== metric)];
+  return <>
+    <div className="statistics-intro"><p>{leaderboard ? t('Top 100 players · Choose a ranking') : t('Your lifetime results across all completed matches.')}</p><div className="statistics-actions"><label><input type="checkbox" checked={!compact} onChange={event => setCompact(!event.target.checked)}/>{t('Full numbers')}</label><button className="text-button" onClick={retry}>{t('Refresh')}</button></div></div>
+    {leaderboard && <div className="ranking-filters" role="group" aria-label={t('Rank by')}>{metrics.map(key => <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>{metricLabel(key)}</button>)}</div>}
+    <p className="statistics-note">{t('Statistics update after a match ends. K/D = kills / max(deaths, 1).')}</p>
+    {failed ? <div className="home-status panel" role="alert"><p>{t('Could not load statistics. Please try again.')}</p><button className="secondary" onClick={retry}>{t('Try again')}</button></div> : !data ? <div className="home-status panel" role="status">{t('Loading statistics…')}</div> : entries ? entries.length === 0 ?
+      <div className="home-status panel"><MenuIcon kind="leaderboard"/><h2>{t('The leaderboard is waiting for its first players')}</h2><p>{t('Complete a match to appear here.')}</p></div> :
+      <div className="leaderboard-scroll panel" tabIndex={0} role="region" aria-label={t('Leaderboard')}><table className="leaderboard-table"><caption>{t('Top 100 players')} · {metricLabel(metric)}</caption><thead><tr><th scope="col">{t('Rank')}</th><th scope="col">{t('Player')}</th>{columns.map(key => <th scope="col" key={key} aria-sort={key === metric ? 'descending' : undefined} className={key === metric ? 'sorted' : ''}>{metricLabel(key)}</th>)}</tr></thead><tbody>{entries.map(entry => {
+        // Competition ranks share a place for equal values; the server orders ties by account ID.
+        const value = statisticValue(entry.statistics, metric);
+        const rank = entries.findIndex(item => statisticValue(item.statistics, metric) === value) + 1;
+        return <tr key={entry.id} className={entry.id === userId ? 'is-you' : ''}><td><span className={`rank-place${rank <= 3 ? ' podium' : ''}`}>{rank}</span></td><th scope="row"><span className="rank-name"><span title={entry.username}>{entry.username}</span>{entry.id === userId && <small>{t('(you)')}</small>}</span></th>{columns.map(key => <td key={key} className={key === metric ? 'sorted' : ''}><MetricNumber stats={entry.statistics} metric={key} compact={compact}/></td>)}</tr>;
+      })}</tbody></table></div> :
+      <div className="personal-stats">{metrics.map(key => <article className={`stat-card panel stat-card--${key}`} key={key}><span>{metricLabel(key)}</span><strong><MetricNumber stats={data as Statistics} metric={key} compact={compact}/></strong><small>{key === 'maxWave' ? t('Highest wave cleared') : key === 'totalWaves' ? t('All cleared waves') : key === 'damage' ? t('Damage dealt to bosses') : key === 'deaths' ? t('All recorded deaths') : key === 'kills' ? t('Waves cleared while alive') : t('Kills per death')}</small>{key === 'damage' && compact && (data as Statistics).damage >= 1_000_000 && <small className="exact-stat">{formatStatistic((data as Statistics).damage, 'damage', false)}</small>}</article>)}</div>}
+  </>;
+}
+
+function PlayView({ invite }: { invite: string }) {
+  const [input, setInput] = useState(invite);
+  const connecting = useGame(s => s.connecting || s.connected);
+  const code = parseRoomCode(input);
+  function enter(roomCode?: string) { if (!connecting) void connect(roomCode); }
+  return <div className="play-options">
+    <section className="play-option panel"><span className="option-symbol" aria-hidden="true">＋</span><h2>{t('Create a room')}</h2><p>{t('Play solo or invite friends. You choose the match settings.')}</p><button className="primary" disabled={connecting} onClick={() => enter()}>{connecting ? t('Connecting…') : t('Create a room')}<span aria-hidden="true">→</span></button></section>
+    <form className="play-option panel" onSubmit={event => { event.preventDefault(); if (code) enter(code); }}><span className="option-symbol" aria-hidden="true">↗</span><h2>{t('Join a room')}</h2><p>{t('Enter a six-character room code or paste an invite link.')}</p><label htmlFor="room-code">{t('Room code or invite link')}</label><input id="room-code" value={input} onChange={event => setInput(event.target.value)} placeholder="ABCDEF" autoComplete="off" spellCheck={false} aria-describedby="room-code-help" aria-invalid={input.trim() !== '' && !code}/><small id="room-code-help">{input.trim() && !code ? t('Use a six-character code or a valid invite link.') : code ? t`Room ${code}` : t('Ask the host for an invite.')}</small><button className="secondary" type="submit" disabled={connecting || !code}>{connecting ? t('Connecting…') : t('Join a room')}<span aria-hidden="true">→</span></button></form>
+  </div>;
+}
+
+function Dashboard({ username, userId, invite }: { username: string; userId: number; invite: string }) {
+  const [screen, setScreen] = useState<Screen>(invite ? 'play' : 'home');
+  const heading = useRef<HTMLHeadingElement>(null);
+  function navigate(next: Screen) { setScreen(next); }
+  useEffect(() => { heading.current?.focus(); }, [screen]);
+  return <main className="home-shell">
+    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><div className="home-player"><span className="online-dot"/>{username}</div><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–8 players')}</span>}</div>
+    {screen === 'home' ? <nav className="home-grid" aria-label={t('Main menu')}>
+      <button className="menu-card menu-card--play" onClick={() => navigate('play')}><div className="menu-card-copy"><span className="menu-icon"><MenuIcon kind="play"/></span><h2>{t('Play')}</h2><p>{t('Create a room or join your squad')}</p><span className="card-action">{t('Choose a room')} <span aria-hidden="true">→</span></span></div><div className="menu-fly-scene" aria-hidden="true"><div className="menu-orbit"/><FlyArt className="menu-fly"/><span className="scene-shot scene-shot--one"/><span className="scene-shot scene-shot--two"/><span className="scene-shot scene-shot--three"/></div></button>
+      <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
+      <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="shop"/></span><h2>{t('Shop')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
+      <button className="menu-card menu-card--stats" onClick={() => navigate('statistics')}><span className="menu-icon"><MenuIcon kind="statistics"/></span><div><h2>{t('Statistics')}</h2><p>{t('Your waves, damage and victories')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
+      <button className="menu-card menu-card--leaders" onClick={() => navigate('leaderboard')}><span className="menu-icon"><MenuIcon kind="leaderboard"/></span><div><h2>{t('Leaderboard')}</h2><p>{t('Top players across six rankings')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
+    </nav> : screen === 'play' ? <PlayView invite={invite}/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
+  </main>;
+}
+
+export function Entry() {
+  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+  const { user, status, loginAvailable } = useAuth();
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const nickname = name.trim();
+  const disabled = saving || !/^[A-Za-z0-9_]{2,20}$/.test(nickname);
+  async function saveName() {
+    if (disabled) return;
+    setSaving(true);
+    try { await chooseUsername(nickname); }
+    catch (error) { useAuth.setState({ error: (error as Error).message }); }
+    finally { setSaving(false); }
+  }
+  if (status === 'ready' && user?.username) return <Dashboard key={user.id} userId={user.id} username={user.username} invite={invite}/>;
+  return <main className="entry entry--auth"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
+    {status === 'loading' ? <p role="status">{t('Loading profile…')}</p> : status === 'error' ? <button className="secondary large" onClick={() => { useAuth.setState({ status: 'loading', error: '' }); void loadAuth(); }}>{t('Try again')}</button> : !user ?
+      <div className="entry-form"><p>{t('Sign in with Telegram to play.')}</p>{loginAvailable ? <a className="primary large telegram-login" href={`/api/auth/telegram${invite ? `?room=${encodeURIComponent(invite)}` : ''}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a> : <p role="status">{t('Telegram login is not configured.')}</p>}</div> :
+      <form className="entry-form" onSubmit={event => { event.preventDefault(); void saveName(); }}><label htmlFor="username">{t('Choose your username')}</label><p id="username-help">{t('2–20 Latin letters, digits or underscores. Your username must be unique.')}</p><div className="entry-input"><span aria-hidden="true">✦</span><input id="username" autoComplete="username" aria-describedby="username-help" minLength={2} maxLength={20} pattern="[A-Za-z0-9_]{2,20}" required value={name} onChange={event => setName(event.target.value)} autoCapitalize="none" spellCheck={false}/><small>{name.length}/20</small></div><button type="submit" className="primary large" disabled={disabled}>{saving ? t('Saving…') : t('Save username')}</button></form>}
+  </section><section className="encounter-art" aria-label={t('A squad of flies faces Timur')}><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt={t('Timur')}/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/></section></main>;
+}

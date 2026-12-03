@@ -4,9 +4,9 @@ export type User = { id: number; username: string | null; role: 'user' | 'admin'
 type Auth = { user: User | null; csrfToken: string | null; loginAvailable: boolean; status: 'loading' | 'ready' | 'error'; error: string };
 export const useAuth = create<Auth>(() => ({ user: null, csrfToken: null, loginAvailable: false, status: 'loading', error: '' }));
 
-async function request(path: string, method = 'GET', body?: object) {
+export async function request(path: string, method = 'GET', body?: object, signal?: AbortSignal) {
   const response = await fetch(path, {
-    method, credentials: 'same-origin', cache: 'no-store',
+    method, credentials: 'same-origin', cache: 'no-store', signal,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' ? { 'X-CSRF-Token': useAuth.getState().csrfToken ?? '' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
