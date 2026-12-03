@@ -62,6 +62,7 @@ test('test-only definition generates typed defaults, UI, patches and combat fiel
       compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
     }).outputText;
     renderer = renderer.replaceAll("'./store'", "'./store.mjs'");
+    renderer = renderer.replaceAll("'./i18n.mjs'", JSON.stringify(pathToFileURL(join(root, 'frontend/src/i18n.mjs')).href));
     renderer = renderer.replace(/(['"])(react(?:\/jsx-runtime)?)\1/g, (_, q, name) => JSON.stringify(pathToFileURL(join(root, 'frontend/node_modules', name === 'react' ? 'react/index.js' : 'react/jsx-runtime.js')).href));
     await writeFile(join(directory, 'SettingsFields.mjs'), renderer);
     await writeFile(join(directory, 'settingsValues.mjs'), await readFile(join(root, 'frontend/src/settingsValues.mjs'), 'utf8'));

@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { useState } from 'react';
 import { FlyArt } from './Art';
 import { BossCombatOptions } from './BossCombatSettings';
@@ -22,17 +23,17 @@ export function GameSettings() {
   const disabled = id !== room.host || room.state === 'PLAYING';
   const active = settingsGroups.find(group => group.group === category)!;
   return <div className="game-settings">
-    <nav className="settings-nav" aria-label="Settings categories">{settingsGroups.map(({ group, label, icon }) =>
+    <nav className="settings-nav" aria-label={t("Settings categories")}>{settingsGroups.map(({ group, label, icon }) =>
       <button key={group} type="button" aria-pressed={category === group} onClick={() => setCategory(group)}>
-        <span className="tiny-icon" aria-hidden="true">{icon}</span>{label}
+        <span className="tiny-icon" aria-hidden="true">{icon}</span>{t(label)}
       </button>)}</nav>
     <div className="settings-content">
-      <div className="settings-content-heading"><h2>{active.label}</h2><span className="badge">{disabled ? 'VIEW ONLY' : 'HOST CONTROLS'}</span></div>
-      <p className="settings-help">{disabled ? 'Only the host can change match settings before a match.' : 'Changes save when you leave a field or press Enter. These settings apply to the whole room.'}</p>
+      <div className="settings-content-heading"><h2>{t(active.label)}</h2><span className="badge">{disabled ? t("VIEW ONLY") : t("HOST CONTROLS")}</span></div>
+      <p className="settings-help">{disabled ? t("Only the host can change match settings before a match.") : t("Changes save when you leave a field or press Enter. These settings apply to the whole room.")}</p>
       <div hidden={category !== 'classes'}><ClassBalanceOptions values={room.settings.classes ?? defaultClassSettings} disabled={disabled}/></div>
       <div hidden={category !== 'combat'}><BossCombatOptions values={room.settings} disabled={disabled}/></div>
       {settingsGroups.filter(({group}) => group !== 'classes' && group !== 'combat').map(({group, label}) =>
-        <div key={group} hidden={category !== group} aria-label={label}>
+        <div key={group} hidden={category !== group} aria-label={t(label)}>
           <SettingsFields category={group} values={room.settings} disabled={disabled}/>
         </div>)}
     </div>

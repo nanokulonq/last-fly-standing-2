@@ -1,3 +1,4 @@
+import { t, getLanguage } from './i18n.mjs';
 import { CanvasSource, Container, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { HEART_EMPTY, HEART_FULL, HEART_OUTLINE, HEART_PATH, healthDisplay } from './healthDisplay.mjs';
 
@@ -22,6 +23,7 @@ export class PlayerHealth extends Container {
   private readonly value = new Text({ text: '', style: { fontFamily: 'system-ui', fontSize: 16, fontWeight: 'bold', fill: 0xf7d8d7, stroke: { color: 0x160e0a, width: 3 } } });
   private hp = NaN;
   private maximum = NaN;
+  private language = '';
   constructor() {
     super(); this.eventMode = 'none';
     const textures = heartTextures();
@@ -34,7 +36,9 @@ export class PlayerHealth extends Container {
     this.value.y = -1; this.addChild(this.value);
   }
   update(hp: number, maxHp: number) {
-    if (hp === this.hp && maxHp === this.maximum) return;
+    const language = getLanguage();
+    if (hp === this.hp && maxHp === this.maximum && language === this.language) return;
+    this.language = language;
     this.hp = hp; this.maximum = maxHp;
     const { fills, numeric, label } = healthDisplay(hp,maxHp);
     for (let i=0;i<5;i++) {
@@ -45,7 +49,7 @@ export class PlayerHealth extends Container {
       if (heart.fill.visible) { heart.texture.frame.width = 24*fills[i]; heart.texture.update(); }
     }
     this.value.visible = numeric;
-    if (numeric) { this.value.text = label; this.value.x = 22; }
+    if (numeric) { this.value.text = label.replace(/HP$/, t("HP")); this.value.x = 22; }
     const width = numeric ? 22+this.value.width : Math.max(0,fills.length*18-2);
     this.pivot.x = width/2;
   }

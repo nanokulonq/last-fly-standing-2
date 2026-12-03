@@ -40,6 +40,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Browser harnesses
 
+[Localization tests](../frontend/tests/i18n.test.mjs) cover immediate RU/ENG selection, persistence/defaults and storage failure, document metadata, safe interpolation of player values, network/validation errors and translation/placeholder coverage for UI templates, settings, drops and server upgrade cards. Browser checks cover both languages on entry/invites, lobby/settings/class descriptions, HUD, upgrades/results, preference after reload and narrow layouts.
+
 [SymbioteTest](../backend/src/test/java/game/SymbioteTest.java) covers eight-player selection, fallen/waiting/self exclusions and birth-sampled Life Force, custom passive/healing bounds and full-health heart collection, nonlethal Q cost through protection, cursor-nearest eligible target/strongest mark/life binding, reciprocal actual and fractional healing, protected/zero/dead-owner exclusion, immediate death/disconnect cleanup, non-consuming snapshots/once-only healing and restart. [Protocol checks](../frontend/tests/symbiote.test.mjs) cover both formats/reordered sections, ownership/geometry/deadline validation, malformed healing and truncation. [Symbiote WebSocket checks](../frontend/tests/symbiote-integration.mjs) cover shared selection, HP costs, amplified slime damage, reciprocal healing, peer/late active state without replayed healing and restart; `BINARY_VERSION=1` exercises the legacy format.
 
 Run Vite and open the corresponding `/tests/*.html` page. These development-only pages exercise production components and are excluded from the production build.

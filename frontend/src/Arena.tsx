@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { BrunoPhase, isCutscene, movement, dashDirection } from './protocol.mjs';
@@ -196,7 +197,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           if (!entity) {
             const body = new Container(), classView = classes.get(player.kit.kind)!.createActor(), visual = classView.visual;
             const aura = new Graphics().circle(0,0,47).fill({color:0xff394f,alpha:.15}).circle(0,0,39).stroke({color:0xff6170,width:3,alpha:.7}); aura.visible=false;body.addChild(aura,visual);
-            const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? 'Fly', style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
+            const name = new Text({ text: room.players.find(p => p.id === player.id)?.name ?? t('Fly'), style: { fontFamily: 'system-ui', fontSize: 19, fill: colors[room.players.findIndex(p => p.id === player.id) % 8], align: 'center' } }); name.anchor.set(.5); name.y = -79;
             const health = new PlayerHealth(); health.y = -63;
             const stun = new Graphics().ellipse(0, 0, 49, 27).stroke({ color: 0xffd46a, alpha: .7, width: 3 });
             for (let i = 0; i < 3; i++) {
@@ -315,5 +316,5 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       }
     };
   }, []);
-  return <div className="arena-canvas" ref={host} aria-label={spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press Shift to dash.'}/>;
+  return <div className="arena-canvas" ref={host} aria-label={t(spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press Shift to dash.')}/>;
 }

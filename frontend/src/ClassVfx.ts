@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { Fly, type flyTextures } from './Fly';
 import { frostTextures } from './EnergyTextures';
@@ -62,7 +63,7 @@ export class ClassVfx {
     this.voltAura.visible=powered; this.voltAura.alpha=.3+.3*Math.sin(tick*.14)**2;
     for(let i=0;i<this.voltBolts.length;i++) { const bolt=this.voltBolts[i], a=tick*.04+i*Math.PI/4; bolt.visible=powered; bolt.position.set(Math.cos(a)*39,Math.sin(a)*39); bolt.rotation=a; bolt.alpha=.4+.6*Math.sin(tick*.3+i)**2; }
     this.passive.update(k.kind, k.stacks, k.kind===3 ? voltMax : aceMax, e, tick);
-    const label=k.kind===1 && k.shield>0 ? `${k.shield} SHIELD` : '';
+    const label=k.kind===1 && k.shield>0 ? t`${k.shield} SHIELD` : '';
     if(this.label.text!==label) this.label.text=label;
     while (this.companions.length < Math.min(10012, k.brood)) {
       const companion = new Fly(this.art); companion.scale.set(.4); this.companions.push(companion); this.root.addChild(companion);
@@ -99,7 +100,7 @@ export class BossFrostVfx {
     const freeze=f.freezeUntil>tick; this.root.visible=visible && (f.stacks>0 || freeze || !stunned && f.scale<1);
     this.root.position.set(x,y); this.crystal.visible=freeze; this.crystal.alpha=.35+.65*f.freezePower;
     const frozen=freeze && f.freezePower>=.999;
-    const label=frozen ? `FROZEN ${((f.freezeUntil-tick)/60).toFixed(1)}s` : `${f.stacks>0 ? `❄ ${f.stacks}  ·  ` : ''}${Math.round((1-f.scale)*100)}% SLOW${freeze ? `  ${((f.freezeUntil-tick)/60).toFixed(1)}s` : ''}`;
+    const label=frozen ? t`FROZEN ${((f.freezeUntil-tick)/60).toFixed(1)}s` : `${f.stacks>0 ? `❄ ${f.stacks}  ·  ` : ''}${Math.round((1-f.scale)*100)}% ${t("SLOW")}${freeze ? t`  ${((f.freezeUntil-tick)/60).toFixed(1)}s` : ''}`;
     if(this.label.text!==label) this.label.text=label;
     for(let i=0;i<this.flakes.length;i++) { this.flakes[i].visible=i<f.stacks || freeze; this.flakes[i].rotation=tick/60*.3+i; this.flakes[i].alpha=.5+.25*Math.sin(tick*.06+i); }
   }

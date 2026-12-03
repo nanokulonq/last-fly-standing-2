@@ -1,3 +1,4 @@
+import { t as translate } from './i18n.mjs';
 import { Assets, CanvasSource, Container, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { sharedLoad } from './sharedLoad.mjs';
 import { EffectPool } from './energyMotion.mjs';
@@ -115,7 +116,7 @@ export class SymbioteSkillVfx {
       }
       r.ends[0].position.set(x, y); r.ends[1].position.set(bx, by); for (const end of r.ends) { end.scale.set(.8); end.alpha = .6; }
       r.timer.position.set((x + bx) / 2 + nx * 28, (y + by) / 2 + ny * 28);
-      const text = `COMMON CAUSE ${Math.max(0, (state.linkUntil - tick) / 60).toFixed(1)}s`; if (r.timer.text !== text) r.timer.text = text;
+      const text = translate`COMMON CAUSE ${Math.max(0, (state.linkUntil - tick) / 60).toFixed(1)}s`; if (r.timer.text !== text) r.timer.text = text;
     }
     for (const mark of this.marks) mark.root.visible = false;
     let marks = 0;
@@ -137,7 +138,7 @@ export class SymbioteSkillVfx {
       m.eye.scale.set(size / 256 * pulse * appear); m.eye.alpha = .88 + .12 * Math.sin(tick * .13) ** 2;
       m.halo.scale.set(size / 48 * 1.1); m.halo.alpha = .28;
       m.timer.y = state.ry + 40;
-      const text = `MARK +${balance.symbioteQDamageBonusPercent}% · ${Math.max(0, (until - tick) / 60).toFixed(1)}s`;
+      const text = translate`MARK +${balance.symbioteQDamageBonusPercent}% · ${Math.max(0, (until - tick) / 60).toFixed(1)}s`;
       if (m.timer.text !== text) m.timer.text = text;
     }
     for (let i = this.heals.active.length - 1; i >= 0; i--) {

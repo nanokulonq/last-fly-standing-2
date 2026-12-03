@@ -11,7 +11,7 @@ Cooperative top-down browser bullet hell for 1–8 players, with private rooms a
 - One simulation thread owns mutable game state. Netty handlers enqueue bounded commands. Client prediction is presentation only; the server owns gameplay and outcomes.
 - Keep the existing single-process, in-memory architecture. No accounts, database, Redis, microservices, STOMP, SockJS or general-purpose physics engine.
 - Prefer simple, performant changes. Add mechanics only when requested. Preserve bounded queues/pools, sparse deltas and lifecycle cleanup.
-- UI text, code, comments and documentation are English; preserve the intentional Russian cutscene dialogue. Match the user's language in chat.
+- UI supports Russian (default) and English under the [localization contract](specs/ui.md#localization). Code, comments and documentation are English; preserve the intentional Russian cutscene dialogue. Match the user's language in chat.
 
 ## Required workflow and documentation
 

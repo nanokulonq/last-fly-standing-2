@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BrunoPhase, isBrunoActive } from './protocol.mjs';
@@ -11,7 +12,7 @@ export const brunoTexture = sharedLoad(() => Assets.load<Texture>('/assets/bruno
 export class Bruno extends Container {
   private readonly beams = new Graphics();
   private readonly sprite: Sprite;
-  private readonly lockLabel = new Text({ text: 'LOCKED', style: { fontFamily: 'system-ui', fontSize: 17, fontWeight: 'bold', fill: WARNING_RED, stroke: { color: 0x160e0a, width: 4 } } });
+  private readonly lockLabel = new Text({ text: t('LOCKED'), style: { fontFamily: 'system-ui', fontSize: 17, fontWeight: 'bold', fill: WARNING_RED, stroke: { color: 0x160e0a, width: 4 } } });
 
   constructor(texture: Texture) {
     super();
@@ -45,6 +46,7 @@ export class Bruno extends Container {
         this.beams.moveTo(mx + dx * 26, my + dy * 26).lineTo(mx + dx * 45, my + dy * 45).stroke({ color: WARNING_RED, width: 3, alpha: opacity });
       if (current.locked) {
         this.lockLabel.visible = true;
+        this.lockLabel.text = t('LOCKED');
         this.lockLabel.position.set(mx, my < 135 ? my + 56 : my - 105);
       }
     } else if (current.phase === BrunoPhase.firing) {

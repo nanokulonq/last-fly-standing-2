@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { Container, Sprite, Text } from 'pixi.js';
 import { EffectPool } from './energyMotion.mjs';
 import { voltTextures } from './VoltVfx';
@@ -65,7 +66,7 @@ export class BossStunVfx {
   }
   update(until: number, tick: number, x: number, y: number, visible: boolean) {
     this.root.visible = visible && until > tick; if (!this.root.visible) return;
-    this.root.position.set(x, y); this.label.text = `STUNNED ${((until - tick) / 60).toFixed(1)}s`;
+    this.root.position.set(x, y); this.label.text = t`STUNNED ${((until - tick) / 60).toFixed(1)}s`;
     for (let j = 0; j < this.sparks.length; j++) {
       const a = tick * .09 + j * Math.PI * 2 / this.sparks.length, s = this.sparks[j];
       s.position.set(Math.cos(a) * 55, -121 + Math.sin(a) * 12); s.rotation = a; s.scale.set(.9);

@@ -1,3 +1,4 @@
+import { getLanguage, t } from './i18n.mjs';
 import { Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import questionsRu from './assets/java-core-questions.txt?raw';
 import questionsEn from './assets/java-core-questions-en.txt?raw';
@@ -21,7 +22,7 @@ const headline = { fontFamily: 'system-ui, sans-serif', fontSize: 30, fontWeight
   fill: 0xffffff, align: 'center' as const, stroke: { color: 0x1c1211, width: 5, join: 'round' as const } };
 const questionStyle = { ...headline, fontSize: 25, wordWrap: true, wordWrapWidth: 270, lineHeight: 30 };
 const codeStyle = { ...headline, fontFamily: 'monospace', fontSize: 28 };
-const effectLabels = ['бан LinkedIn', 'Мок-собеседование', 'Мотивация от Саида'];
+const effectLabels = ['LinkedIn ban', 'Mock interview', 'Motivation from Said'];
 const effectColors = [0xff755b, 0x78e7d0, 0xceee8d];
 const MAX_EFFECTS = 32;
 const BODY_WIDTH = 130, ART_SCALE = BODY_WIDTH / 124;
@@ -106,7 +107,7 @@ class EffectView {
     this.event = effect;
     this.root.position.set(effect.x, effect.y);
     this.root.visible = true;
-    this.label.text = effectLabels[effect.kind];
+    this.label.text = t(effectLabels[effect.kind]);
     this.label.tint = effectColors[effect.kind];
   }
 
@@ -165,7 +166,7 @@ export class KirillView {
   private readonly hands = new Graphics();
   private readonly bottle: Sprite;
   private readonly terminator: Sprite;
-  private readonly notice = title('Мы напишем вам позже');
+  private readonly notice = title(t('We will get back to you'));
   private readonly code = [title('log.info()', codeStyle), title('sout', codeStyle)];
   private readonly flightViews = new Map<number, FlightView>();
   private readonly flightPool: FlightView[] = [];
@@ -223,7 +224,7 @@ export class KirillView {
       events.length = 0;
       return;
     }
-    const final = state.phase === KirillPhase.final;
+    const english = getLanguage() === 'en';
     const transforming = state.phase === KirillPhase.transformation;
     this.pose(state, settings, x, y, angle, motion, tick, bossScale, flightLead, dt);
     for (const [id, view] of this.flightViews) if (!flights.has(id)) {
@@ -239,7 +240,7 @@ export class KirillView {
         view.root.visible = true;
         this.flightViews.set(id, view);
       }
-      view.update(flight, motion, final, this.textures, settings);
+      view.update(flight, motion, english, this.textures, settings);
     }
     if (transforming) this.clearEffects();
     else for (const event of events) {

@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { playerSettings } from './progression';
 import { useGame, world, type Actor } from './store';
 
@@ -16,25 +17,25 @@ export const pickupKinds = [
 export const pickupIcon = (kind: number) => `/assets/pickups/${pickupKinds[kind].icon}.svg`;
 
 export function PickupGuide() {
-  return <details className="pickup-guide"><summary>Hearts & upgrades</summary><p>Touch a drop to collect it. Hearts last 5 s; upgrades last 30 s and can be combined. Repeat copies refresh timed effects; match upgrades do not stack. Temporary effects reset between waves. Acceleration, Last Chance and an unspent Rewind charge last until the match ends.</p>
-    <div>{pickupKinds.map((p,kind)=><article key={p.icon}><img src={pickupIcon(kind)} alt=""/><div><strong>{p.name}</strong><p>{p.description}</p></div></article>)}</div>
+  return <details className="pickup-guide"><summary>{t("Hearts & upgrades")}</summary><p>{t("Touch a drop to collect it. Hearts last 5 s; upgrades last 30 s and can be combined. Repeat copies refresh timed effects; match upgrades do not stack. Temporary effects reset between waves. Acceleration, Last Chance and an unspent Rewind charge last until the match ends.")}</p>
+    <div>{pickupKinds.map((p,kind)=><article key={p.icon}><img src={pickupIcon(kind)} alt=""/><div><strong>{t(p.name)}</strong><p>{t(p.description)}</p></div></article>)}</div>
   </details>;
 }
 
 export function PickupStatus({ actor }: { actor?: Actor }) {
   const { id, room } = useGame(), tick=world.motionTick, buff=world.pickups.buffs.find(b=>b.id===id);
   const entries: { kind:number; value:string }[]=[];
-  if (world.pickups.slowUntil > tick) entries.push({kind:3,value:`${((world.pickups.slowUntil-tick)/60).toFixed(1)}s · team`});
+  if (world.pickups.slowUntil > tick) entries.push({kind:3,value:t`${((world.pickups.slowUntil-tick)/60).toFixed(1)}s · team`});
   if (buff && actor && actor.hp>0) {
     if (buff.flags&1) entries.push({kind:1,value:'×1–2'});
     if (buff.flags&2) entries.push({kind:8,value:`×${(1+2*(1-actor.hp/(room ? playerSettings(room, id).playerHp : 10))).toFixed(2)}`});
-    if (buff.flags&4) entries.push({kind:9,value:'1 charge'});
+    if (buff.flags&4) entries.push({kind:9,value:t('1 charge')});
     for (const [kind,until] of [[5,buff.coffeeUntil],[6,buff.ghostUntil],[7,buff.decoyUntil]])
-      if (until>tick) entries.push({kind,value:`${((until-tick)/60).toFixed(1)}s`});
+      if (until>tick) entries.push({kind,value:t`${((until-tick)/60).toFixed(1)}s`});
   }
   return <div className="pickup-status">
-    <div className="pickup-effects" aria-label="Active upgrades">{entries.map(({kind,value})=><div className="pickup-effect" key={kind} tabIndex={0} aria-label={`${pickupKinds[kind].name}: ${value}. ${pickupKinds[kind].description}`}>
-      <img src={pickupIcon(kind)} alt=""/><span>{value}</span><div className="pickup-tooltip"><strong>{pickupKinds[kind].name}</strong><p>{pickupKinds[kind].description}</p></div>
+    <div className="pickup-effects" aria-label={t("Active upgrades")}>{entries.map(({kind,value})=><div className="pickup-effect" key={kind} tabIndex={0} aria-label={`${t(pickupKinds[kind].name)}: ${value}. ${t(pickupKinds[kind].description)}`}>
+      <img src={pickupIcon(kind)} alt=""/><span>{value}</span><div className="pickup-tooltip"><strong>{t(pickupKinds[kind].name)}</strong><p>{t(pickupKinds[kind].description)}</p></div>
     </div>)}</div>
   </div>;
 }
