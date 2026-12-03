@@ -11,6 +11,7 @@ export function SettingsFields({ category, values, disabled }: { category: strin
   const sections = [...new Set(fields.map(field => field.section))];
   function commit(field: SettingsField, text: string) {
     setDraft(current => { const next = { ...current }; delete next[field.path]; return next; });
+    if (disabled) return;
     const error = settingError(field, text, values);
     if (error) { useGame.setState({ error }); return; }
     const value = Number(text);

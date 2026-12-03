@@ -88,6 +88,7 @@ public class SettingsFixtureTest {
         check(server.loop.awaitTermination(2, TimeUnit.SECONDS), "Loop stopped");
         GameServer.Room room = new GameServer.Room(); room.code = "PROBE"; room.engine = engine;
         GameServer.Peer peer = new GameServer.Peer(); peer.id = 1; peer.room = room; room.peers.put(1, peer);
+        peer.auth = new AuthSession("test", "csrf", 1, "Host", "admin", Long.MAX_VALUE);
         var subscription = peer.output.asFlux().subscribe(ignored -> {});
         try {
             engine.finish(Engine.State.DEFEAT);

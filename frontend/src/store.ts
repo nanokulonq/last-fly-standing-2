@@ -56,8 +56,8 @@ function clearClasses() {
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
   for (const actor of [...world.actors, ...world.previous]) actor.kit = { ...idleKit(), kind: actor.kit.kind };
 }
-type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; ping: number; revision: number; debug: boolean };
-export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, ping: 0, revision: 0, debug: false }));
+type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; canEditSettings: boolean; ping: number; revision: number; debug: boolean };
+export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, canEditSettings: false, ping: 0, revision: 0, debug: false }));
 let socket: WebSocket | null = null;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
 export function send(message: object) {
@@ -156,7 +156,7 @@ export async function connect(code?: string) {
     const message = JSON.parse(event.data);
     if (message.type === 'welcome') {
       expectsSnapshot = message.snapshot === true;
-      useGame.setState({ id: message.id });
+      useGame.setState({ id: message.id, canEditSettings: message.canEditSettings === true });
     }
     if (message.type === 'error') { useGame.setState({ error: message.message }); if (!useGame.getState().room) disconnect(false); }
     if (message.type === 'pong') useGame.setState({ ping: Math.round(performance.now() - message.time) });
@@ -181,7 +181,7 @@ export async function connect(code?: string) {
     resetGameSounds(false);
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
     combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
-    useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
+    useGame.setState(s => ({ connecting: false, connected: false, canEditSettings: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
     void refreshAuth().then(user => { if (!user) useGame.setState({ error: 'Session expired. Please sign in again.' }); }).catch(() => {});
   };
 }
@@ -190,6 +190,6 @@ export function disconnect(reset = true) {
   clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
   combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
-  useGame.setState({ connected: false, connecting: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
+  useGame.setState({ connected: false, connecting: false, canEditSettings: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });
   if (reset) history.replaceState(null, '', '/');
 }

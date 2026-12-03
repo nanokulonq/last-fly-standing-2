@@ -26,7 +26,7 @@ class EngineTest {
     }
     @Test void hostTransfersAndPermissionsApply() {
         Engine e = engine(3); assertEquals(1, e.host); assertThrows(IllegalArgumentException.class, () -> EncounterTestSupport.startPlaying(e, 2));
-        assertThrows(IllegalArgumentException.class, () -> e.configure(2, Settings.defaults())); e.leave(1); assertEquals(2, e.host); EncounterTestSupport.startPlaying(e, 2);
+        assertThrows(IllegalArgumentException.class, () -> e.configure(0, Settings.defaults())); e.leave(1); assertEquals(2, e.host); EncounterTestSupport.startPlaying(e, 2);
     }
     @Test void spawnDistributionAndFullHealth() {
         Engine e = engine(8); EncounterTestSupport.startPlaying(e, 1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);

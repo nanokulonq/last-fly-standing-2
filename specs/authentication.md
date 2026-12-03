@@ -12,7 +12,11 @@ First authentication creates an unfinished profile and issues a session. Choose 
 
 ## Roles
 
-An account has exactly `user` or `admin`, enforced by SQLite with `user` as default. Change roles only by manually updating `users.role` in SQLite. No API/UI edits roles; profile writes accept only `username` and reject unknown fields, including `role`. The current user's role is returned in `/api/auth/me`, re-read on HTTP authentication/new handshakes; existing sockets retain a snapshot. Neither role currently grants additional gameplay powers or overrides room host authority.
+An account has exactly `user` or `admin`, enforced by SQLite with `user` as default. Change roles only by manually updating `users.role` in SQLite. No API/UI edits roles; profile writes accept only `username` and reject unknown fields, including `role`. The current user's role is returned in `/api/auth/me`, re-read on HTTP authentication/new handshakes; existing sockets retain a snapshot. Leave/rejoin a room to apply a manual role change to its socket.
+
+Only a connected room member with a valid `admin` session may change shared balance through `settings`: player/boss HP, damage, movement, classes, hazards, drops and every other editable settings field. This permission does not require hosting; a `user` host cannot edit balance. Reject unauthorized commands before parsing/applying their patch. Admins retain the existing settings validation and match/countdown lock; they may edit in the lobby and results before the next match. Fixed encounter parameters remain fixed. Role-independent host authority still owns selecting waves or a specific boss, start/restart, surrender and returning to the lobby. Personal class/upgrade choices and local audio/language controls retain their existing permissions.
+
+The private `welcome.canEditSettings` boolean reflects the authenticated socket's role. The client uses it to enable every balance category and results controls, fails closed when absent and clears it on disconnect. Roles are not added to public room rosters; client-supplied permission flags never grant access.
 
 ## HTTP and cookies
 

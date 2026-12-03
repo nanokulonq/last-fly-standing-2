@@ -1,6 +1,6 @@
 # Items and match upgrades
 
-Owns world collection, match upgrades and temporary effects. Implementation: [Pickups.java](../backend/src/main/java/game/Pickups.java), UI in [Pickups.tsx](../frontend/src/Pickups.tsx), world effects in [PickupVfx.ts](../frontend/src/PickupVfx.ts). Spawn intervals and nuke damage defaults/bounds are host settings in [Settings.java](../backend/src/main/java/game/Settings.java).
+Owns world collection, match upgrades and temporary effects. Implementation: [Pickups.java](../backend/src/main/java/game/Pickups.java), UI in [Pickups.tsx](../frontend/src/Pickups.tsx), world effects in [PickupVfx.ts](../frontend/src/PickupVfx.ts). Spawn intervals and nuke damage defaults/bounds are shared balance settings in [Settings.java](../backend/src/main/java/game/Settings.java).
 
 ## Drops and collection
 

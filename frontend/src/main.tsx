@@ -165,7 +165,7 @@ function SurrenderConfirmation({ onCancel, onConfirm }: { onCancel: () => void; 
 }
 
 function Match(audio: AudioVolumeProps) {
-  const { room, id, revision, debug, ping } = useGame(); void revision;
+  const { room, id, revision, debug, ping, canEditSettings } = useGame(); void revision;
   const [confirmSurrender, setConfirmSurrender] = useState(false);
   const canSurrender = room?.state === 'PLAYING' && room.host === id;
   useEffect(() => { if (!canSurrender) setConfirmSurrender(false); }, [canSurrender]);
@@ -256,7 +256,7 @@ function Match(audio: AudioVolumeProps) {
               <p>{t("Duration: ")}{time}</p>
               <MatchResults results={room.matchResults} localId={id}/>
               <ClassPicker/>
-              <details><summary>{t("Game settings ")}{room.host === id && t("· Edit for next match")}</summary><GameSettings/></details>
+              <details><summary>{t("Game settings ")}{canEditSettings && t("· Edit for next match")}</summary><GameSettings/></details>
               <div className="result-actions">
                 <button className="secondary" disabled={room.host !== id} onClick={() => send({ type: 'lobby' })}>{t("Back to lobby")}</button>
                 <button className="primary" disabled={room.host !== id} onClick={() => send({ type: 'start' })}>{t("Play again ")}<span>↻</span></button>

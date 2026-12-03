@@ -105,7 +105,8 @@ public class GameServer implements WebSocketHandler {
                 room.engine.join(p.id, p.auth.username, p.auth.userId);
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
-                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion)));
+                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
+                        "canEditSettings", p.auth.canEditSettings())));
                 broadcast(room);
                 if (snapshot) p.send(room.engine.snapshotFrame(p.binaryVersion == 2));
                 return;
@@ -115,7 +116,10 @@ public class GameServer implements WebSocketHandler {
             switch (type) {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
-                case "settings" -> { e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room); }
+                case "settings" -> {
+                    requireSettingsAdmin(p);
+                    e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room);
+                }
                 case "match" -> { e.selectMatch(p.id, m.path("mode").asText(), m.path("boss").asText()); broadcast(p.room); }
                 case "class" -> { e.selectClass(p.id, m.path("class").asText()); broadcast(p.room); }
                 case "skill" -> {
@@ -143,6 +147,10 @@ public class GameServer implements WebSocketHandler {
             String message = ex instanceof IllegalArgumentException ? ex.getMessage() : "Invalid message or settings.";
             try { p.send(json.writeValueAsString(Map.of("type", "error", "message", message))); } catch (Exception ignored) { p.closed = true; }
         }
+    }
+    private void requireSettingsAdmin(Peer peer) {
+        if (peer.auth == null || !peer.auth.canEditSettings())
+            throw new IllegalArgumentException("Only admins can change match settings.");
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
         return SettingsPatch.read(json, node, previous);

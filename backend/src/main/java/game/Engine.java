@@ -156,7 +156,8 @@ public final class Engine {
     }
     public void authorize(int id) { if (id != host) throw new IllegalArgumentException("Only the host can do that."); }
     public void configure(int id, Settings s) {
-        authorize(id);
+        // Account permissions are checked at the authenticated command boundary.
+        if (!players.containsKey(id)) throw new IllegalArgumentException("Join the room before changing settings.");
         if (state == State.PLAYING) throw new IllegalArgumentException("Settings are locked during a match.");
         settings = s;
     }

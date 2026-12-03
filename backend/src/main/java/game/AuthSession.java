@@ -15,4 +15,5 @@ final class AuthSession implements Principal {
     }
     @Override public String getName() { return Long.toString(userId); }
     boolean valid() { return !revoked && Instant.now().getEpochSecond() < expiresAt; }
+    boolean canEditSettings() { return valid() && "admin".equals(role); }
 }

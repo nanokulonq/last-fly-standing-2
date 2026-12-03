@@ -84,6 +84,7 @@ class ClassSettingsTest {
         GameServer server = new GameServer(); server.shutdown(); assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
         GameServer.Room room = new GameServer.Room(); room.code = "ABCDEF"; room.engine.join(1, "Host"); room.engine.join(2, "Guest");
         GameServer.Peer peer = new GameServer.Peer(); peer.id = 1; peer.room = room; room.peers.put(1, peer);
+        peer.auth = new AuthSession("test", "csrf", 1, "Host", "admin", Long.MAX_VALUE);
         List<Object> sent = new ArrayList<>(); var subscription = peer.output.asFlux().subscribe(sent::add);
         try {
             server.command(peer, "{\"type\":\"settings\",\"settings\":{\"classes\":{\"queenMaxBrood\":8,\"aceQCooldown\":1.5}}}");
@@ -104,9 +105,11 @@ class ClassSettingsTest {
                 assertEquals("error", server.json.readTree((String) sent.getLast()).path("type").asText());
             }
             peer.id = 2; Settings before = room.engine.settings;
+            peer.auth = new AuthSession("test", "csrf", 2, "Guest", "user", Long.MAX_VALUE);
             server.command(peer, "{\"type\":\"settings\",\"settings\":{\"classes\":{\"aceQCooldown\":2}}}");
             assertSame(before, room.engine.settings);
             peer.id = 1; EncounterTestSupport.startPlaying(room.engine, 1);
+            peer.auth = new AuthSession("test", "csrf", 1, "Host", "admin", Long.MAX_VALUE);
             server.command(peer, "{\"type\":\"settings\",\"settings\":{\"classes\":{\"aceQCooldown\":2}}}");
             assertSame(before, room.engine.settings);
         } finally { subscription.dispose(); }

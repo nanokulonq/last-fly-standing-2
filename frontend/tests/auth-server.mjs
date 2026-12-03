@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 import { startProvider } from './oidc-provider.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const reservation = net.createServer();
@@ -11,8 +12,13 @@ await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
 const port = reservation.address().port;
 await new Promise(resolve => reservation.close(resolve));
 const base = `http://127.0.0.1:${port}`;
-const provider = await startProvider(base);
 const home = path.join(root, '.tools', `auth-fixture-${Date.now()}`); await mkdir(home, { recursive: true });
+const provider = await startProvider(base, { setRole(id, role) {
+  // Fixture-only SQL mirrors manual role assignment; production has no role mutation endpoint.
+  const db = new DatabaseSync(path.join(home, 'data/game.sqlite'));
+  try { db.exec('PRAGMA busy_timeout=5000'); db.prepare('UPDATE users SET role=? WHERE id=?').run(role, id); }
+  finally { db.close(); }
+} });
 const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
 const app = spawn(java, ['-jar', path.join(root, 'backend/build/libs/backend.jar')], {
   cwd: root, stdio: 'inherit', env: { ...process.env, PORT: String(port), GAME_PUBLIC_URL: base,

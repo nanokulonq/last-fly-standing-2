@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 const random = () => randomBytes(16).toString('hex');
-export async function startProvider(base) {
+export async function startProvider(base, { setRole } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'fixture-key', alg: 'RS256', use: 'sig' };
   const codes = new Map();
@@ -42,6 +42,11 @@ export async function startProvider(base) {
           username: url.searchParams.has('pending') ? null : url.searchParams.get('username') ?? `Fly_${random().slice(0, 12)}`,
           fault: url.searchParams.get('fault'), room: url.searchParams.get('room'),
         });
+        const role = url.searchParams.get('role');
+        if (login.authenticated && role && setRole) {
+          if (!['user', 'admin'].includes(role)) return json({ error: 'Invalid fixture role' }, 400);
+          await setRole(login.user.id, role); login.user.role = role;
+        }
         return json(login);
       }
       if (url.pathname === '/fixture/health') return json({ status: 'ok' });
