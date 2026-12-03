@@ -9,6 +9,7 @@ type Art = Record<typeof names[number], Texture>;
 export const mentorTextures = sharedLoad(() => Promise.all(names.map(async name =>
   [name, await Assets.load<Texture>(`/assets/mentor/${name}.svg`)])) .then(entries => Object.fromEntries(entries) as Art));
 const radians = Math.PI / 180;
+const BEAMS_PER_AXIS = 7, TORPEDO_SCALE = 1.4;
 // Match the reference CSS ease-in-out keyframes without SVG/CSS work during rendering.
 function ease(t: number) { return t * t * (3 - 2 * t); }
 function swing(phase: number, a: number, b: number) { return a + (b - a) * ease(phase < .5 ? phase * 2 : 2 - phase * 2); }
@@ -51,9 +52,9 @@ class TorpedoView {
   readonly root = new Container();
   readonly flame: Sprite;
   constructor(art: Art) {
-    this.flame = this.root.addChild(new Sprite(art.flame)); this.flame.anchor.set(1, .5); this.flame.position.x = -17;
-    const body = this.root.addChild(new Sprite(art.torpedo)); body.anchor.set(.5); body.scale.set(.6);
-    this.flame.scale.set(.6);
+    this.flame = this.root.addChild(new Sprite(art.flame)); this.flame.anchor.set(1, .5); this.flame.position.x = -30 * TORPEDO_SCALE;
+    const body = this.root.addChild(new Sprite(art.torpedo)); body.anchor.set(.5); body.scale.set(TORPEDO_SCALE);
+    this.flame.scale.set(TORPEDO_SCALE);
   }
 }
 class MoneyView {
@@ -69,7 +70,7 @@ export class MentorView {
   readonly ground = new Container(); readonly flights = new Container(); readonly effects = new Container();
   private readonly aura = this.ground.addChild(new Graphics().circle(0, 0, 1).fill({ color: 0x68d49b, alpha: .09 }).stroke({ color: 0x91e9ba, alpha: .55, width: .012 }));
   private readonly auraRing = this.ground.addChild(new Graphics());
-  private readonly beams = Array.from({ length: 3 }, () => {
+  private readonly beams = Array.from({ length: BEAMS_PER_AXIS * 2 }, () => {
     const root = this.ground.addChild(new Container());
     const layers = [0x2199f2, 0x60dcff, 0xe7fcff].map(color => { const s = root.addChild(new Sprite(Texture.WHITE)); s.tint = color; s.anchor.set(.5); return s; });
     return { root, layers };
@@ -107,10 +108,10 @@ export class MentorView {
     this.auraRing.position.set(c.bossX, c.bossY); this.auraRing.scale.set(radius * (.98 + .02 * Math.sin(c.displayMotion * .08)));
     this.auraRing.rotation = c.displayMotion * .008;
     const pulse = .9 + .1 * Math.sin(c.displayMotion * .6), width = settings.mentorBeamWidth;
-    for (let i = 0; i < 3; i++) {
-      const beam = this.beams[i], vertical = state.beamAxis === 1;
+    for (let i = 0; i < this.beams.length; i++) {
+      const beam = this.beams[i], vertical = i >= BEAMS_PER_AXIS, fraction = (i % BEAMS_PER_AXIS + 1) / (BEAMS_PER_AXIS + 1);
       beam.root.visible = alive && state.beamPhase !== 0;
-      beam.root.position.set(vertical ? ARENA_WIDTH * (i + 1) / 4 : ARENA_WIDTH / 2, vertical ? ARENA_HEIGHT / 2 : ARENA_HEIGHT * (i + 1) / 4);
+      beam.root.position.set(vertical ? ARENA_WIDTH * fraction : ARENA_WIDTH / 2, vertical ? ARENA_HEIGHT / 2 : ARENA_HEIGHT * fraction);
       beam.root.rotation = vertical ? Math.PI / 2 : 0;
       const firing = state.beamPhase === 2;
       for (let j = 0; j < 3; j++) {
@@ -134,7 +135,7 @@ export class MentorView {
         old && blend < 1 ? old.y + (sample.y - old.y) * blend : sample.y + sample.vy * age);
       const delta = old ? Math.atan2(Math.sin(sample.angle - old.angle), Math.cos(sample.angle - old.angle)) : 0;
       f.root.rotation = old && blend < 1 ? old.angle + delta * blend : sample.angle;
-      f.flame.scale.set(.6 * (1 + .2 * Math.sin(motion * 1.7 + id)), .6 * (1 + .12 * Math.cos(motion + id)));
+      f.flame.scale.set(TORPEDO_SCALE * (1 + .2 * Math.sin(motion * 1.7 + id)), TORPEDO_SCALE * (1 + .12 * Math.cos(motion + id)));
     }
     for (const event of mentorMoney) {
       if (this.money.length >= 96 || (c.displayMotion - event.tick) / 60 > .75) continue;

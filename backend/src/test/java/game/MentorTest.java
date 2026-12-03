@@ -23,7 +23,7 @@ class MentorTest {
 
     @Test void beamsProjectThenFireForFiveSecondsAndCooldownOnlyAfterCompletion() throws Exception {
         Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
-        MentorEncounter m = mentor(e); m.beamAxis = 0;
+        MentorEncounter m = mentor(e);
         Engine.Player p = e.players.get(1); position(p, 100, ArenaBounds.HEIGHT / 2.0);
         steps(e, 59); assertEquals(1, m.beamPhase); assertEquals(1000, p.hp);
         e.step(); assertEquals(2, m.beamPhase); assertEquals(999, p.hp);
@@ -35,9 +35,11 @@ class MentorTest {
     @Test void bothBeamAxesCatchACompleteCrossingAndShareTheirHitInterval() throws Exception {
         for (int axis = 0; axis <= 1; axis++) {
             Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
-            MentorEncounter m = mentor(e); m.beamAxis = axis; m.beamPhase = 2;
+            MentorEncounter m = mentor(e); m.beamPhase = 2;
             Engine.Player p = e.players.get(1);
-            p.beforeX = 100; p.beforeY = 100; p.x = ArenaBounds.WIDTH - 100; p.y = ArenaBounds.HEIGHT - 100;
+            p.beforeX = p.beforeY = 100;
+            p.x = axis == 0 ? 100 : ArenaBounds.WIDTH - 100;
+            p.y = axis == 0 ? ArenaBounds.HEIGHT - 100 : 100;
             m.step(e); assertEquals(999, p.hp);
             m.step(e); assertEquals(999, p.hp);
             p.invulnerableUntil = 100; steps(e, 60); assertEquals(999, p.hp);
@@ -71,7 +73,7 @@ class MentorTest {
         Engine e = arena("{\"mentorSpeed\":0,\"mentorTorpedoInterval\":60}", 1);
         MentorEncounter m = mentor(e); m.beamPhase = 0;
         Engine.Player p = e.players.get(1);
-        p.beforeX = e.body().x - 250; p.x = e.body().x + 250; p.beforeY = p.y = e.body().y;
+        p.beforeX = e.body().x - 450; p.x = e.body().x + 450; p.beforeY = p.y = e.body().y;
         m.step(e); assertEquals(999, p.hp);
         position(p, e.body().x, e.body().y); steps(e, 29); assertEquals(999, p.hp); e.step(); assertEquals(998, p.hp);
         e.targets.primary().stun(e.motionTick, e.motionTick + 120); e.classes.flushReactions(e);
@@ -129,5 +131,28 @@ class MentorTest {
         e.targets.primary().stun(e.motionTick, e.motionTick + 61); e.classes.flushReactions(e);
         steps(e, 60); assertEquals(0, mentor(e).torpedoes.size());
         steps(e, 9); assertEquals(0, mentor(e).torpedoes.size()); e.step(); assertEquals(1, mentor(e).torpedoes.size());
+    }
+    @Test void allSevenRowsAndSevenColumnsDamageAndCrossingsShareOneInterval() throws Exception {
+        for (int axis = 0; axis < 2; axis++) for (int i = 1; i <= 7; i++) {
+            Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
+            MentorEncounter m = mentor(e); m.beamPhase = 2;
+            Engine.Player p = e.players.get(1);
+            position(p, axis == 0 ? 100 : ArenaBounds.WIDTH * i / 8.0, axis == 0 ? ArenaBounds.HEIGHT * i / 8.0 : 100);
+            m.step(e); assertEquals(999, p.hp, "Every row and column must be active in the same salvo");
+            position(p, ArenaBounds.CENTER_X, ArenaBounds.CENTER_Y);
+            m.step(e); assertEquals(999, p.hp, "Moving to a crossing cannot bypass the shared hit interval");
+        }
+        Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0}", 1);
+        mentor(e).beamPhase = 2; position(e.players.get(1), ArenaBounds.CENTER_X, ArenaBounds.CENTER_Y);
+        mentor(e).step(e); assertEquals(999, e.players.get(1).hp, "A crossing deals one hit, not one hit per axis");
+    }
+    @Test void flySizedTorpedoHitsAtItsNewEdgeAndExpiresAfterTwentySeconds() throws Exception {
+        Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoSpeed\":10}", 1);
+        MentorTorpedoes t = mentor(e).torpedoes;
+        position(e.players.get(1), e.body().x, e.body().y + 38);
+        t.spawn(e, 0, 0); t.step(e); assertEquals(999, e.players.get(1).hp); assertEquals(0, t.size());
+        position(e.players.get(1), 100, 100); t.spawn(e, 0, 0);
+        for (int i = 0; i < 1199; i++) t.step(e);
+        assertEquals(1, t.size()); t.step(e); assertEquals(0, t.size());
     }
 }

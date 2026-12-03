@@ -7,7 +7,7 @@ import java.util.ArrayList;
 /** Independent, bounded flights. Steering corrections are sampled every six motion ticks. */
 final class MentorTorpedoes implements ArenaHazards.Source {
     static final int CAP = 128, BYTES = 32;
-    static final double RADIUS = 12;
+    static final double RADIUS = Engine.PLAYER_RADIUS;
     static final class Flight {
         int id, target;
         double x, y, angle, speed, age;
@@ -69,7 +69,7 @@ final class MentorTorpedoes implements ArenaHazards.Source {
                 Classes.hurt(e, victim, e.combat().mentorTorpedo(), victim.x - Math.cos(f.angle) * 40, victim.y - Math.sin(f.angle) * 40);
                 remove(i);
             } else if (nx < -RADIUS || nx > ArenaBounds.WIDTH + RADIUS || ny < -RADIUS || ny > ArenaBounds.HEIGHT + RADIUS
-                    || f.age >= e.settings.mentorTorpedoLifetime()) remove(i);
+                    || f.age + 1e-9 >= e.settings.mentorTorpedoLifetime()) remove(i);
             else { f.x = nx; f.y = ny; }
         }
     }

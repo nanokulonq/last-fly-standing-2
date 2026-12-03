@@ -138,7 +138,12 @@ async function run() {
       world.mentor!.facing = -1; world.mentor!.beamAxis = 1; mentorView.update(frame);
       check(fighter.scale.x < 0 && fighter.scale.y > 0, 'Mentor did not mirror the complete walking rig');
       const ground = mentorView.body.children[0] as Container;
-      check(ground.children.slice(2).every(c => c.rotation === Math.PI / 2), 'Mentor vertical beams did not span the other axis');
+      const beams = ground.children.slice(2);
+      check(beams.length === 14 && beams.every((beam, i) => beam.visible && beam.rotation === (i < 7 ? 0 : Math.PI / 2)),
+        'Mentor must project seven horizontal and seven vertical beams simultaneously');
+      check(beams.every((beam, i) => Math.abs((i < 7 ? beam.position.y / ARENA_HEIGHT : beam.position.x / ARENA_WIDTH) - (i % 7 + 1) / 8) < .001),
+        'Mentor grid positions must agree with the authoritative hitboxes');
+      check((flights.children[0] as Container).children[1].width > 100, 'Torpedo body did not grow to fly size');
       frame.displayMotion = 60; mentorView.update(frame);
       check(Math.abs(Math.min(...flights.children.filter(v => v.visible).map(v => v.position.x)) - 390) < .001, 'Straight torpedo stopped extrapolating after its birth sample');
       frame.displayMotion = 3;

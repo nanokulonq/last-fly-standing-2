@@ -52,7 +52,7 @@ public record Settings(
         double mentorTorpedoSpeed,
         double mentorTorpedoTurnSpeed) {
     private static final class Defaults {
-        static final Settings VALUE = new Settings(10.0, 1.0, 2.0, 400.0, 500.0, 150.0, 150.0, 1.0, 3.0, 0.1, 480.0, 0.42, 0.16, 450.0, 900.0, 120.0, 1.0, 150.0, 300.0, 200.0, 50.0, 10.0, 800.0, 0.65, 450.0, 1.0, 3.0, 7.0, 15.0, 20.0, 300.0, KirillSettings.defaults(), 150.0, BossDamageSettings.defaults(), WaveScalingSettings.defaults(), ClassSettings.defaults(), 0.5, 150.0, 3.0, 5.0, 0.5, 1.0, 36.0, 150.0, 110.0, 3.0, 10.0, 270.0, 0.65);
+        static final Settings VALUE = new Settings(10.0, 1.0, 2.0, 400.0, 500.0, 150.0, 150.0, 1.0, 3.0, 0.1, 480.0, 0.42, 0.16, 450.0, 900.0, 120.0, 1.0, 150.0, 300.0, 200.0, 50.0, 10.0, 800.0, 0.65, 450.0, 1.0, 3.0, 7.0, 15.0, 20.0, 300.0, KirillSettings.defaults(), 150.0, BossDamageSettings.defaults(), WaveScalingSettings.defaults(), ClassSettings.defaults(), 0.5, 300.0, 3.0, 5.0, 0.5, 1.0, 36.0, 150.0, 250.0, 3.0, 20.0, 400.0, 0.65);
     }
     public static Settings defaults() { return Defaults.VALUE; }
 

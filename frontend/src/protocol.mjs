@@ -199,7 +199,7 @@ export function decodeFrame(buffer) {
     for (let i = 0; i < updates; i++) {
       const f = { id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), target: int(), angle: float() };
       if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.target < 0 || Math.abs(f.vx) > 2001 || Math.abs(f.vy) > 2001
-        || f.x < -12 || f.x > ARENA_WIDTH + 12 || f.y < -12 || f.y > ARENA_HEIGHT + 12) throw new Error('Invalid torpedo');
+        || f.x < -20 || f.x > ARENA_WIDTH + 20 || f.y < -20 || f.y > ARENA_HEIGHT + 20) throw new Error('Invalid torpedo');
       seen.add(f.id); mentor.flights.push(f);
     }
     const removals = int();

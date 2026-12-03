@@ -2,19 +2,18 @@ package game;
 
 import java.nio.ByteBuffer;
 import java.util.List;
-import java.util.Random;
 
 /** Mentor owns his action clock; arena beams and launched torpedoes remain independent hazards. */
 final class MentorEncounter implements BossEncounter {
     static final double RX = 45, RY = 105;
+    static final int BEAMS_PER_AXIS = 7;
     private final Body body = new Body();
     final MentorTorpedoes torpedoes = new MentorTorpedoes();
     private final List<ArenaHazards.Source> sources = List.of(torpedoes);
-    private final Random random = new Random();
     private final Slot[] slots = new Slot[8];
     private final Money[] money = new Money[128];
     private int moneyCount, clock, nextVolley, bursts, pendingBursts;
-    int beamPhase, beamAxis;
+    int beamPhase;
     double beamClock, beamStarted, oldX, oldY, walkTime;
     int facing = 1;
     private static final class Slot { int id, nextAura; double nextBeam; }
@@ -38,7 +37,7 @@ final class MentorEncounter implements BossEncounter {
     public void reset(Engine e) {
         torpedoes.reset(); moneyCount = clock = bursts = pendingBursts = 0;
         nextVolley = ticks(e.settings.mentorTorpedoInterval());
-        beamPhase = 1; beamAxis = random.nextBoolean() ? 0 : 1; beamClock = beamStarted = walkTime = 0;
+        beamPhase = 1; beamClock = beamStarted = walkTime = 0;
         oldX = body.x; oldY = body.y; facing = 1;
         for (Slot slot : slots) { slot.id = slot.nextAura = 0; slot.nextBeam = 0; }
     }
@@ -119,20 +118,20 @@ final class MentorEncounter implements BossEncounter {
         if ((beamClock - beamStarted) * Engine.DT + 1e-9 >= duration) {
             beamStarted = beamClock;
             beamPhase = (beamPhase + 1) % 3;
-            if (beamPhase == 1) beamAxis = random.nextBoolean() ? 0 : 1;
             if (beamPhase == 2) for (Slot slot : slots) slot.nextBeam = 0;
         }
         if (beamPhase != 2) return;
-        double dimension = beamAxis == 0 ? ArenaBounds.HEIGHT : ArenaBounds.WIDTH;
         double radius = e.settings.mentorBeamWidth() / 2 + 20;
         for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {
             Slot slot = slot(p.id);
             if (beamClock < slot.nextBeam) continue;
-            double a = beamAxis == 0 ? p.beforeY : p.beforeX, b = beamAxis == 0 ? p.y : p.x;
-            for (int i = 1; i <= 3; i++) {
-                double at = dimension * i / 4;
+            for (int i = 0; i < BEAMS_PER_AXIS * 2; i++) {
+                boolean vertical = i >= BEAMS_PER_AXIS;
+                double dimension = vertical ? ArenaBounds.WIDTH : ArenaBounds.HEIGHT;
+                double a = vertical ? p.beforeX : p.beforeY, b = vertical ? p.x : p.y;
+                double at = dimension * (i % BEAMS_PER_AXIS + 1) / (BEAMS_PER_AXIS + 1);
                 if (Math.min(a, b) <= at + radius && Math.max(a, b) >= at - radius) {
-                    Classes.hurt(e, p, e.combat().mentorBeam(), beamAxis == 0 ? p.x : at, beamAxis == 0 ? at : p.y);
+                    Classes.hurt(e, p, e.combat().mentorBeam(), vertical ? at : p.x, vertical ? p.y : at);
                     slot.nextBeam = beamClock + ticks(e.settings.mentorBeamHitInterval()); break;
                 }
             }
@@ -153,7 +152,8 @@ final class MentorEncounter implements BossEncounter {
     public int frameSectionId() { return FrameSections.MENTOR; }
     public int frameBytes(Engine e, int actors, boolean snapshot, double scale) { return 28 + torpedoes.bytes(snapshot, scale) + (snapshot ? 0 : moneyCount * 16); }
     public void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
-        out.putInt(FrameSections.MENTOR).putInt(beamPhase).putInt(beamAxis).putFloat((float)((beamClock - beamStarted) * Engine.DT))
+        // Retain the former axis slot as reserved zero; the salvo now spans both axes.
+        out.putInt(FrameSections.MENTOR).putInt(beamPhase).putInt(0).putFloat((float)((beamClock - beamStarted) * Engine.DT))
                 .putInt(facing).putFloat((float)walkTime);
         torpedoes.frame(e, out, snapshot, scale);
         out.putInt(snapshot ? 0 : moneyCount);
