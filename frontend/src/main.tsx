@@ -17,6 +17,7 @@ import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.m
 import { connect, disconnect, metrics, send, useGame, world } from './store';
 import { LanguageSwitch, useLanguage } from './LanguageSwitch';
 import './style.css';
+import { chooseUsername, loadAuth, logout, refreshAuth, useAuth } from './auth';
 
 applyDocumentLanguage();
 
@@ -27,23 +28,39 @@ function Controls() {
 }
 function Entry() {
   const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
-  const [name, setName] = useState(() => {
-    try { return localStorage.getItem('fly-name') ?? ''; } catch { return ''; }
-  });
+  const { user, status, loginAvailable } = useAuth();
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
   const connecting = useGame(s => s.connecting || s.connected);
   const nickname = name.trim();
-  const disabled = connecting || nickname.length < 2 || nickname.length > 20;
+  const disabled = saving || !/^[A-Za-z0-9_]{2,20}$/.test(nickname);
   function enter(roomCode?: string) {
+    if (connecting || !user?.username) return;
+    void connect(roomCode);
+  }
+  async function saveName() {
     if (disabled) return;
-    try { localStorage.setItem('fly-name', nickname); } catch { /* Joining also works without storage. */ }
-    connect(nickname, roomCode);
+    setSaving(true);
+    try { await chooseUsername(nickname); }
+    catch (error) { useAuth.setState({ error: (error as Error).message }); }
+    finally { setSaving(false); }
   }
   return <main className="entry"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
+    {status === 'loading' ? <p role="status">{t("Loading profile…")}</p> : status === 'error' ? <button className="secondary large" onClick={() => { useAuth.setState({ status: 'loading', error: '' }); void loadAuth(); }}>{t("Try again")}</button> : !user ?
+      <div className="entry-form"><p>{t("Sign in with Telegram to play.")}</p>
+        {loginAvailable ? <a className="primary large telegram-login" href={`/api/auth/telegram${code ? `?room=${encodeURIComponent(code)}` : ''}`}>{t("Sign in with Telegram")}</a> : <p role="status">{t("Telegram login is not configured.")}</p>}
+      </div> : !user.username ?
+      <form className="entry-form" onSubmit={event => { event.preventDefault(); void saveName(); }}>
+        <label htmlFor="username">{t("Choose your username")}</label>
+        <p id="username-help">{t("2–20 Latin letters, digits or underscores. Your username must be unique.")}</p>
+        <div className="entry-input"><span>✦</span><input id="username" autoComplete="username" aria-describedby="username-help" minLength={2} maxLength={20} pattern="[A-Za-z0-9_]{2,20}" required value={name} onChange={event => setName(event.target.value)} autoCapitalize="none" spellCheck={false}/><small>{name.length}/20</small></div>
+        <button type="submit" className="primary large" disabled={disabled}>{saving ? t("Saving…") : t("Save username")}</button>
+      </form> :
     <form onSubmit={event => { event.preventDefault(); enter(code); }} className="entry-form">
-      <label htmlFor="nickname">{t("NICKNAME")}</label><div className="entry-input"><span>✦</span><input id="nickname" autoComplete="nickname" placeholder={t("Your nickname")} minLength={2} maxLength={20} required value={name} onChange={e => setName(e.target.value)}/><small>{name.length}/20</small></div>
-      <button type="submit" className="primary large" disabled={disabled}>{connecting ? t("Connecting…") : code ? t`Join room ${code}` : t("Create a room")}<span aria-hidden="true">＋</span></button>
-      {code && <button type="button" className="secondary large" disabled={disabled} onClick={() => enter()}>{t("Create a room")}<span aria-hidden="true">＋</span></button>}
-    </form>
+      <p className="profile-name">{t("Your username")}<strong>{user.username}</strong></p>
+      <button type="submit" className="primary large" disabled={connecting}>{connecting ? t("Connecting…") : code ? t`Join room ${code}` : t("Create a room")}<span aria-hidden="true">＋</span></button>
+      {code && <button type="button" className="secondary large" disabled={connecting} onClick={() => enter()}>{t("Create a room")}<span aria-hidden="true">＋</span></button>}
+    </form>}
   </section><section className="encounter-art" aria-label={t("A squad of flies faces Timur")}><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt={t("Timur")}/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/>{Array.from({ length: 12 }, (_, i) => <i key={i} className={`art-bullet bullet-${i}`} style={{ left: `${25 + i % 4 * 17}%`, top: `${20 + Math.floor(i / 4) * 27}%`, transform: `rotate(${i * 33}deg)` }}/>) }</section>
     <div className="entry-bottom"><span>{t("1–8 players")}</span><Controls/></div>
   </main>;
@@ -286,6 +303,8 @@ function Match(audio: AudioVolumeProps) {
 }
 function App() {
   useLanguage();
+  useEffect(() => { void loadAuth(); }, []);
+  const auth = useAuth();
   useEffect(mountGameSounds, []);
   const { room, error, connected, ping } = useGame();
   const [volume, onVolumeChange] = useState(5);
@@ -299,8 +318,9 @@ function App() {
       <img className="brand-mark" src="/assets/last-fly-mark.svg" alt=""/>
       <span>LAST FLY<span>STANDING</span></span>
     </a>
-    <div className="header-right"><LanguageSwitch/>{connected && <span className="connection"><i className="online"/>{ping} {t("ms · Connected")}</span>}{room && <button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button>}</div>
+    <div className="header-right"><LanguageSwitch/>{connected && <span className="connection"><i className="online"/>{ping} {t("ms · Connected")}</span>}{room && <button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button>}{auth.user && <button className="text-button" onClick={() => { void logout().then(() => disconnect()).catch(error => useAuth.setState({ error: error.message })); }}>{t("Sign out")}</button>}</div>
   </header>}
+    {auth.error && <div className="error" role="alert"><span>{errorText(auth.error)}</span><button aria-label={t("Dismiss error")} onClick={() => useAuth.setState({ error: '' })}>×</button></div>}
     {error && <div className="error" role="alert"><span>{errorText(error)}</span><button aria-label={t("Dismiss error")} onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>{t("Connection lost")}</h2><p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p><button className="primary" onClick={() => disconnect()}>{t("Back to start")}</button></section></div>}

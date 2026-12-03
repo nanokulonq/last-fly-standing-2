@@ -22,6 +22,12 @@ Use `.env.example` for settings. When `PUBLIC_HOST` is empty the script detects 
 
 ## HTTPS and persistence
 
+Configure Telegram credentials in ignored `.env` using [the setup guide](../README.md#telegram-login-setup) before inviting players. Register the public origin and its `/api/auth/callback` in BotFather. Compose supplies the public HTTPS origin and backend-only credentials; absent credentials keep gameplay login unavailable.
+
+Compose bind-mounts the checkout's ignored [account data directory](../specs/authentication.md#persistence-and-migrations) at `/game/data`. The build script initializes only that directory's ownership/mode for the non-root game UID/GID; account files are never copied into the image. Preserve the directory, including SQLite sidecars, across updates. Standalone containers need a persistent writable mount at `/game/data` to retain profiles/sessions after removal.
+
+Flyway validates/applies migrations on application startup. Back up SQLite before schema upgrades using SQLite's backup API/`.backup`, or stop the game and copy the complete data directory; copying only a live database file can omit WAL changes. Image rollback does not roll back the database. Keep migrations compatible with rollback images or restore a matching backup while stopped. Never run multiple game replicas/migrators against this installation.
+
 Caddy handles certificates, renewal, HTTP-to-HTTPS redirects and WebSocket proxying, preserving the public Host header for Origin validation. The application listens only on the internal container network. Configuration is in [Caddyfile](../deploy/caddy/Caddyfile); its containing directory is mounted so Git updates are visible to reload. The public HTTPS configuration requires a public domain/address, not localhost or a private address; no browser trust bypass is part of the workflow.
 
 Preserve the `caddy_data` and `caddy_config` volumes across updates. Routine updates must not use `docker compose down --volumes`. The game has no persistent room storage: replacing its container disconnects players and clears rooms. Deploy between matches and use one game replica.

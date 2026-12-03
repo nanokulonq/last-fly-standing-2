@@ -12,7 +12,6 @@ import org.springframework.web.reactive.function.server.*;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
-import java.net.URI;
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
@@ -20,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Configuration
 public class GameServer implements WebSocketHandler {
+    final AuthDatabase authDatabase;
     final ObjectMapper json = new ObjectMapper();
     final Map<String, Room> rooms = new HashMap<>();
     final Map<Integer, Peer> peers = new HashMap<>();
@@ -30,6 +30,7 @@ public class GameServer implements WebSocketHandler {
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room { String code; Engine engine = new Engine(); Map<Integer, Peer> peers = new LinkedHashMap<>(); }
     static final class Peer {
+        AuthSession auth;
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
@@ -37,23 +38,30 @@ public class GameServer implements WebSocketHandler {
             if (!closed && output.tryEmitNext(value).isFailure()) { closed = true; output.tryEmitError(new IllegalStateException("Slow connection.")); }
         }
     }
-    public GameServer() { loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS); }
+    GameServer() { this(null); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public GameServer(AuthDatabase authDatabase) {
+        this.authDatabase = authDatabase;
+        loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS);
+    }
     @Bean SimpleUrlHandlerMapping socketMapping() { return new SimpleUrlHandlerMapping(Map.of("/ws", this), -1); }
     @Bean WebSocketHandlerAdapter socketAdapter() { return new WebSocketHandlerAdapter(); }
     @Bean RouterFunction<ServerResponse> health() {
         return RouterFunctions.route(RequestPredicates.GET("/api/health"), req -> ServerResponse.ok().bodyValue(Map.of("status", "ok", "tickRate", 60)));
     }
     @Override public Mono<Void> handle(WebSocketSession session) {
-        String origin = session.getHandshakeInfo().getHeaders().getOrigin();
-        try {
-            if (origin == null || !Objects.equals(URI.create(origin).getHost(), session.getHandshakeInfo().getUri().getHost()))
-                return session.close(CloseStatus.POLICY_VIOLATION);
-        } catch (Exception e) { return session.close(CloseStatus.POLICY_VIOLATION); }
-        Peer peer = new Peer(); peer.id = ids.incrementAndGet();
+        return session.getHandshakeInfo().getPrincipal().ofType(AuthSession.class)
+                // Attach on the actual socket lifecycle, serializing against logout even across the upgrade boundary.
+                .flatMap(auth -> authDatabase.attachSocket(auth).doOnDiscard(AuthSession.class, authDatabase::release))
+                .map(auth -> handleAuthenticated(session, auth))
+                .defaultIfEmpty(Mono.defer(() -> session.close(CloseStatus.POLICY_VIOLATION))).flatMap(result -> result);
+    }
+    private Mono<Void> handleAuthenticated(WebSocketSession session, AuthSession auth) {
+        Peer peer = new Peer(); peer.id = ids.incrementAndGet(); peer.auth = auth;
         if (!commands.offer(() -> {
             if (peers.size() >= 128) { peer.closed = true; peer.output.tryEmitComplete(); }
             else peers.put(peer.id, peer);
-        })) return session.close(CloseStatus.SERVICE_OVERLOAD);
+        })) return session.close(CloseStatus.SERVICE_OVERLOAD).doFinally(signal -> authDatabase.release(auth));
         Mono<Void> receive = session.receive().doOnNext(message -> {
             long now = System.nanoTime();
             if (now - peer.window >= 1_000_000_000L) { peer.window = now; peer.messages = 0; }
@@ -63,7 +71,7 @@ public class GameServer implements WebSocketHandler {
         }).then();
         Mono<Void> send = session.send(peer.output.asFlux().map(value -> value instanceof byte[] bytes
                 ? session.binaryMessage(factory -> factory.wrap(bytes)) : session.textMessage((String)value)));
-        return Mono.firstWithSignal(receive, send).doFinally(signal -> peer.closed = true);
+        return Mono.firstWithSignal(receive, send).doFinally(signal -> { peer.closed = true; authDatabase.release(auth); });
     }
     void command(Peer p, String text) {
         if (p.closed) return;
@@ -72,6 +80,7 @@ public class GameServer implements WebSocketHandler {
             JsonNode m = json.readTree(text); String type = m.path("type").asText();
             if (type.equals("ping")) { p.send(json.writeValueAsString(Map.of("type", "pong", "time", m.path("time").asDouble()))); return; }
             if (type.equals("create") || type.equals("join")) {
+                if (p.auth == null || !p.auth.valid() || p.auth.username == null) throw new IllegalArgumentException("Please sign in with Telegram.");
                 if (p.room != null) throw new IllegalArgumentException("Already connected to a room.");
                 int version = m.has("binaryVersion") ? m.path("binaryVersion").asInt(-1) : 1;
                 if (m.has("binaryVersion") && (!m.path("binaryVersion").isIntegralNumber() || !m.path("binaryVersion").canConvertToInt())
@@ -86,7 +95,9 @@ public class GameServer implements WebSocketHandler {
                     room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
                     if (room == null) throw new IllegalArgumentException("Room not found. Check your invite link.");
                 }
-                room.engine.join(p.id, m.path("name").asText());
+                if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
+                    throw new IllegalArgumentException("You are already in this room in another tab.");
+                room.engine.join(p.id, p.auth.username);
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
                 p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion)));
@@ -137,6 +148,7 @@ public class GameServer implements WebSocketHandler {
             long now = System.nanoTime(); accumulator += Math.min(.1, (now - lastTick) / 1e9); lastTick = now;
             for (int i = 0; i < 2048; i++) { Runnable cmd = commands.poll(); if (cmd == null) break; cmd.run(); }
             for (Peer p : new ArrayList<>(peers.values())) {
+                if (p.auth != null && !p.auth.valid()) p.closed = true;
                 if (now - p.lastSeen > 20_000_000_000L || (p.room == null && now - p.connected > 15_000_000_000L)) p.closed = true;
                 if (p.closed) disconnect(p);
             }

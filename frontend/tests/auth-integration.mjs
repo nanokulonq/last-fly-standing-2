@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { WebSocket } from 'ws';
+const base = process.env.GAME_URL;
+const provider = process.env.GAME_TEST_AUTH_URL;
+if (!base || !provider) throw new Error('Start tests/auth-server.mjs and set GAME_URL and GAME_TEST_AUTH_URL.');
+const suffix = randomBytes(5).toString('hex');
+async function login(subject, params = {}) {
+  const url = new URL('/fixture/login', provider); url.searchParams.set('subject', subject);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  const response = await fetch(url), body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body)); return body;
+}
+async function api(path, auth, method = 'GET', body, extraHeaders = {}) {
+  return fetch(base + path, { method, headers: { ...(auth ? { Cookie: auth.cookie, Origin: base, 'X-CSRF-Token': auth.csrfToken } : {}),
+    ...(body ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders }, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
+}
+async function rejectedSocket(cookie, origin, status) {
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { origin, headers: cookie ? { Cookie: cookie } : {} });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { ws.terminate(); reject(new Error('Socket rejection timeout')); }, 5000);
+    ws.on('unexpected-response', (request, response) => { clearTimeout(timer); response.resume(); request.destroy(); try { assert.equal(response.statusCode, status); resolve(); } catch (error) { reject(error); } });
+    ws.on('open', () => { clearTimeout(timer); ws.close(); reject(new Error('Unauthorized socket opened')); }); ws.on('error', () => {});
+  });
+}
+const clients = [];
+try {
+  const anonymous = await api('/api/auth/me'); assert.equal(anonymous.headers.get('cache-control'), 'no-store'); assert.equal((await anonymous.json()).user, null);
+  await rejectedSocket(null, base, 401);
+  const pending = await login(`pending-${suffix}`, { pending: '1', room: 'ABCDEF' });
+  assert.ok(pending.authenticated); assert.equal(pending.user.username, null); assert.equal(pending.user.role, 'user'); assert.equal(pending.location, '/?room=ABCDEF');
+  await rejectedSocket(pending.cookie, base, 403);
+  await rejectedSocket(pending.cookie, base.replace('http:', 'https:'), 403);
+  await rejectedSocket(pending.cookie, 'https://evil.example', 403);
+  assert.equal((await api('/api/profile', null, 'PUT', { username: 'Fake' }, { Origin: base })).status, 401);
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake' }, { 'X-CSRF-Token': '' })).status, 403);
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake' }, { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake', role: 'admin' })).status, 400);
+  for (const username of ['a', 'русский', 'has spaces', 'a'.repeat(21)]) assert.equal((await api('/api/profile', pending, 'PUT', { username })).status, 400);
+  const name = `Case_${suffix}`;
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: ` ${name} ` })).status, 200);
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: `Other_${suffix}` })).status, 409);
+  const second = await login(`second-${suffix}`, { pending: '1' });
+  assert.equal((await api('/api/profile', second, 'PUT', { username: name.toUpperCase() })).status, 409);
+  const again = await login(`pending-${suffix}`, { pending: '1' });
+  assert.equal(again.user.id, pending.user.id); assert.equal(again.user.username, name); assert.equal(again.user.role, 'user');
+  for (const fault of ['issuer', 'audience', 'expiry', 'nonce', 'subject', 'signature']) {
+    const invalid = await login(`fault-${suffix}`, { pending: '1', fault }); assert.equal(invalid.authenticated, false, fault); assert.match(invalid.location, /authError=telegram/);
+  }
+  const start = await api('/api/auth/telegram?room=ABCDEF');
+  const flow = start.headers.getSetCookie()[0]; assert.match(flow, /HttpOnly/i); assert.match(flow, /SameSite=Lax/i);
+  const binding = flow.split(';')[0];
+  const authorized = await fetch(start.headers.get('location'), { redirect: 'manual' }); const callbackUrl = authorized.headers.get('location');
+  const missingBinding = await fetch(callbackUrl, { redirect: 'manual' }); assert.match(missingBinding.headers.get('location'), /authError/);
+  const accepted = await fetch(callbackUrl, { redirect: 'manual', headers: { Cookie: binding } });
+  assert.equal(accepted.headers.get('location'), '/?room=ABCDEF');
+  const sessionCookie = accepted.headers.getSetCookie().find(value => value.startsWith('lfs-session=')); assert.match(sessionCookie, /HttpOnly/i); assert.match(sessionCookie, /Path=\//);
+  const replay = await fetch(callbackUrl, { redirect: 'manual', headers: { Cookie: binding } }); assert.match(replay.headers.get('location'), /authError/);
+  const { Client } = await import('./client.mjs');
+  const host = new Client(); host.cookie = again.cookie; await host.open(); clients.push(host);
+  host.send({ type: 'create', name: 'FORGED NAME', role: 'admin' }); await host.wait(c => c.room);
+  assert.equal(host.room.players[0].name, name); assert.equal(host.room.players[0].telegram_sub, undefined);
+  const duplicate = new Client(); duplicate.cookie = again.cookie; await duplicate.open(); clients.push(duplicate);
+  duplicate.send({ type: 'join', code: host.room.code }); await duplicate.wait(c => c.messages.some(m => /another tab/.test(m.message ?? '')));
+  const closed = Promise.all([host, duplicate].map(c => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Logout did not close the active session socket')), 5000);
+    c.ws.once('close', () => { clearTimeout(timer); resolve(); });
+  })));
+  assert.equal((await api('/api/auth/logout', again, 'POST')).status, 204); await closed;
+  assert.equal((await (await api('/api/auth/me', again)).json()).user, null); await rejectedSocket(again.cookie, base, 401);
+  assert.ok((await (await api('/api/auth/me', pending)).json()).user, 'Other sessions stay signed in');
+  console.log('Auth: OIDC/PKCE, signature/claims/nonce, state binding/replay, onboarding, role protection, case-insensitive uniqueness, cookie/CSRF/origin, profile identity, logout and socket revocation passed.');
+} finally { await Promise.all(clients.map(client => client.close())); }

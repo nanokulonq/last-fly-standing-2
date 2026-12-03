@@ -2,6 +2,7 @@ import { CENTER_X, CENTER_Y } from './arenaGeometry.mjs';
 import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
+import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
 
@@ -63,14 +64,19 @@ export function send(message: object) {
   if (socket?.readyState !== WebSocket.OPEN) return;
   const text = JSON.stringify(message); socket.send(text); metrics.outgoing += new TextEncoder().encode(text).length;
 }
-export function connect(name: string, code?: string) {
+export async function connect(code?: string) {
   if (useGame.getState().connecting || useGame.getState().connected) return;
   useGame.setState({ connecting: true, error: '' });
+  try {
+    const user = await refreshAuth();
+    if (!user?.username) { useGame.setState({ connecting: false, error: 'Please sign in with Telegram.' }); return; }
+  } catch { useGame.setState({ connecting: false, error: 'Could not load your profile. Please try again.' }); return; }
+  if (!useGame.getState().connecting) return;
   const url = new URL('/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
   let expectsSnapshot = false, snapshotTick = -1, snapshotMotionTick = -1;
   ws.onopen = () => {
-    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', name, code, binaryVersion: 2 });
+    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', code, binaryVersion: 2 });
     heartbeat = setInterval(() => {
       send({ type: 'ping', time: performance.now() }); metrics.inRate = metrics.incoming / 2; metrics.outRate = metrics.outgoing / 2;
       metrics.incoming = metrics.outgoing = 0;
@@ -176,6 +182,7 @@ export function connect(name: string, code?: string) {
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
     combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
     useGame.setState(s => ({ connecting: false, connected: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
+    void refreshAuth().then(user => { if (!user) useGame.setState({ error: 'Session expired. Please sign in again.' }); }).catch(() => {});
   };
 }
 export function disconnect(reset = true) {

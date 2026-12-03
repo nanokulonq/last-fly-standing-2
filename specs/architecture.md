@@ -4,7 +4,7 @@ Owns subsystem boundaries, clocks, settings and resource budgets. [Networking](n
 
 ## Runtime model
 
-The backend is a single Java process using Spring WebFlux/Reactor Netty and raw WebSocket. One simulation thread owns mutable rooms/game state. Netty callbacks enqueue bounded commands; never mutate simulation state from network threads. State is in memory with no external persistence or game services.
+The backend is a single Java process using Spring WebFlux/Reactor Netty and raw WebSocket. One simulation thread owns mutable rooms/game state. Netty callbacks enqueue bounded commands; never mutate simulation state from network threads. Rooms and simulation remain in memory. [Authentication](authentication.md) persists accounts/profiles/sessions in local SQLite; bounded I/O executors never block the game loop or Netty event loops.
 
 The monotonic-clock accumulator advances a 60 Hz fixed-step simulation with bounded catch-up. Overload slows simulated time instead of creating an unbounded catch-up spiral. Actor/delta broadcasts normally run at 20 Hz, with immediate state-transition broadcasts. Client input is approximately 30 Hz. Simulation and paused motion-clock semantics belong to [game loop](game-loop.md#clocks-and-cutscenes).
 
@@ -15,6 +15,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Boundary | Implementation |
 | --- | --- |
 | Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
+| OIDC, profiles, sessions and migrations | [Authentication ownership](authentication.md#socket-lifecycle-and-ownership) |
 | Encounter registry factories, room-owned fight state and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); ownership and extension contract in [waves](waves.md#adding-a-boss) |
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
 | Combat target identities, geometry, effects and life-bound damage | [CombatTarget.java](../backend/src/main/java/game/CombatTarget.java), [CombatTargets.java](../backend/src/main/java/game/CombatTargets.java); [shared contract](combat-targets.md) |

@@ -39,6 +39,11 @@ fi
 # Keep the current container running while the new image is built and tested.
 docker compose build --pull game
 
+# Initialize only the bound database directory for the non-root game process.
+# Account data and SQLite sidecars remain in this checkout across image updates.
+docker compose run --rm --no-deps --user 0:0 --cap-add CHOWN --cap-add FOWNER --entrypoint sh game \
+    -c 'mkdir -p /game/data && chown 10001:10001 /game/data && chmod 700 /game/data'
+
 verify_https() {
     docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || return
     public_host=$(docker compose exec -T caddy printenv PUBLIC_HOST | tr -d '\r') || return

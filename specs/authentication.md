@@ -1,0 +1,45 @@
+# Authentication and player profiles
+
+Owns Telegram identity, onboarding, roles, sessions and database migrations. [Multiplayer](multiplayer.md) owns room membership/host rights; [networking](networking.md) owns game messages. Setup belongs to [README](../README.md#telegram-login-setup).
+
+## Identity and onboarding
+
+Telegram login is mandatory. Use OpenID Connect Authorization Code flow with S256 PKCE, random browser-bound state and nonce. Request only `openid`: no Telegram username, photo, phone or messaging permission. The server exchanges the single-use code using client credentials, verifies the ID token against the issuer's JWKS with RS256, and validates issuer, audience, expiry, issued-at, nonce and a nonempty string subject. The Telegram bot must use the default RS256 signing algorithm. The legacy iframe/HMAC widget and Mini App `initData` are not accepted.
+
+The pair `(telegram_issuer, telegram_sub)` uniquely identifies an account across logins. Do not equate OIDC `sub` with numeric Telegram `id`. Internal user IDs are separate from ephemeral game actor/connection IDs. Telegram identity and session credentials never enter room broadcasts or game commands.
+
+First authentication creates an unfinished profile and issues a session. Choose a game username before opening a game socket. Strip surrounding whitespace; accept 2–20 ASCII letters, digits or underscores. Preserve display spelling and put the lowercase normalized name under a database unique constraint: `Fly` and `fLY` occupy the same name. The final save is atomic across concurrent attempts. Failure leaves onboarding usable. Subsequent logins recover the same account/name. Username changes are outside this first version. Client-supplied names, identity IDs or roles never select the acting identity.
+
+## Roles
+
+An account has exactly `user` or `admin`, enforced by SQLite with `user` as default. Change roles only by manually updating `users.role` in SQLite. No API/UI edits roles; profile writes accept only `username` and reject unknown fields, including `role`. The current user's role is returned in `/api/auth/me`, re-read on HTTP authentication/new handshakes; existing sockets retain a snapshot. Neither role currently grants additional gameplay powers or overrides room host authority.
+
+## HTTP and cookies
+
+| Route | Contract |
+| --- | --- |
+| `GET /api/auth/me` | Public session lookup: `{user: {id, username, role} or null, csrfToken or null, loginAvailable}`. A null username means onboarding. |
+| `GET /api/auth/telegram` | Redirect to Telegram. Optional six-character `room` preserves an invite; arbitrary return URLs are rejected. Returns 503 without configured credentials. |
+| `GET /api/auth/callback` | Consume a browser-bound flow, validate tokens, rotate/create a local session and redirect to entry. Generic `authError=telegram` hides provider details on failure. |
+| `PUT /api/profile` | Exact `{username}` body, session, trusted Origin and CSRF header required. Invalid format is 400; occupied/already chosen name is 409. |
+| `POST /api/auth/logout` | Session, trusted Origin and CSRF header required. Delete that session, expire its cookie and revoke its sockets. Other sessions remain signed in. |
+
+The cookie contains a cryptographically random opaque token; SQLite stores its SHA-256 hash and an independent CSRF token. Every protected HTTP request checks the session against SQLite. Mutations require the exact configured public Origin and `X-CSRF-Token` from `/api/auth/me`. Account responses use `Cache-Control: no-store`; auth URLs use `Referrer-Policy: no-referrer`.
+
+Production cookies are host-only, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, with the `__Host-` prefix. HTTP development is allowed only on localhost/loopback and uses unprefixed cookie names without Secure. Session/login-flow durations belong to [AuthSettings](../backend/src/main/java/game/AuthSettings.java). Login flows are single-use, bound to a separate HttpOnly browser cookie, capped at 256 and cleaned on new login attempts. Flows are in memory: a restart requires restarting unfinished login; completed sessions survive it. No provider access/ID tokens or client secrets are stored in SQLite or frontend storage.
+
+## Socket lifecycle and ownership
+
+Before upgrade, `/ws` requires the exact configured public Origin (scheme/hostname/port), an unexpired session and a completed profile; failures return 401/403. Bind the verified account, username and session deadline to the connection. Joining the same room from another socket of that account is rejected. Reconnect authenticates again and creates a new game member under [multiplayer](multiplayer.md).
+
+Gameplay messages/ticks never access SQLite. The pulse checks the bound deadline/revocation flag, using ordinary disconnect cleanup. Logout/session rotation revoke that local session's sockets. Room/host permissions remain checked per command. Manual SQL deletion of a session affects subsequent HTTP/handshakes; live revocation is owned by logout/rotation and the bound deadline.
+
+[AuthDatabase](../backend/src/main/java/game/AuthDatabase.java) uses a single bounded database executor and per-operation JDBC connections with foreign keys/busy timeout. [TelegramLogin](../backend/src/main/java/game/TelegramLogin.java) uses asynchronous exchange and separate bounded JWT/JWKS work. Neither blocks Netty or simulation. [AuthWeb](../backend/src/main/java/game/AuthWeb.java) owns HTTP, CSRF, Origin and cookies.
+
+## Persistence and migrations
+
+The database is `<project-root>/data/game.sqlite`. The entire root `/data/`, including `-wal`/`-shm` sidecars, is Git-ignored and excluded from Docker builds. [AuthSettings](../backend/src/main/java/game/AuthSettings.java) resolves the checkout root from the application location, independently of shell working directory. A copied standalone JAR defaults to its containing directory; `GAME_PROJECT_ROOT` explicitly selects the root when relocating it. SQLite uses WAL on local storage. Rooms/fights/statistics remain in memory.
+
+Flyway validates/applies ordered SQL from [db/migration](../backend/src/main/resources/db/migration) during startup before requests are accepted. Schema history records versions/checksums. Add a new migration for future changes; never edit applied migrations, silently recreate SQLite or enable Flyway clean. Validation/migration failure prevents startup. Only one application instance may migrate/use an installation.
+
+Container persistence, backups and rollback limits belong to [deployment](../docs/DEPLOYMENT.md#https-and-persistence). Checks belong to [verification](verification.md#authentication-checks).

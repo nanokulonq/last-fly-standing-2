@@ -74,11 +74,13 @@ class FrameSectionsTest {
         assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
         for (String version : List.of("0", "3", "2.5", "\"2\"", "4294967298")) {
             GameServer.Peer peer = new GameServer.Peer(); peer.id = 1;
+            peer.auth = new AuthSession("test", "csrf", peer.id, "Host", "user", Long.MAX_VALUE);
             server.command(peer, "{\"type\":\"create\",\"name\":\"Host\",\"binaryVersion\":" + version + "}");
             assertNull(peer.room);
         }
         for (String version : List.of("", ",\"binaryVersion\":2")) {
             GameServer.Peer peer = new GameServer.Peer(); peer.id = server.ids.incrementAndGet();
+            peer.auth = new AuthSession("test", "csrf", peer.id, "Host", "user", Long.MAX_VALUE);
             server.command(peer, "{\"type\":\"create\",\"name\":\"Host\"" + version + "}");
             assertNotNull(peer.room); assertEquals(version.isEmpty() ? 1 : 2, peer.binaryVersion);
         }

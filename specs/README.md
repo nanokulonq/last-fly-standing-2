@@ -20,6 +20,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Between-wave upgrades](upgrades.md) | Paused personal Common/Rare choices, stacking, stat composition and attempt lifecycle. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
+| [Authentication](authentication.md) | Telegram OIDC, unique profiles, roles, cookie sessions, SQLite and migrations. |
 | [Content settings](content-settings.md) | Canonical class/boss/attack parameters, build generation, validation and adding content. |
 | [Architecture](architecture.md) | Subsystem ownership, implementation map, settings and bounded resources. |
 | [Networking](networking.md) | JSON/binary contracts, delta lifecycle, clocks and client synchronization. |

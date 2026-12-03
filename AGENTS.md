@@ -9,7 +9,7 @@ Cooperative top-down browser bullet hell for 1–8 players, with private rooms a
 - Backend: Java 25, Spring Boot 4, WebFlux/Reactor Netty, raw WebSocket and the Gradle wrapper.
 - Frontend: TypeScript, React, PixiJS, Zustand, Vite and native WebSocket. Dependency manifests own exact versions.
 - One simulation thread owns mutable game state. Netty handlers enqueue bounded commands. Client prediction is presentation only; the server owns gameplay and outcomes.
-- Keep the existing single-process, in-memory architecture. No accounts, database, Redis, microservices, STOMP, SockJS or general-purpose physics engine.
+- Keep one process with in-memory rooms and simulation. Telegram accounts, profiles and sessions use local SQLite; keep database/network I/O off the simulation and Netty event-loop threads. No Redis, microservices, STOMP, SockJS or general-purpose physics engine.
 - Prefer simple, performant changes. Add mechanics only when requested. Preserve bounded queues/pools, sparse deltas and lifecycle cleanup.
 - UI supports Russian (default) and English under the [localization contract](specs/ui.md#localization). Code, comments and documentation are English; preserve the intentional Russian cutscene dialogue. Match the user's language in chat.
 
@@ -45,6 +45,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 | Between-wave cards, permanent attempt stat bonuses | [Upgrades](specs/upgrades.md) |
 | Drops, round upgrades, temporary effects, revival | [Items](specs/items.md) |
 | Rooms, host, membership, late joins | [Multiplayer](specs/multiplayer.md) |
+| Telegram login, profiles, roles, sessions, SQLite/migrations | [Authentication](specs/authentication.md) |
 | Subsystem boundaries, clocks, settings, resource ownership | [Architecture](specs/architecture.md) |
 | Messages, binary frames, snapshots, prediction synchronization | [Networking](specs/networking.md) |
 | Layout, controls, HUD, health display, music | [UI](specs/ui.md) |

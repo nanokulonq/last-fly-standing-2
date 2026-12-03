@@ -31,6 +31,7 @@ RUN apt-get update \
     && groupadd --gid 10001 game \
     && useradd --uid 10001 --gid game --no-create-home --shell /usr/sbin/nologin game
 WORKDIR /game
+RUN mkdir -p /game/data && chown game:game /game/data
 COPY --from=server --chown=game:game /game/backend/build/libs/backend.jar ./game.jar
 USER game
 EXPOSE 8090

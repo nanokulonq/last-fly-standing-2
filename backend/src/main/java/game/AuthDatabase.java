@@ -1,0 +1,128 @@
+package game;
+
+import jakarta.annotation.PreDestroy;
+import org.flywaydb.core.Flyway;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+import reactor.core.scheduler.Schedulers;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+
+@Component
+final class AuthDatabase {
+    record User(long id, String username, String role) {}
+    record Login(String token, AuthSession session) {}
+    private final String url;
+    private final SecureRandom random = new SecureRandom();
+    private final Scheduler io = Schedulers.newBoundedElastic(1, 128, "auth-database");
+    private final Map<String, Set<AuthSession>> sockets = new ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    AuthDatabase(AuthSettings settings) { this(settings.database); }
+    AuthDatabase(Path database) {
+        try {
+            Files.createDirectories(database.toAbsolutePath().getParent());
+            url = "jdbc:sqlite:" + database.toAbsolutePath();
+            try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("PRAGMA journal_mode=WAL"); }
+            Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration")
+                    .cleanDisabled(true).validateMigrationNaming(true).load().migrate();
+        } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }
+    }
+    private Connection connection() throws SQLException {
+        Connection c = DriverManager.getConnection(url);
+        try (Statement s = c.createStatement()) { s.execute("PRAGMA foreign_keys=ON"); s.execute("PRAGMA busy_timeout=5000"); }
+        catch (SQLException ex) { c.close(); throw ex; }
+        return c;
+    }
+    <T> Mono<T> execute(Callable<T> action) { return Mono.fromCallable(action).subscribeOn(io); }
+    String randomToken() { byte[] bytes = new byte[32]; random.nextBytes(bytes); return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
+    static String hash(String token) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
+        catch (Exception ex) { throw new IllegalStateException(ex); }
+    }
+    static boolean same(String a, String b) {
+        return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+    Mono<Login> login(String issuer, String subject, String previousToken) {
+        return execute(() -> {
+            long now = Instant.now().getEpochSecond();
+            String token = randomToken(), csrf = randomToken(), tokenHash = hash(token);
+            try (Connection c = connection()) {
+                c.setAutoCommit(false);
+                try {
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO users(telegram_issuer,telegram_sub,created_at,last_login_at) VALUES(?,?,?,?) ON CONFLICT(telegram_issuer,telegram_sub) DO UPDATE SET last_login_at=excluded.last_login_at")) {
+                        p.setString(1, issuer); p.setString(2, subject); p.setLong(3, now); p.setLong(4, now); p.executeUpdate();
+                    }
+                    User user;
+                    try (PreparedStatement p = c.prepareStatement("SELECT id,username,role FROM users WHERE telegram_issuer=? AND telegram_sub=?")) {
+                        p.setString(1, issuer); p.setString(2, subject);
+                        try (ResultSet r = p.executeQuery()) { if (!r.next()) throw new SQLException("Missing account"); user = new User(r.getLong(1), r.getString(2), r.getString(3)); }
+                    }
+                    try (PreparedStatement p = c.prepareStatement("DELETE FROM sessions WHERE expires_at<=? OR token_hash=?")) {
+                        p.setLong(1, now); p.setString(2, previousToken == null ? "" : hash(previousToken)); p.executeUpdate();
+                    }
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO sessions VALUES(?,?,?,?,?)")) {
+                        p.setString(1, tokenHash); p.setLong(2, user.id()); p.setString(3, csrf); p.setLong(4, now); p.setLong(5, now + AuthSettings.SESSION_SECONDS); p.executeUpdate();
+                    }
+                    c.commit();
+                    if (previousToken != null) revokeSockets(hash(previousToken));
+                    return new Login(token, new AuthSession(tokenHash, csrf, user.id(), user.username(), user.role(), now + AuthSettings.SESSION_SECONDS));
+                } catch (Exception ex) { c.rollback(); throw ex; }
+            }
+        });
+    }
+    Mono<AuthSession> authenticate(String token, boolean socket) {
+        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) return Mono.empty();
+        return authenticateHash(hash(token), socket);
+    }
+    Mono<AuthSession> attachSocket(AuthSession verified) { return authenticateHash(verified.tokenHash, true); }
+    private Mono<AuthSession> authenticateHash(String tokenHash, boolean socket) {
+        return execute(() -> {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("SELECT u.id,u.username,u.role,s.csrf_token,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")) {
+                p.setString(1, tokenHash); p.setLong(2, Instant.now().getEpochSecond());
+                try (ResultSet r = p.executeQuery()) {
+                    if (!r.next()) return null;
+                    AuthSession auth = new AuthSession(tokenHash, r.getString(4), r.getLong(1), r.getString(2), r.getString(3), r.getLong(5));
+                    if (socket) sockets.computeIfAbsent(tokenHash, ignored -> ConcurrentHashMap.newKeySet()).add(auth);
+                    return auth;
+                }
+            }
+        });
+    }
+    void release(AuthSession auth) {
+        sockets.computeIfPresent(auth.tokenHash, (key, values) -> { values.remove(auth); return values.isEmpty() ? null : values; });
+    }
+    Mono<Boolean> logout(AuthSession auth) {
+        return execute(() -> {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("DELETE FROM sessions WHERE token_hash=?")) { p.setString(1, auth.tokenHash); p.executeUpdate(); }
+            revokeSockets(auth.tokenHash); return true;
+        });
+    }
+    private void revokeSockets(String tokenHash) {
+        Set<AuthSession> active = sockets.remove(tokenHash);
+        if (active != null) active.forEach(auth -> auth.revoked = true);
+    }
+    Mono<User> chooseUsername(AuthSession auth, String value) {
+        String username = value.strip();
+        if (!username.matches("[A-Za-z0-9_]{2,20}")) return Mono.error(new AuthFailure(400, "Username must contain 2–20 Latin letters, digits or underscores."));
+        return execute(() -> {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("UPDATE users SET username=?,username_normalized=? WHERE id=? AND username IS NULL AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?)")) {
+                p.setString(1, username); p.setString(2, username.toLowerCase(Locale.ROOT)); p.setLong(3, auth.userId); p.setString(4, auth.tokenHash); p.setLong(5, Instant.now().getEpochSecond());
+                try { if (p.executeUpdate() != 1) throw new AuthFailure(409, "Username has already been chosen or the session has expired."); }
+                catch (SQLException ex) { if (ex.getErrorCode() == 19) throw new AuthFailure(409, "This username is already taken."); throw ex; }
+                return new User(auth.userId, username, auth.role);
+            }
+        });
+    }
+    @PreDestroy void close() { io.dispose(); sockets.values().forEach(values -> values.forEach(auth -> auth.revoked = true)); sockets.clear(); }
+}

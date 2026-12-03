@@ -12,7 +12,12 @@ services:
       - "8090"
     environment:
       PORT: "8090"
+      GAME_PUBLIC_URL: "https://${PUBLIC_HOST:?Set PUBLIC_HOST}"
+      TELEGRAM_CLIENT_ID: "${TELEGRAM_CLIENT_ID:-}"
+      TELEGRAM_CLIENT_SECRET: "${TELEGRAM_CLIENT_SECRET:-}"
       JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError}"
+    volumes:
+      - ./data:/game/data
     mem_limit: ${MEMORY_LIMIT:-1g}
     stop_grace_period: 30s
     cap_drop:

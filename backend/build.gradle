@@ -43,6 +43,9 @@ tasks.register('settingsFixtureTest', JavaExec) {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.20.1'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.xerial:sqlite-jdbc:3.54.1.0'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -61,3 +64,5 @@ tasks.register('settingsBenchmark', JavaExec) {
 tasks.named('processResources') {
     from('../frontend/dist') { into 'static' }
 }
+
+tasks.named('bootRun') { workingDir rootDir }

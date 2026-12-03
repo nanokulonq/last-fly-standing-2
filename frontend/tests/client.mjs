@@ -2,11 +2,23 @@ import { ARENA_WIDTH, CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { WebSocket } from 'ws';
 import { FightPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
 export const base = process.env.GAME_URL ?? 'http://localhost:8090';
+let cookieIndex = 0;
 export class Client {
   constructor() { this.messages = []; this.frame = null; this.bytes = 0; this.frames = 0; this.spawned = 0; this.seq = 0; this.id = 0; this.room = null; this.waiters = new Set(); }
   async open() {
+    if (!this.cookie) {
+      if (process.env.GAME_TEST_AUTH_URL) {
+        const response = await fetch(new URL('/fixture/login', process.env.GAME_TEST_AUTH_URL));
+        const login = await response.json();
+        if (!response.ok || !login.cookie) throw new Error('Could not authenticate the integration client');
+        this.cookie = login.cookie;
+      } else {
+        this.cookie = JSON.parse(process.env.GAME_SESSION_COOKIES ?? '[]')[cookieIndex++];
+        if (!this.cookie) throw new Error('Authenticated integration clients require GAME_TEST_AUTH_URL or GAME_SESSION_COOKIES; see specs/verification.md.');
+      }
+    }
     const url = new URL('/ws', base); url.protocol = url.protocol.replace('http', 'ws');
-    this.ws = new WebSocket(url, { origin: new URL(base).origin });
+    this.ws = new WebSocket(url, { origin: new URL(base).origin, headers: { Cookie: this.cookie } });
     this.ws.on('message', (data, binary) => {
       this.bytes += data.length;
       if (binary) { this.previousFrame = this.frame; this.frame = decodeFrame(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)); this.frames++; this.spawned += this.frame.spawned.length; }

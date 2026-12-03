@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[AuthDatabaseTest](../backend/src/test/java/game/AuthDatabaseTest.java) covers migrations/reopen, stable issuer/subject identity, concurrent normalized username claims, session hashing/rotation/logout/expiry and default/manual roles. [TelegramLoginTest](../backend/src/test/java/game/TelegramLoginTest.java) covers browser binding, one-use state, flow capacity, invite validation and production cookies. HTTP/socket authentication checks are described [below](#authentication-checks).
+
 [StunTest](../backend/src/test/java/game/StunTest.java) covers all three stun sources during windup/active attacks, cancellation without resumption, cooldown elapsed through stun, independent source overlap, partial-slow exclusion, tape capture versus retained flight/swallowing, Kirill question/keyboard/body interactions, reactive collision interruption, stage/reset safety and unchanged cancellation records. [Tongue timing tests](../frontend/tests/tongue-motion.test.mjs) cover immediate cancellation at every render interpolation boundary. [Stun WebSocket checks](../frontend/tests/stun-integration.mjs) verify tongue, book and laser windup/active cancellation on both peers and in late snapshots. The [view harness](../frontend/tests/views.html) checks actual warning/attack geometry removal across two WebGL mounts.
 
 [SurrenderTest](../backend/src/test/java/game/SurrenderTest.java) covers running-match/host authorization, migrated/dead/waiting hosts, cutscenes, shared defeat cleanup, frozen statistics and final frame/results delivery. [integration.mjs](../frontend/tests/integration.mjs) also checks surrender rejection, synchronized defeat with living participants, frozen results and restart over real WebSockets. Browser checks cover host-only visibility, confirmation/cancel/Escape, blocked local controls and narrow-screen placement.
@@ -37,6 +39,14 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 | Player hit stagger | [hit-stagger tests](../frontend/tests/hit-stagger.test.mjs), [PlayerHitTest](../backend/src/test/java/game/PlayerHitTest.java): direction, bounded repeated hits, settling, frame-rate-independent wing boost, validated multiple events, actual fractional/lethal damage, Rewind, snapshot exclusion and lifecycle reset. |
 
 `npm --prefix frontend test` runs Node test files and `npm --prefix frontend run test:integration` runs the WebSocket suites listed in [package.json](../frontend/package.json). Integration/load require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`. Use Gradle's `--tests` filter for individual suites. Build frontend before embedded JAR verification.
+
+## Authentication checks
+
+Build the frontend/JAR, then start `npm --prefix frontend run test:auth-server` with JDK 25 selected. It launches the production JAR with isolated SQLite under ignored `.tools/` and a test-only loopback OIDC provider. Read `AUTH_FIXTURE_READY` for its random URLs; set `GAME_URL` to `base` and `GAME_TEST_AUTH_URL` to `provider` when running `npm --prefix frontend run test:auth`, `test:integration` or `test:load`. Ctrl+C stops the fixture and its Java child. Provider/fixture routes are never packaged into the game JAR.
+
+[auth-integration.mjs](../frontend/tests/auth-integration.mjs) covers actual code exchange/PKCE/signatures/claim validation, nonce/state/browser binding/replay, unfinished-profile admission, unique names, protected roles, CSRF, full Origin checks, server-selected room names, repeat identity and live logout revocation. Gameplay suites authenticate each client through OIDC. Against a separately configured server, `GAME_SESSION_COOKIES` may instead contain a JSON array of existing session Cookie-header values, one per client/account; keep it private and out of logs/Git. There is no application test-login bypass.
+
+Browser checks cover production entry, username validation/save/conflict, repeat login, invitation retention, create/join, lobby/start/gameplay, logout/session loss, both languages, narrow screens and console/cleanup. Real Telegram authorization requires BotFather credentials and registered URLs; the fixture verifies protocol/application integration without claiming a live Telegram test.
 
 ## Browser harnesses
 
