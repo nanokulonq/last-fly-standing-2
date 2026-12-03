@@ -70,7 +70,7 @@ export class MentorView {
   readonly ground = new Container(); readonly flights = new Container(); readonly effects = new Container();
   private readonly aura = this.ground.addChild(new Graphics().circle(0, 0, 1).fill({ color: 0x68d49b, alpha: .09 }).stroke({ color: 0x91e9ba, alpha: .55, width: .012 }));
   private readonly auraRing = this.ground.addChild(new Graphics());
-  private readonly beams = Array.from({ length: BEAMS_PER_AXIS * 2 }, () => {
+  private readonly beams = Array.from({ length: BEAMS_PER_AXIS }, () => {
     const root = this.ground.addChild(new Container());
     const layers = [0x2199f2, 0x60dcff, 0xe7fcff].map(color => { const s = root.addChild(new Sprite(Texture.WHITE)); s.tint = color; s.anchor.set(.5); return s; });
     return { root, layers };
@@ -109,7 +109,7 @@ export class MentorView {
     this.auraRing.rotation = c.displayMotion * .008;
     const pulse = .9 + .1 * Math.sin(c.displayMotion * .6), width = settings.mentorBeamWidth;
     for (let i = 0; i < this.beams.length; i++) {
-      const beam = this.beams[i], vertical = i >= BEAMS_PER_AXIS, fraction = (i % BEAMS_PER_AXIS + 1) / (BEAMS_PER_AXIS + 1);
+      const beam = this.beams[i], vertical = state.beamAxis === 1, fraction = (i + 1) / (BEAMS_PER_AXIS + 1);
       beam.root.visible = alive && state.beamPhase !== 0;
       beam.root.position.set(vertical ? ARENA_WIDTH * fraction : ARENA_WIDTH / 2, vertical ? ARENA_HEIGHT / 2 : ARENA_HEIGHT * fraction);
       beam.root.rotation = vertical ? Math.PI / 2 : 0;

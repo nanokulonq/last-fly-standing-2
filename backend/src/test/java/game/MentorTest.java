@@ -23,7 +23,7 @@ class MentorTest {
 
     @Test void beamsProjectThenFireForFiveSecondsAndCooldownOnlyAfterCompletion() throws Exception {
         Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
-        MentorEncounter m = mentor(e);
+        MentorEncounter m = mentor(e); m.beamAxis = 0;
         Engine.Player p = e.players.get(1); position(p, 100, ArenaBounds.HEIGHT / 2.0);
         steps(e, 59); assertEquals(1, m.beamPhase); assertEquals(1000, p.hp);
         e.step(); assertEquals(2, m.beamPhase); assertEquals(999, p.hp);
@@ -35,7 +35,7 @@ class MentorTest {
     @Test void bothBeamAxesCatchACompleteCrossingAndShareTheirHitInterval() throws Exception {
         for (int axis = 0; axis <= 1; axis++) {
             Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
-            MentorEncounter m = mentor(e); m.beamPhase = 2;
+            MentorEncounter m = mentor(e); m.beamAxis = axis; m.beamPhase = 2;
             Engine.Player p = e.players.get(1);
             p.beforeX = p.beforeY = 100;
             p.x = axis == 0 ? 100 : ArenaBounds.WIDTH - 100;
@@ -132,19 +132,21 @@ class MentorTest {
         steps(e, 60); assertEquals(0, mentor(e).torpedoes.size());
         steps(e, 9); assertEquals(0, mentor(e).torpedoes.size()); e.step(); assertEquals(1, mentor(e).torpedoes.size());
     }
-    @Test void allSevenRowsAndSevenColumnsDamageAndCrossingsShareOneInterval() throws Exception {
+    @Test void sevenBeamsUseOnlyTheSelectedAxisAndShareOneDamageInterval() throws Exception {
         for (int axis = 0; axis < 2; axis++) for (int i = 1; i <= 7; i++) {
             Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
-            MentorEncounter m = mentor(e); m.beamPhase = 2;
+            MentorEncounter m = mentor(e); m.beamAxis = axis; m.beamPhase = 2;
             Engine.Player p = e.players.get(1);
+            position(p, axis == 0 ? ArenaBounds.WIDTH * i / 8.0 : 100, axis == 0 ? 100 : ArenaBounds.HEIGHT * i / 8.0);
+            m.step(e); assertEquals(1000, p.hp, "The other orientation must remain harmless");
             position(p, axis == 0 ? 100 : ArenaBounds.WIDTH * i / 8.0, axis == 0 ? ArenaBounds.HEIGHT * i / 8.0 : 100);
-            m.step(e); assertEquals(999, p.hp, "Every row and column must be active in the same salvo");
+            m.step(e); assertEquals(999, p.hp, "Every beam on the selected axis must be active");
             position(p, ArenaBounds.CENTER_X, ArenaBounds.CENTER_Y);
-            m.step(e); assertEquals(999, p.hp, "Moving to a crossing cannot bypass the shared hit interval");
+            m.step(e); assertEquals(999, p.hp, "Moving to another beam cannot bypass the shared hit interval");
         }
         Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0}", 1);
         mentor(e).beamPhase = 2; position(e.players.get(1), ArenaBounds.CENTER_X, ArenaBounds.CENTER_Y);
-        mentor(e).step(e); assertEquals(999, e.players.get(1).hp, "A crossing deals one hit, not one hit per axis");
+        mentor(e).step(e); assertEquals(999, e.players.get(1).hp);
     }
     @Test void flySizedTorpedoHitsAtItsNewEdgeAndExpiresAfterTwentySeconds() throws Exception {
         Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoSpeed\":10}", 1);

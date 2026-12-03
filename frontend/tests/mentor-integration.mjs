@@ -12,12 +12,15 @@ try {
   await host.wait(c => c.room.settings.mentorSpeed === 0 && c.room.selectedBoss === 'MENTOR');
   host.send({ type: 'start' }); await guest.wait(c => c.frame?.mentor);
   assert.equal(guest.room.bossMaxHp, 300); assert.equal(guest.frame.mentor.beamPhase, 1);
+  const axis = guest.frame.mentor.beamAxis; assert.ok(axis === 0 || axis === 1);
   await host.wait(c => c.frame?.mentor?.beamPhase === 2, 4000);
+  assert.equal(host.frame.mentor.beamAxis, axis, 'The projection orientation stays locked through firing');
   await host.wait(c => c.frame?.mentor?.flights.length >= 2, 5000);
   assert.deepEqual(new Set(host.frame.mentor.flights.map(f => f.target)), new Set([host.id, guest.id]));
   const waiting = await open(); waiting.send({ type: 'join', name: 'Mentor observer', code: host.room.code });
   await waiting.wait(c => c.frame?.mentor);
   assert.equal(waiting.room.bossMaxHp, 300); assert.ok(waiting.frame.mentor.count > 0);
+  assert.equal(waiting.frame.mentor.beamAxis, axis, 'Late spectators see the same selected orientation');
   assert.equal(waiting.frame.mentor.count, waiting.frame.mentor.flights.length);
   assert.equal(waiting.frame.mentor.money.length, 0); assert.equal(waiting.room.players.find(p => p.id === waiting.id).inRound, false);
   // Walk a real participant into the aura; money is a confirmed server event, never inferred from range.

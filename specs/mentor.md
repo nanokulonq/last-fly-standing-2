@@ -6,9 +6,9 @@ Canonical defaults, bounds and editable movement/beam/torpedo/aura parameters li
 
 ## Arena beams
 
-A salvo projects seven horizontal and seven vertical full-arena beams simultaneously. Both sets activate together as a grid. Each set divides its cross-axis into eight equal gaps, with beams at one eighth through seven eighths of the corresponding arena dimension. They are world anchored and share the arena camera/mask, so different players see the same danger.
+A salvo projects exactly seven parallel full-arena beams. Randomly select horizontal or vertical at the start of each projection and retain that orientation through firing. Only the selected orientation is present. The beams divide their cross-axis into eight equal gaps, at one eighth through seven eighths of the corresponding arena dimension. They are world anchored and share the arena camera/mask, so different players see the same danger.
 
-Begin with a harmless projection, then activate damage for the configured duration, then run the cooldown only after firing ends. The next projection starts after that cooldown. All beams are light blue and wider than Bruno's beams. Projection and firing use the same configured hitbox thickness; decorative glow is harmless. Swept player segments catch brief crossings. First contact damages immediately; all fourteen beams share a per-player hit interval, reset on each salvo's activation. Protection uses [the shared damage rules](combat.md#damage-and-protection).
+Begin with a harmless projection, then activate damage for the configured duration, then run the cooldown only after firing ends. The next projection starts after that cooldown. All beams are light blue and wider than Bruno's beams. Projection and firing use the same configured hitbox thickness; decorative glow is harmless. Swept player segments catch brief crossings. First contact damages immediately; all seven beams share a per-player hit interval, reset on each salvo's activation. Protection uses [the shared damage rules](combat.md#damage-and-protection).
 
 Beams are independent arena hazards: boss-specific Frost/stun does not cancel them. Team Slow Time scales their projection, active duration, cooldown and damage interval. Encounter cleanup hides them immediately. Area discharge/decoys do not remove full-arena beams.
 
