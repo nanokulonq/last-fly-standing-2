@@ -38,7 +38,7 @@ Gameplay messages/ticks never access SQLite. The pulse checks the bound deadline
 
 ## Persistence and migrations
 
-The database is `<project-root>/data/game.sqlite`. The entire root `/data/`, including `-wal`/`-shm` sidecars, is Git-ignored and excluded from Docker builds. [AuthSettings](../backend/src/main/java/game/AuthSettings.java) resolves the checkout root from the application location, independently of shell working directory. A copied standalone JAR defaults to its containing directory; `GAME_PROJECT_ROOT` explicitly selects the root when relocating it. SQLite uses WAL on local storage. Rooms/fights/statistics remain in memory.
+The database is `<project-root>/data/game.sqlite`. The entire root `/data/`, including `-wal`/`-shm` sidecars, is Git-ignored and excluded from Docker builds. [AuthSettings](../backend/src/main/java/game/AuthSettings.java) resolves the checkout root from the application location, independently of shell working directory. A copied standalone JAR defaults to its containing directory; `GAME_PROJECT_ROOT` explicitly selects the root when relocating it. SQLite uses WAL on local storage. Rooms/fights and current-match results remain in memory; [lifetime player statistics](player-statistics.md) persist in the same database.
 
 Flyway validates/applies ordered SQL from [db/migration](../backend/src/main/resources/db/migration) during startup before requests are accepted. Schema history records versions/checksums. Add a new migration for future changes; never edit applied migrations, silently recreate SQLite or enable Flyway clean. Validation/migration failure prevents startup. Only one application instance may migrate/use an installation.
 

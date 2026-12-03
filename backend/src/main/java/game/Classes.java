@@ -98,11 +98,15 @@ final class Classes {
     }
     static boolean hurt(Engine e, Engine.Player p, double amount) { return hurt(e, p, amount, e.body().x, e.body().y); }
     static boolean hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {
+        boolean alive = p.alive();
         double damage = Math.min(p.hp, Engine.round(amount));
         if (Pickups.rewind(e, p, damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
-        if (!p.alive()) { p.kit.died(e, p); e.classes.memberLost(e, p.id); Engine.clearDisplacement(p); }
+        if (!p.alive()) {
+            if (alive && e.state == Engine.State.PLAYING) e.statistics.death(p.id);
+            p.kit.died(e, p); e.classes.memberLost(e, p.id); Engine.clearDisplacement(p);
+        }
         return damage > 0;
     }
     void cast(Engine e, Engine.Player p, String slot, double x, double y) {

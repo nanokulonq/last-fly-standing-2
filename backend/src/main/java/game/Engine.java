@@ -3,6 +3,7 @@ package game;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.*;
+import java.util.function.Consumer;
 
 /** All mutable room state is owned by the simulation thread. */
 public final class Engine {
@@ -14,6 +15,7 @@ public final class Engine {
     public enum MatchMode { WAVES, BOSS }
     public static final class Player {
         public final int id; public final String name;
+        final long userId;
         public double x, y, angle, hp, dx, dy, aimX = ArenaBounds.CENTER_X, aimY = ArenaBounds.CENTER_Y, cooldown;
         public boolean fire; public long inputAt; public int sequence, tongueHitTick = -100;
         boolean inRound;
@@ -30,7 +32,8 @@ public final class Engine {
         final Upgrades.Progress upgrades = new Upgrades.Progress();
         final Pickups.Buff buff;
         public Player(int id, String name) { this(id,name,true); }
-        Player(int id, String name, boolean combatant) { this.id = id; this.name = name; this.buff = combatant ? new Pickups.Buff() : null; }
+        Player(int id, String name, boolean combatant) { this(id, name, combatant, 0); }
+        Player(int id, String name, boolean combatant, long userId) { this.id = id; this.name = name; this.userId = userId; this.buff = combatant ? new Pickups.Buff() : null; }
         boolean alive() { return inRound && hp > 0; }
         boolean stunned(int now) { return now < stunnedUntil; }
         boolean pulled(int now) { return now < pullUntil; }
@@ -62,6 +65,7 @@ public final class Engine {
     final Pickups pickups = new Pickups();
     final Upgrades upgrades = new Upgrades();
     final MatchStatistics statistics = new MatchStatistics();
+    private final Consumer<List<MatchStatistics.AccountResult>> completedStatistics;
     private final ArrayDeque<Bullet> pool = new ArrayDeque<>(CAP);
     private final ArrayList<Bullet> spawned = new ArrayList<>();
     private final ArrayList<Integer> removed = new ArrayList<>();
@@ -91,11 +95,19 @@ public final class Engine {
     BossEncounter.Body body() { return encounter.body(); }
 
     public Engine() { this(Encounters.ALL, new Random()); }
+    Engine(Consumer<List<MatchStatistics.AccountResult>> completedStatistics) {
+        this(Encounters.ALL, new Random(), new Classes(), completedStatistics);
+    }
     Engine(List<Encounters.Definition> definitions) { this(definitions, new Random()); }
     Engine(List<Encounters.Definition> definitions, Random random, ArenaHazards.Source... additionalHazards) {
         this(definitions, random, new Classes(), additionalHazards);
     }
     Engine(List<Encounters.Definition> definitions, Random random, Classes classes, ArenaHazards.Source... additionalHazards) {
+        this(definitions, random, classes, ignored -> { }, additionalHazards);
+    }
+    private Engine(List<Encounters.Definition> definitions, Random random, Classes classes,
+                   Consumer<List<MatchStatistics.AccountResult>> completedStatistics, ArenaHazards.Source... additionalHazards) {
+        this.completedStatistics = completedStatistics;
         this.classes = classes;
         waves = new Waves(definitions, random);
         for (Encounters.Definition definition : definitions) encounters.put(definition.id(), definition.create());
@@ -121,14 +133,19 @@ public final class Engine {
     int allocatedBullets;
 
     public Player join(int id, String name) {
+        return join(id, name, 0);
+    }
+    Player join(int id, String name, long userId) {
         if (players.size() >= 8) throw new IllegalArgumentException("This room is full (8 players).");
         if (name == null || name.strip().length() < 2 || name.strip().length() > 20)
             throw new IllegalArgumentException("Use a nickname with 2–20 characters.");
-        Player p = new Player(id, name.strip()); players.put(id, p);
+        Player p = new Player(id, name.strip(), true, userId); players.put(id, p);
         if (players.size() == 1) host = id;
         return p;
     }
     public void leave(int id) {
+        Player leaving = players.get(id);
+        if (state == State.PLAYING && !waveCleared && leaving != null && leaving.alive()) statistics.death(id);
         players.remove(id);
         classes.memberLost(this, id);
         if (host == id) host = players.keySet().stream().findFirst().orElse(0);
@@ -172,6 +189,7 @@ public final class Engine {
     public void surrender(int id) {
         authorize(id);
         if (state != State.PLAYING) throw new IllegalArgumentException("No match is running.");
+        for (Player p : players.values()) if (p.alive()) statistics.death(p.id);
         finish(State.DEFEAT);
     }
     private void beginWave() {
@@ -205,10 +223,12 @@ public final class Engine {
         encounter.reset(this); targets.beginEncounter();
     }
     void finish(State result) {
+        if (state != State.PLAYING) return;
         statistics.finish();
         hazards.endEncounter(this);
         waveCleared = false; upgrades.close(this); encounter.clear(this);
         state = result; clearBullets(); classes.reset(this); pickups.reset(this); resetPlayerEffects();
+        completedStatistics.accept(statistics.accountResults());
     }
     HitBoss primaryBoss() { return encounter.primaryBoss(); }
     boolean cinematic() { return encounter.cinematic(this); }
@@ -331,6 +351,7 @@ public final class Engine {
     void checkWaveClear() {
         if (state != State.PLAYING || waveCleared || !encounter.defeated(this)) return;
         if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
+        statistics.clearWave(players.values(), wave);
         if (mode == MatchMode.BOSS) { finish(State.VICTORY); return; }
         waveCleared = true;
         hazards.endEncounter(this);

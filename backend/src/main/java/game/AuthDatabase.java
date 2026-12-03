@@ -124,5 +124,33 @@ final class AuthDatabase {
             }
         });
     }
-    @PreDestroy void close() { io.dispose(); sockets.values().forEach(values -> values.forEach(auth -> auth.revoked = true)); sockets.clear(); }
+    Mono<Void> recordStatistics(List<MatchStatistics.AccountResult> results) {
+        if (results.isEmpty()) return Mono.empty();
+        return execute(() -> {
+            try (Connection c = connection()) {
+                c.setAutoCommit(false);
+                try (PreparedStatement p = c.prepareStatement("""
+                        INSERT INTO player_statistics(user_id,max_wave,total_waves,damage,deaths,kills) VALUES(?,?,?,?,?,?)
+                        ON CONFLICT(user_id) DO UPDATE SET
+                            max_wave=MAX(max_wave,excluded.max_wave),
+                            total_waves=total_waves+excluded.total_waves,
+                            damage=ROUND(damage+excluded.damage,1),
+                            deaths=deaths+excluded.deaths,
+                            kills=kills+excluded.kills
+                        """)) {
+                    for (MatchStatistics.AccountResult result : results) {
+                        p.setLong(1, result.userId()); p.setInt(2, result.maxWave()); p.setLong(3, result.totalWaves());
+                        p.setDouble(4, result.damage()); p.setLong(5, result.deaths()); p.setLong(6, result.kills());
+                        p.addBatch();
+                    }
+                    p.executeBatch(); c.commit();
+                } catch (Exception ex) { c.rollback(); throw ex; }
+            }
+            return true;
+        }).then();
+    }
+    @PreDestroy void close() {
+        io.disposeGracefully().block();
+        sockets.values().forEach(values -> values.forEach(auth -> auth.revoked = true)); sockets.clear();
+    }
 }

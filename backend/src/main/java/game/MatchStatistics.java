@@ -8,12 +8,16 @@ import java.util.Map;
 /** Simulation-thread-owned counters for the at-most-eight starting match participants. */
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
+    record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills) { }
     private static final class Entry {
         final int id;
         final String name;
+        final long userId;
         double damage;
         long aliveTicks;
-        Entry(Engine.Player player) { id = player.id; name = player.name; }
+        int maxWave;
+        long totalWaves, deaths, kills;
+        Entry(Engine.Player player) { id = player.id; name = player.name; userId = player.userId; }
     }
     private final Map<Integer, Entry> entries = new LinkedHashMap<>();
     private List<Result> results = List.of();
@@ -33,9 +37,25 @@ final class MatchStatistics {
         Entry entry = entries.get(owner);
         if (entry != null && damage > 0) entry.damage = Engine.round(entry.damage + damage);
     }
+    void clearWave(Collection<Engine.Player> players, int wave) {
+        for (Engine.Player player : players) {
+            Entry entry = entries.get(player.id);
+            if (entry == null) continue;
+            entry.maxWave = wave; entry.totalWaves++;
+            if (player.alive()) entry.kills++;
+        }
+    }
+    void death(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null) entry.deaths++;
+    }
     void finish() {
         results = entries.values().stream()
                 .map(e -> new Result(e.id, e.name, e.damage, e.aliveTicks * Engine.DT)).toList();
     }
     List<Result> results() { return results; }
+    List<AccountResult> accountResults() {
+        return entries.values().stream().filter(e -> e.userId > 0)
+                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills)).toList();
+    }
 }

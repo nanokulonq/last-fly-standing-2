@@ -28,7 +28,11 @@ public class GameServer implements WebSocketHandler {
     final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "game-loop"));
     final SecureRandom random = new SecureRandom();
     long lastTick = System.nanoTime(); double accumulator;
-    static final class Room { String code; Engine engine = new Engine(); Map<Integer, Peer> peers = new LinkedHashMap<>(); }
+    static final class Room {
+        String code; Engine engine; Map<Integer, Peer> peers = new LinkedHashMap<>();
+        Room() { this(new Engine()); }
+        Room(Engine engine) { this.engine = engine; }
+    }
     static final class Peer {
         AuthSession auth;
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
@@ -89,7 +93,8 @@ public class GameServer implements WebSocketHandler {
                 Room room;
                 if (type.equals("create")) {
                     if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
-                    room = new Room();
+                    room = new Room(new Engine(results -> authDatabase.recordStatistics(results)
+                            .subscribe(null, error -> System.err.println("Could not save completed match statistics: " + error))));
                     do { room.code = code(); } while (rooms.containsKey(room.code));
                 } else {
                     room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
@@ -97,7 +102,7 @@ public class GameServer implements WebSocketHandler {
                 }
                 if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
                     throw new IllegalArgumentException("You are already in this room in another tab.");
-                room.engine.join(p.id, p.auth.username);
+                room.engine.join(p.id, p.auth.username, p.auth.userId);
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
                 p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion)));

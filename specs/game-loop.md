@@ -20,7 +20,7 @@ Damage sums actual rounded boss HP loss across every wave, boss and life. Attrib
 
 Survival time sums fixed simulation steps begun while the connected participant is alive. Include cutscenes, the lethal step and all waves; exclude time dead or disconnected. Pickup revival and wave recovery resume the same counter. There is no extra time increment for the wave-initialization step.
 
-Freeze results at match end, exposing the same totals to every room member, including waiting spectators and members joining during results. Preserve them through class/settings edits and membership changes. Lobby entry and a new match clear results; a new match builds a fresh roster. No history or external persistence is retained. [UI](ui.md#match-and-results) owns rankings and presentation; [networking](networking.md#transport-and-control-messages) owns delivery.
+Freeze results at match end, exposing the same totals to every room member, including waiting spectators and members joining during results. Preserve them through class/settings edits and membership changes. Lobby entry and a new match clear results; a new match builds a fresh roster. These result rows have no persistent history; separate [lifetime account counters](player-statistics.md) are saved at match end without changing these results. [UI](ui.md#match-and-results) owns rankings and presentation; [networking](networking.md#transport-and-control-messages) owns delivery.
 
 ## Initialization and boundaries
 
