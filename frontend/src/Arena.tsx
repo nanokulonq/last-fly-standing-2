@@ -26,6 +26,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = CENTER_X, aimY = CENTER_Y, sequence = 0;
     const camera = new ArenaCamera();
+    const spectatorTarget = { x: CENTER_X, y: CENTER_Y };
     const cameraCue: CameraCue = { key: '', age: 0, duration: 1, x: CENTER_X, y: CENTER_Y, hold: false };
     const viewport = { left: 0, top: 0, right: VIEW_WIDTH, bottom: VIEW_HEIGHT };
     let pointerX: number | undefined, pointerY: number | undefined, resetCamera = true;
@@ -251,7 +252,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.body.position.set(x, y); entity.body.alpha = player.hp > 0 ? 1 : .22;
           if (player.id === id) {
             // Aim and facing use the camera that will render this same frame.
-            updateCamera(x, y, encounter); cameraFollowed = true;
+            if (player.hp > 0 || !living) { updateCamera(x, y, encounter); cameraFollowed = true; }
             if (player.hp <= 0) { lastTick = -1; predictedDash = undefined; keys.clear(); fire = false; }
           }
           const protectedNow = living && player.hp > 0 && world.motionTick < player.invulnerableUntil;
@@ -285,7 +286,11 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
             room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10, room.players.find(p => p.id === player.id)?.upgrades?.shieldRadius ?? 85);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
-        if (!cameraFollowed) updateCamera(bossX, bossY, encounter);
+        if (!cameraFollowed) {
+          spectatorTarget.x = bossX; spectatorTarget.y = bossY;
+          if (living) encounter.spectate(frame, spectatorTarget);
+          updateCamera(spectatorTarget.x, spectatorTarget.y, encounter);
+        }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
         for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
           effectsFor(shot.kind).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);

@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from '../src/Arena';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
-import { BrunoPhase, FightPhase, KirillPhase, idleKit } from '../src/protocol.mjs';
+import { BrunoPhase, FightPhase, KirillPhase, idleKit, idleFrost } from '../src/protocol.mjs';
 import { arrowState, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
@@ -16,12 +16,29 @@ world.actors = room.players.map((p, i) => ({ ...p, x: CENTER_X + Math.cos(i * Ma
   stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: i ? 0 : 3 } }));
 world.previous = world.actors;
 let scene = '', sceneAt = 0;
+let watching = '';
 let pull: { x: number; y: number; started: number } | undefined;
 function place(x: number, y: number) {
+  watching = ''; room.state = 'PLAYING'; world.bossHp = 5000; world.mentor = null; world.bruno.hp = 0;
   pull = undefined; world.actors[0].forcedUntil = world.actors[0].forcedVx = world.actors[0].forcedVy = 0;
   scene = ''; world.bruno.phase = BrunoPhase.dormant; world.fightPhase = FightPhase.opening; world.kirill = null;
   room.encounter = 'TIMUR'; room.epoch++; world.actors[0].x = x; world.actors[0].y = y; world.actors[0].hp = 10;
   world.previous = structuredClone(world.actors);
+}
+function watch(kind: string) {
+  place(20, 20); watching = kind; world.actors[0].hp = 0;
+  if (kind === 'bruno' || kind === 'finale') {
+    world.bruno.phase = BrunoPhase.cooldown; world.bruno.hp = 150;
+    if (kind === 'finale') { world.fightPhase = FightPhase.final; world.bossHp = 0; }
+    world.previousBruno = { ...world.bruno };
+  }
+  if (kind === 'alexander') {
+    room.encounter = 'MENTOR'; world.bossHp = 0;
+    const eyes = () => ({ phase: 0, time: 0, target: 2, left: 0, right: 0, strikeX: 0, strikeY: 0, locked: 0 });
+    world.mentor = { phase: 4, started: world.tick, assistantX: CENTER_X, assistantY: CENTER_Y, assistantHp: 150, assistantMaxHp: 150,
+      assistantFacing: 1, flightTime: 0, assistantFrost: idleFrost(), assistantStun: 0, primaryStun: 0, mentorEyes: eyes(), assistantEyes: eyes(),
+      beamPhase: 0, beamAxis: 0, beamTime: 0, facing: 1, walkTime: 0, count: 0, flights: [], removed: [], money: [], planes: { count: 0, flights: [], removed: [] } };
+  }
 }
 function displace(kind: 'blink' | 'pull') {
   scene = ''; room.encounter = 'TIMUR'; world.kirill = null;
@@ -72,6 +89,16 @@ function passives(custom = false, active = false) {
 }
 setInterval(() => {
   world.tick += 3; world.received = performance.now();
+  if (watching && room.state === 'PLAYING') {
+    const t = performance.now() / 1000, x = CENTER_X + Math.sin(t * .5) * 700, y = CENTER_Y + Math.cos(t * .5) * 400;
+    world.previousBossX = world.bossX; world.previousBossY = world.bossY;
+    world.previousBruno = { ...world.bruno };
+    if (watching === 'bruno' || watching === 'finale') { world.bruno.x = x; world.bruno.y = y; }
+    else if (world.mentor) { world.mentor.assistantX = x; world.mentor.assistantY = y; world.mentor.flightTime += .05; }
+    else { world.bossX = x; world.bossY = y; }
+    world.previous = structuredClone(world.actors);
+    world.actors[1].x = x + 250; world.actors[1].y = y + 200;
+  }
   if (scene) {
     const age = (performance.now() - sceneAt) / 1000;
     if (scene === 'intro') { world.bruno.time = age; if (age >= 3) { world.bruno.phase = BrunoPhase.approach; scene = ''; } }
@@ -103,6 +130,10 @@ function render() { root.render(<div className="app app--match"><main className=
     <button onClick={() => cutscene('intro')}>Timur cutscene</button>
     <button onClick={() => cutscene('absorption')}>Absorption and revival</button><button onClick={() => cutscene('kirill')}>Kirill cutscene</button>
     <button onClick={() => { world.actors[0].hp = 0; }}>Death</button><button onClick={() => { useGame.setState({ id: 99 }); }}>Spectator</button>
+    <button onClick={() => watch('timur')}>Watch moving Timur</button><button onClick={() => watch('bruno')}>Watch solo Bruno</button>
+    <button onClick={() => watch('finale')}>Watch surviving Bruno</button><button onClick={() => watch('alexander')}>Watch surviving Alexander</button>
+    <button onClick={() => { world.actors[0].hp = 10; }}>Revive</button>
+    <button onClick={() => { room.state = 'DEFEAT'; }}>Results</button>
     <button onClick={() => { useGame.setState({ id: 1 }); place(2320, 1080); }}>Reset</button>
     <button onClick={() => { mount++; render(); }}>Remount</button>
   </nav></main></div>); }

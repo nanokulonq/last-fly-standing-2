@@ -13,10 +13,12 @@ import type { Lifecycle, Registry, ViewFrame } from './types';
 import type { ProjectileViews } from './ProjectileViews';
 import { viewRegistry } from './registry.mjs';
 import { energyDefaults } from '../energyMotion.mjs';
+import { primaryCameraTarget, timurCameraTarget, mentorCameraTarget, type CameraTarget } from './spectatorCamera.mjs';
 
 export interface EncounterView extends Lifecycle<ViewFrame> {
   background: Sprite; body: Container; afterActors: Container; overlay: Container;
   camera(c: ViewFrame, cue: CameraCue): boolean;
+  spectate(c: ViewFrame, target: CameraTarget): void;
   hit(hit: Impact, age: number, c: ViewFrame, projectiles: ProjectileViews): void;
   clip(x: number, y: number, nx: number, ny: number, c: ViewFrame): { x: number; y: number } | null;
 }
@@ -52,7 +54,7 @@ const timurModule = {
       view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
     };
     reset();
-    return { ...view, reset,
+    return { ...view, reset, spectate: timurCameraTarget,
       camera: (c, cue) => {
         const w = c.world, phase = w.bruno.phase;
         if (w.fightPhase === FightPhase.absorption)
@@ -110,7 +112,7 @@ const kirillModule = {
       view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
     };
     reset();
-    return { ...view, reset,
+    return { ...view, reset, spectate: primaryCameraTarget,
       camera: (c, cue) => {
         const k = c.world.kirill, settings = c.room.settings.kirill;
         return !!settings && k?.phase === KirillPhase.transformation && cameraCue(cue, 'transformation',
@@ -147,7 +149,7 @@ const mentorModule = {
       view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
     };
     reset();
-    return { ...view, reset, camera: (c, cue) => {
+    return { ...view, reset, spectate: mentorCameraTarget, camera: (c, cue) => {
         const s = c.world.mentor; if (!s || ![1, 3].includes(s.phase)) return false;
         const age = (c.world.tick - s.started) / 60 + c.extrapolate;
         if (s.phase === 1) return cameraCue(cue, 'mentor-arrival', age, 9.5,
