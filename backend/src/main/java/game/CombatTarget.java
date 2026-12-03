@@ -60,9 +60,9 @@ abstract class CombatTarget {
 
     static final class Effects {
         int meltInterval = 60;
-        int stacks, meltAt, freezeUntil, freezeStunUntil, stunUntil;
+        int stacks, meltAt, freezeUntil, freezeStunUntil, stunUntil, frostOwner, freezeOwner;
         double freezePower, remainder;
-        void resetFrost() { meltInterval = 60; stacks = meltAt = freezeUntil = freezeStunUntil = 0; freezePower = remainder = 0; }
+        void resetFrost() { meltInterval = 60; stacks = meltAt = freezeUntil = freezeStunUntil = frostOwner = freezeOwner = 0; freezePower = remainder = 0; }
         void reset() { resetFrost(); stunUntil = 0; }
         void melt(int now) { if (stacks > 0 && now >= meltAt) { stacks--; meltAt = now + meltInterval; } }
         boolean frozen(int now) { return now < freezeStunUntil || now < freezeUntil && freezePower >= 1; }

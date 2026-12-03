@@ -22,6 +22,11 @@ abstract class FlyClass {
     void hurt(Engine e, Engine.Player p, double actual) { }
     // Called after the owner's shot and Ghost duration reduction.
     void shoot(Engine e, Engine.Player p) { }
+    boolean weapon(Engine e, Engine.Player p) {
+        int before = e.bullets.size(); e.spawnOwned(p, p.x, p.y, Classes.damage(e, p)); return e.bullets.size() > before;
+    }
+    void aimWeapon(Engine e, Engine.Player p) { }
+    int bounces(Engine.Player p) { return 0; }
     void castQ(Engine e, Engine.Player p, double x, double y) { }
     void castE(Engine e, Engine.Player p, double x, double y) { }
     void died(Engine e, Engine.Player p) { qUntil = eUntil = 0; }

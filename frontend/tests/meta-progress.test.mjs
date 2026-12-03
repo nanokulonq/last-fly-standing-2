@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { activePath, achievements, nodes, unlocked } from '../src/metaProgress.mjs';
+import { decodeFrame } from '../src/protocol.mjs';
+import { FrameSection, FRAME_MAGIC } from '../src/frameSections.mjs';
+import ru from '../src/locales/ru.mjs';
+
+test('achievement thresholds unlock both exclusive paths and retain their ancestors', () => {
+  const state = { slowTicks: 0, shots: 10000, selected: 'FROST' };
+  assert.ok(unlocked(state, 'FROST')); assert.equal(unlocked(state, 'SNOW'), false);
+  state.slowTicks = 30000; assert.ok(unlocked(state, 'SNOW_II')); assert.equal(unlocked(state, 'BEAM'), false);
+  state.slowTicks = 180000; assert.ok(nodes.every(n => unlocked(state, n.id)));
+  assert.deepEqual([...activePath('WINTER_BEAM')], ['WINTER_BEAM', 'BEAM', 'TRAIL', 'FROST']);
+  assert.deepEqual([...activePath('SNOW_II')], ['SNOW_II', 'SNOW', 'TRAIL', 'FROST']);
+  for (const node of nodes) for (const key of [node.name, node.description]) assert.ok(Object.hasOwn(ru, key), key);
+  for (const achievement of achievements) assert.ok(Object.hasOwn(ru, achievement.name));
+});
+
+function fixture() {
+  const b = new ArrayBuffer(496), v = new DataView(b);
+  v.setInt32(4, 60, true); v.setInt32(8, 1, true); v.setInt32(76, 2, true);
+  v.setInt32(80, 1, true); v.setFloat32(96, 5, true); v.setInt32(140, 2, true); v.setFloat32(156, 5, true);
+  v.setInt32(272, 60, true); v.setInt32(276, FrameSection.classes, true); v.setInt32(280, 2, true);
+  v.setInt32(284, 1, true); v.setInt32(288, 2, true); v.setInt32(332, 2, true);
+  v.setFloat32(432, -1, true); v.setInt32(440, FrameSection.hits, true);
+  v.setInt32(448, FrameSection.cryo, true); v.setInt32(452, 1, true);
+  v.setInt32(456, 1, true); v.setInt32(460, 75, true);
+  for (const [at, n] of [[464, 100], [468, 200], [472, 500], [476, 200], [484, 100], [488, 200]]) v.setFloat32(at, n, true);
+  v.setInt32(480, 1, true); v.setInt32(492, 180, true);
+  return b;
+}
+function sections(buffer) {
+  const parts = [[1, 0, 212], [2, 212, 276], [FrameSection.classes, 276, 412], [3, 412, 440], [FrameSection.hits, 440, 448], [FrameSection.cryo, 448, buffer.byteLength]];
+  const out = new ArrayBuffer(buffer.byteLength + 12 + parts.length * 12), v = new DataView(out); let at = 0;
+  for (const n of [FRAME_MAGIC, 2, parts.length]) { v.setInt32(at, n, true); at += 4; }
+  for (const [id, start, end] of parts.reverse()) {
+    for (const n of [id, end - start, 1]) { v.setInt32(at, n, true); at += 4; }
+    new Uint8Array(out, at, end - start).set(new Uint8Array(buffer, start, end - start)); at += end - start;
+  }
+  return out;
+}
+test('Cryo ray and bounded trails decode in both formats and reordered sections', () => {
+  const b = fixture(), expected = [{ id: 1, beamUntil: 75, x: 100, y: 200, endX: 500, endY: 200, trails: [{ x: 100, y: 200, until: 180 }] }];
+  assert.deepEqual(decodeFrame(b).cryo, expected); assert.deepEqual(decodeFrame(sections(b)).cryo, expected);
+  assert.deepEqual(decodeFrame(b.slice(0, 448)).cryo, []);
+});
+test('Cryo rejects wrong owners, duplicate capacity, invalid lifetimes, geometry and truncation', () => {
+  for (const [at, value, float = false] of [[452, 9], [456, 2], [460, -1], [460, 60], [464, -1, true], [472, Infinity, true], [480, 33], [492, 60], [492, 181]]) {
+    const b = fixture(); new DataView(b)[float ? 'setFloat32' : 'setInt32'](at, value, true);
+    assert.throws(() => decodeFrame(b));
+  }
+  for (let n = 449; n < 496; n++) assert.throws(() => decodeFrame(fixture().slice(0, n)));
+});

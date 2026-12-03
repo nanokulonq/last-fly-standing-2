@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlyArt } from './Art';
+import { Arsenal } from './Arsenal';
 import { chooseUsername, loadAuth, request, useAuth } from './auth';
 import { connect, useGame } from './store';
 import { t } from './i18n.mjs';
 import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
 import type { Statistics, StatisticMetric } from './statistics.mjs';
 
-type Screen = 'home' | 'play' | 'statistics' | 'leaderboard';
+type Screen = 'home' | 'play' | 'statistics' | 'leaderboard' | 'arsenal';
 type Leader = { id: number; username: string; statistics: Statistics };
 const metrics: StatisticMetric[] = ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd'];
 function metricLabel(metric: StatisticMetric) {
@@ -88,14 +89,14 @@ function Dashboard({ username, userId, invite }: { username: string; userId: num
   function navigate(next: Screen) { setScreen(next); }
   useEffect(() => { heading.current?.focus(); }, [screen]);
   return <main className="home-shell">
-    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><div className="home-player"><span className="online-dot"/>{username}</div><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–8 players')}</span>}</div>
+    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><div className="home-player"><span className="online-dot"/>{username}</div><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–8 players')}</span>}</div>
     {screen === 'home' ? <nav className="home-grid" aria-label={t('Main menu')}>
       <button className="menu-card menu-card--play" onClick={() => navigate('play')}><div className="menu-card-copy"><span className="menu-icon"><MenuIcon kind="play"/></span><h2>{t('Play')}</h2><p>{t('Create a room or join your squad')}</p><span className="card-action">{t('Choose a room')} <span aria-hidden="true">→</span></span></div><div className="menu-fly-scene" aria-hidden="true"><div className="menu-orbit"/><FlyArt className="menu-fly"/><span className="scene-shot scene-shot--one"/><span className="scene-shot scene-shot--two"/><span className="scene-shot scene-shot--three"/></div></button>
-      <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
+      <button className="menu-card menu-card--locked" onClick={() => navigate('arsenal')}><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span aria-hidden="true">→</span></button>
       <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="shop"/></span><h2>{t('Shop')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
       <button className="menu-card menu-card--stats" onClick={() => navigate('statistics')}><span className="menu-icon"><MenuIcon kind="statistics"/></span><div><h2>{t('Statistics')}</h2><p>{t('Your waves, damage and victories')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
       <button className="menu-card menu-card--leaders" onClick={() => navigate('leaderboard')}><span className="menu-icon"><MenuIcon kind="leaderboard"/></span><div><h2>{t('Leaderboard')}</h2><p>{t('Top players across six rankings')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
-    </nav> : screen === 'play' ? <PlayView invite={invite}/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
+    </nav> : screen === 'play' ? <PlayView invite={invite}/> : screen === 'arsenal' ? <Arsenal/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
   </main>;
 }
 

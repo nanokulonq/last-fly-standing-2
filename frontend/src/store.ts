@@ -2,6 +2,7 @@ import { CENTER_X, CENTER_Y } from './arenaGeometry.mjs';
 import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
+import { notifyAchievements } from './metaNotices';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
@@ -10,7 +11,7 @@ import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
 export type Encounter = 'TIMUR' | 'KIRILL' | 'MENTOR';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; startCountdown?: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression }[] };
+export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; startCountdown?: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression; ability?: string }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: CENTER_X + 1.2, strikeY: CENTER_Y - 26.4, tipX: CENTER_X + 1.2, tipY: CENTER_Y - 26.4 });
@@ -39,7 +40,7 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, mentor: null as MentorFrame | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), cryo: [] as ReturnType<typeof decodeFrame>['cryo'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
   world.mentor = null; mentorFlights.clear(); mentorPlanes.clear(); mentorMoney.length = 0;
@@ -51,7 +52,7 @@ function clearHazards() {
 function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; }
 function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); world.frost = { timur: idleFrost(), bruno: idleFrost() }; }
 function clearClasses() {
-  world.symbiote = idleSymbiote();
+  world.symbiote = idleSymbiote(); world.cryo = [];
   world.volt = { primaryStunUntil: 0, brunoStunUntil: 0 };
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
   for (const actor of [...world.actors, ...world.previous]) actor.kit = { ...idleKit(), kind: actor.kit.kind };
@@ -95,6 +96,7 @@ export async function connect(code?: string) {
       }
       if (frame.epoch !== useGame.getState().room?.epoch) return;
       if (frame.tick <= world.tick) return;
+      const previousTick = world.tick;
       const firstFrame = world.tick < 0;
       if (expectsSnapshot) { snapshotTick = frame.tick; snapshotMotionTick = frame.motionTick; expectsSnapshot = false; }
       world.previous = firstFrame ? frame.actors : world.actors;
@@ -144,7 +146,7 @@ export async function connect(code?: string) {
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);
       for (const shot of frame.spawned)
-        if (!shot.team && shot.born > snapshotTick && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
+        if (!shot.team && shot.born > Math.max(snapshotTick, previousTick) && combatEvents.shots.length < 2048) combatEvents.shots.push(shot);
       for (const hit of frame.impacts)
         if (hit.tick > snapshotTick && combatEvents.impacts.length < 2048) combatEvents.impacts.push(hit);
       for (const hit of frame.playerHits)
@@ -154,6 +156,7 @@ export async function connect(code?: string) {
     }
     metrics.incoming += new TextEncoder().encode(event.data).length;
     const message = JSON.parse(event.data);
+    if (message.type === 'achievements' && Array.isArray(message.completed)) notifyAchievements(message.completed);
     if (message.type === 'welcome') {
       expectsSnapshot = message.snapshot === true;
       useGame.setState({ id: message.id, canEditSettings: message.canEditSettings === true });

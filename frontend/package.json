@@ -11,6 +11,7 @@
     "test:load": "node tests/load.mjs",
     "test:auth": "node tests/auth-integration.mjs",
     "test:admin": "node tests/admin-settings-integration.mjs",
+    "test:meta": "node --experimental-sqlite tests/meta-integration.mjs",
     "test:auth-server": "node --experimental-sqlite tests/auth-server.mjs",
     "prebuild": "node ../scripts/generate-settings.mjs",
     "predev": "node ../scripts/generate-settings.mjs",

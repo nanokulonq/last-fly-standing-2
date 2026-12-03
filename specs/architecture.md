@@ -21,6 +21,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | Combat target identities, geometry, effects and life-bound damage | [CombatTarget.java](../backend/src/main/java/game/CombatTarget.java), [CombatTargets.java](../backend/src/main/java/game/CombatTargets.java); [shared contract](combat-targets.md) |
 | In-memory current-match results | [MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java); counting and lifecycle in [game loop](game-loop.md#match-statistics) |
 | Persistent account counters and match-end batches | [Player statistics](player-statistics.md); the existing account database worker owns SQLite writes. |
+| Persistent achievements and arsenal loadouts | [Meta progression](meta-progression.md); fixed match counters share the statistics batch/transaction and database worker. |
 | Canonical parameters, generated defaults/types/bounds and atomic validation | [Content settings](content-settings.md), [SettingsPatch.java](../backend/src/main/java/game/SettingsPatch.java) |
 | Timur's body, phases, tongue/kick, Bruno and rain/gates | [TimurEncounter.java](../backend/src/main/java/game/TimurEncounter.java), [Bruno.java](../backend/src/main/java/game/Bruno.java) |
 | Kirill's body, phases and encounter hazards | [KirillEncounter.java](../backend/src/main/java/game/KirillEncounter.java), [Kirill.java](../backend/src/main/java/game/Kirill.java), [KirillHazards.java](../backend/src/main/java/game/KirillHazards.java) |

@@ -1,6 +1,7 @@
 import { t } from './i18n.mjs';
 import { playerSettings } from './progression';
 import type { Progression } from './progression';
+import { nodes } from './metaProgress.mjs';
 import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
@@ -57,7 +58,7 @@ function skillIcon(icon: string) { return icon === 'placeholder' ? '/assets/symb
 const classSkins: Record<ClassName, string> = { ACE: 'acefly', QUEEN: 'queenfly', CRYO: 'cryofly', VOLT: 'electricfly', SYMBIOTE: 'symbiotefly' };
 const passiveIcons: Record<ClassName, string> = { ACE: 'inertia', QUEEN: 'brood', CRYO: 'frost', VOLT: 'capacitor', SYMBIOTE: 'lifeforce' };
 
-function ClassPortrait({ kind }: { kind: ClassName }) {
+export function ClassPortrait({ kind }: { kind: ClassName }) {
   const skin = `/assets/fly/${classSkins[kind]}`;
   return <svg className="class-portrait" viewBox="-40 -40 320 320" aria-hidden="true">
     <image href={`${skin}_body.svg`} width="240" height="240"/>
@@ -66,8 +67,8 @@ function ClassPortrait({ kind }: { kind: ClassName }) {
   </svg>;
 }
 
-function PassiveIcon({ kind }: { kind: ClassName }) {
-  return <span className="passive-art" aria-hidden="true"><img src={skillIcon(passiveIcons[kind])} alt=""/></span>;
+function PassiveIcon({ kind, icon }: { kind: ClassName; icon?: string }) {
+  return <span className="passive-art" aria-hidden="true"><img src={skillIcon(icon ?? passiveIcons[kind])} alt=""/></span>;
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
@@ -101,8 +102,10 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const both = world.bossHp > 0 && (finale && gemActive || !!world.mentor && world.mentor.assistantHp > 0 && [2,4].includes(world.mentor.phase));
   const frostLabel = both ? `${t(world.mentor ? "IT Mentor" : "Timur")} ${timurStacks}/${balance.cryoMaxStacks}, ${t(world.mentor ? "Alexander" : "Bruno")} ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
   const passive = kind === 'SYMBIOTE' ? `+${Math.round((world.symbiote.states.get(actor.id)?.bonus ?? 0) * 100)}%` : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
+  const node = kind === 'CRYO' ? nodes.find(n => n.id === room.players.find(p => p.id === actor.id)?.ability) : undefined;
+  const passiveName = node?.name ?? kit.passive;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={t`${t(kit.name)} abilities`}>
-    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${t(kit.passive)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{t(kit.passive)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>
+    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.id !== 'FROST' && <p>{t(node.description)}</p>}</div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
       const symbiote = world.symbiote.states.get(actor.id);

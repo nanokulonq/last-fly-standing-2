@@ -8,7 +8,11 @@ import java.util.Map;
 /** Simulation-thread-owned counters for the at-most-eight starting match participants. */
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
-    record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills) { }
+    record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, 0, 0);
+        }
+    }
     private static final class Entry {
         final int id;
         final String name;
@@ -17,7 +21,14 @@ final class MatchStatistics {
         long aliveTicks;
         int maxWave;
         long totalWaves, deaths, kills;
-        Entry(Engine.Player player) { id = player.id; name = player.name; userId = player.userId; }
+        long slowTicks, cryoShots;
+        final long slowLimit, shotLimit;
+        Entry(Engine.Player player) {
+            id = player.id; name = player.name; userId = player.userId;
+            boolean cryo = player.kit.kind == Cryo.DEFINITION;
+            slowLimit = cryo ? MetaProgress.MAX_SLOW_TICKS - player.progress.slowTicks() : 0;
+            shotLimit = cryo ? MetaProgress.MAX_SHOTS - player.progress.shots() : 0;
+        }
     }
     private final Map<Integer, Entry> entries = new LinkedHashMap<>();
     private List<Result> results = List.of();
@@ -49,6 +60,18 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null) entry.deaths++;
     }
+    void cryoShot(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.cryoShots < entry.shotLimit) entry.cryoShots++;
+    }
+    boolean tracksSlow(int id) {
+        Entry entry = entries.get(id);
+        return entry != null && entry.slowTicks < entry.slowLimit;
+    }
+    void slowed(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.slowTicks < entry.slowLimit) entry.slowTicks++;
+    }
     void finish() {
         results = entries.values().stream()
                 .map(e -> new Result(e.id, e.name, e.damage, e.aliveTicks * Engine.DT)).toList();
@@ -56,6 +79,6 @@ final class MatchStatistics {
     List<Result> results() { return results; }
     List<AccountResult> accountResults() {
         return entries.values().stream().filter(e -> e.userId > 0)
-                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills)).toList();
+                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots)).toList();
     }
 }

@@ -3,7 +3,7 @@ import { bossHurtSounds, shotSounds } from './soundCatalog.mjs';
 
 /** Only accepted server frames enter here; no render queue or mutable world is consumed. */
 export function createGameSoundEvents(audio) {
-  let tongueAttack = 0, suppressTongue = false;
+  let tongueAttack = 0, suppressTongue = false, previousTick = -1;
 
   function receive(frame, localId, baseline, encounter) {
     const listener = frame.actors.find(actor => actor.id === localId);
@@ -18,7 +18,7 @@ export function createGameSoundEvents(audio) {
       if (hit.tick > baseline && hit.damage > 0) audio.enqueue(event(bossHurtSounds[hit.boss], hit.x, hit.y));
     }
     for (const own of [true, false]) for (const shot of frame.spawned) {
-      if (shot.team || shot.born <= baseline || (shot.owner === localId) !== own) continue;
+      if (shot.team || shot.born <= Math.max(baseline, previousTick) || (shot.owner === localId) !== own) continue;
       const type = shotSounds[shot.kind];
       if (type) audio.enqueue(event(type, shot.x, shot.y, own));
     }
@@ -38,7 +38,8 @@ export function createGameSoundEvents(audio) {
       { ...event('brunoLaser', mentor.assistantX, mentor.assistantY), elapsed: mentor.assistantEyes.time } : null;
     audio.setLoop('brunoLaser', mentorLaser ?? (fighting && bruno.hp > 0 && bruno.phase === BrunoPhase.firing
       ? { ...event('brunoLaser', bruno.x, bruno.y), elapsed: bruno.time } : null));
+    previousTick = frame.tick;
   }
 
-  return { receive, reset: () => { tongueAttack = 0; suppressTongue = false; }, suspend: () => { suppressTongue = true; } };
+  return { receive, reset: () => { tongueAttack = 0; suppressTongue = false; previousTick = -1; }, suspend: () => { suppressTongue = true; } };
 }

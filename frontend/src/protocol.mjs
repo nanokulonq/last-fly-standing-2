@@ -298,8 +298,30 @@ export function decodeFrame(buffer) {
       symbiote.heals.push(heal);
     }
   }
+  const cryo = /** @type {Array<{id:number,beamUntil:number,x:number,y:number,endX:number,endY:number,trails:Array<{x:number,y:number,until:number}>}>} */ ([]);
+  if (reader.optional(FrameSection.cryo)) {
+    if (int() !== FrameSection.cryo) throw new Error('Invalid Cryo section');
+    const count = int(), seen = new Set();
+    if (count < 0 || count > 8) throw new Error('Invalid Cryo count');
+    for (let i = 0; i < count; i++) {
+      const state = { id: int(), beamUntil: int(), x: float(), y: float(), endX: float(), endY: float(), trails: /** @type {Array<{x:number,y:number,until:number}>} */ ([]) };
+      const actor = actors.find(a => a.id === state.id), trails = int();
+      const point = (x, y) => x >= 0 && x <= ARENA_WIDTH && y >= 0 && y <= ARENA_HEIGHT;
+      if (!actor || actor.kit.kind !== 2 || seen.has(state.id) || state.beamUntil < 0 || state.beamUntil > motionTick + 6003
+        || state.beamUntil !== 0 && state.beamUntil <= motionTick || !point(state.x, state.y) || !point(state.endX, state.endY)
+        || trails < 0 || trails > 32 || trails * 12 > reader.remaining()) throw new Error('Invalid Cryo state');
+      seen.add(state.id);
+      for (let j = 0; j < trails; j++) {
+        const trail = { x: float(), y: float(), until: int() };
+        if (!point(trail.x, trail.y) || trail.until <= motionTick || trail.until > motionTick + 120) throw new Error('Invalid ice trail');
+        state.trails.push(trail);
+      }
+      cryo.push(state);
+    }
+    if (count !== actors.filter(a => a.kit.kind === 2).length) throw new Error('Invalid Cryo count');
+  }
   reader.finish();
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, volt, symbiote };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, volt, symbiote, cryo };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

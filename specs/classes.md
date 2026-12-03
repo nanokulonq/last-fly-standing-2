@@ -56,6 +56,8 @@ Growth/damage after casting does not change already granted shield charges. Comp
 
 ## CRYO — Cryofly
 
+Persistent Frost upgrades, Ice Trail and the exclusive ray/snowball weapon branches belong to [account meta progression](meta-progression.md#cryofly-extensions). Base Q/E remain available regardless of their locked arsenal progression tabs.
+
 Actual icy projectile damage adds up to the configured number of Frost stacks independently per boss. Each stack slows that boss's movement/attack clocks by 3%. Without another hit, melt one stack every 60 motion ticks before [card modifiers](upgrades.md#rare-modifiers). Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
 
 Frost, freeze and stun storage and target enumeration follow the [combat-target contract](combat-targets.md); Cryo and Volt contain no boss-specific eligibility or phase branches.

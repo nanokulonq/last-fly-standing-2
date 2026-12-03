@@ -41,6 +41,16 @@ class AuthWeb {
     @Bean RouterFunction<ServerResponse> authRoutes() {
         return RouterFunctions.route()
                 .GET("/api/auth/me", request -> ServerResponse.ok().bodyValue(profile((AuthSession) request.attributes().get(ATTRIBUTE))))
+                .GET("/api/progression/me", request -> database.progress(((AuthSession) request.attributes().get(ATTRIBUTE)).userId)
+                        .flatMap(progress -> ServerResponse.ok().bodyValue(progress)))
+                .PUT("/api/progression/me", request -> request.bodyToMono(String.class).defaultIfEmpty("").flatMap(body -> {
+                    JsonNode node;
+                    try { node = json.readTree(body); } catch (Exception ex) { return Mono.error(new AuthFailure(400, "Invalid ability selection.")); }
+                    if (node == null || !node.isObject() || node.size() != 1 || !node.path("selected").isTextual())
+                        return Mono.error(new AuthFailure(400, "Invalid ability selection."));
+                    return database.selectProgress(((AuthSession) request.attributes().get(ATTRIBUTE)).userId, node.path("selected").asText())
+                            .flatMap(progress -> ServerResponse.ok().bodyValue(progress));
+                }))
                 .GET("/api/statistics/me", request -> database.statistics(((AuthSession) request.attributes().get(ATTRIBUTE)).userId)
                         .flatMap(stats -> ServerResponse.ok().bodyValue(stats)))
                 .GET("/api/leaderboard", request -> {
@@ -84,14 +94,14 @@ class AuthWeb {
     @Bean @Order(Ordered.HIGHEST_PRECEDENCE) WebFilter authentication() {
         return (exchange, chain) -> {
             String path = exchange.getRequest().getPath().value();
-            boolean statistics = path.equals("/api/statistics/me") || path.equals("/api/leaderboard");
+            boolean statistics = path.equals("/api/statistics/me") || path.equals("/api/leaderboard") || path.equals("/api/progression/me");
             if (path.startsWith("/api/auth/") || path.equals("/api/profile") || statistics) {
                 exchange.getResponse().getHeaders().setCacheControl("no-store");
                 exchange.getResponse().getHeaders().set("Referrer-Policy", "no-referrer");
             }
             boolean socket = path.equals("/ws");
             boolean me = path.equals("/api/auth/me");
-            boolean mutation = path.equals("/api/profile") || path.equals("/api/auth/logout");
+            boolean mutation = path.equals("/api/profile") || path.equals("/api/auth/logout") || path.equals("/api/progression/me") && !exchange.getRequest().getMethod().name().equals("GET");
             if (!socket && !me && !mutation && !statistics) return chain.filter(exchange);
             if ((socket || mutation) && !settings.publicOrigin.equals(exchange.getRequest().getHeaders().getOrigin())) return reject(exchange, 403, "Request origin is not allowed.");
             HttpCookie cookie = exchange.getRequest().getCookies().getFirst(settings.cookieName());

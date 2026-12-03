@@ -1,0 +1,68 @@
+// Isolated auth fixture only: seed near-milestone totals to verify real match-end commits.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client, base } from './client.mjs';
+const provider = process.env.GAME_TEST_AUTH_URL, data = process.env.GAME_TEST_DATA;
+if (!provider || !data) throw new Error('Use the isolated auth-server fixture and GAME_TEST_DATA from AUTH_FIXTURE_READY.');
+const relative = path.relative(fileURLToPath(new URL('../../.tools/', import.meta.url)), path.resolve(data));
+if (relative.startsWith('..') || path.isAbsolute(relative) || !path.basename(data).startsWith('auth-fixture-'))
+  throw new Error('GAME_TEST_DATA must name an isolated .tools/auth-fixture-* directory.');
+const peers = [];
+async function login() { return fetch(new URL('/fixture/login?role=admin', provider)).then(r => r.json()); }
+async function api(auth, method = 'GET', body, extra = {}) {
+  return fetch(base + '/api/progression/me', { method, headers: { Cookie: auth.cookie, Origin: base, 'X-CSRF-Token': auth.csrfToken, 'Content-Type': 'application/json', ...extra }, body: body && JSON.stringify(body) });
+}
+function seed(id, slow, shots) {
+  const db = new DatabaseSync(path.join(data, 'data/game.sqlite'));
+  try { db.exec('PRAGMA busy_timeout=5000'); db.prepare('INSERT INTO meta_progress(user_id,slow_ticks,shots) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET slow_ticks=excluded.slow_ticks,shots=excluded.shots').run(id, slow, shots); }
+  finally { db.close(); }
+}
+async function connect(auth) { const client = new Client(); client.cookie = auth.cookie; peers.push(client); await client.open(); client.send({ type: 'create' }); await client.wait(c => c.room); return client; }
+async function fight(client) {
+  client.send({ type: 'class', class: 'CRYO' });
+  client.send({ type: 'settings', settings: { playerHp: 1000000, mentorHp: 1000000, mentorSpeed: 0, playerRate: 10, playerBulletSpeed: 3000 } });
+  await client.wait(c => c.room.settings.mentorSpeed === 0);
+  client.send({ type: 'match', mode: 'BOSS', boss: 'MENTOR' });
+  await client.wait(c => c.room.selectedBoss === 'MENTOR');
+  client.send({ type: 'start' }); await client.waitForCombat();
+}
+try {
+  assert.equal((await fetch(base + '/api/progression/me')).status, 401);
+  const auth = await login();
+  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 0, shots: 0, selected: 'FROST' });
+  assert.equal((await api(auth, 'PUT', { selected: 'BEAM' })).status, 409);
+  assert.equal((await api(auth, 'PUT', { selected: 'FROST', userId: 1 })).status, 400);
+  assert.equal((await api(auth, 'PUT', { selected: 'FROST' }, { 'X-CSRF-Token': '' })).status, 403);
+  assert.equal((await api(auth, 'PUT', { selected: 'FROST' }, { Origin: 'https://other.example' })).status, 403);
+  seed(auth.user.id, 29999, 1999);
+  const host = await connect(auth); await fight(host);
+  assert.equal((await api(auth, 'PUT', { selected: 'FROST' })).status, 409);
+  const fire = setInterval(() => host.input(0, 0, host.frame.bossX, host.frame.bossY, true), 80);
+  try { await host.wait(c => c.frame.frost.timur.stacks > 0, 10000); await new Promise(resolve => setTimeout(resolve, 300)); }
+  finally { clearInterval(fire); }
+  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 29999, shots: 1999, selected: 'FROST' });
+  host.send({ type: 'surrender' }); await host.wait(c => c.room.state === 'DEFEAT');
+  await host.wait(c => c.messages.some(m => m.type === 'achievements' && m.completed.includes('FIRST_FROST') && m.completed.includes('SNOW_THROWER')));
+  const saved = await (await api(auth)).json(); assert.ok(saved.slowTicks >= 30000); assert.ok(saved.shots >= 2000);
+  assert.equal(host.messages.filter(m => m.type === 'achievements' && m.completed.length).length, 1);
+  await host.close();
+  let choice;
+  for (let i = 0; i < 30; i++) { choice = await api(auth, 'PUT', { selected: 'SNOW' }); if (choice.ok) break; await new Promise(resolve => setTimeout(resolve, 100)); }
+  assert.equal(choice.status, 200);
+  const snow = await connect(auth); await fight(snow);
+  assert.equal(snow.room.players.find(p => p.id === snow.id).ability, 'SNOW');
+  snow.input(0, 0, snow.frame.bossX, snow.frame.bossY, true);
+  await snow.wait(c => c.frame.spawned.some(s => s.kind === 6));
+  assert.ok(snow.frame.cryo.some(c => c.id === snow.id && c.trails.length));
+  snow.send({ type: 'surrender' }); await snow.wait(c => c.room.state === 'DEFEAT'); await snow.close();
+  const rayAuth = await login(); seed(rayAuth.user.id, 180000, 10000);
+  assert.equal((await api(rayAuth, 'PUT', { selected: 'WINTER_BEAM' })).status, 200);
+  const ray = await connect(rayAuth); await fight(ray);
+  ray.input(0, 0, ray.frame.bossX, ray.frame.bossY, true);
+  await ray.wait(c => c.frame.cryo.some(s => s.beamUntil > c.frame.motionTick));
+  assert.equal(ray.frame.spawned.filter(s => s.owner === ray.id).length, 0);
+  ray.send({ type: 'surrender' }); await ray.wait(c => c.room.state === 'DEFEAT');
+  console.log('Meta progression: protected API, match-only writes, multiple unlocks, switchable snow/ray loadouts and live effects passed');
+} finally { await Promise.all(peers.map(c => c.close())); }

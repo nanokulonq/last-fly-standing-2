@@ -12,6 +12,7 @@ import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
 import { Entry } from './Home';
+import { AchievementToast } from './Arsenal';
 import { useBackgroundMusic } from './useBackgroundMusic';
 import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
@@ -292,6 +293,7 @@ function App() {
   </header>}
     {auth.error && <div className="error" role="alert"><span>{errorText(auth.error)}</span><button aria-label={t("Dismiss error")} onClick={() => useAuth.setState({ error: '' })}>×</button></div>}
     {error && <div className="error" role="alert"><span>{errorText(error)}</span><button aria-label={t("Dismiss error")} onClick={() => useGame.setState({ error: '' })}>×</button></div>}
+    <AchievementToast/>
     {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>{t("Connection lost")}</h2><p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p><button className="primary" onClick={() => disconnect()}>{t("Back to start")}</button></section></div>}
     </div>;

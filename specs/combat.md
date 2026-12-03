@@ -1,5 +1,7 @@
 # Combat
 
+Cryofly's optional continuous ray and enemy-to-enemy snowball ricochets follow [meta progression](meta-progression.md#cryofly-extensions), retaining authoritative damage, Frost modifiers and projectile bounds.
+
 Owns authoritative shooting, hits, damage and protection. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), shared player damage in [Classes.java](../backend/src/main/java/game/Classes.java), dispatching [per-player kit handlers](classes.md#implementation-and-extension-contract). Configurable weapon/damage values and bounds are in [Settings.java](../backend/src/main/java/game/Settings.java).
 
 Cryo, Volt and pickup nukes use the [shared combat-target contract](combat-targets.md) for target geometry, eligibility, independent effects and life-bound damage. Encounter adapters own boss-specific rules.

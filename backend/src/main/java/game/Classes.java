@@ -84,12 +84,14 @@ final class Classes {
     void step(Engine e) {
         for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
         for (Engine.Player p : e.players.values()) if (p.alive()) p.kit.step(e, p);
+        Cryo.collectSlowing(e);
     }
     void hit(Engine e, Engine.Bullet shot, CombatTarget target, double actual) {
         if (actual <= 0) return;
         // Birth behavior survives class changes and owner departure; owner callbacks follow it.
         shot.definition.hitBehavior().hitTarget(e, target);
         if (target != null && shot.definition.hitBehavior() == Projectiles.HitBehavior.FROST) {
+            target.effects.frostOwner = shot.owner;
             target.effects.meltInterval = shot.frostMeltTicks;
             target.effects.meltAt = e.motionTick + shot.frostMeltTicks;
         }
@@ -135,7 +137,7 @@ final class Classes {
         return speed * zone * e.pickups.timeScale(e);
     }
     void shoot(Engine e, Engine.Player p) {
-        e.spawnOwned(p, p.x, p.y, damage(e, p));
+        if (!p.kit.weapon(e, p)) return;
         if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick, p.buff.ghostUntil - 15);
         p.kit.shoot(e, p);
     }

@@ -26,4 +26,6 @@ The simulation thread accumulates fixed counters in the existing at-most-eight m
 
 The existing bounded single database worker applies the entire batch in one SQLite transaction with a reused prepared statement/batch. Upserts take the maximum wave and add the remaining counters, preventing lost updates across rooms of the same account. Damage remains rounded to one decimal. The [migration](../backend/src/main/resources/db/migration/V2__player_statistics.sql) stores one `player_statistics` row per participating account, keyed by `users.id` with cascading deletion; account identity and migration ownership belong to [authentication](authentication.md#persistence-and-migrations).
 
+The same completion batch/transaction also freezes and accumulates the separate [class achievement counters](meta-progression.md#counting-and-persistence), checks newly crossed thresholds and delivers notifications only after commit. Lifetime rankings and match-result wire rows keep their existing shape.
+
 Normal shutdown drains queued database work. Database errors or queue rejection are logged; failed batches roll back atomically. No unbounded queue, automatic replay or match-history table is maintained. Completed writes survive restart; an abrupt process failure before the asynchronous commit can lose that pending batch.

@@ -102,6 +102,7 @@ final class AuthDatabase {
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) return null;
                     AuthSession auth = new AuthSession(tokenHash, r.getString(4), r.getLong(1), r.getString(2), r.getString(3), r.getLong(5));
+                    auth.progress = progress(c, auth.userId);
                     if (socket) sockets.computeIfAbsent(tokenHash, ignored -> ConcurrentHashMap.newKeySet()).add(auth);
                     return auth;
                 }
@@ -159,9 +160,47 @@ final class AuthDatabase {
             return List.copyOf(entries);
         });
     }
-    Mono<Void> recordStatistics(List<MatchStatistics.AccountResult> results) {
-        if (results.isEmpty()) return Mono.empty();
+    private MetaProgress.State progress(Connection c, long userId) throws SQLException {
+        try (PreparedStatement p = c.prepareStatement("SELECT slow_ticks,shots,selected FROM meta_progress WHERE user_id=?")) {
+            p.setLong(1, userId);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? new MetaProgress.State(r.getLong(1), r.getLong(2), MetaProgress.Node.valueOf(r.getString(3))) : MetaProgress.State.EMPTY;
+            }
+        }
+    }
+    Mono<MetaProgress.State> progress(long userId) {
+        return execute(() -> { try (Connection c = connection()) { return progress(c, userId); } });
+    }
+    private void refreshProgress(long userId, MetaProgress.State state) {
+        sockets.values().forEach(values -> values.forEach(auth -> { if (auth.userId == userId) auth.progress = state; }));
+    }
+    Mono<MetaProgress.State> selectProgress(long userId, String selection) {
+        final MetaProgress.Node node;
+        try { node = MetaProgress.Node.valueOf(selection); }
+        catch (IllegalArgumentException | NullPointerException ex) { return Mono.error(new AuthFailure(400, "Unknown ability upgrade.")); }
         return execute(() -> {
+            try (Connection c = connection()) {
+                c.setAutoCommit(false);
+                try {
+                    MetaProgress.State old = progress(c, userId);
+                    if (!old.unlocked(node)) throw new AuthFailure(409, "This ability upgrade is locked.");
+                    // Freeze the loadout while any authenticated socket is attached to a room.
+                    if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid()))
+                        throw new AuthFailure(409, "Leave the room before changing abilities.");
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO meta_progress(user_id,selected) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET selected=excluded.selected")) {
+                        p.setLong(1, userId); p.setString(2, node.name()); p.executeUpdate();
+                    }
+                    c.commit();
+                    return new MetaProgress.State(old.slowTicks(), old.shots(), node);
+                } catch (Exception ex) { c.rollback(); throw ex; }
+            }
+        });
+    }
+    Mono<Void> recordStatistics(List<MatchStatistics.AccountResult> results) { return recordMatch(results).then(); }
+    Mono<List<MetaProgress.Commit>> recordMatch(List<MatchStatistics.AccountResult> results) {
+        if (results.isEmpty()) return Mono.just(List.of());
+        return execute(() -> {
+            var commits = new ArrayList<MetaProgress.Commit>(results.size());
             try (Connection c = connection()) {
                 c.setAutoCommit(false);
                 try (PreparedStatement p = c.prepareStatement("""
@@ -178,11 +217,26 @@ final class AuthDatabase {
                         p.setDouble(4, result.damage()); p.setLong(5, result.deaths()); p.setLong(6, result.kills());
                         p.addBatch();
                     }
-                    p.executeBatch(); c.commit();
+                    p.executeBatch();
+                    try (PreparedStatement meta = c.prepareStatement("""
+                            INSERT INTO meta_progress(user_id,slow_ticks,shots) VALUES(?,?,?)
+                            ON CONFLICT(user_id) DO UPDATE SET slow_ticks=MIN(180000,slow_ticks+excluded.slow_ticks),shots=MIN(10000,shots+excluded.shots)
+                            """)) {
+                        for (MatchStatistics.AccountResult result : results) {
+                            if (result.slowTicks() <= 0 && result.cryoShots() <= 0) continue;
+                            MetaProgress.State before = progress(c, result.userId());
+                            meta.setLong(1, result.userId()); meta.setLong(2, Math.clamp(result.slowTicks(), 0, MetaProgress.MAX_SLOW_TICKS));
+                            meta.setLong(3, Math.clamp(result.cryoShots(), 0, MetaProgress.MAX_SHOTS)); meta.executeUpdate();
+                            MetaProgress.State after = progress(c, result.userId());
+                            commits.add(new MetaProgress.Commit(result.userId(), after, MetaProgress.completed(before, after)));
+                        }
+                    }
+                    c.commit();
                 } catch (Exception ex) { c.rollback(); throw ex; }
             }
-            return true;
-        }).then();
+            for (var commit : commits) refreshProgress(commit.userId(), commit.progress());
+            return List.copyOf(commits);
+        });
     }
     @PreDestroy void close() {
         io.disposeGracefully().block();

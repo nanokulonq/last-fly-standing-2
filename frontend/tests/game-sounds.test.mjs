@@ -15,6 +15,15 @@ function fixture() {
   return { frame, adapter, events, loops, receive(baseline = 10, encounter = 'TIMUR', id = 1) { adapter.receive(frame, id, baseline, encounter); } };
 }
 
+test('homing snowball upserts do not replay firing sounds, and a new birth still plays', () => {
+  const f = fixture();
+  f.frame.spawned = [{ team: 0, born: 11, owner: 1, kind: 6, x: 100, y: 200 }];
+  f.receive(); assert.equal(f.events.length, 1); assert.equal(f.events[0].type, 'shotIce');
+  f.frame.tick = 14; f.receive(); assert.equal(f.events.length, 1);
+  f.frame.tick = 17; f.frame.spawned.push({ ...f.frame.spawned[0], born: 16 });
+  f.receive(); assert.equal(f.events.length, 2);
+});
+
 test('Mentor finale laser audio follows either living owner and stops on phase cleanup', () => {
   const f = fixture();
   f.frame.bossHp = 150;

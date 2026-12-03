@@ -24,6 +24,7 @@ The private `welcome.canEditSettings` boolean reflects the authenticated socket'
 | --- | --- |
 | `GET /api/auth/me` | Public session lookup: `{user: {id, username, role} or null, csrfToken or null, loginAvailable}`. A null username means onboarding. |
 | `GET /api/statistics/me`, `GET /api/leaderboard` | Session required; read-only [lifetime counters and rankings](player-statistics.md#read-api-and-rankings). |
+| `GET /api/progression/me`, `PUT /api/progression/me` | Session required; [achievement progress and arsenal selection](meta-progression.md#counting-and-persistence). Mutation additionally requires trusted Origin/CSRF. |
 | `GET /api/auth/telegram` | Redirect to Telegram. Optional six-character `room` preserves an invite; arbitrary return URLs are rejected. Returns 503 without configured credentials. |
 | `GET /api/auth/callback` | Consume a browser-bound flow, validate tokens, rotate/create a local session and redirect to entry. Generic `authError=telegram` hides provider details on failure. |
 | `PUT /api/profile` | Exact `{username}` body, session, trusted Origin and CSRF header required. Invalid format is 400; occupied/already chosen name is 409. |

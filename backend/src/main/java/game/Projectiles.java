@@ -15,6 +15,7 @@ final class Projectiles {
     static final Definition VOLT = new Definition(3, HitBehavior.NONE);
     static final Definition EMPOWERED_VOLT = new Definition(4, HitBehavior.NONE);
     static final Definition SLIME = new Definition(5, HitBehavior.NONE);
+    static final Definition SNOW = new Definition(6, HitBehavior.FROST);
 
     static Definition sample(Engine e, Engine.Player p) {
         return p.kit.projectile(e, p);

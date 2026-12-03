@@ -62,3 +62,19 @@ The transparent [mark-eye.png](../frontend/public/assets/symbiote/mark-eye.png) 
 > Use case: precise-object-edit. Input image is the style and shape reference. Create one isolated game VFX sprite of ONLY the purple symbiote eye sigil from the center of the provided ability icon. Keep its brilliant violet/lavender organic almond-shaped eye, dark vertical slit pupil, four curved slime tendrils, small viscous droplets and bright crisp painterly edge highlights. Remove monster, attack beams, background and all unrelated elements. Center the entire sigil with generous transparent padding; no clipping. The eye must remain readable at 64px and sit visibly over icy blue boss effects. One square sprite, no text, no frame, no contact sheet. Truly transparent background, no solid dark backdrop.
 
 Runtime pulse, links, healing and their separate boss-status layer are procedural sprite animations under the [rendering contract](../specs/rendering.md#symbiote-skill-effects).
+
+## Cryofly meta progression
+
+Five new 256 × 256 PNG icons were generated separately with the built-in imagegen tool and resized for production, without replacing the existing Frost icon. Every request used the following shared prompt with the subject inserted:
+
+> Use case: stylized-concept. Asset type: one square fantasy action game ability icon for a cartoon fly bullet hell. {subject} Hand-painted crisp cartoon game art, chunky dark outlines, luminous cyan-white highlights, deep blue shadows, dark brown-black background, high contrast, restrained painterly detail, centered close-up, full bleed square, no text, no letters, no UI frame, no watermark. Designed to remain clear at 64 pixels. Exactly one icon, not a contact sheet.
+
+| Asset | Subject |
+| --- | --- |
+| [ice-trail.png](../frontend/public/assets/skills/ice-trail.png) | A small cyan cartoon fly flying away leaving a curving trail of jagged frosted blue ice on the ground, strong S-shaped frozen track. |
+| [freezing-ray.png](../frontend/public/assets/skills/freezing-ray.png) | One continuous bright cyan-white narrow freezing energy ray emerging diagonally from a crystalline fly muzzle and striking one dark silhouette with snowflake sparks. |
+| [winter-ray.png](../frontend/public/assets/skills/winter-ray.png) | A powerful continuous cyan-white winter ray piercing through one dark enemy silhouette and continuing into a second silhouette, two brilliant frozen impact stars, sharp crystalline accents. |
+| [snow-thrower.png](../frontend/public/assets/skills/snow-thrower.png) | A chunky playful ice-encrusted cannon muzzle launching one large white snowball with a curved bouncing trajectory, blue snow sparks. |
+| [snow-thrower-ii.png](../frontend/public/assets/skills/snow-thrower-ii.png) | A powerful double-barrel ice-encrusted cannon firing a chain of three round white snowballs with ricocheting zigzag icy blue motion trails, upgraded heavy silhouette. |
+
+Icons identify arsenal nodes, achievement rewards and the equipped passive in the HUD. Authoritative rays, trail patches and enemy-to-enemy snowball ricochets are separate procedural combat visuals under [meta progression](../specs/meta-progression.md#cryofly-extensions).

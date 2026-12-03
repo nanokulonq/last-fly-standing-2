@@ -93,8 +93,8 @@ public class GameServer implements WebSocketHandler {
                 Room room;
                 if (type.equals("create")) {
                     if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
-                    room = new Room(new Engine(results -> authDatabase.recordStatistics(results)
-                            .subscribe(null, error -> System.err.println("Could not save completed match statistics: " + error))));
+                    room = new Room(new Engine(results -> authDatabase.recordMatch(results)
+                            .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
                     do { room.code = code(); } while (rooms.containsKey(room.code));
                 } else {
                     room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
@@ -102,7 +102,8 @@ public class GameServer implements WebSocketHandler {
                 }
                 if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
                     throw new IllegalArgumentException("You are already in this room in another tab.");
-                room.engine.join(p.id, p.auth.username, p.auth.userId);
+                Engine.Player joined = room.engine.join(p.id, p.auth.username, p.auth.userId);
+                joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selected();
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
                 p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
@@ -138,7 +139,10 @@ public class GameServer implements WebSocketHandler {
                     e.upgrades.choose(e, p.id, m.path("epoch").asInt(), m.path("wave").asInt(), m.path("card").asText());
                     broadcast(p.room);
                 }
-                case "start" -> { e.start(p.id); broadcast(p.room); sendFrame(p.room); }
+                case "start" -> {
+                    for (Peer member : p.room.peers.values()) if (member.auth != null) e.players.get(member.id).progress = member.auth.progress;
+                    e.start(p.id); broadcast(p.room); sendFrame(p.room);
+                }
                 case "surrender" -> { e.surrender(p.id); sendFrame(p.room); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
                 default -> throw new IllegalArgumentException("Unknown message type.");
@@ -151,6 +155,15 @@ public class GameServer implements WebSocketHandler {
     private void requireSettingsAdmin(Peer peer) {
         if (peer.auth == null || !peer.auth.canEditSettings())
             throw new IllegalArgumentException("Only admins can change match settings.");
+    }
+    private void progressCommitted(List<MetaProgress.Commit> commits) {
+        if (!commands.offer(() -> {
+            for (var commit : commits) for (Peer peer : peers.values()) {
+                if (peer.auth == null || peer.auth.userId != commit.userId() || !peer.auth.valid()) continue;
+                try { peer.send(json.writeValueAsString(Map.of("type", "achievements", "completed", commit.achievements(), "progress", commit.progress()))); }
+                catch (Exception ex) { peer.closed = true; }
+            }
+        })) System.err.println("Could not enqueue achievement notifications.");
     }
     private Settings readSettings(JsonNode node, Settings previous) throws com.fasterxml.jackson.core.JsonProcessingException {
         return SettingsPatch.read(json, node, previous);
@@ -194,7 +207,7 @@ public class GameServer implements WebSocketHandler {
             Engine e = r.engine;
             Map<String, Object> info = new LinkedHashMap<>(Map.of("type", "room", "code", r.code, "host", e.host,
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
-                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name(), "upgrades", e.upgrades.snapshot(e, p))).toList()));
+                    "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name(), "upgrades", e.upgrades.snapshot(e, p), "ability", p.equipped.name())).toList()));
             info.put("wave", e.wave);
             info.put("choosingUpgrades", e.upgrades.active);
             info.put("startCountdown", e.startCountdown());

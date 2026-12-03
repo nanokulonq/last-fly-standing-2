@@ -1,4 +1,4 @@
-import { Assets, Container, Sprite, Texture, type Application } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
 import { CombatVfx } from '../CombatVfx';
 import { VoltVfx, voltTextures } from '../VoltVfx';
 import { SymbioteVfx, symbioteTextures } from '../SymbioteVfx';
@@ -52,7 +52,7 @@ export const projectileViews: Registry<string, Application, ProjectileView> = vi
 export class ProjectileViews implements Lifecycle<ViewFrame> {
   readonly layer = new Container();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
-  private readonly unused: Container[][] = [[], [], [], [], []];
+  private readonly unused: Container[][] = [[], [], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
   private readonly modules: ProjectileView[] = [];
   private readonly hostile: ProjectileView;
@@ -77,7 +77,11 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
         const key = family.effect;
         const index = definitions.findIndex(d => d.id === key);
         if (index < 0) throw new Error('Missing projectile view');
-        session.styles.set(style, session.modules[index]);
+        session.styles.set(style, style === ProjectileStyle.snow ? {
+          effects: session.modules[index].effects,
+          create: () => new Graphics().circle(0, 0, 12).fill(0x74cce8).circle(-2, -2, 9).fill(0xf1fcff).circle(-4, -4, 3).fill(0xffffff),
+          place: sprite => { sprite.scale.set(1); }, update: noop, reset: noop, destroy: noop,
+        } : session.modules[index]);
       }
       return session;
     };
@@ -97,7 +101,7 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
       if (!entry) {
         const pool = projectilePool(shot.team, shot.kind), view = shot.team ? this.hostile : this.styles.get(shot.kind)!;
         const sprite = this.unused[pool].pop() ?? view.create();
-        if (!shot.team) sprite.scale.set(view.effects!.options.scale);
+        if (!shot.team) sprite.scale.set(view.effects?.options.scale ?? 1);
         sprite.visible = true; this.layer.addChild(sprite);
         entry = { sprite, view, pool }; this.active.set(id, entry);
       }
