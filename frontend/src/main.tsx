@@ -139,8 +139,13 @@ function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: n
 }
 
 function Cutscene() {
-  const { bruno, fightPhase } = world;
+  const { bruno, fightPhase, mentor } = world;
   let scene, line;
+  if (mentor?.phase === 1) {
+    const age=(world.tick-mentor.started)/60;
+    if(age<6.5)return null;
+    return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="mentor-arrival"><p role="status"><small className="cutscene-speaker">IT Mentor</small><span lang="ru">Спасибо, ассистент. Я никогда не заменю тебя на ИИ.</span></p></div>;
+  }
   if (bruno.phase === BrunoPhase.intro) {
     scene = 'bruno_intro'; line = 'СЕЙЧАС Я НАПИШУ ЛЕГЕНДУ ПО МТГ.';
   } else if (bruno.phase === BrunoPhase.outro) {
@@ -203,10 +208,11 @@ function Match(audio: AudioVolumeProps) {
 
         <div className="match-top">
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? 'Boss battle' : `Wave ${room.wave}`}</div>
-          <div className={dual && !ended ? 'boss-status-pair' : undefined}>
+          <div className={(dual || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
             {(!showBruno || dual) && <BossHealth name={room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
-              phase={kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
+              phase={world.mentor && !ended ? `Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation] : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
+            {!ended && world.mentor && world.mentor.phase > 0 && <BossHealth name="Assistant Alexander" hp={world.mentor.assistantHp} max={world.mentor.assistantMaxHp}/>}
           </div>
           {!ended && waiting && <div className="spectating" role="status">Spectating · You’ll play next match</div>}
         </div>
@@ -219,7 +225,7 @@ function Match(audio: AudioVolumeProps) {
             FPS {metrics.fps} · Frame {metrics.frameMs.toFixed(2)} ms<br/>
             Ping {ping} ms · Server 60 Hz<br/>
             Tick {world.tickMs.toFixed(3)} ms<br/>
-            {room.encounter === 'MENTOR' ? <>Mentor torpedoes {world.mentor?.count ?? 0}<br/>Beams {world.mentor?.beamPhase === 2 ? 'active' : world.mentor?.beamPhase === 1 ? 'projection' : 'cooldown'}<br/></> : kirill ? <>Kirill hazards {kirillState?.count ?? 0}<br/></> : <>
+            {room.encounter === 'MENTOR' ? <>Mentor torpedoes {world.mentor?.count ?? 0}<br/>Wood planes {world.mentor?.planes.count ?? 0}<br/>Beams {world.mentor?.beamPhase === 2 ? 'active' : world.mentor?.beamPhase === 1 ? 'projection' : 'cooldown'}<br/></> : kirill ? <>Kirill hazards {kirillState?.count ?? 0}<br/></> : <>
               Tongue {['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase]} · {world.tongue.time.toFixed(2)} s<br/>
               {showBruno && <>Bruno {['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase]} · {world.bruno.time.toFixed(2)} s<br/></>}
               Encounter {['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase]} · {world.fightTime.toFixed(2)} s<br/>
@@ -228,7 +234,7 @@ function Match(audio: AudioVolumeProps) {
             </>}
             Player shots {world.playerBullets}<br/>
             Boss shots {world.bossBullets}<br/>
-            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0)} / 10,000<br/>
+            Total {world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0) + (world.mentor?.planes.count ?? 0)} / 10,000<br/>
             In {(metrics.inRate / 1024).toFixed(1)} KiB/s<br/>
             Out {(metrics.outRate / 1024).toFixed(1)} KiB/s
           </div>

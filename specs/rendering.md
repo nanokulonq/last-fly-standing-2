@@ -12,7 +12,7 @@ Encounter definitions load/cache their background textures alongside other artwo
 
 ## View registries
 
-[IT Mentor](mentor.md#presentation-and-replacement-assets) adds a cached articulated walking rig, blue beam sprites, animated torpedoes and pooled money-transfer notes under its encounter module. Its independently replaceable arena background is copied from Timur's artwork.
+[IT Mentor](mentor.md#presentation-and-replacement-assets) adds a cached articulated walking rig, blue beam sprites, animated torpedoes, Alexander's supplied flying-table rig, wood planes, scene hearts/ghosts, twin-eye rays and pooled money-transfer notes under its encounter module. Its independently replaceable arena background uses the supplied Mentor-specific artwork.
 
 [views](../frontend/src/views) contains fixed in-process encounter, class, hazard and projectile presentation registries. Explicit IDs select definitions; duplicate registrations and unknown lookups fail. Each module loads shared resources before creating arena-owned views and supplies update, reset and destroy operations. Loading creates no display objects; an aborted arena mount can finish cached loads without attaching views to a destroyed renderer. Registries are extension points in the bundle, not downloaded plugins.
 

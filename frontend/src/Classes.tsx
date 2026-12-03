@@ -93,12 +93,12 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const kind = classNames[actor.kit.kind], kit = balancedKits(balance, personal.playerDamage, room.players.find(p => p.id === actor.id)?.upgrades)[kind], state = actor.kit, tick = world.motionTick;
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
   const canCast = connected && !room.choosingUpgrades && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
-    && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase);
+    && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase, world.mentor?.phase);
   const gemActive = isBrunoActive(world.bruno.phase) && world.bruno.hp > 0, finale = world.fightPhase === FightPhase.final;
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
-  const brunoStacks = gemActive ? world.frost.bruno.stacks : 0;
-  const both = finale && world.bossHp > 0 && gemActive;
-  const frostLabel = both ? `Timur ${timurStacks}/${balance.cryoMaxStacks}, Bruno ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
+  const brunoStacks = world.mentor && world.mentor.assistantHp > 0 && ![0,1,3].includes(world.mentor.phase) ? world.mentor.assistantFrost.stacks : gemActive ? world.frost.bruno.stacks : 0;
+  const both = world.bossHp > 0 && (finale && gemActive || !!world.mentor && world.mentor.assistantHp > 0 && [2,4].includes(world.mentor.phase));
+  const frostLabel = both ? `${world.mentor ? "Mentor" : "Timur"} ${timurStacks}/${balance.cryoMaxStacks}, ${world.mentor ? "Alexander" : "Bruno"} ${brunoStacks}/${balance.cryoMaxStacks}` : `${timurStacks + brunoStacks}/${balance.cryoMaxStacks}`;
   const passive = kind === 'SYMBIOTE' ? `+${Math.round((world.symbiote.states.get(actor.id)?.bonus ?? 0) * 100)}%` : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={`${kit.name} abilities`}>
     <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${kit.passive}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{kit.passive}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p></div></div>

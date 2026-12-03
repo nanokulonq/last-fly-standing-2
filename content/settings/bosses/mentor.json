@@ -12,12 +12,21 @@
     {"path":"mentorTorpedoTurnSpeed","default":0.65,"min":0,"max":6,"category":"mentor","label":"Torpedo tracking","unit":"rad/s","step":0.05},
     {"path":"mentorTorpedoLifetime","default":20,"min":0.5,"max":30,"category":"mentor","label":"Torpedo lifetime","unit":"s","step":0.5},
     {"path":"mentorAuraRadius","default":300,"min":0,"max":800,"category":"mentor","label":"Money drain radius","unit":"units","step":10},
-    {"path":"mentorAuraInterval","default":0.5,"min":0.05,"max":10,"category":"mentor","label":"Money drain interval","unit":"s","step":0.05}
+    {"path":"mentorAuraInterval","default":0.5,"min":0.05,"max":10,"category":"mentor","label":"Money drain interval","unit":"s","step":0.05},
+    {"path":"alexanderSpeed","default":300,"min":0,"max":1500,"category":"mentor","label":"Alexander flight speed","unit":"units/s","step":10},
+    {"path":"alexanderPlaneInterval","default":2,"min":0.1,"max":60,"category":"mentor","label":"Single plane interval","unit":"s","step":0.1},
+    {"path":"alexanderVolleyInterval","default":5,"min":0.1,"max":60,"category":"mentor","label":"All-player plane interval","unit":"s","step":0.1},
+    {"path":"alexanderPlaneSpeed","default":500,"min":10,"max":2000,"category":"mentor","label":"Wood plane speed","unit":"units/s","step":10},
+    {"path":"alexanderPlaneLifetime","default":10,"min":0.5,"max":30,"category":"mentor","label":"Wood plane lifetime","unit":"s","step":0.1},
+    {"path":"mentorEyeCooldown","default":3,"min":0.1,"max":60,"category":"mentor","label":"Final-phase eye laser cooldown","unit":"s","step":0.1}
   ],
   "stats": [
     {"key":"mentorHp","label":"Mentor HP","base":"mentorHp","default":150,"health":true},
     {"key":"mentorBeam","label":"Mentor beams","base":"damage.mentorBeam","default":1},
     {"key":"mentorTorpedo","label":"Mentor torpedoes","base":"damage.mentorTorpedo","default":1},
-    {"key":"mentorAura","label":"Mentor money drain","base":"damage.mentorAura","default":1}
+    {"key":"mentorAura","label":"Mentor money drain","base":"damage.mentorAura","default":1},
+    {"key":"alexanderHp","label":"Alexander HP","base":"alexanderHp","default":150,"health":true},
+    {"key":"alexanderPlane","label":"Alexander wood planes","base":"damage.alexanderPlane","default":1},
+    {"key":"mentorEye","label":"Mentor and Alexander eye lasers","base":"damage.mentorEye","default":1}
   ]
 }

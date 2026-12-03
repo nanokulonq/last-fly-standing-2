@@ -65,7 +65,10 @@ export class Client {
     this.send({ type: 'input', epoch: this.room.epoch, seq: ++this.seq, dx, dy, x, y, fire });
   }
   shootBoss(preferBruno = false) {
-    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase)) return;
+    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase, this.frame.mentor?.phase)) return;
+    if(this.frame.mentor && this.frame.bossHp <= 0 && this.frame.mentor.assistantHp > 0) {
+      this.input(0,0,this.frame.mentor.assistantX,this.frame.mentor.assistantY); return;
+    }
     const { bruno, bossHp, bossX, bossY, actors, tick, fightPhase } = this.frame;
     if (!isBrunoActive(bruno.phase) || fightPhase === FightPhase.final && bossHp > 0 && !preferBruno) { this.input(0, 0, bossX, bossY); return; }
     const fly = actors.find(actor => actor.id === this.id);

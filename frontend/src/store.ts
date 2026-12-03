@@ -25,6 +25,7 @@ export const turnstileState = new Map<number, Turnstile>();
 type KirillFrame = NonNullable<ReturnType<typeof decodeFrame>['kirill']>;
 export type MentorFrame = NonNullable<ReturnType<typeof decodeFrame>['mentor']>;
 export type MentorFlight = MentorFrame['flights'][number] & { previous?: MentorFrame['flights'][number] };
+export const mentorPlanes = new Map<number, MentorFlight>();
 export const mentorFlights = new Map<number, MentorFlight>();
 export const mentorMoney: MentorFrame['money'] = [];
 export type KirillState = Omit<KirillFrame, 'flights' | 'removed' | 'effects'>;
@@ -40,7 +41,7 @@ export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], play
 export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
-  world.mentor = null; mentorFlights.clear(); mentorMoney.length = 0;
+  world.mentor = null; mentorFlights.clear(); mentorPlanes.clear(); mentorMoney.length = 0;
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
   world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0;
   world.kickTime = -1; world.kickLeft = false;
@@ -124,13 +125,15 @@ export function connect(name: string, code?: string) {
       }
       world.mentor = mentor;
       if (mentor) {
+        for (const f of mentor.planes.flights) mentorPlanes.set(f.id, f);
+        for (const id of mentor.planes.removed) mentorPlanes.delete(id);
         for (const f of mentor.flights) {
           const previous = mentorFlights.get(f.id); if (previous) previous.previous = undefined;
           mentorFlights.set(f.id, { ...f, previous });
         }
         for (const id of mentor.removed) mentorFlights.delete(id);
         for (const m of mentor.money) if (m.tick > snapshotMotionTick && mentorMoney.length < 128) mentorMoney.push(m);
-      } else { mentorFlights.clear(); mentorMoney.length = 0; }
+      } else { mentorFlights.clear(); mentorPlanes.clear(); mentorMoney.length = 0; }
       if (frame.state !== 1) clearHazards();
       for (const shot of frame.spawned) world.shots.set(shot.id, shot);
       for (const id of frame.removed) world.shots.delete(id);

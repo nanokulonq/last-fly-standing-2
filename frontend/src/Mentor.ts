@@ -1,13 +1,14 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { MentorFinaleView } from './MentorFinale';
 import { sharedLoad } from './sharedLoad.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { mentorFlights, mentorMoney, type MentorFrame } from './store';
 import type { ViewFrame } from './views/types';
 
-const names = ['torso', 'headbob', 'armL', 'armR', 'legL', 'legR', 'shinL', 'shinR', 'torpedo', 'flame', 'money'] as const;
+const names = ['torso', 'headbob', 'armL', 'armR', 'legL', 'legR', 'shinL', 'shinR', 'torpedo', 'flame', 'money', 'alexander', 'table', 'plane'] as const;
 type Art = Record<typeof names[number], Texture>;
 export const mentorTextures = sharedLoad(() => Promise.all(names.map(async name =>
-  [name, await Assets.load<Texture>(`/assets/mentor/${name}.svg`)])) .then(entries => Object.fromEntries(entries) as Art));
+  [name, await Assets.load<Texture>((name === 'alexander' || name === 'table' || name === 'plane' ? `/assets/alexander/${name === 'alexander' ? 'character' : name}.svg` : `/assets/mentor/${name}.svg`))])) .then(entries => Object.fromEntries(entries) as Art));
 const radians = Math.PI / 180;
 const BEAMS_PER_AXIS = 7, TORPEDO_SCALE = 1.4;
 // Match the reference CSS ease-in-out keyframes without SVG/CSS work during rendering.
@@ -67,6 +68,7 @@ class MoneyView {
 }
 export class MentorView {
   readonly fighter: MentorRig;
+  readonly finale: MentorFinaleView;
   readonly ground = new Container(); readonly flights = new Container(); readonly effects = new Container();
   private readonly aura = this.ground.addChild(new Graphics().circle(0, 0, 1).fill({ color: 0x68d49b, alpha: .09 }).stroke({ color: 0x91e9ba, alpha: .55, width: .012 }));
   private readonly auraRing = this.ground.addChild(new Graphics());
@@ -79,13 +81,14 @@ export class MentorView {
   private readonly money: MoneyView[] = []; private readonly moneyPool: MoneyView[] = [];
   private walk = 0; private lastWalk = 0; private lastStepAt = -Infinity; private walkWeight = 0;
   constructor(private readonly art: Art) {
-    this.fighter = new MentorRig(art);
+    this.fighter = new MentorRig(art); this.finale = new MentorFinaleView(art);
     for (let i = 0; i < 16; i++) {
       const a = i * Math.PI / 8;
       this.auraRing.arc(0, 0, 1, a, a + .12).stroke({ color: 0x92e4b7, alpha: .7, width: .016 });
     }
   }
   reset() {
+    this.finale.reset();
     this.fighter.visible = this.ground.visible = this.flights.visible = this.effects.visible = false;
     for (const f of this.active.values()) { f.root.visible = false; this.pool.push(f); } this.active.clear();
     while (this.money.length) { const m = this.money.pop()!; m.root.visible = false; this.moneyPool.push(m); }
@@ -93,15 +96,17 @@ export class MentorView {
   }
   update(c: ViewFrame) {
     const state = c.world.mentor, settings = c.room.settings;
-    const alive = c.living && c.world.bossHp > 0 && !!state;
-    this.fighter.visible = !!state && c.world.tick >= 0; this.ground.visible = this.flights.visible = alive; this.effects.visible = true;
+    this.finale.update(c);
+    const alive = c.living && !c.cinematic && c.world.bossHp > 0 && !!state;
+    this.fighter.visible = !!state && c.world.tick >= 0 && (c.world.bossHp > 0 || c.cinematic);
+    this.ground.visible = this.flights.visible = alive; this.effects.visible = c.living && !c.cinematic;
     if (!state) { mentorMoney.length = 0; return; }
     // Ease the sampled gait clock without changing the authoritative body position.
     if (state.walkTime !== this.lastWalk) { this.lastWalk = state.walkTime; this.lastStepAt = c.now; }
     const walking = alive && c.now - this.lastStepAt < 160 && c.world.frost.timur.scale > 0;
     this.walkWeight += (Number(walking) - this.walkWeight) * (1 - Math.exp(-c.dt * 18));
     this.walk += (state.walkTime - this.walk) * (1 - Math.exp(-c.dt * 24));
-    this.fighter.position.set(c.bossX, c.bossY); this.fighter.pose(state, this.walk, this.walkWeight);
+    this.fighter.position.set(c.bossX, c.bossY); this.fighter.pose(state, this.walk, state.mentorEyes.phase ? 0 : this.walkWeight);
     const radius = settings.mentorAuraRadius;
     this.aura.visible = this.auraRing.visible = alive && radius > 0 && c.world.frost.timur.scale > 0;
     this.aura.position.set(c.bossX, c.bossY); this.aura.scale.set(radius);

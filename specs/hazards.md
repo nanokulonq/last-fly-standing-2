@@ -42,7 +42,7 @@ Sticky tape damage has configurable base damage and [wave growth](waves.md#hp-an
 | Turnstiles | Solid posts/crossbar, including bar thickness | Remove whole gate | Remove whole gate |
 | Kirill flights | Flight center inside the area | Remove every flight kind | Remove reflected questions and keyboards; retain incoming questions and falling/cracking coconuts |
 | Enemy projectiles | Projectile center inside the area | Remove | Remove |
-| [Mentor torpedoes](mentor.md#torpedoes) | Torpedo circle intersects the area | Remove | Remove |
+| [Mentor torpedoes and Alexander planes](mentor.md#assistant-alexander) | Flight circle intersects the area | Remove | Remove |
 
 Removal reasons distinguish `HIT`, `DISCHARGE`, `DECOY` and `ENCOUNTER_END`. Only discharge and decoy are area requests. A hit remains a source-local collision: depleting a coconut's shot counter forces its damaging burst and extra keyboard through the ordinary coconut outcome path. Discharge retires a coconut silently, without burst, pull or extra keyboard. Encounter-end cleanup is likewise silent and clears every registered source regardless of position; ordinary source resets still own clocks, IDs and pending-delta reset at lifecycle boundaries. Natural expiry, absorption and timed coconut outcomes retain their specialized simulation paths.
 

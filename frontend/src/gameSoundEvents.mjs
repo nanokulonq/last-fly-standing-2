@@ -32,8 +32,12 @@ export function createGameSoundEvents(audio) {
       tongueAttack = tongue.attackId;
       audio.enqueue(event('timurTongue', frame.bossX, frame.bossY));
     }
-    audio.setLoop('brunoLaser', fighting && bruno.hp > 0 && bruno.phase === BrunoPhase.firing
-      ? { ...event('brunoLaser', bruno.x, bruno.y), elapsed: bruno.time } : null);
+    const mentor = frame.mentor, mentorFiring = frame.state === 1 && mentor?.phase === 4;
+    const mentorLaser = mentorFiring && frame.bossHp > 0 && mentor.mentorEyes.phase === 2 ?
+      { ...event('brunoLaser', frame.bossX, frame.bossY), elapsed: mentor.mentorEyes.time } : mentorFiring && mentor.assistantHp > 0 && mentor.assistantEyes.phase === 2 ?
+      { ...event('brunoLaser', mentor.assistantX, mentor.assistantY), elapsed: mentor.assistantEyes.time } : null;
+    audio.setLoop('brunoLaser', mentorLaser ?? (fighting && bruno.hp > 0 && bruno.phase === BrunoPhase.firing
+      ? { ...event('brunoLaser', bruno.x, bruno.y), elapsed: bruno.time } : null));
   }
 
   return { receive, reset: () => { tongueAttack = 0; suppressTongue = false; }, suspend: () => { suppressTongue = true; } };

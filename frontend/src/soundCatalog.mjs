@@ -25,4 +25,4 @@ export const soundCatalog = Object.freeze({
 export const shotSounds = Object.freeze({ [ProjectileStyle.ace]: 'shotDefault', [ProjectileStyle.queen]: 'shotDefault',
   [ProjectileStyle.ice]: 'shotIce', [ProjectileStyle.volt]: 'shotVolt', [ProjectileStyle.empoweredVolt]: 'shotVolt',
   [ProjectileStyle.slime]: 'shotDefault' });
-export const bossHurtSounds = Object.freeze(['timurHurt', 'brunoHurt', 'kirillHurt', 'mentorHurt']);
+export const bossHurtSounds = Object.freeze(['timurHurt', 'brunoHurt', 'kirillHurt', 'mentorHurt', 'mentorHurt']);

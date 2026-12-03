@@ -15,6 +15,24 @@ function fixture() {
   return { frame, adapter, events, loops, receive(baseline = 10, encounter = 'TIMUR', id = 1) { adapter.receive(frame, id, baseline, encounter); } };
 }
 
+test('Mentor finale laser audio follows either living owner and stops on phase cleanup', () => {
+  const f = fixture();
+  f.frame.bossHp = 150;
+  f.frame.mentor = { phase: 4, assistantHp: 150, assistantX: 800, assistantY: 400,
+    mentorEyes: { phase: 2, time: 1.2 }, assistantEyes: { phase: 2, time: .8 } };
+  f.receive(10, 'MENTOR');
+  assert.equal(f.loops.at(-1).event.x, 1000);
+  f.frame.bossHp = 0;
+  f.receive(10, 'MENTOR');
+  assert.equal(f.loops.at(-1).event.x, 800);
+  f.frame.mentor.assistantEyes.phase = 0;
+  f.receive(10, 'MENTOR');
+  assert.equal(f.loops.at(-1).event, null);
+  f.frame.mentor.assistantEyes.phase = 2; f.frame.mentor.phase = 3;
+  f.receive(10, 'MENTOR');
+  assert.equal(f.loops.at(-1).event, null);
+});
+
 test('frame adapter skips historical/zero/departed hits and preserves lethal damage', () => {
   const f = fixture();
   f.frame.playerHits = [{ player: 2, tick: 11, x: 300, y: 200 }, { player: 1, tick: 11, x: 100, y: 200 },

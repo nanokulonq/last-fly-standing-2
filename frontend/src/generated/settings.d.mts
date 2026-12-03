@@ -35,6 +35,12 @@ export type Settings = {
   pickupNukePercent: number;
   bossKickDistance: number;
   kirillHp: number;
+  alexanderHp: number;
+  alexanderPlaneInterval: number;
+  alexanderPlaneLifetime: number;
+  alexanderPlaneSpeed: number;
+  alexanderSpeed: number;
+  alexanderVolleyInterval: number;
   mentorAuraInterval: number;
   mentorAuraRadius: number;
   mentorBeamCooldown: number;
@@ -42,6 +48,7 @@ export type Settings = {
   mentorBeamHitInterval: number;
   mentorBeamWarning: number;
   mentorBeamWidth: number;
+  mentorEyeCooldown: number;
   mentorHp: number;
   mentorSpeed: number;
   mentorTorpedoInterval: number;
@@ -108,8 +115,10 @@ export type BossDamageSettings = {
   question: number;
   keyboard: number;
   coconut: number;
+  alexanderPlane: number;
   mentorAura: number;
   mentorBeam: number;
+  mentorEye: number;
   mentorTorpedo: number;
 };
 export type WaveScalingSettings = {
@@ -126,8 +135,11 @@ export type WaveScalingSettings = {
   question: number;
   keyboard: number;
   coconut: number;
+  alexanderHp: number;
+  alexanderPlane: number;
   mentorAura: number;
   mentorBeam: number;
+  mentorEye: number;
   mentorHp: number;
   mentorTorpedo: number;
 };

@@ -1,7 +1,7 @@
 import { Application, Container, Text, type Texture } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
-import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorMoney, type Actor, type Room } from '../src/store';
+import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorPlanes, mentorMoney, type Actor, type Room } from '../src/store';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { mentorTextures } from '../src/Mentor';
 import { flyTextures } from '../src/Fly';
@@ -28,7 +28,10 @@ async function run() {
       coconutRadius: 32, coconutBlastRadius: 175, coconutPullRadius: 255, transformationDuration: 1 } },
   } as unknown as Room;
   world.tick = world.motionTick = 0; world.bossHp = 5000;
-  world.mentor = { beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
+  world.mentor = { phase:0, started:0, assistantX:180, assistantY:180, assistantHp:0, assistantMaxHp:150, assistantFacing:1, flightTime:0,
+    assistantFrost:{stacks:0,freezeUntil:0,freezePower:0,scale:1},assistantStun:0,primaryStun:0,
+    mentorEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},assistantEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},
+    planes:{count:0,flights:[],removed:[]}, beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
   world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1 };
   for (let i = 1; i <= 128; i++) {
     arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
@@ -130,7 +133,7 @@ async function run() {
         mentorMoney.push({ player: 1, tick: 0, x: 500, y: 500 });
       }
       mentorView.update(frame);
-      const flights = mentorView.body.children[1] as Container, fighter = mentorView.body.children[2] as Container;
+      const flights = mentorView.body.children[1] as Container, fighter = mentorView.body.children[3] as Container;
       const money = mentorView.afterActors.children[0] as Container;
       check(flights.children.length === 128 && money.children.length === 96, 'Mentor pools exceeded or missed their bounds');
       if (!pass) { flightCapacity = flights.children.length; moneyCapacity = money.children.length; }
@@ -154,6 +157,31 @@ async function run() {
       check(!mentorView.body.visible && flights.children.every(v => !v.visible) && money.children.every(v => !v.visible), 'Mentor reset leaked decoration');
       mentorFlights.clear(); mentorMoney.length = 0;
     }
+    // Both revived targets, cinematic cues and the new bounded projectile pool survive remounts.
+    const stage = world.mentor!, assistantBody = mentorView.body.children[4] as Container;
+    const planeLayer = mentorView.body.children[2] as Container;
+    for (let pass = 0; pass < 3; pass++) {
+      stage.phase = 4; stage.assistantHp = 150; stage.assistantX = 900; stage.assistantY = 500;
+      stage.mentorEyes.phase = stage.assistantEyes.phase = 2;
+      stage.assistantEyes.left = stage.assistantEyes.right = Math.PI / 2;
+      for (let id = 1; id <= 128; id++) mentorPlanes.set(id, { id, tick: 0, x: 900, y: 500, vx: 300, vy: 0, target: 0, angle: 0 });
+      frame.cinematic = false; mentorView.update(frame);
+      check(assistantBody.visible && planeLayer.children.length === 128, 'Assistant or bounded wood plane pool missing');
+      const craft = assistantBody.children[0] as Container;
+      const eye = craft.toGlobal({ x: 231, y: 64 });
+      const bodyCenter = assistantBody.toGlobal({ x: 0, y: 0 });
+      check(Math.abs(eye.x - bodyCenter.x + 12.35 * stage.assistantFacing) < .001 && Math.abs(eye.y - bodyCenter.y + 62.4) < .001,
+        'Assistant laser origin no longer matches the neutral supplied rig');
+      for (const phase of [1, 3]) {
+        stage.phase = phase; frame.cinematic = true; world.tick = stage.started + 330;
+        mentorView.update(frame);
+        const cue = {} as CameraCue;
+        check(mentorView.camera(frame, cue) && cue.duration === (phase === 1 ? 9.5 : 9), 'Mentor cutscene camera cue missing');
+      }
+      mentorView.reset(); mentorView.reset(); mentorPlanes.clear();
+      check(!assistantBody.visible && planeLayer.children.every(s => !s.visible), 'Assistant reset leaked decoration');
+    }
+    stage.phase = 0; stage.assistantHp = 0; stage.mentorEyes.phase = stage.assistantEyes.phase = 0; frame.cinematic = false;
     // Authoritative idle/cooldown must remove old attack geometry even before interpolation advances.
     const timurView = encounters[0], timurRig = timurView.body.children[0] as Container;
     const brunoRig = timurView.body.children[1] as Container;
@@ -192,6 +220,6 @@ async function run() {
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
   check(Object.values(await symbioteTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Slime atlas destroyed across mounts');
   check(Object.values(await mentorTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Mentor art destroyed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all three encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes and 96 money effects; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
+  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all three encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes, 128 wood planes and 96 money effects; Alexander eye alignment and cutscene/reset lifecycle; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

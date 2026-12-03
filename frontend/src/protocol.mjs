@@ -8,10 +8,11 @@ export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption:
 export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
 export const KirillFlight = Object.freeze({ question: 0, ricochet: 1, keyboard: 2, coconut: 3, cracking: 4 });
 export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2 });
+const idleEyes = () => ({ phase: 0, time: 0, target: 0, left: 0, right: 0, strikeX: 0, strikeY: 0, locked: 0 });
 export const BRUNO_Y = 190;
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
-export const isCutscene = (bruno, fight, kirill = -1) =>
-  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation;
+export const isCutscene = (bruno, fight, kirill = -1, mentor = -1) =>
+  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || mentor === 1 || mentor === 3;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
@@ -122,7 +123,7 @@ export function decodeFrame(buffer) {
   for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 3) throw new Error('Invalid impact style or boss');
+    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 4) throw new Error('Invalid impact style or boss');
   }
   reader.select(FrameSection.phase);
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
@@ -172,7 +173,7 @@ export function decodeFrame(buffer) {
     const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
     for (let n=0;n<nukes;n++) {
       const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
-      if (bomb.boss < 0 || bomb.boss > 3 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      if (bomb.boss < 0 || bomb.boss > 4 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
   }
@@ -187,9 +188,12 @@ export function decodeFrame(buffer) {
     kirill = readKirill(int, float, actors);
   }
   let mentor = null;
-  if (reader.optional(FrameSection.mentor)) {
-    if (int() !== FrameSection.mentor) throw new Error('Invalid Mentor section');
-    mentor = { beamPhase: int(), beamAxis: int(), beamTime: float(), facing: int(), walkTime: float(), count: int(),
+  const mentorFinal = reader.optional(FrameSection.mentorFinal);
+  if (mentorFinal || reader.optional(FrameSection.mentor)) {
+    if (int() !== (mentorFinal ? FrameSection.mentorFinal : FrameSection.mentor)) throw new Error('Invalid Mentor section');
+    mentor = { phase: 0, started: 0, assistantX: 180, assistantY: 180, assistantHp: 0, assistantMaxHp: 150, assistantFacing: 1, flightTime: 0,
+      assistantFrost: idleFrost(), assistantStun: 0, primaryStun: 0, mentorEyes: idleEyes(), assistantEyes: idleEyes(),
+      planes: { count: 0, flights: /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,target:number,angle:number}>} */ ([]), removed: /** @type {number[]} */ ([]) }, beamPhase: int(), beamAxis: int(), beamTime: float(), facing: int(), walkTime: float(), count: int(),
       flights: /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,target:number,angle:number}>} */ ([]),
       removed: /** @type {number[]} */ ([]), money: /** @type {Array<{player:number,tick:number,x:number,y:number}>} */ ([]) };
     if (mentor.beamPhase < 0 || mentor.beamPhase > 2 || mentor.beamAxis < 0 || mentor.beamAxis > 1 || mentor.beamTime < 0
@@ -217,8 +221,34 @@ export function decodeFrame(buffer) {
       mentor.money.push(m);
     }
   }
+  if (mentorFinal && mentor) {
+    mentor.phase = int(); mentor.started = int(); mentor.assistantX = float(); mentor.assistantY = float();
+    mentor.assistantHp = float(); mentor.assistantMaxHp = float(); mentor.assistantFacing = int(); mentor.flightTime = float();
+    mentor.assistantFrost = frostState(); mentor.assistantStun = int(); mentor.primaryStun = int();
+    if (mentor.phase < 0 || mentor.phase > 4 || mentor.started < 0 || mentor.started > frame.tick
+      || mentor.assistantX < 0 || mentor.assistantX > ARENA_WIDTH || mentor.assistantY < 0 || mentor.assistantY > ARENA_HEIGHT
+      || mentor.assistantHp < 0 || mentor.assistantMaxHp <= 0 || mentor.assistantHp > mentor.assistantMaxHp
+      || ![-1,1].includes(mentor.assistantFacing) || mentor.flightTime < 0 || mentor.assistantStun < 0 || mentor.primaryStun < 0) throw new Error('Invalid Alexander state');
+    for (const key of /** @type {const} */ (['mentorEyes', 'assistantEyes'])) {
+      const eyes = { phase: int(), time: float(), target: int(), left: float(), right: float(), strikeX: float(), strikeY: float(), locked: int() };
+      if (eyes.phase < 0 || eyes.phase > 2 || eyes.time < 0 || ![0,1].includes(eyes.locked)
+        || eyes.strikeX < 0 || eyes.strikeX > ARENA_WIDTH || eyes.strikeY < 0 || eyes.strikeY > ARENA_HEIGHT) throw new Error('Invalid Mentor eye lasers');
+      mentor[key] = eyes;
+    }
+    const planes = mentor.planes, seen = new Set(); planes.count = int(); const updates = int();
+    if (planes.count < 0 || planes.count > 128 || updates < 0 || updates > planes.count || updates * 32 > reader.remaining()) throw new Error('Invalid plane count');
+    for (let i=0;i<updates;i++) {
+      const f = { id:int(), tick:int(), x:float(), y:float(), vx:float(), vy:float(), target:int(), angle:float() };
+      if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.target !== 0 || Math.abs(f.vx)>2001 || Math.abs(f.vy)>2001
+        || f.x < -20 || f.x > ARENA_WIDTH+20 || f.y < -20 || f.y > ARENA_HEIGHT+20) throw new Error('Invalid wood plane');
+      seen.add(f.id); planes.flights.push(f);
+    }
+    const count = int(), removed = new Set();
+    if (count < 0 || count > 2048 || count * 4 > reader.remaining()) throw new Error('Invalid plane removals');
+    for (let i=0;i<count;i++) { const id=int(); if(id<=0 || seen.has(id) || removed.has(id)) throw new Error('Invalid plane removal'); removed.add(id); planes.removed.push(id); }
+  }
   if (kirill && mentor || !kirill && pickups.nukes.some(nuke => nuke.boss === 2)
-    || !mentor && pickups.nukes.some(nuke => nuke.boss === 3)) throw new Error('Invalid encounter target');
+    || !mentor && pickups.nukes.some(nuke => (nuke.boss === 3 || nuke.boss === 4))) throw new Error('Invalid encounter target');
   const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
   if (reader.optional(0x564c5431)) {
     if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
@@ -251,7 +281,7 @@ export function decodeFrame(buffer) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
       if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 2010
-        || state.boss < -1 || state.boss > 3 || state.markUntil < 0 || state.linkUntil < 0
+        || state.boss < -1 || state.boss > 4 || state.markUntil < 0 || state.linkUntil < 0
         || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
         || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT
         || (state.boss === -1 ? state.markUntil !== 0 || state.rx !== 0 || state.ry !== 0 : actor.hp <= 0 || state.markUntil <= motionTick || state.rx <= 0 || state.ry <= 0)

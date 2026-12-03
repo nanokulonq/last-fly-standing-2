@@ -139,23 +139,36 @@ const mentorModule = {
   id: 'MENTOR', load: () => Promise.all([mentorTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/mentor_background.webp')]),
   create: ([art, volt, background]: MentorArt): EncounterView => {
     const view = layers(background), mentor = new MentorView(art);
-    view.body.addChild(mentor.ground, mentor.flights, mentor.fighter); view.afterActors.addChild(mentor.effects);
-    const primary = status(volt, view.overlay);
+    view.body.addChild(mentor.ground, mentor.flights, mentor.finale.flights, mentor.fighter, mentor.finale.body); view.afterActors.addChild(mentor.effects, mentor.finale.effects);
+    const primary = status(volt, view.overlay), secondary = status(volt, view.overlay);
     let destroyed = false;
     const reset = () => {
       mentor.reset();
       view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
     };
     reset();
-    return { ...view, reset, camera: () => false, clip: () => null,
-      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age, c.bossX, c.bossY),
+    return { ...view, reset, camera: (c, cue) => {
+        const s = c.world.mentor; if (!s || ![1, 3].includes(s.phase)) return false;
+        const age = (c.world.tick - s.started) / 60 + c.extrapolate;
+        if (s.phase === 1) return cameraCue(cue, 'mentor-arrival', age, 9.5,
+          age < 4.5 ? s.assistantX : c.bossX, age < 4.5 ? s.assistantY : c.bossY);
+        return cameraCue(cue, 'mentor-ghosts', age, 9, age < 6 ? c.bossX : s.assistantX, age < 6 ? c.bossY : s.assistantY);
+      }, clip: () => null,
+      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age,
+        hit.boss === 4 ? c.world.mentor?.assistantX ?? c.bossX : c.bossX,
+        hit.boss === 4 ? c.world.mentor?.assistantY ?? c.bossY : c.bossY),
       update: c => {
         const w = c.world;
         view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = w.tick >= 0;
         mentor.update(c);
-        const fighting = c.living && w.bossHp > 0;
-        primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
-        primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, fighting);
+        const s = w.mentor, primaryStun = Math.max(w.volt.primaryStunUntil, w.mentor?.primaryStun ?? 0), fighting = c.living && !c.cinematic && w.bossHp > 0;
+        if (s) {
+          const assistantActive = c.living && !c.cinematic && s.assistantHp > 0;
+          secondary.frost.update(s.assistantFrost, w.motionTick, s.assistantX, s.assistantY, assistantActive, s.assistantStun > w.motionTick);
+          secondary.stun.update(s.assistantStun, c.displayMotion, s.assistantX, s.assistantY, assistantActive);
+        }
+        primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, primaryStun > w.motionTick);
+        primary.stun.update(primaryStun, c.displayMotion, c.bossX, c.bossY, fighting);
       },
       destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
     };

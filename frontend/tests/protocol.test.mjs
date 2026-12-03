@@ -285,6 +285,34 @@ function mentorPayload() {
   i(0); i(1); i(7); i(0); f(120); f(220);
   return new Uint8Array(buffer);
 }
+
+function mentorFinalPayload() {
+  const buffer = new ArrayBuffer(252), v = new DataView(buffer); let at = 88;
+  new Uint8Array(buffer).set(mentorPayload()); v.setInt32(0, 0x4d4e5432, true);
+  const i = n => { v.setInt32(at,n,true); at+=4; }, f = n => { v.setFloat32(at,n,true); at+=4; };
+  i(4);i(0);f(2100);f(900);f(120);f(150);i(-1);f(5);
+  i(7);i(0);f(0);f(.79);i(0);i(0);
+  for(let n=0;n<2;n++){i(2);f(.2);i(7);f(1);f(1.1);f(1100);f(1000);i(1);}
+  i(1);i(1);i(11);i(0);f(2100);f(900);f(-500);f(0);i(0);f(Math.PI);i(0);
+  assert.equal(at,252); return new Uint8Array(buffer);
+}
+
+test('Mentor finale carries separate HP, status, eye lasers and sparse wood planes in both formats', () => {
+  const payload=mentorFinalPayload(), section={id:0x4d4e5432,flags:1,payload};
+  const parts=sectionsOf(sectionFrame()); const b=decodeFrame(envelope([section,...parts.reverse()]));
+  const base=voltFrame(), legacy=new Uint8Array(base.byteLength+payload.length);
+  legacy.set(new Uint8Array(base,0,340));legacy.set(payload,340);legacy.set(new Uint8Array(base,340),340+payload.length);
+  assert.deepEqual(decodeFrame(legacy.buffer),b);
+  assert.equal(b.mentor.phase,4);assert.equal(b.mentor.assistantHp,120);assert.equal(b.mentor.assistantFrost.stacks,7);
+  assert.equal(b.mentor.assistantEyes.phase,2);assert.equal(b.mentor.planes.flights[0].target,0);
+  for(const [offset,value,float=false] of [[88,5],[92,43],[96,NaN,true],[100,-1,true],[104,151,true],[108,0,true],[112,0],
+    [116,-1,true],[120,31],[136,-1],[144,3],[148,-1,true],[172,2],[208,129],[212,2],[216,0],[220,43],[240,1]]) {
+    const bytes=mentorFinalPayload(), v=new DataView(bytes.buffer);v[float?'setFloat32':'setInt32'](offset,value,true);
+    assert.throws(()=>decodeFrame(sectionFrame(voltFrame(),[{...section,payload:bytes}])));
+  }
+  for(let n=0;n<payload.length;n++) assert.throws(()=>decodeFrame(sectionFrame(voltFrame(),[{...section,payload:payload.slice(0,n)}])));
+  assert.equal(decodeFrame(voltFrame()).mentor,null);
+});
 test('Mentor beams, gait, torpedo upserts and confirmed money decode in either envelope', () => {
   const section = { id: 0x4d4e5431, flags: 1, payload: mentorPayload() };
   const legacy = new Uint8Array(voltFrame().byteLength + section.payload.length);

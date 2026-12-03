@@ -6,6 +6,9 @@ import java.util.ArrayList;
 
 /** Independent, bounded flights. Steering corrections are sampled every six motion ticks. */
 final class MentorTorpedoes implements ArenaHazards.Source {
+    private final boolean planes;
+    MentorTorpedoes() { this(false); }
+    MentorTorpedoes(boolean planes) { this.planes = planes; }
     static final int CAP = 128, BYTES = 32;
     static final double RADIUS = Engine.PLAYER_RADIUS;
     static final class Flight {
@@ -30,12 +33,15 @@ final class MentorTorpedoes implements ArenaHazards.Source {
         }
     }
     void spawn(Engine e, double angle, int target) {
+        spawn(e, e.body().x, e.body().y, angle, target);
+    }
+    void spawn(Engine e, double x, double y, double angle, int target) {
         if (size() >= CAP || e.projectileCount() >= Engine.CAP || removalCount >= removed.length - CAP) return;
         Flight f = pool.pollFirst();
         if (f == null) f = new Flight();
         f.id = ++nextId; f.target = target; f.angle = angle; f.age = 0;
-        f.x = e.body().x; f.y = e.body().y;
-        f.speed = e.settings.mentorTorpedoSpeed(); f.dirty = true;
+        f.x = x; f.y = y;
+        f.speed = planes ? e.settings.alexanderPlaneSpeed() : e.settings.mentorTorpedoSpeed(); f.dirty = true;
         flights.add(f);
     }
     private void remove(int i) {
@@ -66,10 +72,10 @@ final class MentorTorpedoes implements ArenaHazards.Source {
             }
             f.age += dt;
             if (victim != null) {
-                Classes.hurt(e, victim, e.combat().mentorTorpedo(), victim.x - Math.cos(f.angle) * 40, victim.y - Math.sin(f.angle) * 40);
+                Classes.hurt(e, victim, planes ? e.combat().alexanderPlane() : e.combat().mentorTorpedo(), victim.x - Math.cos(f.angle) * 40, victim.y - Math.sin(f.angle) * 40);
                 remove(i);
             } else if (nx < -RADIUS || nx > ArenaBounds.WIDTH + RADIUS || ny < -RADIUS || ny > ArenaBounds.HEIGHT + RADIUS
-                    || f.age + 1e-9 >= e.settings.mentorTorpedoLifetime()) remove(i);
+                    || f.age + 1e-9 >= (planes ? e.settings.alexanderPlaneLifetime() : e.settings.mentorTorpedoLifetime())) remove(i);
             else { f.x = nx; f.y = ny; }
         }
     }
