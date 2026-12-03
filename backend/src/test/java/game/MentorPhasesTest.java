@@ -11,7 +11,7 @@ class MentorPhasesTest {
         var mapper = new ObjectMapper();
         e.settings = SettingsPatch.read(mapper, mapper.readTree("{\"mentorSpeed\":0,\"alexanderSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}"), e.settings);
         for (int i=1;i<=players;i++) e.join(i,"Player " + i);
-        e.selectMatch(1,"BOSS","MENTOR"); e.start(1);
+        e.selectMatch(1,"BOSS","MENTOR"); EncounterTestSupport.startPlaying(e, 1);
         for (Engine.Player p:e.players.values()) { p.hp=1000; p.invulnerableUntil=100000; p.x=p.beforeX=100; p.y=p.beforeY=100; }
         e.pickups.nextHeart=e.pickups.nextUpgrade=1e9;
         return e;
@@ -48,7 +48,7 @@ class MentorPhasesTest {
             steps(e,90);assertEquals(MentorEncounter.Phase.FINAL,m.phase);assertEquals(motion,e.motionTick);
             kill(e,first);assertEquals(Engine.State.PLAYING,e.state);kill(e,second);assertEquals(Engine.State.VICTORY,e.state);
             assertEquals(0,e.projectileCount());assertEquals(0,m.mentorEyes.phase);assertEquals(0,m.assistantEyes.phase);
-            e.start(1);assertEquals(MentorEncounter.Phase.OPENING,m.phase);assertEquals(0,m.assistantHp);
+            EncounterTestSupport.startPlaying(e, 1);assertEquals(MentorEncounter.Phase.OPENING,m.phase);assertEquals(0,m.assistantHp);
         }
     }
     @Test void planesUseSeparateTwoAndFiveSecondClocksAndAimAtEveryLivingPlayer() throws Exception {

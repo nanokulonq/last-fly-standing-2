@@ -93,7 +93,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     const castEvent = (event: Event) => cast((event as CustomEvent<string>).detail);
     function controlledRoom() {
       const { room, id } = useGame.getState();
-      return room?.state === 'PLAYING' && !room.choosingUpgrades && !isCutscene(world.bruno.phase, world.fightPhase, world.kirill?.phase, world.mentor?.phase)
+      return room?.state === 'PLAYING' && (room.startCountdown ?? -1) < 0 && !room.choosingUpgrades && !isCutscene(world.bruno.phase, world.fightPhase, world.kirill?.phase, world.mentor?.phase)
         && world.actors.some(p => p.id === id && p.hp > 0) ? room : null;
     }
     function transmit() {
@@ -173,7 +173,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         const bossX = world.previousBossX + (world.bossX - world.previousBossX) * alpha, bossY = world.previousBossY + (world.bossY - world.previousBossY) * alpha;
         const living = room.state === 'PLAYING';
         const brunoPhase = world.bruno.phase, fightPhase = world.fightPhase;
-        const cinematic = !!room.choosingUpgrades || isCutscene(brunoPhase, fightPhase, world.kirill?.phase, world.mentor?.phase);
+        const cinematic = (room.startCountdown ?? -1) >= 0 || !!room.choosingUpgrades || isCutscene(brunoPhase, fightPhase, world.kirill?.phase, world.mentor?.phase);
         const clearingCombat = cinematic && brunoPhase !== BrunoPhase.intro;
         if (cinematic !== frozen) {
           frozen = cinematic;

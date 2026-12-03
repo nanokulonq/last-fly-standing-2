@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DashTest {
     Engine arena() {
-        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Fly"); e.start(1);
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Fly"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).bossCooldown = 100; timur(e).rain.nextSpawn = 100;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         return e;
@@ -63,14 +63,14 @@ class DashTest {
         assertTrue(p.dashUntil > e.motionTick); assertEquals(1 + 10 * Engine.DT, p.stamina, 1e-8);
     }
     @Test void customStatsBoundsRegenerationAndRestart() {
-        Engine e = arena(); e.state = Engine.State.VICTORY; e.configure(1, settings(80, 20, 0, 600)); e.start(1);
+        Engine e = arena(); e.state = Engine.State.VICTORY; e.configure(1, settings(80, 20, 0, 600)); EncounterTestSupport.startPlaying(e, 1);
         Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 120; p.y = 700;
         input(e, 0, 0, ArenaBounds.WIDTH, 700, true); steps(e, 60);
         assertEquals(ArenaBounds.WIDTH - 20, p.x); assertEquals(60, p.stamina);
-        e.state = Engine.State.VICTORY; e.start(1);
+        e.state = Engine.State.VICTORY; EncounterTestSupport.startPlaying(e, 1);
         assertEquals(80, p.stamina); assertEquals(0, p.dashUntil); assertEquals(0, p.invulnerableUntil);
         assertFalse(p.dashHeld); assertFalse(p.dashRequested);
-        e.state = Engine.State.VICTORY; e.settings = settings(80, 20, 60, 600); e.start(1);
+        e.state = Engine.State.VICTORY; e.settings = settings(80, 20, 60, 600); EncounterTestSupport.startPlaying(e, 1);
         p.stamina = 79; steps(e, 120); assertEquals(80, p.stamina);
     }
     @Test void staleInputStopsMovementWithoutRearmingHeldShift() {

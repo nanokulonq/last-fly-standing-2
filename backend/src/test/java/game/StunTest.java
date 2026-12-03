@@ -20,7 +20,7 @@ class StunTest {
         ((ObjectNode) settings.get("classes")).put("cryoFreezeDamagePercent", 0);
         Engine e = new Engine(List.of(kirill ? Encounters.KIRILL : Encounters.TIMUR));
         e.settings = json.treeToValue(settings, Settings.class);
-        e.join(1, "Caster"); e.join(2, "Peer"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "Caster"); e.join(2, "Peer"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         for (var p : e.players.values()) { p.x = p.beforeX = 1800; p.y = p.beforeY = 900; }
         e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         if (!kirill) { timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9; }
@@ -204,7 +204,7 @@ class StunTest {
         e.targets.flushInterruptions(); assertEquals(7, fight.bossCooldown); assertFalse(t.canAct(0));
         e.targets.resetEffects(); assertTrue(t.canAct(0));
         t.stun(0, 100); e.targets.resetEffects(); e.targets.flushInterruptions(); assertEquals(7, fight.bossCooldown);
-        e.state = Engine.State.DEFEAT; e.start(1);
+        e.state = Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1);
         assertNotSame(t, e.targets.primary()); assertTrue(e.targets.canAct(e.targets.primary()));
     }
 

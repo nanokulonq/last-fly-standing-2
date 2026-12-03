@@ -17,7 +17,7 @@ class VoltTest {
         ((ObjectNode)settings.get("classes")).setAll((ObjectNode)json.readTree(patch));
         Engine e = new Engine(List.of(kirill ? Encounters.KIRILL : Encounters.TIMUR));
         e.settings = json.treeToValue(settings,Settings.class); e.join(1,"Volt"); e.join(2,"Peer");
-        e.selectClass(1,"VOLT"); e.selectClass(2,"VOLT"); e.start(1);
+        e.selectClass(1,"VOLT"); e.selectClass(2,"VOLT"); EncounterTestSupport.startPlaying(e, 1);
         if (e.encounter instanceof TimurEncounter fight) fight.rain.nextSpawn = fight.kickCooldown = fight.bossCooldown = 1e9;
         e.players.get(1).x=500; e.players.get(1).y=800;
         return e;
@@ -31,7 +31,7 @@ class VoltTest {
         for(int i=0;i<40;i++) Classes.dash(e,p);
         assertEquals(10,((Volt)p.kit).stacks);
         for(int i=0;i<600;i++) e.step(); assertEquals(10,((Volt)p.kit).stacks);
-        e.state=Engine.State.DEFEAT; e.start(1); assertEquals(0,((Volt)p.kit).stacks);
+        e.state=Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); assertEquals(0,((Volt)p.kit).stacks);
     }
     @Test void fullChargeSamplesDoubleDamageAndFireRateIntoImmutableShotStyle() throws Exception {
         Engine e=arena(); var p=e.players.get(1);
@@ -130,7 +130,7 @@ class VoltTest {
         timur(e).bruno.phase=Bruno.Phase.COMPLETE; timur(e).bruno.hp=0; e.body().hp=1;
         e.skill(1,e.epoch,"Q",e.body().x,e.body().y); assertTrue(e.waveCleared); assertEquals(0,e.body().hp);
         assertEquals(1,e.classes.volt.effects.size());
-        chooseUpgrades(e); e.step(); assertEquals(0,((Volt)e.players.get(1).kit).stacks); assertTrue(e.classes.volt.effects.isEmpty());
+        chooseUpgrades(e); e.step(); finishCountdown(e); assertEquals(0,((Volt)e.players.get(1).kit).stacks); assertTrue(e.classes.volt.effects.isEmpty());
     }
     @Test void reactiveDamageCannotClearAHazardListDuringItsCollisionTraversal() throws Exception {
         for(boolean lethal : new boolean[]{false,true}) {

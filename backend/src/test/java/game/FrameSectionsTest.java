@@ -24,7 +24,7 @@ class FrameSectionsTest {
     }
     @Test void payloadsAndWireIdsAreIdenticalForBothEncountersAndSnapshotsDoNotConsumeDeltas() {
         for (var definition : Encounters.ALL) {
-            Engine e = new Engine(List.of(definition)); e.join(1, "Host"); e.selectClass(1, "VOLT"); e.start(1);
+            Engine e = new Engine(List.of(definition)); e.join(1, "Host"); e.selectClass(1, "VOLT"); EncounterTestSupport.startPlaying(e, 1);
             e.spawn(0, 100, 100, 0, 100, 1, 0);
             ((Volt)e.players.get(1).kit).blinkSerial = 4;
             if (definition == Encounters.TIMUR) {
@@ -42,7 +42,7 @@ class FrameSectionsTest {
             if (definition == Encounters.TIMUR) assertEquals(1, section(delta, FrameSections.FLIGHT).getInt(12));
             else { int id = definition == Encounters.KIRILL ? FrameSections.KIRILL : FrameSections.MENTOR; assertEquals(id, section(delta, id).getInt()); }
             assertEquals(0, section(e.frame(true), FrameSections.CORE).getInt(140));
-            e.finish(Engine.State.DEFEAT); e.start(1);
+            e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
             assertEquals(0, section(e.snapshotFrame(true), FrameSections.CORE).getInt(140));
         }
     }
@@ -51,7 +51,7 @@ class FrameSectionsTest {
         assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
         GameServer.Room room = new GameServer.Room(); room.code = "ABCDEF";
         room.engine = new Engine(List.of(Encounters.TIMUR));
-        Engine e = room.engine; e.join(1, "Host"); e.start(1); e.frame();
+        Engine e = room.engine; e.join(1, "Host"); EncounterTestSupport.startPlaying(e, 1); e.frame();
         e.spawn(0, 100, 100, 0, 100, 1, 0); Classes.hurt(e, e.players.get(1), 1);
         List<Object> old = new ArrayList<>(), modern = new ArrayList<>();
         GameServer.Peer a = new GameServer.Peer(), b = new GameServer.Peer();

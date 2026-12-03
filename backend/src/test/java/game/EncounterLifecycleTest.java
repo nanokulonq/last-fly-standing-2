@@ -11,7 +11,7 @@ class EncounterLifecycleTest {
     private static final Encounters.Definition TEST = new Encounters.Definition("ARENA_TEST", ArenaEncounter::new);
 
     private Engine arena(List<Encounters.Definition> definitions) {
-        Engine e = new Engine(definitions, new Random(73)); e.join(1, "Host"); e.start(1);
+        Engine e = new Engine(definitions, new Random(73)); e.join(1, "Host"); EncounterTestSupport.startPlaying(e, 1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -36,7 +36,7 @@ class EncounterLifecycleTest {
             }
             assertEquals(ArenaBounds.CENTER_X, b.body().x); assertEquals(b.bossMaxHp(), b.body().hp);
             assertEquals(0, b.projectileCount());
-            a.finish(Engine.State.DEFEAT); a.start(1);
+            a.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(a, 1);
             assertSame(fight, a.encounter); assertSame(source, a.encounter.hazards().getFirst());
             assertEquals(a.bossMaxHp(), a.body().hp); assertEquals(0, a.projectileCount());
             if (fight instanceof TimurEncounter t) {
@@ -62,7 +62,7 @@ class EncounterLifecycleTest {
         assertNull(fight.arena.active); assertEquals(Engine.CAP - 2, e.projectileCount());
         e.snapshotFrame(); assertEquals(1, fight.arena.removed);
         e.frame(); assertEquals(0, fight.arena.removed);
-        e.finish(Engine.State.DEFEAT); e.lobby(1); e.start(1); e.step();
+        e.finish(Engine.State.DEFEAT); e.lobby(1); EncounterTestSupport.startPlaying(e, 1); e.step();
         assertSame(fight, e.encounter); assertSame(marker, fight.arena.active);
         assertEquals(1, fight.arena.allocated);
         e.finish(Engine.State.DEFEAT); fight.clear(e); fight.clear(e);
@@ -81,7 +81,7 @@ class EncounterLifecycleTest {
         finalFrame.position(finalFrame.position() + 16);
         assertEquals(100, finalFrame.getFloat());
         assertEquals(0, impactCount(e.frame()));
-        chooseUpgrades(e); e.step(); assertEquals(2, e.wave); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.tick);
+        chooseUpgrades(e); e.step(); finishCountdown(e); assertEquals(2, e.wave); assertEquals(epoch + 1, e.epoch); assertEquals(0, e.tick);
         assertSame(fight, e.encounter); assertEquals(100, e.body().hp);
         e.step(); assertEquals(1, fight.arena.allocated); assertNotNull(fight.arena.active);
     }
@@ -106,7 +106,7 @@ class EncounterLifecycleTest {
                 e.body().hp = 0; e.checkWaveClear();
                 assertTrue(e.waveCleared); assertEquals(0, e.projectileCount());
                 current.clear(e); assertEquals(0, e.projectileCount());
-                int epoch = e.epoch; e.frame(); chooseUpgrades(e); e.step();
+                int epoch = e.epoch; e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);
                 assertEquals(epoch + 1, e.epoch); assertEquals(0, e.projectileCount());
             }
         }

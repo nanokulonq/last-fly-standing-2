@@ -11,7 +11,7 @@ public class Benchmark {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR), new Random(0), new Classes()); for (int i = 1; i <= 8; i++) e.join(i, "Bot " + i);
         // These subsystems own independent RNGs; seeding only the wave scheduler is insufficient.
         seed(e.pickups); seed(timur(e).rain); seed(timur(e).turnstiles);
-        e.settings = new Settings(1_000_000, 1, 100, 300, 100, 10_000_000, 0, 1, 3, .06, 540); e.start(1);
+        e.settings = new Settings(1_000_000, 1, 100, 300, 100, 10_000_000, 0, 1, 3, .06, 540); EncounterTestSupport.startPlaying(e, 1);
         // Exercise the full 10k cap, collision loops and delta serialization throughout the run.
         for (int i = 0; i < Engine.CAP; i++) e.spawn(i % 2, 100 + i % 1700, 100 + i % 800, i * .7, 1, 0, 0);
         int warmup = 1200, measured = 7200, peak = 0; long bytes = 0, allocated = 0, checksum = 0; double[] durations = new double[measured];
@@ -33,7 +33,7 @@ public class Benchmark {
         Arrays.sort(durations); double total = Arrays.stream(durations).sum();
         int allocatedBefore = e.allocatedBullets;
         for (int round = 0; round < 100; round++) {
-            e.state = Engine.State.VICTORY; e.start(1);
+            e.state = Engine.State.VICTORY; EncounterTestSupport.startPlaying(e, 1);
             for (int i = 0; i < Engine.CAP; i++) e.spawn(0, 100, 100, 0, 1, 0, 0);
             e.frame(true);
         }

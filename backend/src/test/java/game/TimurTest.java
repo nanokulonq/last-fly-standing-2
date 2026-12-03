@@ -10,7 +10,7 @@ class TimurTest {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540);
         for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         timur(e).kickCooldown = 1e9; // Isolate tongue timing/damage from the separately tested kick.
         timur(e).rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
         for (Engine.Player p : e.players.values()) { p.x = e.body().x + 440 + p.id * 20; p.y = e.body().y - 26; }
@@ -54,7 +54,7 @@ class TimurTest {
     }
     @Test void firstWarningWaitsForTheDefaultCooldownWhileTimurPursues() {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
-        e.join(1, "Fly 1"); e.start(1); timur(e).rain.nextSpawn = 1e9;
+        e.join(1, "Fly 1"); EncounterTestSupport.startPlaying(e, 1); timur(e).rain.nextSpawn = 1e9;
         double startY = e.body().y;
         steps(e, 179);
         assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
@@ -68,7 +68,7 @@ class TimurTest {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.join(1, "Fly 1");
         e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, 0, .06, 540));
-        e.start(1); e.step();
+        EncounterTestSupport.startPlaying(e, 1); e.step();
         assertEquals(TimurEncounter.TonguePhase.WARNING, timur(e).tonguePhase);
     }
     @Test void selectsNearestToMouthAndKeepsSelectedTarget() {
@@ -162,7 +162,7 @@ class TimurTest {
         e.step(); assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared); assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
         e.finish(Engine.State.DEFEAT);
         e.configure(1, new Settings(100, 10, 10, 300, 700, 5000, 100, 1, .75, .06, 540));
-        e.start(1); assertEquals(epoch + 1, e.epoch); assertEquals(0, timur(e).attackId); assertEquals(-100, e.players.get(1).tongueHitTick);
+        EncounterTestSupport.startPlaying(e, 1); assertEquals(epoch + 1, e.epoch); assertEquals(0, timur(e).attackId); assertEquals(-100, e.players.get(1).tongueHitTick);
         steps(e, 44); assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
         e.step(); assertEquals(TimurEncounter.TonguePhase.WARNING, timur(e).tonguePhase);
         e.players.get(1).hp = 0; e.step(); e.lobby(1); assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase); assertEquals(0, timur(e).target);

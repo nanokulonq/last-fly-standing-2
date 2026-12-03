@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArrowRainTest {
     Engine arena(int count) {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = new Settings(100,10,10,300,700,5000,100,1,3,.06,540); for (int i = 1; i <= count; i++) e.join(i, "Fly " + i);
-        e.start(1); timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9;
+        EncounterTestSupport.startPlaying(e, 1); timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9;
         for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 100; p.y = p.beforeY = 1000; }
         return e;
     }
@@ -114,7 +114,7 @@ class ArrowRainTest {
         for (int i = 0; i < 140; i++) r.spawn(e,100,200,0,450);
         assertEquals(128,r.arrows.size()); int allocated = r.allocated;
         for (int round = 0; round < 100; round++) {
-            e.state = Engine.State.VICTORY; e.start(1);
+            e.state = Engine.State.VICTORY; EncounterTestSupport.startPlaying(e, 1);
             assertTrue(r.arrows.isEmpty()); assertEquals(-1,r.mouthOpenUntil); assertEquals(-100,r.swallowedTick);
             for (int i = 0; i < 128; i++) assertEquals(0,r.spawn(e,100,200,0,450).hits);
         }

@@ -41,7 +41,7 @@ class WavesTest {
         Engine e = new Engine(Encounters.ALL, new Random(4));
         Engine.Player host = e.join(1, "Host"), fallen = e.join(2, "Fallen");
         e.selectClass(2, "QUEEN");
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         Engine.Player waiting = e.join(3, "Waiting");
         for (int cycle = 0; cycle < 50; cycle++) {
             Set<String> seen = new HashSet<>();
@@ -54,7 +54,7 @@ class WavesTest {
                 if (e.encounter instanceof TimurEncounter fight) fight.rain.spawn(e, 100, 200, 0, 450);
                 e.tick = 60; e.elapsed = (e.wave * 60) * Engine.DT;
                 int oldEpoch = e.epoch, oldWave = e.wave;
-                clear(e); e.frame(); chooseUpgrades(e); e.step();
+                clear(e); e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);
                 assertEquals(Engine.State.PLAYING, e.state);
                 assertEquals(oldWave + 1, e.wave); assertEquals(oldEpoch + 1, e.epoch);
                 assertEquals(oldWave, e.elapsed, 1e-8);
@@ -74,13 +74,13 @@ class WavesTest {
         assertEquals(Engine.State.DEFEAT, e.state);
         int reached = e.wave; double duration = e.elapsed;
         e.step(); assertEquals(reached, e.wave); assertEquals(duration, e.elapsed);
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1, e.wave); assertEquals(0, e.elapsed);
         assertTrue(waiting.alive()); assertEquals(0, host.buff.flags);
     }
 
     @Test void intermediatePhasesDoNotClearWavesAndWipeTakesPriority() {
-        Engine e = new Engine(List.of(Encounters.TIMUR)); e.join(1, "Host"); e.start(1);
+        Engine e = new Engine(List.of(Encounters.TIMUR)); e.join(1, "Host"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).bruno.hp = 0; timur(e).bruno.phase = Bruno.Phase.COMPLETE;
         e.checkWaveClear(); assertFalse(e.waveCleared);
         e.body().hp = 0; timur(e).phase = TimurEncounter.Phase.ABSORPTION;
@@ -88,16 +88,16 @@ class WavesTest {
         timur(e).phase = TimurEncounter.Phase.FINAL; e.players.get(1).hp = 0;
         e.checkWaveClear(); assertEquals(Engine.State.DEFEAT, e.state); assertEquals(1, e.wave);
 
-        Engine kirill = new Engine(List.of(Encounters.KIRILL)); kirill.join(1, "Host"); kirill.start(1);
+        Engine kirill = new Engine(List.of(Encounters.KIRILL)); kirill.join(1, "Host"); EncounterTestSupport.startPlaying(kirill, 1);
         kirill.body().hp = 0; kirill(kirill).phase = Kirill.Phase.TRANSFORMATION;
         kirill.checkWaveClear(); assertFalse(kirill.waveCleared);
     }
 
     @Test void addingEncounterRulesRequiresNoWaveOrEngineBranch() {
         Engine e = new Engine(List.of(training("THIRD")));
-        e.join(1, "Host"); e.start(1);
+        e.join(1, "Host"); EncounterTestSupport.startPlaying(e, 1);
         assertEquals("THIRD", e.encounter.id());
-        e.body().hp = 0; e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step();
+        e.body().hp = 0; e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);
         assertEquals(2, e.wave); assertEquals("THIRD", e.encounter.id());
         assertEquals(e.bossMaxHp(), e.body().hp);
     }

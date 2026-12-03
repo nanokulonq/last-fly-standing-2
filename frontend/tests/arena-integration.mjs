@@ -17,6 +17,7 @@ try {
   await host.wait(c => c.room.mode === 'BOSS' && c.room.settings.playerHp === 1000 && c.room.players[0].class === 'VOLT');
   host.send({ type: 'start' });
   await Promise.all(clients.map(c => c.wait(p => p.frame?.actors.length === 8)));
+  await Promise.all(clients.map(c => c.waitForCombat()));
   for (const p of host.frame.actors) assert.ok(Math.abs(Math.hypot(p.x - CENTER_X, p.y - CENTER_Y) - 400) < .001);
   host.send({ type: 'skill', epoch: host.room.epoch, slot: 'Q', x: ARENA_WIDTH + 200, y: ARENA_HEIGHT + 200 });
   await Promise.all(clients.map(c => c.wait(p => actor(p, host.id)?.kit.blinkSerial === 1)));

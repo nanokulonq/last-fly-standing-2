@@ -12,6 +12,7 @@ try {
   await host.wait(c => c.room.settings.mentorSpeed === 0 && c.room.selectedBoss === 'MENTOR');
   host.send({ type: 'start' }); await guest.wait(c => c.frame?.mentor);
   assert.equal(guest.room.bossMaxHp, 300); assert.equal(guest.frame.mentor.beamPhase, 1);
+  await Promise.all([host, guest].map(c => c.waitForCombat()));
   const axis = guest.frame.mentor.beamAxis; assert.ok(axis === 0 || axis === 1);
   await host.wait(c => c.frame?.mentor?.beamPhase === 2, 4000);
   assert.equal(host.frame.mentor.beamAxis, axis, 'The projection orientation stays locked through firing');

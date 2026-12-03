@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlayerStatisticsTest {
     private Engine arena() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        e.join(1, "Host", 101); e.join(2, "Guest", 102); e.start(1);
+        e.join(1, "Host", 101); e.join(2, "Guest", 102); EncounterTestSupport.startPlaying(e, 1);
         return e;
     }
     private MatchStatistics.AccountResult result(Engine e, long userId) {
@@ -20,7 +20,7 @@ class PlayerStatisticsTest {
         timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         e.body().hp = 0; e.checkWaveClear();
     }
-    private void next(Engine e) { e.frame(); chooseUpgrades(e); e.step(); }
+    private void next(Engine e) { e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e); }
 
     @Test void onlyWonWavesCountAndOnlyLivingParticipantsEarnKills() {
         Engine e = arena();
@@ -60,7 +60,7 @@ class PlayerStatisticsTest {
         clear(e); next(e); e.surrender(1);
         assertEquals(new MatchStatistics.AccountResult(102, 0, 0, 1.3, 1, 0), result(e, 102));
         assertFalse(e.players.get(3).inRound);
-        e.start(1); e.surrender(1);
+        EncounterTestSupport.startPlaying(e, 1); e.surrender(1);
         assertEquals(new MatchStatistics.AccountResult(102, 0, 0, 0, 1, 0), result(e, 102));
     }
 
@@ -72,7 +72,7 @@ class PlayerStatisticsTest {
     @Test void completionPublishesOneImmutableBatchEvenOnLastDisconnectAndRestart() {
         List<List<MatchStatistics.AccountResult>> saved = new ArrayList<>();
         Engine e = new Engine(saved::add);
-        e.join(1, "Host", 101); e.start(1);
+        e.join(1, "Host", 101); EncounterTestSupport.startPlaying(e, 1);
         e.join(2, "Waiting", 102);
         assertTrue(saved.isEmpty());
         e.leave(1);
@@ -81,7 +81,7 @@ class PlayerStatisticsTest {
         assertEquals(List.of(new MatchStatistics.AccountResult(101, 0, 0, 0, 1, 0)), saved.getFirst());
         e.finish(Engine.State.DEFEAT); e.step(); e.snapshotFrame();
         assertEquals(1, saved.size());
-        e.lobby(2); e.start(2); e.surrender(2);
+        e.lobby(2); EncounterTestSupport.startPlaying(e, 2); e.surrender(2);
         assertEquals(2, saved.size());
         assertEquals(101, saved.getFirst().getFirst().userId());
         assertEquals(102, saved.getLast().getFirst().userId());
@@ -90,7 +90,7 @@ class PlayerStatisticsTest {
 
     @Test void bossVictoryAwardsOneWaveAndDoesNotInventDeathsOrCreditLastHitOnly() {
         Engine e = arena(); e.surrender(1); e.lobby(1);
-        e.selectMatch(1, "BOSS", "TIMUR"); e.start(1);
+        e.selectMatch(1, "BOSS", "TIMUR"); EncounterTestSupport.startPlaying(e, 1);
         e.damageBoss(Engine.HitBoss.TIMUR, 1, 1, 960, 540, 0, 0, 1);
         clear(e); e.checkWaveClear();
         assertEquals(Engine.State.VICTORY, e.state);

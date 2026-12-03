@@ -17,7 +17,7 @@ class ClassSettingsTest {
         ((ObjectNode) settings.get("classes")).setAll((ObjectNode) json.readTree(patch));
         Engine e = new Engine(List.of(Encounters.TIMUR));
         e.settings = json.treeToValue(settings, Settings.class);
-        e.join(1, "Host"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "Host"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = 1e9;
         return e;
     }
@@ -52,7 +52,7 @@ class ClassSettingsTest {
         assertEquals(120, ((Queen)p.kit).shield); assertEquals(e.motionTick + 240, p.kit.eReady);
         Classes.hurt(e, p, 1); assertEquals(11, ((Queen)p.kit).brood);
         assertEquals(e.motionTick + 6, ((Queen)p.kit).broodAt); assertEquals(120, ((Queen)p.kit).shield);
-        e.finish(Engine.State.DEFEAT); e.start(1);
+        e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1, ((Queen)p.kit).brood); assertEquals(6, ((Queen)p.kit).broodAt); assertEquals(0, p.kit.eReady);
     }
     @Test void cryoBalanceCapsFrostAndFreezePowerAndControlsPercentDamage() throws Exception {
@@ -106,7 +106,7 @@ class ClassSettingsTest {
             peer.id = 2; Settings before = room.engine.settings;
             server.command(peer, "{\"type\":\"settings\",\"settings\":{\"classes\":{\"aceQCooldown\":2}}}");
             assertSame(before, room.engine.settings);
-            peer.id = 1; room.engine.start(1);
+            peer.id = 1; EncounterTestSupport.startPlaying(room.engine, 1);
             server.command(peer, "{\"type\":\"settings\",\"settings\":{\"classes\":{\"aceQCooldown\":2}}}");
             assertSame(before, room.engine.settings);
         } finally { subscription.dispose(); }

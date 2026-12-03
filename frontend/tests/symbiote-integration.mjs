@@ -15,6 +15,7 @@ try {
   await host.wait(c => c.room.players.length === 2 && c.room.players.every(p => p.class === 'SYMBIOTE')
     && c.room.mode === 'BOSS' && c.room.settings.classes.symbioteDamageMultiplier === 2);
   host.send({ type: 'start' }); await host.wait(c => c.frame?.actors.length === 2);
+  await Promise.all([host, peer].map(c => c.waitForCombat()));
   for (const client of [host, peer]) client.send({ type: 'skill', epoch: host.room.epoch, slot: 'Q', x: host.frame.bossX, y: host.frame.bossY });
   host.send({ type: 'skill', epoch: host.room.epoch, slot: 'E', x: 0, y: 0 });
   await host.wait(c => c.frame.symbiote.states.get(c.id)?.ally === peer.id && c.frame.actors.every(a => a.kit.qReady > 0));

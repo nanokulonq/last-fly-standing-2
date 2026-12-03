@@ -3,6 +3,14 @@ package game;
 /** Explicit encounter access for mechanic fixtures, kept out of the generic engine. */
 final class EncounterTestSupport {
     private EncounterTestSupport() { }
+    /** Mechanic fixtures begin after the real server-owned countdown. */
+    static void startPlaying(Engine e, int host) {
+        e.start(host);
+        finishCountdown(e);
+    }
+    static void finishCountdown(Engine e) {
+        while (e.startCountdown() >= 0) e.step();
+    }
     static void chooseUpgrades(Engine e) {
         for (Engine.Player p : e.players.values()) if (p.inRound) {
             var u = p.upgrades;

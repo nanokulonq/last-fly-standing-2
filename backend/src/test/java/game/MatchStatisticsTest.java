@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MatchStatisticsTest {
     private Engine arena() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        e.join(1, "First fly"); e.join(2, "Second fly"); e.start(1);
+        e.join(1, "First fly"); e.join(2, "Second fly"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1e9; timur(e).kickCooldown = 1e9;
         return e;
     }
@@ -95,12 +95,12 @@ class MatchStatisticsTest {
         double damage = e.bossMaxHp();
         e.checkWaveClear(); e.frame(); chooseUpgrades(e);
         assertTrue(e.statistics.results().isEmpty());
-        e.step(); assertEquals(2, e.wave); assertTrue(e.players.get(2).alive());
+        e.step(); finishCountdown(e); assertEquals(2, e.wave); assertTrue(e.players.get(2).alive());
         steps(e, 6); defeat(e);
         assertEquals(.3, result(e, 1).survivalSeconds(), 1e-9);
         assertEquals(.2, result(e, 2).survivalSeconds(), 1e-9);
         assertEquals(damage, result(e, 1).damage());
-        e.leave(2); e.join(3, "Next fly"); e.start(1);
+        e.leave(2); e.join(3, "Next fly"); EncounterTestSupport.startPlaying(e, 1);
         assertTrue(e.statistics.results().isEmpty());
         defeat(e);
         assertEquals(List.of(1, 3), e.statistics.results().stream().map(MatchStatistics.Result::id).toList());

@@ -13,7 +13,7 @@ class TurnstilesTest {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100, 10, 2, 400, 500, 150, 0, 1, 3, .1, 480,
                 8, .25, 50, 800, 600, 1, 150, 300, 200, 50, 10, 800, .2, 600, 2.4);
-        e.join(1, "Test Fly"); e.start(1);
+        e.join(1, "Test Fly"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).phase = TimurEncounter.Phase.TURNSTILES; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         timur(e).bossCooldown = timur(e).tongueCooldown(e);
         timur(e).turnstiles.nextSpawn = 1e9;

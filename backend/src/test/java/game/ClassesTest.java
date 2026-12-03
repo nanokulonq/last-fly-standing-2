@@ -11,7 +11,7 @@ class ClassesTest {
     Engine arena(String kind) {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(1000, 1, 2, 400, 500, 1000, 150, 1, 60, .1, 480);
-        e.join(1, "First fly"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "First fly"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1000;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         return e;
@@ -25,7 +25,7 @@ class ClassesTest {
         e.selectClass(2,"CRYO"); assertEquals(Classes.CRYO,e.players.get(2).kit.kind);
         assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"CRYO"));
         e.selectClass(1,"QUEEN"); assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"unknown"));
-        e.start(1); assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"ACE"));
+        EncounterTestSupport.startPlaying(e, 1); assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"ACE"));
         e.state=Engine.State.VICTORY; assertThrows(IllegalArgumentException.class,()->e.selectClass(1,"ACE"));
         e.state=Engine.State.DEFEAT; e.selectClass(1,"ACE");
         e.leave(2); e.selectClass(1,"CRYO"); assertEquals(Classes.CRYO,e.players.get(1).kit.kind);
@@ -150,7 +150,7 @@ class ClassesTest {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); e.targets.primary().effects.stacks=10; cast(e,"E");
         timur(e).bruno.phase=Bruno.Phase.INTRO; timur(e).bruno.started=e.tick; steps(e,179);
         assertEquals(0,e.motionTick); assertEquals(300,e.targets.primary().effects.freezeUntil); assertEquals(360,((Cryo)p.kit).mistUntil);
-        e.state=Engine.State.DEFEAT; e.start(1); assertEquals(Classes.CRYO,p.kit.kind);
+        e.state=Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); assertEquals(Classes.CRYO,p.kit.kind);
         assertEquals(0,p.kit.eReady); assertEquals(0,((Cryo)p.kit).mistUntil); assertEquals(0,e.targets.primary().effects.freezeUntil);
         e.state=Engine.State.DEFEAT; e.lobby(1); assertEquals(0,e.targets.get(Engine.HitBoss.BRUNO).effects.stacks);
     }
@@ -226,7 +226,7 @@ class ClassesTest {
         assertEquals(1, e.body().hp); assertEquals(Bruno.Phase.INTRO, timur(e).bruno.phase); assertFalse(e.waveCleared);
     }
     @Test void anAlreadyFiredIceShotKeepsItsStyleAndFrostAfterItsOwnerLeaves() {
-        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");e.start(1);timur(e).rain.nextSpawn=1e9;
+        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");EncounterTestSupport.startPlaying(e, 1);timur(e).rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.body().x,e.body().y,1); assertEquals(2,e.bullets.getFirst().definition.styleId());
         e.leave(1);e.step();assertEquals(1,e.targets.primary().effects.stacks);
         ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES)-4));

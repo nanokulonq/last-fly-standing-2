@@ -12,7 +12,7 @@ class BossBattleTest {
     private Engine arena(String boss) {
         Engine e = new Engine();
         e.join(1, "Host"); e.join(2, "Guest");
-        e.selectMatch(1, "BOSS", boss); e.start(1);
+        e.selectMatch(1, "BOSS", boss); EncounterTestSupport.startPlaying(e, 1);
         return e;
     }
 
@@ -31,13 +31,13 @@ class BossBattleTest {
         assertThrows(IllegalArgumentException.class, () -> e.selectMatch(1, "INVALID", "KIRILL"));
         assertThrows(IllegalArgumentException.class, () -> e.selectMatch(1, "BOSS", "BRUNO"));
         assertEquals(Engine.MatchMode.WAVES, e.mode); assertEquals("TIMUR", e.selectedBoss);
-        e.selectMatch(1, "BOSS", "KIRILL"); e.start(1);
+        e.selectMatch(1, "BOSS", "KIRILL"); EncounterTestSupport.startPlaying(e, 1);
         assertEquals("KIRILL", e.encounter.id());
         assertThrows(IllegalArgumentException.class, () -> e.selectMatch(1, "WAVES", "TIMUR"));
         e.surrender(1);
         assertThrows(IllegalArgumentException.class, () -> e.selectMatch(1, "WAVES", "TIMUR"));
         e.lobby(1); e.leave(1);
-        e.selectMatch(2, "WAVES", "TIMUR"); e.start(2);
+        e.selectMatch(2, "WAVES", "TIMUR"); EncounterTestSupport.startPlaying(e, 2);
         assertEquals(Engine.MatchMode.WAVES, e.mode);
     }
 
@@ -62,7 +62,7 @@ class BossBattleTest {
             e.step(); e.join(4, "Results guest");
             assertEquals(results, e.statistics.results()); assertEquals(epoch, e.epoch);
             assertEquals(1, e.wave); assertEquals(elapsed, e.elapsed);
-            e.start(1);
+            EncounterTestSupport.startPlaying(e, 1);
             assertEquals(boss, e.encounter.id()); assertEquals(0, e.elapsed);
             assertTrue(e.statistics.results().isEmpty()); assertTrue(e.players.get(3).alive());
         }
@@ -101,7 +101,7 @@ class BossBattleTest {
             server.command(host, "{\"type\":\"match\",\"mode\":\"BOSS\",\"boss\":\"KIRILL\"}");
             var selection = server.json.readTree((String)hostMessages.getLast());
             assertEquals("BOSS", selection.path("mode").asText()); assertEquals("KIRILL", selection.path("selectedBoss").asText());
-            e.selectClass(1, "CRYO"); e.start(1); finalPhase(e);
+            e.selectClass(1, "CRYO"); EncounterTestSupport.startPlaying(e, 1); finalPhase(e);
             e.body().hp = 9.3; e.targets.primary().effects.stacks = 10;
             hostMessages.clear(); guestMessages.clear();
             String cast = "{\"type\":\"skill\",\"epoch\":" + e.epoch + ",\"slot\":\"E\",\"x\":960,\"y\":540}";

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class UpgradesTest {
     private Engine arena(String kind) {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        e.join(1, "Host"); e.join(2, "Ally"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "Host"); e.join(2, "Ally"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         return e;
     }
     private void add(Engine.Player p, Upgrades.Card card, int count) { p.upgrades.stacks[card.ordinal()] = count; }
@@ -48,7 +48,7 @@ class UpgradesTest {
             assertThrows(IllegalArgumentException.class, () -> choose(e, 1, rare));
             choose(e, 1, common); assertTrue(p.upgrades.done()); assertEquals(1, p.upgrades.count(common));
             assertThrows(IllegalArgumentException.class, () -> choose(e, 1, common));
-            chooseUpgrades(e); e.step(); assertEquals(3, e.wave);
+            chooseUpgrades(e); e.step(); finishCountdown(e); assertEquals(3, e.wave);
             clear(e); assertTrue(p.upgrades.rare.isEmpty());
         }
     }
@@ -68,11 +68,11 @@ class UpgradesTest {
         assertEquals(2, p.hp); assertEquals(2, p.upgrades.count(HARD_TO_KILL));
         assertEquals(Upgrades.stamina(e, p), p.stamina);
         Classes.heal(e, p, 100000); assertEquals(Upgrades.maxHp(e, p), p.hp);
-        clear(e); chooseUpgrades(e); e.step();
+        clear(e); chooseUpgrades(e); e.step(); finishCountdown(e);
         assertEquals(Upgrades.maxHp(e, p), p.hp); assertEquals(Upgrades.stamina(e, p), p.stamina);
         e.surrender(1); assertTrue(p.upgrades.count(HARD_TO_KILL) >= 2); assertFalse(e.upgrades.active);
         assertEquals(Upgrades.maxHp(e, p), p.hp);
-        e.start(1); assertEquals(0, p.upgrades.count(HARD_TO_KILL));
+        EncounterTestSupport.startPlaying(e, 1); assertEquals(0, p.upgrades.count(HARD_TO_KILL));
         assertEquals(e.settings.playerHp(), p.hp); assertEquals(e.settings.playerStamina(), p.stamina);
     }
 
@@ -151,7 +151,7 @@ class UpgradesTest {
         assertEquals(e.settings.playerRate(), (double)cards.getFirst().get("current"));
         assertEquals(e.settings.playerRate() * 1.08, (double)cards.getFirst().get("next"), 1e-8);
         assertEquals(0, p.upgrades.count(QUICK_FEET));
-        choose(e, 1, QUICK_FEET); chooseUpgrades(e); e.step(); clear(e);
+        choose(e, 1, QUICK_FEET); chooseUpgrades(e); e.step(); finishCountdown(e); clear(e);
         p.upgrades.common = List.of(QUICK_FEET, HARD_TO_KILL, EFFICIENT_DASH);
         choose(e, 1, QUICK_FEET); assertEquals(2, p.upgrades.count(QUICK_FEET));
     }

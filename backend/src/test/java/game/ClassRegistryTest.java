@@ -60,7 +60,7 @@ class ClassRegistryTest {
         return e;
     }
     private Engine arena() {
-        Engine e = room(); e.start(1);
+        Engine e = room(); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         var p = e.players.get(1); p.x = p.beforeX = 400; p.y = p.beforeY = 800;
         ((Probe)p.kit).events.clear();
@@ -160,7 +160,7 @@ class ClassRegistryTest {
         int resets = kit.resets; e.finish(Engine.State.DEFEAT);
         assertSame(kit, p.kit); assertEquals(resets + 1, kit.resets); assertEquals(0, kit.resource);
         assertEquals(0, kit.qReady); assertEquals(0, kit.eUntil);
-        e.start(1); assertSame(kit, p.kit); assertEquals(resets + 2, kit.resets);
+        EncounterTestSupport.startPlaying(e, 1); assertSame(kit, p.kit); assertEquals(resets + 2, kit.resets);
         kit.resource = 7; p.hp = 0;
         e.pickups.apply(e, e.players.get(2), Pickups.Kind.REVIVE);
         assertSame(kit, p.kit); assertEquals(resets + 3, kit.resets); assertEquals(0, kit.resource);

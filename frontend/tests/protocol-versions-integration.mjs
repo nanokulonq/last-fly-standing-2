@@ -17,6 +17,7 @@ try {
   host.send({ type: 'start' }); await host.wait(c => c.frame); await old.wait(c => c.frame);
   assert.equal(host.messages[0].binaryVersion, 2); assert.equal(old.messages[0].binaryVersion, 1);
   assert.equal(host.magic, FRAME_MAGIC); assert.notEqual(old.magic, FRAME_MAGIC);
+  await Promise.all([host, old].map(c => c.waitForCombat()));
   host.input(0, 0, 1900, 1050, true);
   await host.wait(c => c.frame.spawned.some(s => s.owner === host.id && s.kind === 3));
   const late = await open(2);

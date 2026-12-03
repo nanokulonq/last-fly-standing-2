@@ -13,9 +13,9 @@ class SymbioteTest {
     @Test void multiplePlayersCanSelectSymbioteAndKeepSelectionAcrossRestart() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         for (int id = 1; id <= 8; id++) { e.join(id, "Fly " + id); e.selectClass(id, "SYMBIOTE"); }
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         assertThrows(IllegalArgumentException.class, () -> e.selectClass(1, "ACE"));
-        e.surrender(1); e.start(1);
+        e.surrender(1); EncounterTestSupport.startPlaying(e, 1);
         for (var p : e.players.values()) {
             assertEquals(Classes.SYMBIOTE, p.kit.kind);
             assertEquals(4, p.kit.kind.wireId());
@@ -25,7 +25,7 @@ class SymbioteTest {
 
     @Test void slimeDealsOrdinaryDamageWithoutFrostAfterOwnerDeparture() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        e.join(1, "Symbiote"); e.join(2, "Observer"); e.selectClass(1, "SYMBIOTE"); e.start(1);
+        e.join(1, "Symbiote"); e.join(2, "Observer"); e.selectClass(1, "SYMBIOTE"); EncounterTestSupport.startPlaying(e, 1);
         var p = e.players.get(1);
         timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = 1e9;
         double x = p.x, y = p.y, stamina = p.stamina;
@@ -52,7 +52,7 @@ class SymbioteTest {
             e.settings = json.treeToValue(settings, Settings.class);
         } catch (Exception ex) { throw new AssertionError(ex); }
         for (int id = 1; id <= count; id++) e.join(id, "Fly " + id);
-        e.selectClass(1, "SYMBIOTE"); e.start(1);
+        e.selectClass(1, "SYMBIOTE"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -148,7 +148,7 @@ class SymbioteTest {
         ByteBuffer delta = FrameSectionsTest.section(e.frame(true), FrameSections.SYMBIOTE);
         assertEquals(1, delta.getInt(8 + Symbiote.STATE_BYTES));
         assertEquals(0, FrameSectionsTest.section(e.frame(true), FrameSections.SYMBIOTE).getInt(8 + Symbiote.STATE_BYTES));
-        e.surrender(1); e.start(1); assertEquals(0, kit(e).qReady); assertEquals(0, kit(e).eReady);
+        e.surrender(1); EncounterTestSupport.startPlaying(e, 1); assertEquals(0, kit(e).qReady); assertEquals(0, kit(e).eReady);
         assertNull(kit(e).mark); assertEquals(0, kit(e).allyId); assertEquals(0, e.classes.symbiote.size);
     }
 

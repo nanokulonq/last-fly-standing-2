@@ -16,7 +16,7 @@ class EngineTest {
         assertEquals(150,s.bossHp()); assertEquals(150,s.bossSpeed());
         assertEquals(1,s.tongueDamage()); assertEquals(3,s.tongueCooldown());
         assertEquals(.1,s.tongueExtendDuration()); assertEquals(480,s.tongueChaseSpeed());
-        e.join(1,"Fly"); e.start(1); assertEquals(10,e.players.get(1).hp); assertEquals(150,e.body().hp);
+        e.join(1,"Fly"); EncounterTestSupport.startPlaying(e, 1); assertEquals(10,e.players.get(1).hp); assertEquals(150,e.body().hp);
     }
     @Test void roomCapacityAndNicknameValidation() {
         Engine e = engine(8); assertThrows(IllegalArgumentException.class, () -> e.join(9, "Extra"));
@@ -25,11 +25,11 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x".repeat(21)));
     }
     @Test void hostTransfersAndPermissionsApply() {
-        Engine e = engine(3); assertEquals(1, e.host); assertThrows(IllegalArgumentException.class, () -> e.start(2));
-        assertThrows(IllegalArgumentException.class, () -> e.configure(2, Settings.defaults())); e.leave(1); assertEquals(2, e.host); e.start(2);
+        Engine e = engine(3); assertEquals(1, e.host); assertThrows(IllegalArgumentException.class, () -> EncounterTestSupport.startPlaying(e, 2));
+        assertThrows(IllegalArgumentException.class, () -> e.configure(2, Settings.defaults())); e.leave(1); assertEquals(2, e.host); EncounterTestSupport.startPlaying(e, 2);
     }
     @Test void spawnDistributionAndFullHealth() {
-        Engine e = engine(8); e.start(1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);
+        Engine e = engine(8); EncounterTestSupport.startPlaying(e, 1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);
         for (Engine.Player p : e.players.values()) { assertEquals(400, Math.hypot(p.x - ArenaBounds.CENTER_X, p.y - ArenaBounds.CENTER_Y), .0001); assertEquals(100, p.hp); }
         assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
     }
@@ -37,20 +37,20 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 100, 1, 3, .06, 540));
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 100, 300, 700, 5000, 100, 1, 61, .06, 540));
         assertThrows(IllegalArgumentException.class, () -> new Settings(Double.NaN, 10, 10, 300, 700, 5000, 100, 1, 3, .06, 540));
-        Engine e = engine(1); e.start(1); assertThrows(IllegalArgumentException.class, () -> e.configure(1, Settings.defaults()));
-        assertThrows(IllegalArgumentException.class, () -> e.lobby(1)); assertThrows(IllegalArgumentException.class, () -> e.start(1));
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); assertThrows(IllegalArgumentException.class, () -> e.configure(1, Settings.defaults()));
+        assertThrows(IllegalArgumentException.class, () -> e.lobby(1)); assertThrows(IllegalArgumentException.class, () -> EncounterTestSupport.startPlaying(e, 1));
     }
     @Test void diagonalMovementHasNormalizedSpeed() {
-        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); double x = p.x, y = p.y;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); Engine.Player p = e.players.get(1); double x = p.x, y = p.y;
         e.input(1, e.epoch, 1, 1, -1, 960, 540, false); e.step(); assertEquals(5, Math.hypot(p.x - x, p.y - y), 1e-6);
     }
     @Test void boundaryAndInputTimeout() {
-        Engine e = engine(1); e.start(1); Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 20;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); Engine.Player p = e.players.get(1); p.x = ArenaBounds.WIDTH - 20;
         e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step(); assertEquals(ArenaBounds.WIDTH - 20, p.x);
         p.inputAt = 0; e.step(); assertFalse(p.fire); assertEquals(0, p.dx);
     }
     @Test void staleEpochAndOldSequencesAreIgnored() {
-        Engine e = engine(1); e.start(1); e.input(1, e.epoch - 1, 1, 1, 0, 960, 540, true); assertFalse(e.players.get(1).fire);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); e.input(1, e.epoch - 1, 1, 1, 0, 960, 540, true); assertFalse(e.players.get(1).fire);
         e.input(1, e.epoch, 2, 1, 0, 960, 540, true); e.input(1, e.epoch, 1, -1, 0, 960, 540, false); assertEquals(1, e.players.get(1).dx);
     }
     @Test void sweptCollisionDoesNotTunnel() {
@@ -58,29 +58,29 @@ class EngineTest {
         assertTrue(Engine.intersects(10, 10, 10, 10, 10, 10, 1));
     }
     @Test void playerProjectileDamagesOnlyBossAndDisappears() {
-        Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); timur(e).bossCooldown = 100;
         e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 10, 0); e.step(); assertEquals(4990, e.body().hp); assertEquals(100, e.players.get(1).hp); assertTrue(e.bullets.isEmpty());
     }
     @Test void deadPlayersCannotAct() {
-        Engine e = engine(2); e.start(1); Engine.Player p = e.players.get(1); p.hp = 0;
+        Engine e = engine(2); EncounterTestSupport.startPlaying(e, 1); Engine.Player p = e.players.get(1); p.hp = 0;
         double x = p.x; e.input(1, e.epoch, 1, 1, 0, 960, 540, true); e.step();
         assertEquals(x, p.x); assertTrue(e.bullets.isEmpty());
     }
     @Test void waveClearAndRestartReuseAllResources() {
-        Engine e = engine(2); e.start(1); int epoch = e.epoch;
+        Engine e = engine(2); EncounterTestSupport.startPlaying(e, 1); int epoch = e.epoch;
         for (int i = 0; i < 100; i++) {
             timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0;
             e.spawn(0, e.body().x, e.body().y, 0, 0, 10, 0); e.body().hp = 1; e.step(); assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
-            assertTrue(e.bullets.isEmpty()); e.frame(); e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
+            assertTrue(e.bullets.isEmpty()); e.frame(); e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1); assertEquals(++epoch, e.epoch); assertEquals(0, e.tick); assertEquals(100, e.players.get(1).hp);
         }
         assertTrue(e.allocatedBullets <= 2, "Repeated matches reuse pooled projectiles");
     }
     @Test void defeatWhenAllDeadOrDisconnected() {
-        Engine e = engine(1); e.start(1); e.players.get(1).hp = 0; e.step(); assertEquals(Engine.State.DEFEAT, e.state);
-        e.start(1); e.leave(1); assertEquals(Engine.State.DEFEAT, e.state); assertEquals(0, e.host);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); e.players.get(1).hp = 0; e.step(); assertEquals(Engine.State.DEFEAT, e.state);
+        EncounterTestSupport.startPlaying(e, 1); e.leave(1); assertEquals(Engine.State.DEFEAT, e.state); assertEquals(0, e.host);
     }
     @Test void lateMembersSitOutUntilTheNextRound() {
-        Engine e = engine(1); e.start(1);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1);
         Engine.Player observer = e.join(2, "Observer");
         e.input(2, e.epoch, 1, 1, 0, 960, 540, true); e.step();
         assertFalse(observer.inRound);
@@ -96,14 +96,14 @@ class EngineTest {
         assertEquals(2, e.host);
         Engine.Player resultsGuest = e.join(3, "Results Guest");
         assertFalse(resultsGuest.inRound);
-        e.start(2);
+        EncounterTestSupport.startPlaying(e, 2);
         assertTrue(observer.alive());
         assertTrue(resultsGuest.alive());
         assertEquals(e.settings.playerHp(), observer.hp);
         assertEquals(e.settings.playerHp(), resultsGuest.hp);
     }
     @Test void joinSnapshotIncludesActiveProjectilesAndArrowsWithoutConsumingDeltas() {
-        Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); timur(e).bossCooldown = 100;
         e.spawn(0, 100, 100, 0, 60, 1, 0);
         timur(e).rain.spawn(e, 100, 200, 0, 450);
         e.frame();
@@ -133,7 +133,7 @@ class EngineTest {
         assertTrue(fresh.announced);
     }
     @Test void lifetimeBoundsAndCap() {
-        Engine e = engine(1); e.start(1);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1);
         for (int i = 0; i < 10010; i++) e.spawn(0, 100, 100, 0, 0, 0, 0);
         assertEquals(10000, e.bullets.size()); e.frame(); timur(e).bossCooldown = 100;
         for (int i = 0; i < 725; i++) { e.step(); if (i % 3 == 0) e.frame(); }
@@ -141,14 +141,14 @@ class EngineTest {
         e.spawn(0, ArenaBounds.WIDTH - 10, 100, 0, 3000, 1, 0); e.step(); assertTrue(e.bullets.isEmpty());
     }
     @Test void binaryFramesContainActorAndSpawnDeltas() {
-        Engine e = engine(1); e.start(1); e.spawn(0, 50, 50, 0, 700, 10, 0);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); e.spawn(0, 50, 50, 0, 700, 10, 0);
         byte[] frame = e.frame(); ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(e.epoch, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(80); assertEquals(1, b.getInt()); b.position(144); assertEquals(1, b.getInt());
         assertEquals(385, frame.length); assertEquals(348, e.frame().length);
     }
     @Test void energyImpactUsesSweptSurfaceActualDamageAndOneDelta() {
-        Engine e = engine(1); e.start(1); timur(e).bossCooldown = 100;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); timur(e).bossCooldown = 100;
         double oldX = e.body().x, oldY = e.body().y;
         e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 10, 0); e.step();
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
@@ -164,19 +164,19 @@ class EngineTest {
         assertEquals(b.limit() - 64 - e.classes.frameBytes(1,1,1) - (Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES), b.position()); assertEquals(348, e.frame().length);
     }
     @Test void finalEnergyImpactSurvivesWaveClearButNotRestartOrLobby() {
-        Engine e = engine(1); e.start(1); timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 3;
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1); timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 3;
         e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 100, 0); e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         b.position(140); assertEquals(0, b.getInt()); assertEquals(0, b.getInt()); assertEquals(1, b.getInt());
         b.position(b.position() + 16); assertEquals(3, b.getFloat());
-        e.finish(Engine.State.DEFEAT); e.start(1); assertEquals(348, e.frame().length);
+        e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1); assertEquals(348, e.frame().length);
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = 0; e.body().hp = 1;
         e.spawn(0, e.body().x - 110, e.body().y, 0, 12000, 100, 0); e.step();
         e.finish(Engine.State.DEFEAT); e.lobby(1); assertEquals(240, e.frame().length);
     }
     @Test void energyOwnershipAndBirthTimeDoNotChangeFireCadence() {
-        Engine e = engine(1); e.start(1);
+        Engine e = engine(1); EncounterTestSupport.startPlaying(e, 1);
         e.input(1, e.epoch, 1, 0, 0, 1900, 940, true); e.step();
         assertEquals(1, e.bullets.size());
         ByteBuffer b = ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);

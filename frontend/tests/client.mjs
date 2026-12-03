@@ -46,7 +46,7 @@ export class Client {
     for (let attempt = 0; attempt < 30; attempt++) {
       this.send({ type: 'start' });
       await Promise.all(clients.map(c => c.wait(v => v.frame?.epoch === v.room.epoch)));
-      if (this.room.encounter === encounter) return this.frame;
+      if (this.room.encounter === encounter) { await Promise.all(clients.map(c => c.waitForCombat())); return this.frame; }
       await Promise.all(clients.map(c => c.close()));
       for (const c of clients) {
         c.messages = []; c.frame = c.previousFrame = c.room = null; c.id = c.seq = c.spawned = 0;
@@ -65,6 +65,7 @@ export class Client {
     }
     throw new Error(`Could not create a match starting with ${encounter}`);
   }
+  waitForCombat() { return this.wait(c => c.room?.startCountdown === -1 && c.frame?.epoch === c.room.epoch); }
   wait(predicate, timeout = 10000) {
     const timeoutError = new Error('Timed out waiting for server state');
     return new Promise((resolve, reject) => {

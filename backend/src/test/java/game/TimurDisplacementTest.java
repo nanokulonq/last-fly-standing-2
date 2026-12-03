@@ -18,7 +18,7 @@ class TimurDisplacementTest {
                 s.pickupUpgradeMinInterval(), s.pickupUpgradeMaxInterval(), s.pickupNukePercent(), distance);
     }
     Engine arena(double distance) {
-        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = settings(distance); e.join(1, "Fly 1"); e.start(1);
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.settings = settings(distance); e.join(1, "Fly 1"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).bossCooldown = 1e9;
         return e;
     }
@@ -100,7 +100,7 @@ class TimurDisplacementTest {
         assertTrue(p.forcedUntil > 0);
         e.damageBoss(Engine.HitBoss.TIMUR, 100, 0, e.body().x, e.body().y, 0, 0);
         assertTrue(e.cinematic()); assertEquals(0, p.forcedUntil);
-        e.state = Engine.State.DEFEAT; e.start(1); assertEquals(0, p.forcedUntil); assertEquals(0, timur(e).kickCooldown);
+        e.state = Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); assertEquals(0, p.forcedUntil); assertEquals(0, timur(e).kickCooldown);
     }
     @Test void snapshotCarriesAuthoritativeForcedVelocityAndDeadline() {
         Engine e = arena(500); contact(e); e.step(); Engine.Player p = e.players.get(1);

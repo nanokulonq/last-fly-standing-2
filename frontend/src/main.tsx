@@ -175,6 +175,8 @@ function Match(audio: AudioVolumeProps) {
   const stamina = me?.stamina ?? personal.playerStamina;
   const staminaLabel = `${stamina.toFixed(1)} / ${personal.playerStamina.toFixed(1)}`;
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
+  const countingDown = !ended && (room.startCountdown ?? -1) >= 0;
+  const countdownLabel = room.wave > 1 ? t("Next wave starts in") : t("Match starts in");
   const kirill = room.encounter === 'KIRILL', kirillState = world.kirill;
   const brunoPhase = world.bruno.phase;
   const dual = world.fightPhase === FightPhase.revival || world.fightPhase === FightPhase.final;
@@ -183,7 +185,12 @@ function Match(audio: AudioVolumeProps) {
   return (
     <main className="match">
       <div className="arena-frame">
-        <Arena spectator={waiting || me?.hp === 0 || ended} inputBlocked={!!room.choosingUpgrades || canSurrender && confirmSurrender}/>
+        <Arena spectator={waiting || me?.hp === 0 || ended} inputBlocked={countingDown || !!room.choosingUpgrades || canSurrender && confirmSurrender}/>
+
+        {countingDown && <div className="start-countdown" role="status" aria-live="assertive" aria-atomic="true" aria-label={countdownLabel}>
+          <span>{countdownLabel}</span>
+          <strong key={room.startCountdown}>{room.startCountdown}</strong>
+        </div>}
 
         {room.choosingUpgrades && !ended && <UpgradeChoices key={`${room.epoch}-${room.wave}`} onSurrender={() => setConfirmSurrender(true)}/>}
         {canSurrender && <button type="button" className="surrender-button match-surrender" onClick={() => setConfirmSurrender(true)}>{t("Surrender")}</button>}

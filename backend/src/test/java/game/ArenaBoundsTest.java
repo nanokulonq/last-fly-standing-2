@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArenaBoundsTest {
     private Engine arena(String kit) {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        e.join(1, "Fly"); e.selectClass(1, kit); e.start(1);
+        e.join(1, "Fly"); e.selectClass(1, kit); EncounterTestSupport.startPlaying(e, 1);
         timur(e).bossCooldown = timur(e).rain.nextSpawn = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -16,7 +16,7 @@ class ArenaBoundsTest {
     @Test void worldCenterAndEightPlayerSpawnRingUseTheExpandedArena() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         for (int id = 1; id <= 8; id++) e.join(id, "Fly " + id);
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1920, e.body().x); assertEquals(1080, e.body().y);
         for (Engine.Player p : e.players.values()) {
             assertEquals(400, Math.hypot(p.x - e.body().x, p.y - e.body().y), 1e-8);

@@ -17,7 +17,7 @@ class KirillTest {
         Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
         e.join(1, "Host");
         e.join(2, "Guest");
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
     }
@@ -41,7 +41,7 @@ class KirillTest {
     @Test void timedTransitionsIgnoreBossSlowAndThrowAtTheFarthestLivingFly() {
         Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
         Engine.Player host = e.join(1, "Host"), guest = e.join(2, "Guest");
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         slowBoss(e, 4000);
         host.invulnerableUntil = guest.invulnerableUntil = 4000;

@@ -12,7 +12,7 @@ class MentorTest {
         ObjectMapper mapper = new ObjectMapper();
         e.settings = SettingsPatch.read(mapper, mapper.readTree(patch), e.settings);
         for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
-        e.selectMatch(1, "BOSS", "MENTOR"); e.start(1);
+        e.selectMatch(1, "BOSS", "MENTOR"); EncounterTestSupport.startPlaying(e, 1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         for (Engine.Player p : e.players.values()) { p.invulnerableUntil = 0; p.hp = 1000; p.beforeX = p.x; p.beforeY = p.y; }
         return e;
@@ -100,7 +100,7 @@ class MentorTest {
         assertEquals(2, m.beamPhase); assertTrue(flight.x > e.body().x);
         e.hazards.affectArea(e, flight.x, flight.y, 100, ArenaHazards.RemovalCause.DISCHARGE); assertEquals(0, m.torpedoes.size());
         for (int i = 0; i < 200; i++) m.torpedoes.spawn(e, 0, 0); assertEquals(MentorTorpedoes.CAP, m.torpedoes.size());
-        e.finish(Engine.State.DEFEAT); assertEquals(0, e.projectileCount()); e.start(1);
+        e.finish(Engine.State.DEFEAT); assertEquals(0, e.projectileCount()); EncounterTestSupport.startPlaying(e, 1);
         assertSame(m, e.encounter); assertEquals(1, m.beamPhase); assertEquals(150, e.body().hp);
         m.torpedoes.spawn(e, 0, 1); assertEquals(1, m.torpedoes.flights.getFirst().id);
     }

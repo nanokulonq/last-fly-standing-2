@@ -21,7 +21,7 @@ class ProjectilesTest {
     Engine arena(String kind) {
         Engine e = new Engine(List.of(Encounters.TIMUR));
         e.settings = new Settings(1000, 1, 2, 400, 500, 1000, 150, 1, 60, .1, 480);
-        e.join(1, "Shooter"); e.join(2, "Observer"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "Shooter"); e.join(2, "Observer"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).kickCooldown = timur(e).bossCooldown = 1e9;
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         e.frame();

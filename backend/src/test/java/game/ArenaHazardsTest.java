@@ -32,7 +32,7 @@ class ArenaHazardsTest {
 
     private Engine arena(TestHazard hazard) {
         Engine e = new Engine(List.of(Encounters.TIMUR), new Random(1), hazard);
-        e.join(1, "Volt"); e.selectClass(1, "VOLT"); e.start(1);
+        e.join(1, "Volt"); e.selectClass(1, "VOLT"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).bossCooldown = timur(e).kickCooldown = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -65,11 +65,11 @@ class ArenaHazardsTest {
         assertEquals(Engine.CAP, e.projectileCount()); assertEquals(Engine.CAP - 1, e.bullets.size());
         e.finish(Engine.State.DEFEAT);
         assertFalse(hazard.active); assertEquals(ENCOUNTER_END, hazard.removedBy); assertEquals(0, e.projectileCount());
-        e.start(1); hazard.spawn(100, 100);
+        EncounterTestSupport.startPlaying(e, 1); hazard.spawn(100, 100);
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.phase = Bruno.Phase.COMPLETE; timur(e).bruno.hp = e.body().hp = 0;
         e.checkWaveClear();
         assertTrue(e.waveCleared); assertFalse(hazard.active); assertEquals(ENCOUNTER_END, hazard.removedBy);
-        hazard.spawn(100, 100); chooseUpgrades(e); e.step(); assertFalse(hazard.active); // Fresh wave boundary.
+        hazard.spawn(100, 100); chooseUpgrades(e); e.step(); finishCountdown(e); assertFalse(hazard.active); // Fresh wave boundary.
         e.finish(Engine.State.DEFEAT); hazard.spawn(100, 100); e.lobby(1); assertFalse(hazard.active);
     }
 
@@ -81,7 +81,7 @@ class ArenaHazardsTest {
     }
 
     @Test void encounterCleanupSilentlyRetiresEveryKirillKindWithoutCoconutOutcomes() {
-        Engine e = new Engine(List.of(Encounters.KIRILL)); e.join(1, "Fly"); e.start(1);
+        Engine e = new Engine(List.of(Encounters.KIRILL)); e.join(1, "Fly"); EncounterTestSupport.startPlaying(e, 1);
         var p = e.players.get(1); p.x = 300; p.y = 800; double hp = p.hp;
         var flights = kirill(e).hazards;
         for (var kind : KirillHazards.Kind.values()) {

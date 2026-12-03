@@ -19,7 +19,7 @@ class CombatTargetsTest {
         ObjectNode settings = json.valueToTree(Settings.defaults());
         ((ObjectNode) settings.get("classes")).put("voltDischargeDamage", dischargeDamage);
         e.settings = json.treeToValue(settings, Settings.class);
-        e.join(1, "Tester"); e.selectClass(1, kind); e.start(1);
+        e.join(1, "Tester"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -224,7 +224,7 @@ class CombatTargetsTest {
         assertEquals(1990, target(e, 1).hp()); assertEquals(2990, target(e, 2).hp());
         ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);
         String identity = target(e, 0).id;
-        e.finish(Engine.State.DEFEAT); e.start(1);
+        e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
         assertEquals(identity, target(e, 0).id);
         e.classes.flushReactions(e);
         for (CombatTarget t : e.targets.all()) {
@@ -234,7 +234,7 @@ class CombatTargetsTest {
     }
 
     @Test void returningToAnEarlierStageCannotMakeAnOldBombCurrentAgain() throws Exception {
-        Engine e = new Engine(List.of(Encounters.TIMUR)); e.join(1, "Tester"); e.start(1);
+        Engine e = new Engine(List.of(Encounters.TIMUR)); e.join(1, "Tester"); EncounterTestSupport.startPlaying(e, 1);
         e.pickups.apply(e, e.players.get(1), Pickups.Kind.NUKE);
         Pickups.Nuke n = e.pickups.nukes.getFirst();
         timur(e).enter(e, TimurEncounter.Phase.TURNSTILES); timur(e).enter(e, TimurEncounter.Phase.OPENING);
@@ -244,7 +244,7 @@ class CombatTargetsTest {
 
     @Test void targetRegistryHasAFiniteCapacity() {
         Engine e = new Engine(List.of(definition(CombatTargets.LIMIT + 1))); e.join(1, "Tester");
-        assertThrows(IllegalArgumentException.class, () -> e.start(1));
+        assertThrows(IllegalArgumentException.class, () -> EncounterTestSupport.startPlaying(e, 1));
     }
 
     private static final class TestTarget extends CombatTarget {

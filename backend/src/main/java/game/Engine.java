@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 /** All mutable room state is owned by the simulation thread. */
 public final class Engine {
     public static final double DT = 1.0 / 60;
+    static final int START_COUNTDOWN_TICKS = 4 * 60;
     public static final int CAP = 10_000;
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
     static final double PLAYER_RADIUS = 20;
@@ -79,6 +80,8 @@ public final class Engine {
     private final Waves waves;
     public int wave;
     boolean waveCleared;
+    private int startCountdownTicks;
+    int startCountdown() { return startCountdownTicks > 0 ? (startCountdownTicks - 1) / 60 : -1; }
     private long completedTicks;
     private Settings combatSettings;
     private int combatWave = -1;
@@ -194,6 +197,7 @@ public final class Engine {
     }
     private void beginWave() {
         boolean continuing = wave > 0;
+        startCountdownTicks = continuing ? 2 * 60 : START_COUNTDOWN_TICKS;
         upgrades.close(this);
         hazards.endEncounter(this);
         encounter.clear(this);
@@ -226,6 +230,7 @@ public final class Engine {
         if (state != State.PLAYING) return;
         statistics.finish();
         hazards.endEncounter(this);
+        startCountdownTicks = 0;
         waveCleared = false; upgrades.close(this); encounter.clear(this);
         state = result; clearBullets(); classes.reset(this); pickups.reset(this); resetPlayerEffects();
         completedStatistics.accept(statistics.accountResults());
@@ -237,7 +242,7 @@ public final class Engine {
     public void selectClass(int id, String kind) { classes.select(this, id, kind); }
     public void skill(int id, int inputEpoch, String slot, double x, double y) {
         Player p = players.get(id);
-        if (p == null || !p.alive() || p.stunned(motionTick) || state != State.PLAYING || waveCleared || cinematic()
+        if (p == null || !p.alive() || p.stunned(motionTick) || state != State.PLAYING || startCountdownTicks > 0 || waveCleared || cinematic()
                 || inputEpoch != epoch || !Double.isFinite(x + y)) return;
         classes.cast(this, p, slot, x, y);
     }
@@ -246,7 +251,7 @@ public final class Engine {
     }
     public void input(int id, int inputEpoch, int seq, double dx, double dy, double ax, double ay, boolean fire, boolean dash) {
         Player p = players.get(id);
-        if (p == null || !p.alive() || state != State.PLAYING || waveCleared || cinematic() || inputEpoch != epoch || seq <= p.sequence) return;
+        if (p == null || !p.alive() || state != State.PLAYING || startCountdownTicks > 0 || waveCleared || cinematic() || inputEpoch != epoch || seq <= p.sequence) return;
         if (!Double.isFinite(dx + dy + ax + ay)) return;
         p.dx = clamp(dx, -1, 1); p.dy = clamp(dy, -1, 1); p.aimX = clamp(ax, -ArenaBounds.WIDTH, 2 * ArenaBounds.WIDTH); p.aimY = clamp(ay, -ArenaBounds.HEIGHT, 2 * ArenaBounds.HEIGHT);
         p.fire = fire; p.sequence = seq; p.inputAt = System.nanoTime();
@@ -262,6 +267,7 @@ public final class Engine {
     boolean vulnerable(Player p) { return p.alive() && motionTick >= p.invulnerableUntil && motionTick >= p.buff.ghostUntil; }
     public void step() {
         if (state != State.PLAYING) return;
+        if (startCountdownTicks > 0) { startCountdownTicks--; return; }
         if (waveCleared) {
             if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
             if (!upgrades.complete(this)) return;

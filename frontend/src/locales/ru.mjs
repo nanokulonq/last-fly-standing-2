@@ -41,6 +41,8 @@ export default {
   'Shop': 'Магазин',
   'Your waves, damage and victories': 'Ваши волны, урон и боевые результаты',
   'Top players across six rankings': 'Лучшие игроки в шести категориях',
+  'Match starts in': 'До начала матча',
+  'Next wave starts in': 'До начала волны',
   'Loading profile…': 'Загрузка профиля…',
   'Try again': 'Попробовать снова',
   'Sign in with Telegram to play.': 'Войдите через Telegram, чтобы играть.',

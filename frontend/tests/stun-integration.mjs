@@ -16,6 +16,7 @@ async function arena(boss, settings = {}) {
   await host.wait(c => c.room.mode === 'BOSS' && c.room.players.find(p => p.id === c.id).class === 'VOLT');
   host.send({ type: 'start' });
   await Promise.all([host, peer].map(c => c.wait(v => v.frame?.epoch === v.room.epoch)));
+  await Promise.all([host, peer].map(c => c.waitForCombat()));
   return [host, peer];
 }
 async function blink(host, x, y) {

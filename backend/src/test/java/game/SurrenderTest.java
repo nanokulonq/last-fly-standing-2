@@ -19,7 +19,7 @@ class SurrenderTest {
         Engine e = arena();
         assertThrows(IllegalArgumentException.class, () -> e.surrender(1));
         assertEquals(Engine.State.LOBBY, e.state);
-        e.start(1); e.step();
+        EncounterTestSupport.startPlaying(e, 1); e.step();
         assertThrows(IllegalArgumentException.class, () -> e.surrender(2));
         assertEquals(Engine.State.PLAYING, e.state);
         assertTrue(e.statistics.results().isEmpty());
@@ -32,7 +32,7 @@ class SurrenderTest {
     }
 
     @Test void surrenderUsesDefeatCleanupAndFreezesRealStatisticsWithoutKillingPlayers() {
-        Engine e = arena(); e.start(1);
+        Engine e = arena(); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = timur(e).bossCooldown = timur(e).kickCooldown = 1e9;
         for (int i = 0; i < 6; i++) e.step();
         e.damageBoss(Engine.HitBoss.TIMUR, 2.5, 1, 960, 540, 0, 0, 1);
@@ -49,7 +49,7 @@ class SurrenderTest {
         assertEquals(.1, results.getFirst().survivalSeconds(), 1e-9);
         e.step(); e.snapshotFrame();
         assertEquals(results, e.statistics.results()); assertEquals(elapsed, e.elapsed);
-        e.start(1);
+        EncounterTestSupport.startPlaying(e, 1);
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.statistics.results().isEmpty());
         assertEquals(1, e.wave); assertEquals(0, e.elapsed);
         e.surrender(1); e.lobby(1);
@@ -57,11 +57,11 @@ class SurrenderTest {
     }
 
     @Test void deadAndWaitingHostsCanSurrenderDuringCutscenes() {
-        Engine e = arena(); e.start(1); e.players.get(1).hp = 0;
+        Engine e = arena(); EncounterTestSupport.startPlaying(e, 1); e.players.get(1).hp = 0;
         timur(e).bruno.intro(e); e.beginCutscene(false);
         e.surrender(1);
         assertEquals(Engine.State.DEFEAT, e.state);
-        e.start(1); e.join(3, "Waiting host");
+        EncounterTestSupport.startPlaying(e, 1); e.join(3, "Waiting host");
         e.host = 3;
         assertFalse(e.players.get(3).inRound);
         timur(e).bruno.intro(e); e.beginCutscene(false);
@@ -74,7 +74,7 @@ class SurrenderTest {
         GameServer server = new GameServer(); server.shutdown();
         assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
         GameServer.Room room = new GameServer.Room(); room.code = "ABCDEF"; room.engine = arena();
-        Engine e = room.engine; e.start(1); e.step();
+        Engine e = room.engine; EncounterTestSupport.startPlaying(e, 1); e.step();
         GameServer.Peer host = new GameServer.Peer(), guest = new GameServer.Peer();
         host.id = 1; guest.id = 2; host.room = guest.room = room;
         room.peers.put(1, host); room.peers.put(2, guest);

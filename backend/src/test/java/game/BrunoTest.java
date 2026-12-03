@@ -11,7 +11,7 @@ class BrunoTest {
     private static Engine arena() {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.settings = new Settings(100, 10, 2, 400, 500, 150, 0, 1, 3, .1, 600);
-        e.join(1, "First fly"); e.join(2, "Second fly"); e.start(1);
+        e.join(1, "First fly"); e.join(2, "Second fly"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;
         return e;
     }
@@ -79,7 +79,7 @@ class BrunoTest {
         hit(e, timur(e).bruno.x, timur(e).bruno.y, e.combat().brunoHp());
         hit(e, e.body().x, e.body().y, e.bossMaxHp());
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
-        chooseUpgrades(e); e.step();
+        chooseUpgrades(e); e.step(); finishCountdown(e);
         assertEquals(DORMANT, timur(e).bruno.phase);
         assertEquals(e.combat().brunoHp(), timur(e).bruno.hp);
         assertEquals(0, e.motionTick);
@@ -241,7 +241,7 @@ class BrunoTest {
         advance(e, 25); assertEquals(FIRING, timur(e).bruno.phase);
         assertEquals(1, timur(e).bruno.target); assertEquals(locked, timur(e).bruno.strikeX);
         double left = timur(e).bruno.leftAngle; e.step(); assertEquals(left, timur(e).bruno.leftAngle);
-        e.state = Engine.State.VICTORY; e.start(2);
+        e.state = Engine.State.VICTORY; EncounterTestSupport.startPlaying(e, 2);
         assertFalse(timur(e).bruno.strikeLocked); assertEquals(0, timur(e).bruno.target);
     }
 }

@@ -67,22 +67,22 @@ public class SettingsFixtureTest {
 
         var definitions = new ArrayList<>(Classes.ALL); definitions.add(Probe.DEFINITION);
         Engine engine = new Engine(List.of(Encounters.TIMUR), new Random(1), new Classes(definitions));
-        engine.settings = changed; engine.join(1, "Probe"); engine.selectClass(1, "SETTINGS_PROBE"); engine.start(1);
+        engine.settings = changed; engine.join(1, "Probe"); engine.selectClass(1, "SETTINGS_PROBE"); engine.start(1); while (engine.startCountdown() >= 0) engine.step();
         var player = engine.players.get(1);
         equal(8, ((Probe) player.kit).resource);
         engine.classes.shoot(engine, player);
         equal(6, engine.bullets.getFirst().damage);
         engine.classes.cast(engine, player, "Q", 0, 0);
         equal(5, ((Probe) player.kit).resource); equal(12, player.kit.qReady);
-        engine.finish(Engine.State.DEFEAT); engine.start(1);
+        engine.finish(Engine.State.DEFEAT); engine.start(1); while (engine.startCountdown() >= 0) engine.step();
         equal(8, ((Probe) player.kit).resource); equal(0, player.kit.qReady);
 
         Engine bossRoom = new Engine(List.of(new Encounters.Definition("SETTINGS_PROBE_BOSS", ProbeBoss::new)));
-        bossRoom.settings = changed; bossRoom.join(1, "Boss probe"); bossRoom.start(1);
+        bossRoom.settings = changed; bossRoom.join(1, "Boss probe"); bossRoom.start(1); while (bossRoom.startCountdown() >= 0) bossRoom.step();
         equal(300, bossRoom.body().hp); bossRoom.step(); equal(4.7, bossRoom.players.get(1).hp);
         bossRoom.body().hp = 0; bossRoom.waveCleared = true; bossRoom.step();
-        equal(330, bossRoom.body().hp); bossRoom.step(); equal(3.6, bossRoom.players.get(1).hp);
-        bossRoom.finish(Engine.State.DEFEAT); bossRoom.start(1); equal(300, bossRoom.body().hp);
+        equal(330, bossRoom.body().hp); while (bossRoom.startCountdown() >= 0) bossRoom.step(); bossRoom.step(); equal(3.6, bossRoom.players.get(1).hp);
+        bossRoom.finish(Engine.State.DEFEAT); bossRoom.start(1); while (bossRoom.startCountdown() >= 0) bossRoom.step(); equal(300, bossRoom.body().hp);
 
         GameServer server = new GameServer(); server.shutdown();
         check(server.loop.awaitTermination(2, TimeUnit.SECONDS), "Loop stopped");

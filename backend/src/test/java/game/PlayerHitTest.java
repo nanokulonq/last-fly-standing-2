@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerHitTest {
     private Engine arena() {
-        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Hit Fly"); e.start(1); e.frame();
+        Engine e = new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1, "Hit Fly"); EncounterTestSupport.startPlaying(e, 1); e.frame();
         return e;
     }
     // Fixtures here have no optional pickups, bullets or boss impacts.
@@ -45,7 +45,7 @@ class PlayerHitTest {
         for (int i = 0; i < 500; i++) { p.hp = 10; Classes.hurt(e, p, .1); }
         hits(e.frame(), Engine.PLAYER_HIT_LIMIT);
         hits(e.frame(), 0);
-        Classes.hurt(e, p, 1); e.state = Engine.State.DEFEAT; e.start(1); hits(e.frame(), 0);
+        Classes.hurt(e, p, 1); e.state = Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); hits(e.frame(), 0);
         Classes.hurt(e, p, 1); e.state = Engine.State.DEFEAT; e.lobby(1); hits(e.frame(), 0);
     }
     @Test void protectedEnemyProjectileProducesNoHitButOrdinaryContactDoes() {

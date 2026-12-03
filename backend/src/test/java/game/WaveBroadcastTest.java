@@ -16,7 +16,7 @@ class WaveBroadcastTest {
         GameServer.Room room = new GameServer.Room(); room.code = "ABCDEF";
         room.engine = new Engine(List.of(Encounters.TIMUR));
         Engine e = room.engine;
-        e.join(1, "Host"); e.selectClass(1, "CRYO"); e.start(1);
+        e.join(1, "Host"); e.selectClass(1, "CRYO"); EncounterTestSupport.startPlaying(e, 1);
         timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0;
         e.body().hp = 9.3; e.targets.primary().effects.stacks = 10;
         GameServer.Peer peer = new GameServer.Peer(); peer.id = 1; peer.room = room;
@@ -34,7 +34,7 @@ class WaveBroadcastTest {
             assertEquals(2, sent.size(), "Only the clearing cast sends its final frame and room state");
             assertFalse(peer.closed);
             e.step();
-            assertEquals(1, e.wave); chooseUpgrades(e); e.step(); assertEquals(2, e.wave);
+            assertEquals(1, e.wave); chooseUpgrades(e); e.step(); finishCountdown(e); assertEquals(2, e.wave);
         } finally { subscription.dispose(); }
     }
 }

@@ -25,7 +25,7 @@ class WaveScalingTest {
     private static Engine arena(Encounters.Definition encounter, Settings settings, int wave, int players) {
         Engine e = new Engine(List.of(encounter)); e.settings = settings;
         for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
-        e.start(1); e.wave = wave; e.body().hp = e.bossMaxHp();
+        EncounterTestSupport.startPlaying(e, 1); e.wave = wave; e.body().hp = e.bossMaxHp();
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
     }
@@ -65,7 +65,7 @@ class WaveScalingTest {
                     Settings base = e.settings;
                     WaveCombat preview = e.combat();
                     for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
-                    e.selectMatch(1, mode.name(), boss.id()); e.start(1);
+                    e.selectMatch(1, mode.name(), boss.id()); EncounterTestSupport.startPlaying(e, 1);
                     assertEquals(150 * players, e.bossMaxHp());
                     assertEquals(e.bossMaxHp(), e.body().hp);
                     assertEquals(150 * players, e.combat().brunoHp());
@@ -73,7 +73,7 @@ class WaveScalingTest {
                     assertEquals(preview.book(), e.combat().book());
                     assertSame(base, e.settings);
                     if (players > 1) {
-                        e.finish(Engine.State.DEFEAT); e.leave(players); e.start(1);
+                        e.finish(Engine.State.DEFEAT); e.leave(players); EncounterTestSupport.startPlaying(e, 1);
                         assertEquals(150 * (players - 1), e.body().hp, "Restart refreshes a cached wave-1 maximum");
                     }
                 }
@@ -84,7 +84,7 @@ class WaveScalingTest {
     @Test void multiplierSurvivesDeathsMembershipChangesAndWavesButRefreshesOnRestart() {
         for (Encounters.Definition boss : Encounters.ALL) {
             Engine e = new Engine(List.of(boss));
-            e.join(1, "Host"); e.join(2, "Guest"); e.join(3, "Departing"); e.start(1);
+            e.join(1, "Host"); e.join(2, "Guest"); e.join(3, "Departing"); EncounterTestSupport.startPlaying(e, 1);
             WaveCombat original = e.combat();
             e.players.get(2).hp = 0;
             e.leave(3); e.join(4, "Waiting"); e.join(5, "Also waiting");
@@ -94,16 +94,16 @@ class WaveScalingTest {
             if (e.encounter instanceof TimurEncounter fight) { fight.phase = TimurEncounter.Phase.FINAL; fight.bruno.hp = 0; }
             else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.FINAL;
             else if (e.encounter instanceof MentorEncounter m) { m.phase = MentorEncounter.Phase.FINAL; m.assistantHp = 0; }
-            e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step();
+            e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);
             assertEquals(2, e.wave); assertEquals(495, e.body().hp);
             assertEquals(495, e.combat().brunoHp());
             assertFalse(e.players.get(4).inRound); assertFalse(e.players.get(5).inRound);
-            e.finish(Engine.State.DEFEAT); e.leave(5); e.start(1);
+            e.finish(Engine.State.DEFEAT); e.leave(5); EncounterTestSupport.startPlaying(e, 1);
             assertEquals(1, e.wave); assertEquals(300, e.body().hp);
             assertTrue(e.players.get(4).inRound);
             e.finish(Engine.State.DEFEAT); e.lobby(1);
             assertEquals(WaveCombat.from(e.settings, e.wave).timurHp(), e.bossMaxHp());
-            e.leave(4); e.start(1); assertEquals(150, e.body().hp);
+            e.leave(4); EncounterTestSupport.startPlaying(e, 1); assertEquals(150, e.body().hp);
         }
     }
 
@@ -143,7 +143,7 @@ class WaveScalingTest {
             coconut.y = kirill.body().y;
             kirill(kirill).hazards.step(kirill, kirill(kirill), kirill.body().x, kirill.body().y);
             assertEquals(242 * players, kirill.body().hp, "Coconut healing caps at the scaled maximum");
-            kirill.finish(Engine.State.DEFEAT); kirill.start(1);
+            kirill.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(kirill, 1);
             assertEquals(1, kirill.wave); assertEquals(200 * players, kirill.body().hp);
         }
     }

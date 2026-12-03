@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PickupsTest {
     Engine arena(int count) {
-        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); for(int i=1;i<=count;i++) e.join(i,"Fly "+i);e.start(1);
+        Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); for(int i=1;i<=count;i++) e.join(i,"Fly "+i);EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn=e.pickups.nextHeart=e.pickups.nextUpgrade=1e9;timur(e).bossCooldown=1e9;
         return e;
     }
@@ -111,7 +111,7 @@ class PickupsTest {
     @Test void motionClockPausesPickupsAndAllEffectsAndRestartClearsHistory() {
         Engine e=arena(1);give(e,Pickups.Kind.COFFEE);give(e,Pickups.Kind.DECOY);give(e,Pickups.Kind.REWIND);give(e,Pickups.Kind.SLOW_TIME);e.pickups.nextHeart=1;
         timur(e).bruno.phase=Bruno.Phase.INTRO;timur(e).bruno.started=e.tick;steps(e,179);assertEquals(0,e.motionTick);assertEquals(1,e.pickups.nextHeart);assertEquals(720,e.players.get(1).buff.coffeeUntil);
-        e.state=Engine.State.DEFEAT;e.start(1);assertEquals(0,e.players.get(1).buff.flags);assertEquals(0,e.players.get(1).buff.history);assertEquals(0,e.pickups.slowUntil);assertTrue(e.pickups.drops.isEmpty());
+        e.state=Engine.State.DEFEAT;EncounterTestSupport.startPlaying(e, 1);assertEquals(0,e.players.get(1).buff.flags);assertEquals(0,e.players.get(1).buff.history);assertEquals(0,e.pickups.slowUntil);assertTrue(e.pickups.drops.isEmpty());
     }
     @Test void settingsRejectNonFiniteValuesInvertedIntervalsAndInvalidPercentages() {
         Settings s=Settings.defaults();for(double v:new double[]{0,Double.NaN,Double.POSITIVE_INFINITY,601})assertThrows(IllegalArgumentException.class,()->withIntervals(s,v,7,15,20,800));
@@ -183,7 +183,7 @@ class PickupsTest {
     }
     @Test void nukeCannotCarryIntoKirillsNewLifeButCanFollowPreparationIntoInterview() {
         for(boolean newLife:new boolean[]{false,true}) {
-            Engine e=new Engine(java.util.List.of(Encounters.KIRILL));e.join(1,"Fly");e.start(1);
+            Engine e=new Engine(java.util.List.of(Encounters.KIRILL));e.join(1,"Fly");EncounterTestSupport.startPlaying(e, 1);
             e.pickups.nextHeart=e.pickups.nextUpgrade=1e9;
             give(e,Pickups.Kind.NUKE);
             if(newLife) {
