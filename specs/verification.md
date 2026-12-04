@@ -43,6 +43,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 `npm --prefix frontend test` runs Node test files and `npm --prefix frontend run test:integration` runs the WebSocket suites listed in [package.json](../frontend/package.json). Integration/load require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`. Use Gradle's `--tests` filter for individual suites. Build frontend before embedded JAR verification.
 
+[CryoSlowTest](../backend/src/test/java/game/CryoSlowTest.java) compares every shipped enemy's movement and action clock under Frost, mist, partial Deep Freeze and Ice Trail, both alone and with team Slow Time, including actual Mentor volley deadlines. [Boss time tests](../frontend/tests/boss-time.test.mjs) check matching attack-pose extrapolation without partial-cold scaling. Existing class/stun suites retain full-freeze interruption and expiry checks.
+
 ## Authentication checks
 
 `MetaProgressTest` additionally checks independently configured continuous beam DPS at zero, fractional and ordinary values, independence from projectile settings/fire rate, preserved damage modifiers and fractional cleanup on enemy life changes/death/restart. `UpgradesTest` verifies ray-only Common replacements, Rare eligibility, ten/five-card caps, Growing Cold's two numeric rows and personal cadence/DPS snapshots without changing projectile-branch values. `CryoUpgradesTest` covers stacked contact growth/caps, grace and motion-clock pauses, independent enemy lives, death/reset, second-target damage and actual width-dependent hits.

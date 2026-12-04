@@ -16,6 +16,7 @@ import type { ProjectileViews } from './ProjectileViews';
 import { viewRegistry } from './registry.mjs';
 import { energyDefaults } from '../energyMotion.mjs';
 import { isContinuousImpact } from '../projectiles.mjs';
+import { bossActionScale } from '../bossTime.mjs';
 import { primaryCameraTarget, timurCameraTarget, mentorCameraTarget, type CameraTarget } from './spectatorCamera.mjs';
 
 export interface EncounterView extends Lifecycle<ViewFrame> {
@@ -87,7 +88,7 @@ const timurModule = {
         const fighting = c.living && !c.cinematic && w.bossHp > 0 && (finale || !gemActive);
         boss.update(c.bossX, c.bossY, c.dt, c.room.epoch, w.bossHp, c.room.bossMaxHp, fighting, w.tongue, w.previousTongue, c.alpha, c.room.settings.tongueExtendDuration,
           w.tongue.target < 0 ? 'Decoy' : c.room.players.find(p => p.id === w.tongue.target)?.name ?? '', c.actors.get(w.tongue.target)?.body.position,
-          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * w.frost.timur.scale, w.kickLeft, c.viewport);
+          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), w.kickLeft, c.viewport);
         boss.energyHit((c.now - bossHitAt) / 1000, energyDefaults.impactDuration);
         const writing = gemActive && !finale ? 1 : phase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : phase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
@@ -131,7 +132,7 @@ const kirillModule = {
         const w = c.world;
         view.background.visible = view.body.visible = view.overlay.visible = w.tick >= 0;
         kirill.update(c.living ? w.kirill : null, c.room.settings.kirill, kirillFlights, kirillEffects, c.bossX, c.bossY, w.bossAngle,
-          c.displayMotion, w.tick + c.extrapolate * 60, w.frost.timur.scale, c.flightExtrapolation * 60, c.dt);
+          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt);
         const fighting = c.living && !c.cinematic && w.bossHp > 0;
         primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living);

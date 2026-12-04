@@ -128,7 +128,7 @@ final class Kirill {
         double dx = victim.x - e.body().x, dy = victim.y - e.body().y, distance = Math.hypot(dx, dy);
         if (distance == 0) return;
         e.body().angle = Math.atan2(dy, dx);
-        double move = Math.min(e.settings.bossSpeed() * Engine.DT, Math.max(0, distance - gap));
+        double move = Math.min(e.settings.bossSpeed() * Engine.DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, distance - gap));
         // Leave enough room to separate a fly on every side of the ellipse.
         double marginX = settings.bodyRadiusX() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
         double marginY = settings.bodyRadiusY() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;

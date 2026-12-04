@@ -18,7 +18,7 @@ A stage change does not itself erase effects. Encounter revival boundaries reset
 
 ## Independent effects and bounded deferred damage
 
-Each target owns Frost stacks/melt deadline, Deep Freeze power/deadline, full-freeze stun deadline, Volt stun deadline and its fractional boss-clock remainder. No effect pool is shared between targets. Frost melting, mist composition and boss-clock scaling visit the same target records; encounter adapters retain attack-specific skipped-step/contact timing. The gameplay rules remain in [classes](classes.md).
+Each target owns Frost stacks/melt deadline, Deep Freeze power/deadline, full-freeze stun deadline, Volt stun deadline and its fractional team-scaled action-clock remainder. No effect pool is shared between targets. Frost melting, movement composition and action-clock scaling visit the same target records; encounter adapters retain attack-specific skipped-step/contact timing. The gameplay rules remain in [classes](classes.md#independent-boss-time).
 
 Cryo E samples every eligible target with stacks before applying damage, consumes each pool independently and spends one cooldown. Volt applies stun to every eligible target touching the discharge area. It refreshes each stun to the later deadline without overwriting Frost or Deep Freeze.
 

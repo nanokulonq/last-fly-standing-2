@@ -141,7 +141,7 @@ final class Bruno {
         if (nearest == null) return;
         double dx = nearest.x - x, dy = nearest.y - y, length = Math.hypot(dx, dy);
         if (length == 0) return;
-        double move = Math.min(length, SPEED * Engine.DT);
+        double move = Math.min(length, SPEED * Engine.DT * e.classes.movementScale(e, e.targets.get(Engine.HitBoss.BRUNO)));
         x = Engine.clamp(x + dx / length * move, HALF_WIDTH, ArenaBounds.WIDTH - HALF_WIDTH);
         y = Engine.clamp(y + dy / length * move, HALF_HEIGHT, ArenaBounds.HEIGHT - HALF_HEIGHT);
     }

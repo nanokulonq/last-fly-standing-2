@@ -138,7 +138,7 @@ final class MentorEncounter implements BossEncounter {
                 Engine.Player target = nearest(e, assistantX, assistantY);
                 if (target != null) {
                     double dx = target.x - assistantX, dy = target.y - assistantY, length = Math.hypot(dx, dy);
-                    double move = Math.min(e.settings.alexanderSpeed() * Engine.DT, Math.max(0, length - 130));
+                    double move = Math.min(e.settings.alexanderSpeed() * Engine.DT * e.classes.movementScale(e, assistant), Math.max(0, length - 130));
                     if (length > 0 && assistantEyes.phase == 0) {
                         assistantX = Engine.clamp(assistantX + dx / length * move, 88, ArenaBounds.WIDTH - 88);
                         assistantY = Engine.clamp(assistantY + dy / length * move, 108, ArenaBounds.HEIGHT - 108);
@@ -178,7 +178,7 @@ final class MentorEncounter implements BossEncounter {
         if (decoy != 0) nearest = e.pickups.target(e, decoy);
         if (nearest == null) return;
         double dx = nearest.x - body.x, dy = nearest.y - body.y, length = Math.hypot(dx, dy);
-        double move = Math.min(e.settings.mentorSpeed() * Engine.DT, Math.max(0, length - 75));
+        double move = Math.min(e.settings.mentorSpeed() * Engine.DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, length - 75));
         if (length == 0 || move == 0) return;
         body.angle = Math.atan2(dy, dx);
         body.x = Engine.clamp(body.x + dx / length * move, RX, ArenaBounds.WIDTH - RX);

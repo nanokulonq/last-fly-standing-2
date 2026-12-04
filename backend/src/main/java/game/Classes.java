@@ -123,22 +123,27 @@ final class Classes {
         e.targets.flushInterruptions();
         for (Engine.Player p : e.players.values()) p.kit.flushReactions(e, p);
     }
-    /** Whole boss ticks preserve the fixed-step attack sweeps while scaling every boss timer. */
+    /** Only team Slow Time scales action clocks; Cryo's partial slows affect movement. */
     boolean advance(Engine e, CombatTarget target) {
         CombatTarget.Effects f = target.effects;
-        f.remainder += scale(e, target);
+        if (!target.canAct(e.motionTick)) return false;
+        f.remainder += e.pickups.timeScale(e);
         if (f.remainder + 1e-9 >= 1) { f.remainder = Math.max(0, f.remainder - 1); return true; }
         return false;
     }
     double scale(Engine e, CombatTarget target) {
-        if (target == null) return e.pickups.timeScale(e);
+        return movementScale(e, target) * e.pickups.timeScale(e);
+    }
+    /** Per-action-step movement multiplier; advance already accounts for team Slow Time. */
+    double movementScale(Engine e, CombatTarget target) {
+        if (target == null) return 1;
         CombatTarget.Effects f = target.effects;
         if (f.stunned(e.motionTick)) return 0;
         double speed = 1 - .03 * f.stacks;
         if (e.motionTick < f.freezeUntil) speed *= Math.max(0, 1 - f.freezePower);
         double zone = 1;
         for (Engine.Player p : e.players.values()) if (p.alive()) zone = Math.min(zone, p.kit.targetScale(e, p, target));
-        return speed * zone * e.pickups.timeScale(e);
+        return speed * zone;
     }
     void shoot(Engine e, Engine.Player p) {
         if (!p.kit.weapon(e, p)) return;

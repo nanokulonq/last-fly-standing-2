@@ -81,7 +81,7 @@ final class VladEncounter implements BossEncounter {
             Engine.Player target = nearest(e, body.x, body.y);
             if (target != null) {
                 double dx = target.x - body.x, dy = target.y - body.y, length = Math.hypot(dx, dy), s = size(e);
-                double move = Math.min(e.settings.vladSpeed() * s * rate(e) * Engine.DT, Math.max(0, length - 65 * s));
+                double move = Math.min(e.settings.vladSpeed() * s * rate(e) * Engine.DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, length - 65 * s));
                 if (length > 0) {
                     body.angle = Math.atan2(dy, dx);
                     body.x = Engine.clamp(body.x + dx / length * move, RX * s, ArenaBounds.WIDTH - RX * s);

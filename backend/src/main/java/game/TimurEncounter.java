@@ -242,7 +242,7 @@ final class TimurEncounter implements BossEncounter {
                 strikeX = victim.x; strikeY = victim.y; tipX = mouthX; tipY = mouthY;
                 phase(e, TonguePhase.WARNING);
             } else {
-                double move = Math.min(e.settings.bossSpeed() * DT, Math.max(0, Math.hypot(victim.x - body().x, victim.y - body().y) - 85));
+                double move = Math.min(e.settings.bossSpeed() * DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, Math.hypot(victim.x - body().x, victim.y - body().y) - 85));
                 body().x = clamp(body().x + Math.cos(body().angle) * move, 60, ArenaBounds.WIDTH - 60);
                 body().y = clamp(body().y + Math.sin(body().angle) * move, 110, ArenaBounds.HEIGHT - 110);
                 tipX = body().x + MOUTH_X; tipY = body().y + MOUTH_Y;

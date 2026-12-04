@@ -103,14 +103,19 @@ class CombatTargetsTest {
         assertEquals(.5, e.classes.scale(e, target(e, 0)));
         assertEquals(.97, e.classes.scale(e, target(e, 1)));
         assertEquals(1, e.classes.scale(e, target(e, 2)));
+        assertTrue(e.classes.advance(e, target(e, 0)));
+        assertTrue(e.classes.advance(e, target(e, 1)));
+        assertTrue(e.classes.advance(e, target(e, 2)));
+        assertEquals(0, target(e, 0).effects.remainder);
+        assertEquals(0, target(e, 1).effects.remainder);
+        e.pickups.slowUntil = 360;
         assertFalse(e.classes.advance(e, target(e, 0)));
         assertFalse(e.classes.advance(e, target(e, 1)));
-        assertTrue(e.classes.advance(e, target(e, 2)));
         assertEquals(.5, target(e, 0).effects.remainder);
-        assertEquals(.97, target(e, 1).effects.remainder);
+        assertEquals(.5, target(e, 1).effects.remainder);
         target(e, 2).effects.freezeUntil = 360; target(e, 2).effects.freezePower = 1;
         assertEquals(0, e.classes.scale(e, target(e, 2)));
-        assertEquals(.97, e.classes.scale(e, target(e, 1)));
+        assertEquals(.485, e.classes.scale(e, target(e, 1)));
     }
 
     @Test void voltStunsThreeTargetsAndDefersAllDamageUntilCollisionTraversalEnds() throws Exception {

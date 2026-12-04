@@ -1,6 +1,6 @@
 const cryoNodes = [
   { id: 'FROST', parent: null, name: 'Frost', icon: 'frost', description: 'Icy hits apply Frost and slow enemies.', metric: 'slowTicks', target: 0, achievement: '' },
-  { id: 'TRAIL', parent: 'FROST', name: 'Ice Trail', icon: 'ice-trail', description: 'Leave ice for 2 s. Enemies touching it move and attack 50% slower.', metric: 'slowTicks', target: 500 * 60, achievement: 'FIRST_FROST' },
+  { id: 'TRAIL', parent: 'FROST', name: 'Ice Trail', icon: 'ice-trail', description: 'Leave ice for 2 s. Enemies touching it move 50% slower.', metric: 'slowTicks', target: 500 * 60, achievement: 'FIRST_FROST' },
   { id: 'BEAM', parent: 'TRAIL', name: 'Freezing Ray', icon: 'freezing-ray', description: 'Replace shots with a continuous freezing ray. Retains Ice Trail.', metric: 'slowTicks', target: 1000 * 60, achievement: 'FREEZING_RAY' },
   { id: 'WINTER_BEAM', parent: 'BEAM', name: 'Piercing Winter Ray', icon: 'winter-ray', description: 'The ray pierces the first enemy and deals 50% damage to the next.', metric: 'slowTicks', target: 3000 * 60, achievement: 'WINTER_RAY' },
   { id: 'SNOW', parent: 'TRAIL', name: 'Snow Thrower', icon: 'snow-thrower', description: 'Replace shots with snowballs that ricochet once to the nearest other enemy within 400 units. Retains Ice Trail.', metric: 'shots', target: 2000, achievement: 'SNOW_THROWER' },

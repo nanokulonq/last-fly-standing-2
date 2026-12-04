@@ -1,4 +1,5 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { bossActionScale } from './bossTime.mjs';
 import { sharedLoad } from './sharedLoad.mjs';
 import { vladKeys, vladCombines, vladKisses, type VladFrame } from './store';
 import { GothViews, gothTextures } from './VladGoths';
@@ -135,7 +136,7 @@ export class VladView {
     this.keys.root.visible = this.combines.root.visible = this.kisses.root.visible = c.living && !c.cinematic;
     this.goths.update(c);
     this.weapons.visible=!!state && state.phase>=5 && c.world.tick>=0 && (state.phase===5 || c.world.bossHp>0);
-    const swordAge=state.sword.age+(!c.cinematic?c.extrapolate*c.world.frost.timur.scale*state.rate:0);
+    const swordAge=state.sword.age+(!c.cinematic?c.extrapolate*bossActionScale(c.world.frost.timur.scale,c.world.pickups.slowUntil,c.world.motionTick)*state.rate:0);
     if(state.phase===6)this.fighter.weaponPose(state.sword.phase,swordAge,state.sword.angle,c.room.settings);
     if(state.phase===5)this.fighter.reveal(scene,c.room.settings.vladFinaleDuration,c.room.settings);
     this.sword.root.visible=state.phase===6;

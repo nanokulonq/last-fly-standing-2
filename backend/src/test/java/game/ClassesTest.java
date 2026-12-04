@@ -132,11 +132,11 @@ class ClassesTest {
         double angle=timur(e).bruno.leftAngle; steps(e,299); assertEquals(angle,timur(e).bruno.leftAngle); assertEquals(1000,p.hp); assertEquals(0,e.tick-timur(e).bruno.started);
         e.step(); assertEquals(1000,p.hp); assertEquals(Bruno.Phase.WARNING,timur(e).bruno.phase);
     }
-    @Test void partialFreezeSlowsBossMotionAndAttackTimersAndDoesNotAffectRainSpeed() {
+    @Test void partialFreezeSlowsBossMotionWithoutChangingAttackCooldown() {
         Engine normal=arena("CRYO"), slow=arena("CRYO"); slow.targets.primary().effects.stacks=5; cast(slow,"E");
         double x=normal.body().x,y=normal.body().y; steps(normal,60); steps(slow,60);
         assertEquals(Math.hypot(normal.body().x-x,normal.body().y-y)/2,Math.hypot(slow.body().x-x,slow.body().y-y),1e-7);
-        assertEquals((1000-timur(normal).bossCooldown)/2,1000-timur(slow).bossCooldown,1e-8);
+        assertEquals(timur(normal).bossCooldown,timur(slow).bossCooldown,1e-8);
     }
     @Test void skillRequestsRejectSpectatorsDeadPlayersStaleEpochsAndCutscenes() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); e.join(2,"Waiting");
@@ -199,7 +199,7 @@ class ClassesTest {
             e.targets.primary().effects.stacks = 0;
             steps(e, 3);
             assertEquals(0, e.tick - timur(e).tongueStarted);
-            assertEquals(1, e.tick - timur(e).bruno.started);
+            assertEquals(3, e.tick - timur(e).bruno.started);
         }
     }
     @Test void deepFreezeRequiresEligibleFrostAndLeavesProtectedOrDeadBossStacksUntouched() {

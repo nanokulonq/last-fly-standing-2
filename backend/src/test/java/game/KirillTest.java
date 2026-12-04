@@ -27,8 +27,7 @@ class KirillTest {
     }
 
     private static void slowBoss(Engine e, int duration) {
-        // Isolate independent hazard/phase tests with a partial slow, which allows boss actions.
-        // The small remainder cannot advance a book/movement step within these fixtures.
+        // Keep displacement negligible in hazard/phase fixtures without blocking boss actions.
         e.targets.primary().effects.freezePower = .999999;
         e.targets.primary().effects.freezeUntil = e.motionTick + duration;
     }
@@ -55,7 +54,7 @@ class KirillTest {
         e.step();
         assertEquals(INTERVIEW, kirill(e).phase);
         assertEquals(96, e.body().hp);
-        assertEquals(ArenaBounds.CENTER_X, e.body().x);
+        assertEquals(ArenaBounds.CENTER_X, e.body().x, .01);
         steps(e, ticks(DEFAULTS.interviewDuration()) - 1);
         assertEquals(INTERVIEW, kirill(e).phase);
         e.step();

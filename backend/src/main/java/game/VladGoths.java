@@ -93,7 +93,7 @@ final class VladGoths {
                 Engine.Player p = VladEncounter.nearest(e, g.x, g.y);
                 if (p != null) {
                     double dx = p.x - g.x, dy = p.y - g.y, length = Math.hypot(dx, dy);
-                    double move = Math.min(e.settings.vladGothSpeed() * Engine.DT, Math.max(0, length - 75));
+                    double move = Math.min(e.settings.vladGothSpeed() * Engine.DT * e.classes.movementScale(e, target), Math.max(0, length - 75));
                     if (length > 0) {
                         g.x = Engine.clamp(g.x + dx / length * move, RX, ArenaBounds.WIDTH - RX);
                         g.y = Engine.clamp(g.y + dy / length * move, RY, ArenaBounds.HEIGHT - RY);

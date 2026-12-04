@@ -56,7 +56,7 @@ final class VladSword {
             targetY = Engine.clamp(v.body().y + Math.sin(angle) * distance, VladEncounter.RY * v.size(e), ArenaBounds.HEIGHT - VladEncounter.RY * v.size(e));
         } else if (phase == 2 && advance) {
             double dx = targetX - v.body().x, dy = targetY - v.body().y, distance = Math.hypot(dx, dy);
-            double move = Math.min(distance, e.settings.vladDashSpeed() * Engine.DT * rate);
+            double move = Math.min(distance, e.settings.vladDashSpeed() * Engine.DT * rate * e.classes.movementScale(e, e.targets.primary()));
             if (distance > 0) { v.body().x += dx / distance * move; v.body().y += dy / distance * move; }
             v.walkTime += move / 230;
             if (distance <= move + .01 || age > 2) {
