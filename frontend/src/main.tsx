@@ -69,7 +69,7 @@ function MatchPicker() {
     </select>
     {room.mode === 'BOSS' && <><label htmlFor="match-boss">{t("Boss")}</label>
       <select id="match-boss" value={room.selectedBoss} disabled={room.host !== id} onChange={event => send({ type: 'match', mode: room.mode, boss: event.target.value })}>
-        <option value="TIMUR">{t("Timur (with Bruno)")}</option><option value="KIRILL">{t("Kirill")}</option><option value="MENTOR">{t("IT Mentor")}</option>
+        <option value="TIMUR">{t("Timur (with Bruno)")}</option><option value="KIRILL">{t("Kirill")}</option><option value="VLAD">{t("Vlad Levchik")}</option><option value="MENTOR">{t("IT Mentor")}</option>
       </select>
       <p>{t("Complete all phases to win. Statistics are shown after victory or defeat.")}</p></>}
   </section>;
@@ -107,7 +107,7 @@ function Lobby(audio: AudioVolumeProps) {
         <div hidden={section !== 'class'}><ClassPicker/></div>
         <div hidden={section !== 'settings'}><GameSettings/></div>
         <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>{t("Controls")}</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> {t("Cast class abilities. Aimed abilities use your cursor.")}</p><p>{t("Each heart represents 2 HP. Half a heart represents 1 HP.")}</p></section><PickupGuide/></div>
-        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–8 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
+        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–8 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(getLanguage() === 'ru' ? 'ru-RU' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -126,7 +126,8 @@ function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: n
 }
 
 function Cutscene() {
-  const { bruno, fightPhase, mentor } = world;
+  const { bruno, fightPhase, mentor, vlad } = world;
+  if (vlad?.phase === 1) return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="vlad-stimulant"><p role="status"><small className="cutscene-speaker">{t("Vlad Levchik")}</small><span lang="ru">ААААААА, МНЕ НУЖНО ГЗТ</span></p></div>;
   let scene, line;
   if (mentor?.phase === 1) {
     const age=(world.tick-mentor.started)/60;
@@ -203,8 +204,8 @@ function Match(audio: AudioVolumeProps) {
         <div className="match-top">
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? t("Boss battle") : t`Wave ${room.wave}`}</div>
           <div className={(dual || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name={room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
-              phase={world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
+            {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
+              phase={world.vlad && !ended ? t`Phase ${world.vlad.phase === 0 ? 1 : 2}` : world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
             {!ended && world.mentor && world.mentor.phase > 0 && <BossHealth name="Assistant Alexander" hp={world.mentor.assistantHp} max={world.mentor.assistantMaxHp}/>}
           </div>
@@ -219,7 +220,7 @@ function Match(audio: AudioVolumeProps) {
             {t("FPS ")}{metrics.fps} {t("· Frame ")}{metrics.frameMs.toFixed(2)} {t("ms")}<br/>
             {t("Ping ")}{ping} {t("ms · Server 60 Hz")}<br/>
             {t("Tick ")}{world.tickMs.toFixed(3)} {t("ms")}<br/>
-            {room.encounter === 'MENTOR' ? <>{t("Mentor torpedoes ")}{world.mentor?.count ?? 0}<br/>{t("Wood planes ")}{world.mentor?.planes.count ?? 0}<br/>{t("Beams ")}{world.mentor?.beamPhase === 2 ? t("active") : world.mentor?.beamPhase === 1 ? t("projection") : t("cooldown")}<br/></> : kirill ? <>{t("Kirill hazards ")}{kirillState?.count ?? 0}<br/></> : <>
+            {room.encounter === 'VLAD' ? <>{t("Thrown keys ")}{world.vlad?.keys.count ?? 0}<br/>{t("Combines ")}{world.vlad?.combines.count ?? 0}<br/></> : room.encounter === 'MENTOR' ? <>{t("Mentor torpedoes ")}{world.mentor?.count ?? 0}<br/>{t("Wood planes ")}{world.mentor?.planes.count ?? 0}<br/>{t("Beams ")}{world.mentor?.beamPhase === 2 ? t("active") : world.mentor?.beamPhase === 1 ? t("projection") : t("cooldown")}<br/></> : kirill ? <>{t("Kirill hazards ")}{kirillState?.count ?? 0}<br/></> : <>
               {t("Tongue ")}{t(['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase])} · {world.tongue.time.toFixed(2)} {t("s")}<br/>
               {showBruno && <>{t("Bruno ")}{t(['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase])} · {world.bruno.time.toFixed(2)} {t("s")}<br/></>}
               {t("Encounter ")}{t(['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase])} · {world.fightTime.toFixed(2)} {t("s")}<br/>
@@ -228,7 +229,7 @@ function Match(audio: AudioVolumeProps) {
             </>}
             {t("Player shots ")}{world.playerBullets}<br/>
             {t("Boss shots ")}{world.bossBullets}<br/>
-            {t("Total ")}{world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0) + (world.mentor?.planes.count ?? 0)} / 10,000<br/>
+            {t("Total ")}{world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0) + (world.mentor?.planes.count ?? 0) + (world.vlad?.keys.count ?? 0) + (world.vlad?.combines.count ?? 0)} / 10,000<br/>
             {t("In ")}{(metrics.inRate / 1024).toFixed(1)} {t("KiB/s")}<br/>
             {t("Out ")}{(metrics.outRate / 1024).toFixed(1)} {t("KiB/s ")}</div>
         )}
@@ -253,7 +254,7 @@ function Match(audio: AudioVolumeProps) {
           <div className="results-backdrop">
             <section className="results panel">
               <h1>{room.state === 'VICTORY' ? t("Victory") : t("Defeat")}</h1>
-              {room.mode === 'BOSS' ? <p>{t("Boss battle: ")}<strong>{room.encounter === 'MENTOR' ? t("IT Mentor") : kirill ? t("Kirill") : t("Timur & Bruno")}</strong></p> : <p>{t("Waves reached: ")}<strong>{room.wave}</strong></p>}
+              {room.mode === 'BOSS' ? <p>{t("Boss battle: ")}<strong>{room.encounter === 'VLAD' ? t("Vlad Levchik") : room.encounter === 'MENTOR' ? t("IT Mentor") : kirill ? t("Kirill") : t("Timur & Bruno")}</strong></p> : <p>{t("Waves reached: ")}<strong>{room.wave}</strong></p>}
               <p>{t("Duration: ")}{time}</p>
               <MatchResults results={room.matchResults} localId={id}/>
               <ClassPicker/>

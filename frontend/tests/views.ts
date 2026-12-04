@@ -1,8 +1,9 @@
 import { Application, Container, Text, type Texture } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
-import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorPlanes, mentorMoney, type Actor, type Room } from '../src/store';
+import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorPlanes, mentorMoney, vladKeys, vladCombines, type Actor, type Room } from '../src/store';
 import { defaultSettings } from '../src/generated/settings.mjs';
+import { vladTextures } from '../src/Vlad';
 import { mentorTextures } from '../src/Mentor';
 import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
@@ -32,6 +33,7 @@ async function run() {
     assistantFrost:{stacks:0,freezeUntil:0,freezePower:0,scale:1},assistantStun:0,primaryStun:0,
     mentorEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},assistantEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},
     planes:{count:0,flights:[],removed:[]}, beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
+  world.vlad = { phase: 0, started: 0, facing: 1, walkTime: 1, strikeTime: -1, size: 1, keys: {count:0,flights:[],removed:[]}, combines: {count:0,flights:[],removed:[]} };
   world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1 };
   for (let i = 1; i <= 128; i++) {
     arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
@@ -124,6 +126,29 @@ async function run() {
       check(projectiles.layer.children.every(view => !view.visible), 'Projectile reset left visible shots');
       for (const view of hazards) { view.reset(); view.reset(); }
       app.renderer.render(app.stage);
+    }
+    const vladView = encounters[3];
+    let vladCapacity = 0;
+    for (let cycle = 0; cycle < 3; cycle++) {
+      world.vlad!.phase = 2; world.vlad!.size = 2;
+      for (let id = 1; id <= 128; id++) {
+        vladKeys.set(id, {id,tick:0,x:900,y:500,vx:1000,vy:0,angle:0,radius:24});
+        vladCombines.set(id, {id,tick:0,x:900,y:500,vx:750,vy:0,angle:0,radius:180});
+      }
+      frame.cinematic = false; vladView.update(frame);
+      const [combines, keys, rig] = vladView.body.children as Container[];
+      check(combines.children.length === 128 && keys.children.length === 128, 'Vlad flight pools exceeded capacity');
+      check(Math.abs(combines.children[0].rotation - Math.PI / 2) < .001, 'Combine cutter does not face travel');
+      check(Math.abs(rig.scale.x - 1.44) < .001, 'Vlad second phase did not double the rig');
+      world.vlad!.facing = -1; vladView.update(frame); check(rig.scale.x < 0, 'Vlad walking did not mirror');
+      const capacity = combines.children.length + keys.children.length;
+      if (vladCapacity) check(capacity === vladCapacity, 'Vlad pool grew after reset'); vladCapacity = capacity;
+      world.vlad!.phase = 1; frame.cinematic = true; vladView.update(frame);
+      check(vladView.camera(frame, cue) && cue.duration === room.settings.vladTransformationDuration, 'Vlad cinematic camera missing');
+      check(!combines.visible && !keys.visible, 'Vlad cutscene retained active hazards');
+      vladView.reset(); vladView.reset(); vladKeys.clear(); vladCombines.clear();
+      check(!vladView.body.visible && keys.children.every(s => !s.visible), 'Vlad reset leaked flights');
+      world.vlad!.phase = 0; world.vlad!.size = 1; world.vlad!.facing = 1; frame.cinematic = false;
     }
     const mentorView = encounters[2];
     let flightCapacity = 0, moneyCapacity = 0;
@@ -220,6 +245,7 @@ async function run() {
   check(await flyTextures() === fly && await timurTextures() === timur && await voltTextures() === volt, 'Texture cache changed across mounts');
   check(Object.values(await symbioteTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Slime atlas destroyed across mounts');
   check(Object.values(await mentorTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Mentor art destroyed across mounts');
-  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all three encounters; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes, 128 wood planes and 96 money effects; Alexander eye alignment and cutscene/reset lifecycle; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
+  check(Object.values(await vladTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Vlad art destroyed across mounts');
+  document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all four encounters; Vlad mirrored gait, doubled rig, forward combines, 256 pooled flights and cinematic/reset lifecycle; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes, 128 wood planes and 96 money effects; Alexander eye alignment and cutscene/reset lifecycle; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

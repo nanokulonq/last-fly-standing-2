@@ -55,6 +55,12 @@ test('frame adapter skips historical/zero/departed hits and preserves lethal dam
   assert(f.events.every(e => !e.own && e.listenerX === 1000 && e.listenerY === 500));
 });
 
+test('Vlad uses the default hurt bank and ignores snapshot history', () => {
+  const f = fixture(); f.frame.impacts = [{ boss: 5, tick: 11, damage: 1, x: 900, y: 500 }];
+  f.receive(10, 'VLAD'); assert.equal(f.events[0].type, 'timurHurt');
+  f.events.length = 0; f.receive(11, 'VLAD'); assert.equal(f.events.length, 0);
+});
+
 test('shots use immutable projectile style, including empowered Volt, and ignore old/enemy births', () => {
   const f = fixture();
   for (let kind = 0; kind < 6; kind++) f.frame.spawned.push({ kind, team: 0, born: 11, owner: kind % 2 + 1, x: 400, y: 300 });

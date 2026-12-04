@@ -55,6 +55,22 @@ export type Settings = {
   mentorTorpedoLifetime: number;
   mentorTorpedoSpeed: number;
   mentorTorpedoTurnSpeed: number;
+  vladCombineInterval: number;
+  vladCombineLifetime: number;
+  vladCombineRadius: number;
+  vladCombineSpeed: number;
+  vladHp: number;
+  vladKeyInterval: number;
+  vladKeyLifetime: number;
+  vladKeyRadius: number;
+  vladKeySpeed: number;
+  vladKeySpread: number;
+  vladMeleeInterval: number;
+  vladMeleeRadius: number;
+  vladPhaseMultiplier: number;
+  vladSpeed: number;
+  vladTransformationDuration: number;
+  vladVolleyInterval: number;
   classes?: ClassSettings;
   damage?: BossDamageSettings;
   scaling?: WaveScalingSettings;
@@ -126,6 +142,9 @@ export type BossDamageSettings = {
   mentorBeam: number;
   mentorEye: number;
   mentorTorpedo: number;
+  vladCombine: number;
+  vladKey: number;
+  vladMelee: number;
 };
 export type WaveScalingSettings = {
   timurHp: number;
@@ -148,6 +167,10 @@ export type WaveScalingSettings = {
   mentorEye: number;
   mentorHp: number;
   mentorTorpedo: number;
+  vladCombine: number;
+  vladHp: number;
+  vladKey: number;
+  vladMelee: number;
 };
 export type KirillSettings = {
   preparationDuration: number;

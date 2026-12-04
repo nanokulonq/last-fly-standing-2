@@ -12,6 +12,7 @@ const settingsGroups = [
   { group: 'combat', label: 'Boss combat', icon: <span>✦</span> },
   { group: 'boss', label: 'Timur / Kirill', icon: <img src="/assets/timur/character_idle.svg" alt=""/> },
   { group: 'bruno', label: 'Bruno', icon: <img src="/assets/bruno_blue_gem.svg" alt=""/> },
+  { group: 'vlad', label: 'Vlad Levchik', icon: <img src="/assets/vlad/character.svg" alt=""/> },
   { group: 'mentor', label: 'IT Mentor', icon: <img src="/assets/mentor/character.svg" alt=""/> },
   { group: 'rain', label: 'Arrow rain', icon: <img src="/assets/flypaper.svg" alt=""/> },
   { group: 'pickup', label: 'Drops', icon: <img src="/assets/pickups/heart.svg" alt=""/> },

@@ -4,7 +4,7 @@ Owns boss sequencing, wave counters and recovery within an endless match. Single
 
 ## Sequence and counters
 
-A new match starts at wave 1. Each wave is one complete independent boss encounter. Timur includes Bruno and their full finale; Bruno never occupies another slot in the cycle. Kirill includes his transformation and final life. Intermediate deaths and cutscenes do not advance the wave.
+A new match starts at wave 1. Each wave is one complete independent boss encounter. Timur includes Bruno and their full finale; Bruno never occupies another slot in the cycle. Kirill includes his transformation and final life. Vlad includes his stimulant transition and second life. Intermediate deaths and cutscenes do not advance the wave.
 
 Each cycle contains every registered encounter exactly once, shuffled with Fisher–Yates by the server. After its final encounter, independently shuffle another full cycle and continue indefinitely. Repetition across cycle boundaries is allowed. The scheduler retains only one cycle, bounded by the number of registered encounters; it does not accumulate match history or assume two bosses.
 
@@ -38,7 +38,7 @@ Implement [BossEncounter](../backend/src/main/java/game/BossEncounter.java): sta
 
 Supply the encounter's bounded [combat targets](combat-targets.md) through `createTargets`, overriding the default single-body adapter for additional targets or different geometry/activity rules. Adapters own target damage and generation changes; Cryo, Volt and nukes require no consumer branches. `separateTeleport` supplies encounter-specific solid-body separation for Blink. Boss-specific clocks/contact checks remain in the encounter.
 
-Register one `Encounters.Definition` with a unique stable ID and a factory producing a fresh instance per room in [Encounters.ALL](../backend/src/main/java/game/Encounters.java). The scheduler shuffles definitions and the engine selects its matching room-owned instance; wave progression needs no boss-count or ID branch. The shipped encounters are [Timur with Bruno](encounters.md), [Kirill](kirill.md) and [IT Mentor](mentor.md).
+Register one `Encounters.Definition` with a unique stable ID and a factory producing a fresh instance per room in [Encounters.ALL](../backend/src/main/java/game/Encounters.java). The scheduler shuffles definitions and the engine selects its matching room-owned instance; wave progression needs no boss-count or ID branch. The shipped encounters are [Timur with Bruno](encounters.md), [Kirill](kirill.md), [IT Mentor](mentor.md) and [Vlad Levchik](vlad.md).
 
 Expose bounded arena sources through `hazards()`; [shared hazard dispatch](hazards.md#shared-hazard-interactions) discovers them without changes to the engine's budget or reset lists. The encounter updates those sources and resets their clocks/IDs/deltas at lifecycle boundaries. Capture previous boss positions inside the encounter before movement and keep them for shot sweeps; shared `step`/`contact` calls carry no concrete-boss coordinates. The engine retains the existing order: players and pickups, encounter attacks/hazards, deferred reactions and wave check, projectiles, deferred reactions and outcome checks. Cutscene entry delegates encounter-specific attack/flight cleanup, while the engine pauses controls and optionally discards shots. `pickupBlocked` and `separateTeleport` supply boss-specific pickup placement and teleport/Rewind separation.
 

@@ -66,6 +66,8 @@ Confirmed healing events show mint hearts, actual capped HP numbers and a short 
 
 ## Bosses
 
+[Vlad presentation](vlad.md#presentation) owns the supplied walking rig, mirrored facing, wrench swing, stimulant injection, forward combines and dedicated arena background.
+
 All registered encounter resources participate in the [shared graphics load](#view-registries), so later [waves](waves.md) can switch bosses without remounting WebGL. The authoritative encounter selects the visible view; reset inactive views and wave-local effects on epoch changes, retaining cached textures. Do not display a boss until its first authoritative frame arrives.
 
 [Timur.ts](../frontend/src/Timur.ts) caches [SVG Idle/Attack poses](../frontend/public/assets/timur/) and draws the curved pink tongue with dark outline and golden sparks. Timur and Kirill share the [waddle](../frontend/src/BossGait.ts) with a foot pivot, ±5° sway, a ten-unit hop at reference scale and a 400 ms cycle at 100 movement units/s. Frequency follows displayed movement speed and the pose eases to rest when stopped. Timur's warning transitions into attack without moving the mouth during dangerous phases. Writing props and revival mouth animation compose with the encounter.

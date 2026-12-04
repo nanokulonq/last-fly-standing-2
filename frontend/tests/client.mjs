@@ -21,7 +21,7 @@ export class Client {
     this.ws = new WebSocket(url, { origin: new URL(base).origin, headers: { Cookie: this.cookie } });
     this.ws.on('message', (data, binary) => {
       this.bytes += data.length;
-      if (binary) { this.previousFrame = this.frame; this.frame = decodeFrame(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)); this.frames++; this.spawned += this.frame.spawned.length; }
+      if (binary) { this.previousFrame = this.frame; this.frame = decodeFrame(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)); if (this.frames === 0) this.initialFrame = this.frame; this.frames++; this.spawned += this.frame.spawned.length; }
       else { const m = JSON.parse(data.toString()); this.messages.push(m); if (m.type === 'welcome') this.id = m.id; if (m.type === 'room') this.room = m; }
       for (const check of this.waiters) check();
     });
@@ -78,7 +78,7 @@ export class Client {
     this.send({ type: 'input', epoch: this.room.epoch, seq: ++this.seq, dx, dy, x, y, fire });
   }
   shootBoss(preferBruno = false) {
-    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase, this.frame.mentor?.phase)) return;
+    if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase, this.frame.mentor?.phase, this.frame.vlad?.phase)) return;
     if(this.frame.mentor && this.frame.bossHp <= 0 && this.frame.mentor.assistantHp > 0) {
       this.input(0,0,this.frame.mentor.assistantX,this.frame.mentor.assistantY); return;
     }

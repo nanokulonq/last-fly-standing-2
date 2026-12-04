@@ -102,7 +102,7 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const kind = classNames[actor.kit.kind], kit = balancedKits(balance, personal.playerDamage, member?.upgrades, member?.ability)[kind], state = actor.kit, tick = world.motionTick;
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
   const canCast = connected && (room.startCountdown ?? -1) < 0 && !room.choosingUpgrades && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
-    && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase, world.mentor?.phase);
+    && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase, world.mentor?.phase, world.vlad?.phase);
   const gemActive = isBrunoActive(world.bruno.phase) && world.bruno.hp > 0, finale = world.fightPhase === FightPhase.final;
   const timurStacks = world.bossHp > 0 && (finale || !gemActive) ? world.frost.timur.stacks : 0;
   const brunoStacks = world.mentor && world.mentor.assistantHp > 0 && ![0,1,3].includes(world.mentor.phase) ? world.mentor.assistantFrost.stacks : gemActive ? world.frost.bruno.stacks : 0;

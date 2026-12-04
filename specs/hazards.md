@@ -2,6 +2,8 @@
 
 Owns flypaper rain, capture/swallowing and rotating turnstiles. Implementation: [ArrowRain.java](../backend/src/main/java/game/ArrowRain.java), [Turnstiles.java](../backend/src/main/java/game/Turnstiles.java). The [Timur settings module](../content/settings/bosses/timur.json) owns rain defaults/ranges and fixed turnstile balance; [content settings](content-settings.md) generates the typed accessors. Phase selection belongs to [encounters](encounters.md). See [Kirill](kirill.md) for questions, keyboards and coconuts, and [rendering](rendering.md#hazards) and [networking](networking.md) for representation and encoding.
 
+Vlad owns independent [arena combines and thrown keys](vlad.md#arena-combines), including their bounded pools and shared discharge/decoy interactions.
+
 ## Flypaper rain
 
 Rain runs independently of tongue/lasers outside cutscenes. Spawn fully outside the arena from a compatible random edge in one of eight compass directions; [boundary clipping](arena.md#boundaries-and-aiming) hides births in the external void. Birth lanes avoid living flies and their immediate approach corridor; skip a birth if bounded safe-placement attempts fail. Arrows do not aim at players.

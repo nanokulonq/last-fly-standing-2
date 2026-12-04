@@ -277,6 +277,31 @@ function sectionsOf(buffer) {
   return sections;
 }
 
+function vladPayload() {
+  const buffer = new ArrayBuffer(116), view = new DataView(buffer); let at = 0;
+  const i = n => { view.setInt32(at, n, true); at += 4; }, f = n => { view.setFloat32(at, n, true); at += 4; };
+  i(0x564c4431); i(2); i(0); i(-1); f(1.25); f(.2); f(2);
+  for (const radius of [24, 80]) {
+    i(1); i(1); i(1); i(0); f(960); f(540); f(1000); f(0); f(0); f(radius); i(0);
+  }
+  assert.equal(at, 116); return new Uint8Array(buffer);
+}
+test('Vlad phases, cone flights and combines decode in both formats and reversed sections', () => {
+  const payload = vladPayload(), section = { id: 0x564c4431, flags: 1, payload };
+  const base = voltFrame(), legacy = new Uint8Array(base.byteLength + payload.length);
+  legacy.set(new Uint8Array(base, 0, 340)); legacy.set(payload, 340); legacy.set(new Uint8Array(base, 340), 340 + payload.length);
+  const a = decodeFrame(legacy.buffer), b = decodeFrame(envelope([section, ...sectionsOf(sectionFrame()).reverse()]));
+  assert.deepEqual(a, b); assert.equal(a.vlad.size, 2); assert.equal(a.vlad.facing, -1);
+  assert.equal(a.vlad.keys.flights[0].radius, 24); assert.equal(a.vlad.combines.flights[0].radius, 80);
+  assert.equal(decodeFrame(base).vlad, null); assert.equal(isCutscene(0, 0, -1, -1, 1), true);
+  for (const [at, n, float = false] of [[4, 3], [8, 43], [12, 0], [16, -1, true], [20, -2, true], [24, 4, true],
+    [28, 129], [32, 2], [36, 0], [40, 43], [44, NaN, true], [52, 6002, true], [64, 321, true], [68, 2049]]) {
+    const invalid = vladPayload(); new DataView(invalid.buffer)[float ? 'setFloat32' : 'setInt32'](at, n, true);
+    assert.throws(() => decodeFrame(sectionFrame(base, [{ ...section, payload: invalid }])));
+  }
+  for (let n = 0; n < payload.length; n++) assert.throws(() => decodeFrame(sectionFrame(base, [{ ...section, payload: payload.slice(0, n) }])));
+});
+
 function mentorPayload() {
   const buffer = new ArrayBuffer(88), v = new DataView(buffer); let at = 0;
   const i = n => { v.setInt32(at, n, true); at += 4; }, f = n => { v.setFloat32(at, n, true); at += 4; };

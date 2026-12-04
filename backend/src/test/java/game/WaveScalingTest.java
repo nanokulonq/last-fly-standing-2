@@ -63,10 +63,11 @@ class WaveScalingTest {
                 for (int players = 1; players <= 8; players++) {
                     Engine e = new Engine(List.of(boss));
                     Settings base = e.settings;
+                    double baseHp = e.bossMaxHp();
                     WaveCombat preview = e.combat();
                     for (int id = 1; id <= players; id++) e.join(id, "Player " + id);
                     e.selectMatch(1, mode.name(), boss.id()); EncounterTestSupport.startPlaying(e, 1);
-                    assertEquals(150 * players, e.bossMaxHp());
+                    assertEquals(baseHp * players, e.bossMaxHp());
                     assertEquals(e.bossMaxHp(), e.body().hp);
                     assertEquals(150 * players, e.combat().brunoHp());
                     assertEquals(preview.tongue(), e.combat().tongue());
@@ -74,7 +75,7 @@ class WaveScalingTest {
                     assertSame(base, e.settings);
                     if (players > 1) {
                         e.finish(Engine.State.DEFEAT); e.leave(players); EncounterTestSupport.startPlaying(e, 1);
-                        assertEquals(150 * (players - 1), e.body().hp, "Restart refreshes a cached wave-1 maximum");
+                        assertEquals(baseHp * (players - 1), e.body().hp, "Restart refreshes a cached wave-1 maximum");
                     }
                 }
             }
@@ -84,26 +85,28 @@ class WaveScalingTest {
     @Test void multiplierSurvivesDeathsMembershipChangesAndWavesButRefreshesOnRestart() {
         for (Encounters.Definition boss : Encounters.ALL) {
             Engine e = new Engine(List.of(boss));
+            double baseHp = e.bossMaxHp();
             e.join(1, "Host"); e.join(2, "Guest"); e.join(3, "Departing"); EncounterTestSupport.startPlaying(e, 1);
             WaveCombat original = e.combat();
             e.players.get(2).hp = 0;
             e.leave(3); e.join(4, "Waiting"); e.join(5, "Also waiting");
-            assertSame(original, e.combat()); assertEquals(450, e.bossMaxHp());
+            assertSame(original, e.combat()); assertEquals(baseHp * 3, e.bossMaxHp());
             e.leave(2);
             e.body().hp = 0;
             if (e.encounter instanceof TimurEncounter fight) { fight.phase = TimurEncounter.Phase.FINAL; fight.bruno.hp = 0; }
             else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.FINAL;
             else if (e.encounter instanceof MentorEncounter m) { m.phase = MentorEncounter.Phase.FINAL; m.assistantHp = 0; }
+            if (e.encounter instanceof VladEncounter v) v.phase = 2;
             e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);
-            assertEquals(2, e.wave); assertEquals(495, e.body().hp);
+            assertEquals(2, e.wave); assertEquals(Engine.round(baseHp * 3 * 1.1), e.body().hp);
             assertEquals(495, e.combat().brunoHp());
             assertFalse(e.players.get(4).inRound); assertFalse(e.players.get(5).inRound);
             e.finish(Engine.State.DEFEAT); e.leave(5); EncounterTestSupport.startPlaying(e, 1);
-            assertEquals(1, e.wave); assertEquals(300, e.body().hp);
+            assertEquals(1, e.wave); assertEquals(baseHp * 2, e.body().hp);
             assertTrue(e.players.get(4).inRound);
             e.finish(Engine.State.DEFEAT); e.lobby(1);
-            assertEquals(WaveCombat.from(e.settings, e.wave).timurHp(), e.bossMaxHp());
-            e.leave(4); EncounterTestSupport.startPlaying(e, 1); assertEquals(150, e.body().hp);
+            assertEquals(Engine.round(baseHp * Math.pow(1.1, e.wave - 1)), e.bossMaxHp());
+            e.leave(4); EncounterTestSupport.startPlaying(e, 1); assertEquals(baseHp, e.body().hp);
         }
     }
 

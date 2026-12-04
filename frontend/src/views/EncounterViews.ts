@@ -3,6 +3,7 @@ import { Timur, timurTextures } from '../Timur';
 import { Bruno, brunoTexture } from '../Bruno';
 import { KirillView, kirillTextures } from '../Kirill';
 import { MentorView, mentorTextures } from '../Mentor';
+import { VladView, vladTextures } from '../Vlad';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
@@ -178,4 +179,31 @@ const mentorModule = {
     };
   },
 };
-export const encounterViews: Registry<string, void, EncounterView> = viewRegistry([timurModule, kirillModule, mentorModule]);
+type VladArt = [Awaited<ReturnType<typeof vladTextures>>, VoltArt, Texture];
+const vladModule = {
+  id: 'VLAD', load: () => Promise.all([vladTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/vlad_background.webp')]),
+  create: ([art, volt, background]: VladArt): EncounterView => {
+    const view = layers(background), vlad = new VladView(art), primary = status(volt, view.overlay);
+    view.body.addChild(vlad.combines.root, vlad.keys.root, vlad.fighter);
+    let destroyed = false;
+    const reset = () => { vlad.reset(); view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false; };
+    reset();
+    return { ...view, reset, spectate: primaryCameraTarget, clip: () => null,
+      camera: (c, cue) => {
+        const s = c.world.vlad;
+        return !!s && s.phase === 1 && cameraCue(cue, 'vlad-stimulant', (c.world.tick - s.started) / 60 + c.extrapolate,
+          c.room.settings.vladTransformationDuration, c.bossX, c.bossY);
+      },
+      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age, c.bossX, c.bossY),
+      update: c => {
+        view.background.visible = view.body.visible = view.overlay.visible = c.world.tick >= 0;
+        vlad.update(c);
+        const active = c.living && !c.cinematic && c.world.bossHp > 0;
+        primary.frost.update(c.world.frost.timur, c.world.motionTick, c.bossX, c.bossY, active, c.world.volt.primaryStunUntil > c.world.motionTick);
+        primary.stun.update(c.world.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, active);
+      },
+      destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
+    };
+  },
+};
+export const encounterViews: Registry<string, void, EncounterView> = viewRegistry([timurModule, kirillModule, mentorModule, vladModule]);

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+<defs><g id="tire"><rect x="0" y="0" width="42" height="87" rx="15" fill="#34343e" stroke="#24212b" stroke-width="5"/><path d="M8 13 34 22M8 32 34 41M8 51 34 60M8 70 28 77" stroke="#62616c" stroke-width="7" stroke-linecap="round"/><path d="M36 13V72" stroke="#22232c" stroke-width="5" stroke-linecap="round"/></g></defs>
+<g stroke="#35232b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<!-- wheels -->
+<use href="#tire" x="65" y="110"/><use href="#tire" transform="translate(255 110) scale(-1 1)"/>
+<use href="#tire" transform="translate(83 235) scale(.8 .74)"/><use href="#tire" transform="translate(237 235) scale(-.8 .74)"/>
+<!-- chassis -->
+<path d="M106 100Q160 81 214 100L222 247Q222 291 199 305H121Q98 291 98 247Z" fill="#a92432"/>
+<path d="M112 123H208L211 268Q211 289 194 294H126Q109 289 109 268Z" fill="#e94340" stroke="none"/>
+<!-- rear engine -->
+<path d="M119 246Q160 236 201 246V280Q201 292 189 293H131Q119 292 119 280Z" fill="#c32b35"/>
+<path d="M135 257H185M135 269H185M140 281H180" stroke="#782636" stroke-width="6"/>
+<path d="M113 293H207" stroke="#ff7862" stroke-width="4"/>
+<!-- grain hopper -->
+<path d="M110 168 124 153H196L210 168 204 232 190 246H130L116 232Z" fill="#f65a4a"/>
+<path d="M125 172H195L190 224 181 233H139L130 224Z" fill="#82343a"/>
+<path d="M132 181H188L183 222 177 226H143L137 222Z" fill="#e7ae50" stroke="none"/>
+<path d="M142 190l8 3m12-5 9 3m-22 12 9 3m12-5 8 3m-28 11 8 2m12-5 8 2" stroke="#ffe095" stroke-width="4"/>
+<path d="M115 171 128 160H192" stroke="#ff9a79" stroke-width="4" fill="none"/>
+<!-- cab -->
+<path d="M112 99Q160 83 208 99L213 146Q211 160 198 165H122Q109 160 107 146Z" fill="#c82b36"/>
+<path d="M121 105Q160 94 199 105L201 139Q160 150 119 139Z" fill="#36586d"/>
+<path d="M126 109Q160 101 194 109L195 132Q160 142 125 132Z" fill="#79c9dd" stroke="none"/>
+<path d="M131 110 157 105 137 135 126 132Z" fill="#c7f1f3" stroke="none"/>
+<path d="M170 106 180 106 161 139 151 139Z" fill="#a4e1eb" stroke="none"/>
+<path d="M120 151Q160 161 200 151" stroke="#ff8e72" fill="none" stroke-width="5"/>
+<!-- lights -->
+<rect x="111" y="98" width="16" height="11" rx="4" fill="#fff0aa"/><rect x="193" y="98" width="16" height="11" rx="4" fill="#fff0aa"/>
+<!-- unloading auger folded along side -->
+<path d="M210 256Q231 257 231 239V170L222 157" fill="none" stroke="#35232b" stroke-width="21"/>
+<path d="M210 256Q231 257 231 239V170L222 157" fill="none" stroke="#e94a42" stroke-width="13"/>
+<path d="M234 234V174" stroke="#ff9878" stroke-width="3"/>
+<path d="M214 155 223 149 238 165 228 173Z" fill="#9c2935"/>
+<!-- feeder -->
+<path d="M124 66H196L205 100Q160 111 115 100Z" fill="#b32e36"/>
+<path d="M139 75H181L188 96H132Z" fill="#e95c49" stroke="none"/>
+<!-- header tray -->
+<path d="M24 28Q24 18 37 18H283Q296 18 296 28L305 77 284 92H36L15 77Z" fill="#bd3038"/>
+<path d="M36 37H284L283 73H37Z" fill="#54313a"/>
+<path d="M40 77H280L269 86H51Z" fill="#f46a51" stroke="none"/>
+<!-- cutter teeth -->
+<path d="M33 24 43 9 53 24 63 9 73 24 83 9 93 24 103 9 113 24 123 9 133 24 143 9 153 24 163 9 173 24 183 9 193 24 203 9 213 24 223 9 233 24 243 9 253 24 263 9 273 24 283 9 291 25Z" fill="#d6d4cb" stroke-width="3.5"/>
+<!-- reel -->
+<rect x="39" y="32" width="242" height="36" rx="9" fill="#777783"/>
+<path d="M47 42H273M47 59H273" stroke="#292733" stroke-width="7"/>
+<path d="M48 38H272" stroke="#b9bbc1" stroke-width="4"/>
+<g fill="#d9a64b" stroke-width="3"><path d="M57 30H66V71H57Z"/><path d="M105 30H114V71H105Z"/><path d="M155 30H164V71H155Z"/><path d="M205 30H214V71H205Z"/><path d="M254 30H263V71H254Z"/></g>
+<!-- side guards -->
+<path d="M25 25Q15 35 15 72L35 80 43 65 39 28Z" fill="#f75446"/><path d="M295 25Q305 35 305 72L285 80 277 65 281 28Z" fill="#f75446"/>
+<path d="M27 33 23 62M293 33 297 62" stroke="#ffab83" stroke-width="4"/>
+</g></svg>

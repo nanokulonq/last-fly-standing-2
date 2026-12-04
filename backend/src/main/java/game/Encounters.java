@@ -20,6 +20,7 @@ final class Encounters {
     static final Definition TIMUR = new Definition("TIMUR", TimurEncounter::new);
     static final Definition KIRILL = new Definition("KIRILL", KirillEncounter::new);
     static final Definition MENTOR = new Definition("MENTOR", MentorEncounter::new);
-    static final List<Definition> ALL = List.of(TIMUR, KIRILL, MENTOR);
+    static final Definition VLAD = new Definition("VLAD", VladEncounter::new);
+    static final List<Definition> ALL = List.of(TIMUR, KIRILL, MENTOR, VLAD);
     private Encounters() { }
 }

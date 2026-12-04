@@ -1,0 +1,182 @@
+{
+  "section": "Vlad Levchik",
+  "fields": [
+    {
+      "path": "vladSpeed",
+      "default": 230,
+      "min": 0,
+      "max": 1500,
+      "category": "vlad",
+      "label": "Walk speed",
+      "unit": "units/s",
+      "step": 10
+    },
+    {
+      "path": "vladKeyInterval",
+      "default": 3,
+      "min": 0.1,
+      "max": 60,
+      "category": "vlad",
+      "label": "Key throw interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladVolleyInterval",
+      "default": 10,
+      "min": 0.1,
+      "max": 60,
+      "category": "vlad",
+      "label": "All-player key interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladKeySpeed",
+      "default": 500,
+      "min": 10,
+      "max": 2000,
+      "category": "vlad",
+      "label": "Key flight speed",
+      "unit": "units/s",
+      "step": 10
+    },
+    {
+      "path": "vladKeyRadius",
+      "default": 12,
+      "min": 4,
+      "max": 50,
+      "category": "vlad",
+      "label": "Key hit radius",
+      "unit": "units",
+      "step": 1
+    },
+    {
+      "path": "vladKeyLifetime",
+      "default": 10,
+      "min": 0.5,
+      "max": 30,
+      "category": "vlad",
+      "label": "Key lifetime",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladKeySpread",
+      "default": 45,
+      "min": 1,
+      "max": 90,
+      "category": "vlad",
+      "label": "Key cone angle",
+      "unit": "degrees",
+      "step": 1
+    },
+    {
+      "path": "vladMeleeRadius",
+      "default": 110,
+      "min": 0,
+      "max": 300,
+      "category": "vlad",
+      "label": "Wrench strike reach",
+      "unit": "units",
+      "step": 5
+    },
+    {
+      "path": "vladMeleeInterval",
+      "default": 1,
+      "min": 0.1,
+      "max": 10,
+      "category": "vlad",
+      "label": "Wrench strike interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladCombineInterval",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 10,
+      "category": "vlad",
+      "label": "Combine spawn interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladCombineSpeed",
+      "default": 750,
+      "min": 10,
+      "max": 2000,
+      "category": "vlad",
+      "label": "Combine speed",
+      "unit": "units/s",
+      "step": 10
+    },
+    {
+      "path": "vladCombineRadius",
+      "default": 180,
+      "min": 20,
+      "max": 320,
+      "category": "vlad",
+      "label": "Combine hit radius",
+      "unit": "units",
+      "step": 5
+    },
+    {
+      "path": "vladCombineLifetime",
+      "default": 15,
+      "min": 1,
+      "max": 30,
+      "category": "vlad",
+      "label": "Combine lifetime",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladPhaseMultiplier",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "category": "vlad",
+      "label": "Second-phase size and speed",
+      "unit": "×",
+      "step": 0.1
+    },
+    {
+      "path": "vladTransformationDuration",
+      "default": 5,
+      "min": 3,
+      "max": 15,
+      "category": "vlad",
+      "label": "Stimulant cutscene duration",
+      "unit": "s",
+      "step": 0.1
+    }
+  ],
+  "stats": [
+    {
+      "key": "vladHp",
+      "label": "Vlad HP",
+      "base": "vladHp",
+      "default": 180,
+      "health": true
+    },
+    {
+      "key": "vladMelee",
+      "label": "Vlad wrench strike",
+      "base": "damage.vladMelee",
+      "default": 1
+    },
+    {
+      "key": "vladKey",
+      "label": "Vlad thrown keys",
+      "base": "damage.vladKey",
+      "default": 1
+    },
+    {
+      "key": "vladCombine",
+      "label": "Vlad combines",
+      "base": "damage.vladCombine",
+      "default": 1
+    }
+  ]
+}

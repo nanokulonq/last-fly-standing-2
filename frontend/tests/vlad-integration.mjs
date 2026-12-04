@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { Client } from './client.mjs';
+const clients = [], open = async () => { const c = await new Client().open(); clients.push(c); return c; };
+let fire;
+try {
+  const host = await open(), guest = await open();
+  host.send({ type: 'create', name: 'Vlad host' }); await host.wait(c => c.room);
+  guest.send({ type: 'join', name: 'Vlad guest', code: host.room.code }); await guest.wait(c => c.room);
+  host.send({ type: 'match', mode: 'BOSS', boss: 'VLAD' });
+  host.send({ type: 'settings', settings: { playerHp: 1000, vladSpeed: 0, vladKeySpeed: 100, vladKeyInterval: 3,
+    vladVolleyInterval: 10, playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000 } });
+  await host.wait(c => c.room.settings.vladSpeed === 0 && c.room.selectedBoss === 'VLAD');
+  host.send({ type: 'start' }); await guest.wait(c => c.frame?.vlad);
+  assert.equal(guest.room.bossMaxHp, 360); assert.equal(guest.frame.vlad.phase, 0);
+  await Promise.all([host, guest].map(c => c.waitForCombat()));
+  await host.wait(c => c.frame?.vlad?.keys.flights.length === 3, 5000);
+  const keys = host.frame.vlad.keys.flights;
+  assert.ok(Math.abs((keys[1].angle - keys[0].angle) - Math.PI / 4) < 1e-5);
+  assert.ok(Math.abs((keys[2].angle - keys[1].angle) - Math.PI / 4) < 1e-5);
+  await host.wait(c => c.frame?.motionTick >= 600 && c.frame?.vlad?.keys.flights.length === 6, 10000);
+  assert.equal(host.frame.vlad.phase, 0); assert.ok(host.frame.vlad.combines.count > 0);
+  const observer = await open(); observer.send({ type: 'join', name: 'Vlad observer', code: host.room.code });
+  await observer.wait(c => c.frame?.vlad);
+  assert.equal(observer.initialFrame.vlad.keys.count, observer.initialFrame.vlad.keys.flights.length);
+  assert.equal(observer.initialFrame.vlad.combines.count, observer.initialFrame.vlad.combines.flights.length);
+  assert.equal(observer.room.players.find(p => p.id === observer.id).inRound, false);
+  fire = setInterval(() => host.shootBoss(), 40);
+  await host.wait(c => c.frame?.vlad?.phase === 1, 6000); clearInterval(fire); fire = undefined;
+  const motion = host.frame.motionTick;
+  assert.equal(host.frame.bossHp, 0); assert.equal(host.frame.vlad.keys.count, 0); assert.equal(host.frame.vlad.combines.count, 0);
+  const cinematicObserver = await open(); cinematicObserver.send({ type: 'join', name: 'Stimulant observer', code: host.room.code });
+  await cinematicObserver.wait(c => c.frame?.vlad?.phase === 1); assert.equal(cinematicObserver.frame.motionTick, motion);
+  await host.wait(c => c.frame?.vlad?.phase === 2, 7000);
+  assert.equal(host.frame.bossHp, 360); assert.equal(host.frame.vlad.size, 2);
+  assert.ok(host.frame.motionTick <= motion + 2);
+  await host.wait(c => c.frame?.vlad?.keys.flights.length === 3, 5000);
+  assert.ok(host.frame.vlad.keys.flights.every(f => f.radius === 24 && Math.abs(Math.hypot(f.vx, f.vy) - 200) < 1e-3));
+  fire = setInterval(() => host.shootBoss(), 40);
+  await host.wait(c => c.room.state === 'VICTORY', 6000); clearInterval(fire); fire = undefined;
+  await host.wait(c => c.frame?.state === 2);
+  assert.ok(host.frame.impacts.some(h => h.boss === 5 && h.damage > 0));
+  assert.equal(host.frame.vlad.keys.count, 0); assert.equal(host.frame.vlad.combines.count, 0);
+  const epoch = host.room.epoch; host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch > epoch);
+  assert.equal(host.frame.vlad.phase, 0); assert.equal(host.frame.vlad.size, 1); assert.equal(host.frame.vlad.keys.count, 0);
+  host.send({ type: 'surrender' }); await host.wait(c => c.room.state === 'DEFEAT');
+  host.send({ type: 'lobby' }); await host.wait(c => c.room.state === 'LOBBY');
+  console.log('Vlad: cones, all-player volley, combines, snapshots, paused stimulant, doubled second life, victory and restart passed.');
+} finally { clearInterval(fire); await Promise.all(clients.map(c => c.close())); }

@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 340" width="360" height="340"><defs><linearGradient id="coverall"><stop stop-color="#a44c43" /><stop offset="1" stop-color="#79352f" /></linearGradient><linearGradient id="skin"><stop stop-color="#ffd0a4" /><stop offset="1" stop-color="#e7a477" /></linearGradient><linearGradient id="metal"><stop stop-color="#727b7d" /><stop offset=".5" stop-color="#e2e7e5" /><stop offset="1" stop-color="#919b9b" /></linearGradient></defs>
+<g stroke="#332321" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g id="armback"><path d="M200 119Q218 113 223 134L231 174Q232 182 217 185L208 163 195 138Z" fill="#77332f" /><path d="M218 177Q230 173 233 184L232 196Q223 203 216 193Z" fill="url(#skin)" /></g>
+</g></svg>

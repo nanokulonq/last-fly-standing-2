@@ -40,7 +40,7 @@ class FrameSectionsTest {
             byte[] delta = e.frame(true);
             assertEquals(1, section(delta, FrameSections.CORE).getInt(140));
             if (definition == Encounters.TIMUR) assertEquals(1, section(delta, FrameSections.FLIGHT).getInt(12));
-            else { int id = definition == Encounters.KIRILL ? FrameSections.KIRILL : FrameSections.MENTOR; assertEquals(id, section(delta, id).getInt()); }
+            else { int id = e.encounter.frameSectionId(); assertEquals(id, section(delta, id).getInt()); }
             assertEquals(0, section(e.frame(true), FrameSections.CORE).getInt(140));
             e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
             assertEquals(0, section(e.snapshotFrame(true), FrameSections.CORE).getInt(140));

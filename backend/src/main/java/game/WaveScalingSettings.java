@@ -21,8 +21,12 @@ public record WaveScalingSettings(
         double mentorBeam,
         double mentorEye,
         double mentorHp,
-        double mentorTorpedo) {
-    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
+        double mentorTorpedo,
+        double vladCombine,
+        double vladHp,
+        double vladKey,
+        double vladMelee) {
+    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
     public static WaveScalingSettings defaults() { return DEFAULTS; }
 
     public WaveScalingSettings {
@@ -47,5 +51,9 @@ public record WaveScalingSettings(
         Settings.check(mentorEye, 0.0, 1000.0);
         Settings.check(mentorHp, 0.0, 1000.0);
         Settings.check(mentorTorpedo, 0.0, 1000.0);
+        Settings.check(vladCombine, 0.0, 1000.0);
+        Settings.check(vladHp, 0.0, 1000.0);
+        Settings.check(vladKey, 0.0, 1000.0);
+        Settings.check(vladMelee, 0.0, 1000.0);
     }
 }
