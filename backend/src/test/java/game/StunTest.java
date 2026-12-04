@@ -157,7 +157,7 @@ class StunTest {
         kirill(e).hazards.flights.add(f); return f;
     }
 
-    @Test void kirillCannotAbsorbReflectOrThrowWhileIndependentFlightsAndCoconutsContinue() throws Exception {
+    @Test void kirillCannotAbsorbMumbleOrThrowWhileIndependentFlightsAndCoconutsContinue() throws Exception {
         for (var phase : List.of(Kirill.Phase.PREPARATION, Kirill.Phase.INTERVIEW, Kirill.Phase.FINAL)) {
             Engine e = arena(true, "CRYO"); var k = kirill(e); k.phase = phase;
             e.targets.primary().freeze(0, 1, 300); e.targets.flushInterruptions();
@@ -168,7 +168,7 @@ class StunTest {
             e.step(); assertTrue(k.hazards.flights.contains(f)); assertEquals(KirillHazards.Kind.QUESTION, f.kind);
             assertEquals(x + 365 * Engine.DT, f.x, 1e-9); assertEquals(0, k.embarrassedUntil);
             assertFalse(k.hazards.flights.contains(coconut));
-            assertTrue(k.hazards.flights.stream().noneMatch(flight -> flight.kind == KirillHazards.Kind.KEYBOARD));
+            assertTrue(k.hazards.flights.stream().noneMatch(flight -> flight.kind == KirillHazards.Kind.KEYBOARD || flight.kind == KirillHazards.Kind.MUMBLE));
             k.hazards.clear(); // Isolate solid-body contact from the independently damaging question.
             var peer = e.players.get(2); peer.x = peer.beforeX = e.body().x; peer.y = peer.beforeY = e.body().y;
             double hp = peer.hp; e.step(); assertEquals(hp, peer.hp);

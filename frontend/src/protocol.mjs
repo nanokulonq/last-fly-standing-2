@@ -7,7 +7,7 @@ export const MAX_PLAYERS = 10;
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
 export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
-export const KirillFlight = Object.freeze({ question: 0, ricochet: 1, keyboard: 2, coconut: 3, cracking: 4 });
+export const KirillFlight = Object.freeze({ question: 0, mumble: 1, keyboard: 2, coconut: 3, cracking: 4 });
 export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2 });
 const idleEyes = () => ({ phase: 0, time: 0, target: 0, left: 0, right: 0, strikeX: 0, strikeY: 0, locked: 0 });
 export const idleVladExtras = () => ({ rageUntil: 0, revenge: false, rate: 1,

@@ -50,7 +50,7 @@ try {
   assert.ok(fly.y >= stunned.bossY + tuned.bodyRadiusY + 20, 'The body stopped the fly at the fixed surface');
   const interview = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.interview && c.frame, 35_000);
   assert.equal(interview.kirill.started, tuned.preparationDuration * 60);
-  await guest.wait(c => c.frame?.kirill?.flights.some(f => f.kind === KirillFlight.ricochet));
+  await guest.wait(c => c.frame?.kirill?.flights.some(f => f.kind === KirillFlight.mumble));
 
   fire = setInterval(() => host.shootBoss(), 80);
   const transform = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.transformation && c.frame);
@@ -80,7 +80,7 @@ try {
   assert.equal(spectator.frame.kirill, null);
   assert.equal(spectator.frame.actors.length, 2);
   assert.ok(spectator.frame.actors.every(a => a.hp === spectator.room.players.find(p => p.id === a.id).upgrades.stats.playerHp));
-  console.log('Kirill integration: settings, body collision, stun, late snapshot, ricochet, revival, coconut burst and next-wave cleanup passed.');
+  console.log('Kirill integration: settings, body collision, stun, late snapshot, mumbled phrases, revival, coconut burst and next-wave cleanup passed.');
 } finally {
   clearInterval(approach);
   clearInterval(fire);

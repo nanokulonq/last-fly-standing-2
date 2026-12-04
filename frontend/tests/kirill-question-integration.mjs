@@ -34,5 +34,5 @@ try {
   assert.ok((flight.x-x)*question.vx+(flight.y-y)*question.vy>0,'Question must continue past the fly');
   assert.equal(host.frame.actors.find(a=>a.id===host.id).hp,9);
   assert.equal(guest.frame.kirill.phase,0);
-  console.log('Incoming Kirill question: 1 HP before reflection, continued flight, confirmed damage and late snapshot passed.');
+  console.log('Incoming Kirill question: 1 HP before Kirill contact, continued flight, confirmed damage and late snapshot passed.');
 } finally { await Promise.all([host.close(),guest.close(),late?.close()]); }
