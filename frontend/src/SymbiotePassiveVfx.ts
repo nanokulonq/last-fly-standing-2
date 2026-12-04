@@ -40,8 +40,8 @@ export class SymbiotePassiveVfx {
     const charge = new Container(), chargePod = sprite(this.art.pod), chargeGlow = sprite(this.art.glow);
     charge.addChild(chargeGlow, chargePod); root.addChild(...segments, ...flow, charge); this.layer.addChild(root);
     const infections = new Container(); this.overlay.addChild(infections);
-    const mouth = sprite(this.art.pod); infections.addChild(mouth);
-    return { root, segments, flow, charge, chargePod, chargeGlow, infections, mouth, spread: [] as Sprite[], spores: [] as ReturnType<SymbiotePassiveVfx['spore']>[] };
+    const mouth = sprite(this.art.pod), contactGlow = sprite(this.art.glow); infections.addChild(contactGlow, mouth);
+    return { root, segments, flow, charge, chargePod, chargeGlow, infections, mouth, contactGlow, spread: [] as Sprite[], spores: [] as ReturnType<SymbiotePassiveVfx['spore']>[] };
   });
   private spore() {
     const root = new Container(), halo = sprite(this.art.glow), stalks = Array.from({ length: 6 }, () => sprite(this.art.tube));
@@ -76,6 +76,8 @@ export class SymbiotePassiveVfx {
         }
         rig.mouth.visible = state.boss >= 0; rig.mouth.position.set(state.endX, state.endY);
         rig.mouth.scale.set(.19 + strength * .1 + .015 * Math.sin(clock * 10)); rig.mouth.rotation = direction;
+        rig.contactGlow.visible = state.boss >= 0; rig.contactGlow.position.set(state.endX, state.endY);
+        rig.contactGlow.scale.set(.45 + strength * .15); rig.contactGlow.alpha = .25 + .06 * Math.sin(clock * 6);
       }
       rig.charge.visible = state.charged === 1;
       if (rig.charge.visible) {
@@ -89,7 +91,7 @@ export class SymbiotePassiveVfx {
         const data = state.spores[j], age = Math.max(0, 5 - (data.until - c.displayMotion) / 60), fade = Math.min(1, Math.max(0, (data.until - c.displayMotion) / 20));
         spore.root.visible = data.until > c.displayMotion; spore.root.position.set(data.x, data.y); spore.root.alpha = fade;
         const pulse = 1 + .08 * Math.sin(clock * 7 + j * 2), emerge = Math.min(1, age * 5);
-        spore.halo.scale.set((.8 + (1 - emerge) * 1.6) * pulse); spore.halo.alpha = .25 + (1 - emerge) * .5;
+        spore.halo.scale.set((.8 + (1 - emerge) * 1.1) * pulse); spore.halo.alpha = .15 + (1 - emerge) * .3;
         for (let k = 0; k < spore.stalks.length; k++) {
           const angle = k * Math.PI / 3 + .3, sway = Math.sin(clock * 3 + k) * 3;
           line(spore.stalks[k], 0, 0, Math.cos(angle) * data.rx * .7 * emerge, Math.sin(angle) * data.ry * .5 * emerge + sway, 6 * pulse);
@@ -124,7 +126,7 @@ export class SymbiotePassiveVfx {
   }
   reset() {
     for (const rig of this.rigs) {
-      rig.root.visible = rig.infections.visible = false; rig.charge.visible = rig.mouth.visible = false;
+      rig.root.visible = rig.infections.visible = false; rig.charge.visible = rig.mouth.visible = rig.contactGlow.visible = false;
       for (const s of rig.segments) s.visible = false;
       for (const s of rig.flow) s.visible = false;
       for (const spore of rig.spores) spore.root.visible = false;

@@ -3,8 +3,9 @@ import { CombatVfx } from '../CombatVfx';
 import { VoltVfx, voltTextures } from '../VoltVfx';
 import { SymbioteVfx, symbioteTextures } from '../SymbioteVfx';
 import { energyTextures, frostTextures } from '../EnergyTextures';
-import { projectileDefinition, projectilePool, ProjectileStyle } from '../projectiles.mjs';
-import type { Shot } from '../store';
+import { projectileDefinition, projectilePool, ProjectileStyle, isContinuousImpact } from '../projectiles.mjs';
+import { ContinuousHitVfx } from '../ContinuousHitVfx';
+import type { Shot, Impact } from '../store';
 import type { DisplayActor, Lifecycle, Registry, ViewFrame } from './types';
 import { viewRegistry } from './registry.mjs';
 
@@ -51,6 +52,7 @@ export const projectileViews: Registry<string, Application, ProjectileView> = vi
 
 export class ProjectileViews implements Lifecycle<ViewFrame> {
   readonly layer = new Container();
+  private readonly continuousHits = new ContinuousHitVfx();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
   private readonly unused: Container[][] = [[], [], [], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
@@ -92,13 +94,19 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
       return session;
     };
   }
-  mountEffects() { for (const module of this.modules) this.stage.addChild(module.effects!.layer); }
+  mountEffects() { for (const module of this.modules) this.stage.addChild(module.effects!.layer); this.stage.addChild(this.continuousHits.layer); }
+  hit(hit: Impact, age = 0, x = hit.x, y = hit.y) {
+    if (isContinuousImpact(hit)) this.continuousHits.hit(hit, age, x, y);
+    else this.effects(hit.kind).hit(hit, age, x, y);
+  }
+  get impactStats() { return this.continuousHits.stats; }
   effects(style: number): Effects {
     const view = this.styles.get(style);
     if (!view?.effects) throw new Error('Unknown projectile view');
     return view.effects;
   }
   updateEffects(dt: number, actors: ReadonlyMap<number, DisplayActor>) {
+    this.continuousHits.update(dt);
     for (const module of this.modules) module.effects!.update(dt, actors);
   }
   update(c: ViewFrame) {
@@ -125,10 +133,11 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
     for (const entry of this.active.values()) { entry.sprite.visible = false; this.unused[entry.pool].push(entry.sprite); }
     this.active.clear(); this.resetEffects();
   }
-  resetEffects() { for (const module of this.modules) module.reset(); }
+  resetEffects() { for (const module of this.modules) module.reset(); this.continuousHits.reset(); }
   destroy() {
     if (this.destroyed) return; this.destroyed = true;
     this.reset(); for (const module of this.modules) module.destroy();
     this.layer.destroy({ children: true, texture: false });
+    this.continuousHits.layer.destroy({ children: true, texture: false });
   }
 }

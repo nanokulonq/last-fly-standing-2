@@ -110,7 +110,7 @@ final class Cryo extends FlyClass {
             double total = beamRemainders[i] + damage * contactBonus * bossDamage(e, p, target) * e.classes.incomingDamage(e, target);
             double applied = Math.floor(total * 10 + 1e-9) / 10;
             beamRemainders[i] = Math.max(0, total - applied);
-            if (applied > 0) e.damageBossFinal(target, applied, -p.id, Projectiles.ICE.styleId(), p.id);
+            if (applied > 0) e.damageBossFinal(target, applied, -p.id, Projectiles.FREEZING_RAY.styleId(), p.id);
             return;
         }
     }

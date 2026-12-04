@@ -67,6 +67,7 @@ try {
   const ray = await connect(rayAuth); await fight(ray, { playerDamage: 999, playerRate: 100, classes: { cryoDamageMultiplier: 100, cryoBeamDps: 3 } });
   ray.input(0, 0, ray.frame.bossX, ray.frame.bossY, true);
   await ray.wait(c => c.frame.cryo.some(s => s.beamUntil > c.frame.motionTick));
+  await ray.wait(c => c.frame.impacts.some(hit => hit.id < 0 && hit.kind === 8 && hit.damage > 0));
   assert.equal(ray.frame.spawned.filter(s => s.owner === ray.id).length, 0);
   const before = { tick: ray.frame.motionTick, hp: ray.frame.bossHp };
   const sustain = setInterval(() => ray.input(0, 0, ray.frame.bossX, ray.frame.bossY, true), 80);

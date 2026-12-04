@@ -13,6 +13,7 @@ import type { Lifecycle, Registry, ViewFrame } from './types';
 import type { ProjectileViews } from './ProjectileViews';
 import { viewRegistry } from './registry.mjs';
 import { energyDefaults } from '../energyMotion.mjs';
+import { isContinuousImpact } from '../projectiles.mjs';
 import { primaryCameraTarget, timurCameraTarget, mentorCameraTarget, type CameraTarget } from './spectatorCamera.mjs';
 
 export interface EncounterView extends Lifecycle<ViewFrame> {
@@ -69,7 +70,8 @@ const timurModule = {
       clip: () => null,
       hit: (hit, age, c, projectiles) => {
         const secondary = hit.boss === 1;
-        projectiles.effects(hit.kind).hit(hit, age, secondary ? c.world.bruno.x : c.bossX, secondary ? c.world.bruno.y : c.bossY);
+        projectiles.hit(hit, age, secondary ? c.world.bruno.x : c.bossX, secondary ? c.world.bruno.y : c.bossY);
+        if (isContinuousImpact(hit)) return;
         if (secondary) brunoHitAt = Math.max(brunoHitAt, c.now - age * 1000);
         else if (hit.damage > 0) bossHitAt = Math.max(bossHitAt, c.now - age * 1000);
       },
@@ -122,7 +124,7 @@ const kirillModule = {
         const settings = c.world.kirill ? c.room.settings.kirill : undefined;
         return settings ? clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY) : null;
       },
-      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age, c.bossX, c.bossY),
+      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age, c.bossX, c.bossY),
       update: c => {
         const w = c.world;
         view.background.visible = view.body.visible = view.overlay.visible = w.tick >= 0;
@@ -156,7 +158,7 @@ const mentorModule = {
           age < 4.5 ? s.assistantX : c.bossX, age < 4.5 ? s.assistantY : c.bossY);
         return cameraCue(cue, 'mentor-ghosts', age, 9, age < 6 ? c.bossX : s.assistantX, age < 6 ? c.bossY : s.assistantY);
       }, clip: () => null,
-      hit: (hit, age, c, projectiles) => projectiles.effects(hit.kind).hit(hit, age,
+      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age,
         hit.boss === 4 ? c.world.mentor?.assistantX ?? c.bossX : c.bossX,
         hit.boss === 4 ? c.world.mentor?.assistantY ?? c.bossY : c.bossY),
       update: c => {

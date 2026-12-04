@@ -1,5 +1,6 @@
 import { CanvasSource, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { ViewFrame } from './views/types';
+import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 
 let cached: ReturnType<typeof bakeTrail> | undefined;
 /** Shared atlas: translucent irregular ice, low fog and small edge crystals. */
@@ -53,13 +54,14 @@ export class CryoSkillVfx {
   private readonly rigs = Array.from({ length: 8 }, () => {
     const root = new Container(), beam = new Graphics().rect(0, -7, 1, 14).fill({ color: 0x49b8ef, alpha: .35 })
       .rect(0, -3, 1, 6).fill(0xa2e9ff).rect(0, -1, 1, 2).fill(0xffffff);
+    const contact = new Sprite(this.art.mist); contact.anchor.set(.5); contact.tint = 0xb6edff;
     const trails = Array.from({ length: 32 }, (_, i) => {
       const body = new Container(), ice = new Sprite(this.art.ice[i % 3]), mist = new Sprite(this.art.mist), crystal = new Sprite(this.art.crystal);
       for (const sprite of [ice, mist, crystal]) sprite.anchor.set(.5);
       ice.scale.set(.95, .55); mist.scale.set(.72); crystal.scale.set(.32);
       body.addChild(ice, mist, crystal); root.addChild(body); return { body, ice, mist, crystal };
     });
-    root.addChild(beam); this.layer.addChild(root); return { root, beam, trails };
+    root.addChild(beam, contact); this.layer.addChild(root); return { root, beam, contact, trails };
   });
   update(c: ViewFrame) {
     this.reset();
@@ -87,8 +89,11 @@ export class CryoSkillVfx {
         rig.beam.position.set(state.x, state.y); rig.beam.rotation = Math.atan2(state.endY - state.y, state.endX - state.x);
         const width = c.room.players.find(p => p.id === state.id)?.upgrades?.beamWidth ?? 6;
         rig.beam.scale.set(Math.hypot(state.endX - state.x, state.endY - state.y), width / 6);
+        rig.contact.visible = state.endX > 0 && state.endX < ARENA_WIDTH && state.endY > 0 && state.endY < ARENA_HEIGHT;
+        rig.contact.position.set(state.endX, state.endY); rig.contact.scale.set(.22 * Math.sqrt(width / 6));
+        rig.contact.alpha = .6 + .1 * Math.sin(c.displayMotion / 10);
       }
     }
   }
-  reset() { for (const rig of this.rigs) { rig.root.visible = false; rig.beam.visible = false; for (const trail of rig.trails) trail.body.visible = false; } }
+  reset() { for (const rig of this.rigs) { rig.root.visible = false; rig.beam.visible = rig.contact.visible = false; for (const trail of rig.trails) trail.body.visible = false; } }
 }
