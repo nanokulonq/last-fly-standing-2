@@ -82,6 +82,12 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       fire = true; transmit();
     };
     const up = () => { fire = false; transmit(); };
+    // Chorded clicks (left + right) arrive as mousedown without pointerdown; block their selection/drag default.
+    const suppressSelection = (e: MouseEvent) => {
+      e.preventDefault();
+      if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
+      window.getSelection()?.removeAllRanges();
+    };
     const visibility = () => { if (document.hidden) reset(); };
     function cast(slot: string) {
       if (blocked.current) return;
@@ -150,7 +156,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         viewport.top = camera.y - VIEW_HEIGHT / 2; viewport.bottom = camera.y + VIEW_HEIGHT / 2;
         refreshAim();
       }
-      app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down);
+      app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down); app.canvas.addEventListener('mousedown', suppressSelection);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
       window.addEventListener('cast-skill', castEvent);
       app.ticker.add(() => {
@@ -316,7 +322,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       for (const entity of actors.values()) entity.classView.destroy();
       actors.clear();
       if (initialized) {
-        app.canvas.removeEventListener('pointermove', aim); app.canvas.removeEventListener('pointerdown', down);
+        app.canvas.removeEventListener('pointermove', aim); app.canvas.removeEventListener('pointerdown', down); app.canvas.removeEventListener('mousedown', suppressSelection);
         app.destroy(true, { children: true, texture: false });
       }
     };

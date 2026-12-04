@@ -29,6 +29,10 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
   footer{line-height:1.6;padding:15px 0}
 }
 
+/* Arena and match HUD text never select; editable fields keep normal selection. */
+.app--match { -webkit-user-select: none; user-select: none; }
+.app--match :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+
 /* Fit the complete world to both viewport axes without letterboxing or cropping. */
 .app--match {
   max-width: none;
