@@ -8,6 +8,8 @@ import java.util.List;
 final class VladGoths {
     static final int COUNT = 3, BYTES = 44;
     static final double RX = 40, RY = 100;
+    // Keep the entire arrival inside one fixed viewport, including overhead health.
+    static final double FRAME_X = 860, FRAME_Y = 440, START_X = 780, START_Y = 300;
     static final Engine.HitBoss[] IDS = { Engine.HitBoss.GOTH_ONE, Engine.HitBoss.GOTH_TWO, Engine.HitBoss.GOTH_THREE };
     static final class Goth {
         double x, y, oldX, oldY, hp, walk, startX, startY, endX, endY;
@@ -38,14 +40,27 @@ final class VladGoths {
         for (Goth g : all) { g.x = g.oldX = ArenaBounds.CENTER_X; g.y = g.oldY = ArenaBounds.CENTER_Y; g.hp = g.walk = 0; g.facing = 1; g.clock = 0; }
     }
     void beginArrival(Engine e) {
+        double focusX = Engine.clamp(owner.body().x, FRAME_X, ArenaBounds.WIDTH - FRAME_X);
+        double focusY = Engine.clamp(owner.body().y, FRAME_Y, ArenaBounds.HEIGHT - FRAME_Y);
+        double side = owner.body().x < ArenaBounds.CENTER_X ? -1 : 1;
+        double radius = e.settings.vladGothArrivalRadius();
+        double minX = Math.max(RX, focusX - START_X), maxX = Math.min(ArenaBounds.WIDTH - RX, focusX + START_X);
+        double minY = Math.max(RY, focusY - START_Y), maxY = Math.min(ArenaBounds.HEIGHT - RY, focusY + START_Y);
+        int inwardX = owner.body().x - radius < minX || owner.body().x + radius > maxX ? (owner.body().x <= focusX ? 1 : -1) : 0;
+        int inwardY = owner.body().y - radius < minY || owner.body().y + radius > maxY ? (owner.body().y <= focusY ? 1 : -1) : 0;
+        boolean edge = inwardX != 0 || inwardY != 0;
+        double heading = Math.atan2(inwardY, inwardX), spread = inwardX != 0 && inwardY != 0 ? Math.PI / 4 : Math.PI / 2;
         for (int i = 0; i < COUNT; i++) {
-            Goth g = all[i]; double angle = -Math.PI / 2 + i * Math.PI * 2 / COUNT;
-            g.x = g.startX = i == 1 ? ArenaBounds.WIDTH - 120 : 120;
-            g.y = g.startY = i == 2 ? ArenaBounds.HEIGHT - 120 : 120;
+            Goth g = all[i];
+            // At a wall, fan into the available floor instead of stacking on Vlad.
+            double angle = edge ? heading + (i - 1) * spread : -Math.PI / 2 + i * Math.PI * 2 / COUNT;
+            g.x = g.startX = focusX + (i == 1 ? START_X : -START_X) * side;
+            g.y = g.startY = focusY + (i == 2 ? START_Y : -START_Y);
             g.oldX = g.x; g.oldY = g.y;
-            g.endX = Engine.clamp(owner.body().x + Math.cos(angle) * e.settings.vladGothArrivalRadius(), RX, ArenaBounds.WIDTH - RX);
-            g.endY = Engine.clamp(owner.body().y + Math.sin(angle) * e.settings.vladGothArrivalRadius(), RY, ArenaBounds.HEIGHT - RY);
+            g.endX = Engine.clamp(owner.body().x + Math.cos(angle) * radius, minX, maxX);
+            g.endY = Engine.clamp(owner.body().y + Math.sin(angle) * radius, minY, maxY);
             g.hp = e.combat().vladGothHp(); g.walk = 0; cooldowns(e, g);
+            g.facing = g.endX < g.x ? -1 : 1;
         }
     }
     private void cooldowns(Engine e, Goth g) {
@@ -54,7 +69,10 @@ final class VladGoths {
         java.util.Arrays.fill(g.players, 0); java.util.Arrays.fill(g.nextAura, 0);
     }
     void arrival(Engine e, double progress) {
-        double t = Engine.clamp(progress / .55, 0, 1); t = t * t * (3 - 2 * t);
+        double duration = e.settings.vladGothArrivalDuration();
+        // Let the camera settle before all three start their simultaneous approach.
+        double t = Engine.clamp((progress * duration - .4) / (duration * .55 - .4), 0, 1);
+        t = t * t * (3 - 2 * t);
         for (Goth g : all) {
             double x = g.startX + (g.endX - g.startX) * t, y = g.startY + (g.endY - g.startY) * t;
             if (Math.abs(x - g.x) > .001) g.facing = x < g.x ? -1 : 1;

@@ -5,6 +5,7 @@ import { KirillView, kirillTextures } from '../Kirill';
 import { MentorView, mentorTextures } from '../Mentor';
 import { VladView, vladTextures } from '../Vlad';
 import { gothTextures, gothCoordinate } from '../VladGoths';
+import { vladCameraCue } from '../vladScene.mjs';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
@@ -197,14 +198,8 @@ const vladModule = {
         const index=c.world.vlad?.goths.findIndex(g=>g.hp>0)??-1; const goth=c.world.vlad?.goths[index];
         if(c.world.bossHp<=0 && c.world.vlad?.phase===4 && goth){target.x=gothCoordinate(c,index,'x');target.y=gothCoordinate(c,index,'y');}else primaryCameraTarget(c,target);
       }, clip: () => null,
-      camera: (c, cue) => {
-        const s = c.world.vlad;
-        if(!s || ![1,3,5].includes(s.phase))return false;
-        const age=(c.world.tick-s.started)/60+c.extrapolate;
-        return cameraCue(cue, `vlad-scene-${s.phase}`, age,
-          s.phase===1?c.room.settings.vladTransformationDuration:s.phase===3?c.room.settings.vladGothArrivalDuration:c.room.settings.vladFinaleDuration,
-          s.phase===3&&age<1.6?(s.goths[0]?.x??c.bossX):c.bossX,s.phase===3&&age<1.6?(s.goths[0]?.y??c.bossY):c.bossY);
-      },
+      camera: (c, cue) => vladCameraCue(cue, c.world.vlad, c.bossX, c.bossY,
+        c.world.tick, c.extrapolate, c.room.settings),
       hit: (hit, age, c, projectiles) => {
         const g=hit.boss>=6?c.world.vlad?.goths[hit.boss-6]:undefined;
         projectiles.hit(hit,age,g?gothCoordinate(c,hit.boss-6,'x'):c.bossX,g?gothCoordinate(c,hit.boss-6,'y'):c.bossY);

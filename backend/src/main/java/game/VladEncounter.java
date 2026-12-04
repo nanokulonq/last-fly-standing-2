@@ -16,7 +16,7 @@ final class VladEncounter implements BossEncounter {
     private final Random random = new Random();
     int phase, started, facing = 1;
     double clock, nextKey, nextVolley, nextMelee, strike = -1000;
-    double walkTime, oldX, oldY, combineClock;
+    double walkTime, oldX, oldY, combineClock, revealHp;
     int rageUntil;
     boolean revenge;
     public String id() { return "VLAD"; }
@@ -43,7 +43,7 @@ final class VladEncounter implements BossEncounter {
         nextKey = ticks(e.settings.vladKeyInterval()); nextVolley = ticks(e.settings.vladVolleyInterval());
         combineClock = walkTime = 0; oldX = body.x; oldY = body.y;
     }
-    public void reset(Engine e) { phase = started = rageUntil = 0; revenge = false; facing = 1; keys.reset(); combines.reset(); goths.reset(); sword.reset(e); cooldowns(e); }
+    public void reset(Engine e) { phase = started = rageUntil = 0; revealHp = 0; revenge = false; facing = 1; keys.reset(); combines.reset(); goths.reset(); sword.reset(e); cooldowns(e); }
     public void clear(Engine e) { keys.clear(); combines.clear(); goths.kisses.clear(); sword.clear(); strike = -1000; }
     public void pause(Engine e, boolean clearShots) { clear(e); }
     public boolean cinematic(Engine e) { return phase == STIMULANT || phase == ARRIVAL || phase == REVEAL; }
@@ -53,19 +53,19 @@ final class VladEncounter implements BossEncounter {
         double duration = phase == STIMULANT ? e.settings.vladTransformationDuration() : phase == ARRIVAL ? e.settings.vladGothArrivalDuration() : e.settings.vladFinaleDuration();
         double progress = (e.tick - started) * Engine.DT / duration;
         if (phase == ARRIVAL) goths.arrival(e, progress);
-        if (phase != REVEAL || revenge) body.hp = Engine.round(maxHp(e) * (phase == ARRIVAL
+        double fromHp = phase == REVEAL ? revealHp : 0;
+        body.hp = Engine.round(fromHp + (maxHp(e) - fromHp) * (phase == ARRIVAL
                 ? Engine.clamp((progress - .55) / .45, 0, 1) : Engine.clamp((progress - .5) * 2, 0, 1)));
         if (progress + 1e-9 >= 1) {
-            boolean refill = phase != REVEAL || revenge;
             phase = phase == STIMULANT ? ENLARGED : phase == ARRIVAL ? LINKED : FINAL;
-            started = e.tick; if (refill) body.hp = maxHp(e); e.targets.nextStage(); e.targets.resetEffects(); cooldowns(e); sword.reset(e);
+            started = e.tick; body.hp = maxHp(e); e.targets.nextStage(); e.targets.resetEffects(); cooldowns(e); sword.reset(e);
             body.x = Engine.clamp(body.x, RX * size(e), ArenaBounds.WIDTH - RX * size(e));
             body.y = Engine.clamp(body.y, RY * size(e), ArenaBounds.HEIGHT - RY * size(e));
             oldX = body.x; oldY = body.y;
         }
     }
     void beginFinale(Engine e) {
-        revenge = body.hp <= 0; phase = REVEAL; started = e.tick; e.targets.nextStage(); e.beginCutscene(true);
+        revealHp = body.hp; revenge = body.hp <= 0; phase = REVEAL; started = e.tick; e.targets.nextStage(); e.beginCutscene(true);
     }
     public void step(Engine e) {
         if (cinematic(e)) return;

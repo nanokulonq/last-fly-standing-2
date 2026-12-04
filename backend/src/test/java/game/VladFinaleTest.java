@@ -35,6 +35,40 @@ class VladFinaleTest {
             assertTrue(e.targets.get(VladGoths.IDS[i]).eligible());
         }
     }
+    @Test void allThreeArriveTogetherInsideOneFrameEvenAtWallsAndCustomRadius() throws Exception {
+        for (double radius : new double[]{150, 300, 600}) for (double duration : new double[]{3, 6, 15}) {
+            Engine e = arena(1, "{\"vladGothArrivalRadius\":" + radius + ",\"vladGothArrivalDuration\":" + duration + "}");
+            var v = v(e);
+            for (double x : new double[]{90, ArenaBounds.CENTER_X, ArenaBounds.WIDTH - 90})
+                for (double y : new double[]{200, ArenaBounds.CENTER_Y, ArenaBounds.HEIGHT - 200}) {
+                    e.body().x = x; e.body().y = y; v.goths.beginArrival(e);
+                    double focusX = Engine.clamp(x, VladGoths.FRAME_X, ArenaBounds.WIDTH - VladGoths.FRAME_X);
+                    double focusY = Engine.clamp(y, VladGoths.FRAME_Y, ArenaBounds.HEIGHT - VladGoths.FRAME_Y);
+                    for (int step = 0; step <= 60; step++) {
+                        double progress = step / 60.0; v.goths.arrival(e, progress);
+                        for (var g : v.goths.all) {
+                            assertTrue(g.hp > 0);
+                            assertTrue(g.x >= VladGoths.RX && g.x <= ArenaBounds.WIDTH - VladGoths.RX);
+                            assertTrue(g.y >= VladGoths.RY && g.y <= ArenaBounds.HEIGHT - VladGoths.RY);
+                            assertTrue(Math.abs(g.x - focusX) <= 780);
+                            assertTrue(Math.abs(g.y - focusY) <= 300);
+                            if (progress * duration <= .4) { assertEquals(g.startX, g.x); assertEquals(g.startY, g.y); }
+                            if (progress > .2 && progress < .5) {
+                                assertTrue(Math.hypot(g.x - g.startX, g.y - g.startY) > 0, "Every Goth must approach");
+                                assertTrue(Math.hypot(g.x - g.endX, g.y - g.endY) > 0);
+                            }
+                            if (progress >= .55) { assertEquals(g.endX, g.x, 1e-8); assertEquals(g.endY, g.y, 1e-8); }
+                        }
+                    }
+                    for (int i = 0; i < 3; i++) {
+                        var g = v.goths.all[i]; assertTrue(g.walk > 0);
+                        assertTrue(Math.hypot(g.startX - g.endX, g.startY - g.endY) > 100);
+                        assertTrue(Math.hypot(g.x - x, g.y - y) >= Math.min(radius, 300) - 1e-8, "Arrivals must not stack on Vlad at a wall");
+                        for (int j = 0; j < i; j++) assertTrue(Math.hypot(g.x - v.goths.all[j].x, g.y - v.goths.all[j].y) > 50);
+                    }
+                }
+        }
+    }
     @Test void actualKissAndAuraDamageHealByTenTimesTheStartingRosterOnly() throws Exception {
         Engine e = arena(4, "{\"vladSpeed\":0,\"vladGothSpeed\":0}"); linked(e); var v = v(e);
         Engine.Player p = e.players.get(1); position(p, 500, 500); e.body().hp = 100;
@@ -66,13 +100,17 @@ class VladFinaleTest {
         e.motionTick = v.rageUntil; assertEquals(1, v.rate(e)); assertTrue(v.goths.damage(e, 1, 1e10) > 0);
         assertEquals(e.motionTick + 600, v.rageUntil);
     }
-    @Test void bothKillOrdersReachTheSwordFinaleAndOnlyDeadVladIsRefilled() throws Exception {
-        for (boolean killVlad : new boolean[]{false, true}) {
-            Engine e = arena(1, "{}"); linked(e); var v = v(e); e.body().hp = 73;
+    @Test void bothKillOrdersRefillVladSmoothlyBeforeTheSwordFinale() throws Exception {
+        for (int players : new int[]{1, 4}) for (int wave : new int[]{1, 3}) for (boolean killVlad : new boolean[]{false, true}) {
+            Engine e = arena(players, "{}"); e.wave = wave; linked(e); var v = v(e); e.body().hp = 73;
+            double maximum = e.bossMaxHp();
             if (killVlad) v.damage(e, e.primaryBoss(), 1e10);
             killGoths(e); assertEquals(VladEncounter.REVEAL, v.phase); assertEquals(killVlad, v.revenge);
-            int motion = e.motionTick; steps(e, 180); assertEquals(VladEncounter.FINAL, v.phase); assertEquals(motion, e.motionTick);
-            assertEquals(killVlad ? 180 : 73, e.body().hp); assertEquals(2, v.size(e));
+            int motion = e.motionTick; double fromHp = killVlad ? 0 : 73;
+            steps(e, 90); assertEquals(fromHp, e.body().hp);
+            steps(e, 45); assertEquals(Engine.round(fromHp + (maximum - fromHp) * .5), e.body().hp);
+            steps(e, 45); assertEquals(VladEncounter.FINAL, v.phase); assertEquals(motion, e.motionTick);
+            assertEquals(maximum, e.body().hp); assertEquals(2, v.size(e));
             assertEquals(0, e.projectileCount()); assertEquals(0, v.sword.ghostCount());
             v.damage(e, e.primaryBoss(), 1e10); assertTrue(v.defeated(e));
         }
