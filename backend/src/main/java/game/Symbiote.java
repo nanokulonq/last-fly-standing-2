@@ -41,10 +41,13 @@ final class Symbiote extends FlyClass {
         double missing = 1 - hp / maxHp;
         return (s.symbioteMaxDamageBonusPercent() + 20 * p.upgrades.count(Upgrades.Card.VITAL_SURGE)) / 100 * Engine.clamp(missing / (1 - s.symbioteFullBonusTeamHealthPercent() / 100), 0, 1);
     }
-    @Override double projectileBossHpFraction(Engine e, Engine.Player p) {
+    static int fallenAllies(Engine e, Engine.Player p) {
         int fallen = 0;
         for (Engine.Player other : e.players.values()) if (other != p && other.inRound && !other.alive()) fallen++;
-        return .005 * p.upgrades.count(Upgrades.Card.FALLEN_ALLIES) * fallen;
+        return fallen;
+    }
+    @Override double projectileBossHpFraction(Engine e, Engine.Player p) {
+        return .005 * p.upgrades.count(Upgrades.Card.FALLEN_ALLIES) * fallenAllies(e, p);
     }
     @Override double damage(Engine e, Engine.Player p) { return 1 + bonus(e, p); }
     @Override double incomingDamage(Engine e, Engine.Player p, CombatTarget target) {

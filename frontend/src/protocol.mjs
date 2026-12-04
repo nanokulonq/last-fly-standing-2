@@ -392,7 +392,7 @@ export function decodeFrame(buffer) {
       seen.add(state.id); const bosses = new Set();
       for (let j = 0; j < size; j++) {
         const spore = { boss: int(), until: int(), x: float(), y: float(), rx: float(), ry: float() };
-        if (spore.boss < 0 || spore.boss > 8 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 300
+        if (spore.boss < 0 || spore.boss > 8 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 900
             || !point(spore.x, spore.y) || spore.rx <= 0 || spore.ry <= 0 || spore.rx > ARENA_WIDTH || spore.ry > ARENA_HEIGHT) throw new Error('Invalid attached spore');
         bosses.add(spore.boss); state.spores.push(spore);
       }

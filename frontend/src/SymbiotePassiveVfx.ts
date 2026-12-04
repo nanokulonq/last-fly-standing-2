@@ -46,7 +46,7 @@ export class SymbiotePassiveVfx {
   private spore() {
     const root = new Container(), halo = sprite(this.art.glow), stalks = Array.from({ length: 6 }, () => sprite(this.art.tube));
     const buds = Array.from({ length: 3 }, () => sprite(this.art.pod)), drops = Array.from({ length: 3 }, () => sprite(this.art.glow));
-    root.addChild(halo, ...stalks, ...buds, ...drops); return { root, halo, stalks, buds, drops };
+    root.addChild(halo, ...stalks, ...buds, ...drops); return { root, halo, stalks, buds, drops, until: 0, seenAt: 0, epoch: -1, owner: 0 };
   }
   update(c: ViewFrame) {
     this.reset();
@@ -88,7 +88,11 @@ export class SymbiotePassiveVfx {
       for (let j = 0; j < state.spores.length; j++) {
         let spore = rig.spores[j];
         if (!spore) { spore = this.spore(); rig.spores.push(spore); rig.infections.addChild(spore.root); }
-        const data = state.spores[j], age = Math.max(0, 5 - (data.until - c.displayMotion) / 60), fade = Math.min(1, Math.max(0, (data.until - c.displayMotion) / 20));
+        const data = state.spores[j];
+        if (spore.until !== data.until || spore.epoch !== c.room.epoch || spore.owner !== state.id) {
+          spore.until = data.until; spore.seenAt = c.displayMotion; spore.epoch = c.room.epoch; spore.owner = state.id;
+        }
+        const age = Math.max(0, (c.displayMotion - spore.seenAt) / 60), fade = Math.min(1, Math.max(0, (data.until - c.displayMotion) / 20));
         spore.root.visible = data.until > c.displayMotion; spore.root.position.set(data.x, data.y); spore.root.alpha = fade;
         const pulse = 1 + .08 * Math.sin(clock * 7 + j * 2), emerge = Math.min(1, age * 5);
         spore.halo.scale.set((.8 + (1 - emerge) * 1.1) * pulse); spore.halo.alpha = .15 + (1 - emerge) * .3;
@@ -109,7 +113,7 @@ export class SymbiotePassiveVfx {
       }
       const source = state.spores[0];
       if (source) for (let j = 1; j < state.spores.length; j++) {
-        const target = state.spores[j], age = 5 - (target.until - c.displayMotion) / 60;
+        const target = state.spores[j], age = (c.displayMotion - rig.spores[j].seenAt) / 60;
         if (source.until !== target.until || age < 0 || age > .7) continue;
         for (let k = 0; k < 4; k++) {
           const index = (j - 1) * 4 + k;

@@ -10,6 +10,7 @@ export type Progression = {
   mistSeconds: number; freezeSeconds: number; healingReceivedPercent: number; pickupRadius: number;
   afterburnSeconds: number; mistRadius: number; frostSeconds: number; frostDamagePercent: number; fallenDamagePercent: number;
   beamWidth?: number;
+  sporeDamagePercent?: number; sporeSeconds?: number; sporeRadius?: number;
 };
 const cache = new WeakMap<Room, Map<number, Settings>>();
 /** Use authoritative permanent values for HUD, descriptions and prediction. */

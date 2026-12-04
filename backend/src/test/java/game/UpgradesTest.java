@@ -271,7 +271,7 @@ class UpgradesTest {
     }
 
     @Test void extendedPoolsKeepAllSevenRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
-        assertEquals(13, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
+        assertEquals(15, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
         for (String kind : List.of("ACE", "QUEEN", "CRYO", "VOLT", "SYMBIOTE")) {
             Engine e = arena(kind); e.leave(2); e.wave = 2; var p = e.players.get(1);
             List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner) && Upgrades.available(p, c)).toList();
@@ -313,6 +313,40 @@ class UpgradesTest {
             assertEquals(ray ? List.of(GROWING_COLD) : List.of(), p.upgrades.rare);
             add(p, GROWING_COLD, 10); e.upgrades.open(e); assertTrue(p.upgrades.rare.isEmpty());
         }
+    }
+
+    @Test void symbiotePoolsUseBranchCardsAndRemoveCappedOrIneffectiveBonuses() {
+        for (var node : List.of(MetaProgress.Node.LIFE_FORCE, MetaProgress.Node.LEECH, MetaProgress.Node.INSATIABLE, MetaProgress.Node.NUTRIENTS, MetaProgress.Node.OVERGROWTH)) {
+            Engine e = arena("SYMBIOTE"); var p = e.players.get(1); p.equipped = node; e.wave = 2;
+            boolean leech = SymbiotePassive.leech(p), colony = SymbiotePassive.colony(p);
+            assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
+            assertEquals(leech, Upgrades.available(p, REGENERATIVE_TISSUE)); assertEquals(leech, Upgrades.available(p, LONG_TENDRIL));
+            assertEquals(!leech, Upgrades.available(p, QUICK_FEET)); assertEquals(!leech, Upgrades.available(p, BALLISTICS));
+            assertTrue(Upgrades.available(p, FALLEN_ALLIES));
+            assertEquals(node == MetaProgress.Node.INSATIABLE, Upgrades.available(p, FAST_METABOLISM));
+            assertEquals(colony, Upgrades.available(p, VIRULENT_SPORES)); assertEquals(colony, Upgrades.available(p, PERSISTENT_COLONY));
+            assertEquals(node == MetaProgress.Node.OVERGROWTH, Upgrades.available(p, SPRAWLING_COLONY));
+            for (var card : List.of(REGENERATIVE_TISSUE, LONG_TENDRIL, FAST_METABOLISM, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY, FALLEN_ALLIES)) {
+                p.upgrades.reset();
+                for (var other : Upgrades.Card.values()) if (other != card) add(p, other, other.limit());
+                e.upgrades.open(e);
+                assertEquals(Upgrades.available(p, card) ? List.of(card) : List.of(), card.owner == null ? p.upgrades.common : p.upgrades.rare);
+                add(p, card, card.limit()); e.upgrades.open(e);
+                assertTrue(p.upgrades.common.isEmpty()); assertTrue(p.upgrades.rare.isEmpty());
+            }
+        }
+        Engine e = arena("SYMBIOTE"); var p = e.players.get(1); p.equipped = MetaProgress.Node.LEECH;
+        p.upgrades.common = List.of(REGENERATIVE_TISSUE, LONG_TENDRIL); p.upgrades.rare = List.of(FALLEN_ALLIES);
+        add(p, REGENERATIVE_TISSUE, 2); add(p, LONG_TENDRIL, 2); add(p, FALLEN_ALLIES, 2);
+        var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+        var common = (List<?>)snapshot.get("common"); var classes = (Map<?, ?>)snapshot.get("classes");
+        assertEquals(.7, (double)((Map<?, ?>)common.get(0)).get("current"), 1e-8);
+        assertEquals(.8, (double)((Map<?, ?>)common.get(0)).get("next"), 1e-8);
+        assertEquals(480.0, classes.get("symbioteLeechRange")); assertEquals(.7, (double)classes.get("symbioteLeechHealing"), 1e-8);
+        var rare = (Map<?, ?>)((List<?>)snapshot.get("rare")).getFirst();
+        assertEquals("%/ally", rare.get("unit")); assertEquals(30.0, rare.get("current")); assertEquals(45.0, rare.get("next"));
+        p.equipped = MetaProgress.Node.LIFE_FORCE;
+        assertEquals(1.0, Upgrades.value(e, p, FALLEN_ALLIES));
     }
 
     @Test void growingColdCardDisplaysBothStackedGrowthAndCapAndStopsAtTen() {

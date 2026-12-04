@@ -10,7 +10,7 @@ import { setLanguage, t } from '../src/i18n.mjs';
 import '../src/style.css';
 
 const query = new URLSearchParams(location.search);
-if (query.get('lang') === 'en') setLanguage('en');
+setLanguage(query.get('lang') === 'en' ? 'en' : 'ru');
 const common: UpgradeCard[] = [
   { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% ordinary projectile damage.', unit: 'HP', current: 1, next: 1.1, stacks: 0, rarity: 'COMMON' },
   { id: 'GOOD_ABSORPTION', title: 'Good Absorption', description: '+15% healing received from hearts and abilities; excludes revival and Rewind.', unit: '%', current: 115, next: 130, stacks: 1, rarity: 'COMMON' },
@@ -30,6 +30,22 @@ if (query.has('ray')) {
     { id: 'GROWING_COLD', title: 'Growing Cold', description: '+5% ray damage per second of contact, up to +25% per card. Resets after 0.5 seconds without contact. Maximum 10 cards.', unit: '%/s', current: 45, next: 50, stacks: 9, rarity: 'RARE', secondary: { current: 225, next: 250, unit: '% maximum bonus' } },
     { id: 'STRONG_PIERCING', title: 'Strong Piercing', description: '+10 percentage points of ray damage to the second target, up to 100%.', unit: '%', current: 90, next: 100, stacks: 4, rarity: 'RARE' },
     { id: 'BITTER_COLD', title: 'Bitter Cold', description: '+1% personal boss damage per Frost stack.', unit: '%/stack', current: 0, next: 1, stacks: 0, rarity: 'RARE' });
+}
+if (query.has('leech')) {
+  common.splice(0, 3,
+    { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% tendril damage per second.', unit: 'HP/s', current: 2, next: 2.2, stacks: 0, rarity: 'COMMON' },
+    { id: 'REGENERATIVE_TISSUE', title: 'Regenerative Tissue', description: '+20% tendril self-healing per second, before healing received bonuses.', unit: 'HP/s', current: .6, next: .7, stacks: 1, rarity: 'COMMON' },
+    { id: 'LONG_TENDRIL', title: 'Long Tendril', description: '+10% tendril range.', unit: 'units', current: 400, next: 440, stacks: 0, rarity: 'COMMON' });
+  rare.splice(0, 3,
+    { id: 'FAST_METABOLISM', title: 'Fast Metabolism', description: 'Insatiable reaches its maximum bonus 10% sooner.', unit: 's', current: 10, next: 9, stacks: 0, rarity: 'RARE' },
+    { id: 'FALLEN_ALLIES', title: 'Fallen Allies', description: '+15% tendril damage per currently fallen ally; excludes self, spectators and departed players.', unit: '%/ally', current: 15, next: 30, stacks: 1, rarity: 'RARE' },
+    { id: 'VITAL_SURGE', title: 'Vital Surge', description: '+20 percentage points to maximum Life Force weapon bonus.', unit: '%', current: 100, next: 120, stacks: 0, rarity: 'RARE' });
+}
+if (query.has('colony')) {
+  rare.splice(0, 3,
+    { id: 'VIRULENT_SPORES', title: 'Virulent Spores', description: "+10% spore drain per second, based on the enemy's current HP. Maximum 10 cards.", unit: '% current HP/s', current: 4, next: 4.4, stacks: 0, rarity: 'RARE' },
+    { id: 'PERSISTENT_COLONY', title: 'Persistent Colony', description: 'Spore infection lasts 1 second longer. Repeat hits refresh the full duration. Maximum 10 cards.', unit: 's', current: 5, next: 6, stacks: 0, rarity: 'RARE' },
+    { id: 'SPRAWLING_COLONY', title: 'Sprawling Colony', description: '+10% Overgrowth spread radius. Maximum 10 cards.', unit: 'units', current: 400, next: 440, stacks: 0, rarity: 'RARE' });
 }
 const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
   commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,

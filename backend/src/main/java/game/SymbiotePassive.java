@@ -43,8 +43,9 @@ final class SymbiotePassive {
         leechUntil = e.motionTick + 3;
         fromX = Engine.clamp(p.x + Math.cos(p.angle) * 25, 0, ArenaBounds.WIDTH);
         fromY = Engine.clamp(p.y + Math.sin(p.angle) * 25, 0, ArenaBounds.HEIGHT);
-        endX = Engine.clamp(p.x + Math.cos(p.angle) * s.symbioteLeechRange(), 0, ArenaBounds.WIDTH);
-        endY = Engine.clamp(p.y + Math.sin(p.angle) * s.symbioteLeechRange(), 0, ArenaBounds.HEIGHT);
+        double range = Upgrades.value(e, p, Upgrades.Card.LONG_TENDRIL);
+        endX = Engine.clamp(p.x + Math.cos(p.angle) * range, 0, ArenaBounds.WIDTH);
+        endY = Engine.clamp(p.y + Math.sin(p.angle) * range, 0, ArenaBounds.HEIGHT);
         ray.x = fromX; ray.y = fromY;
         var hit = e.encounter.contact(e, ray, endX, endY, 5);
         CombatTarget target = e.targets.get(hit.boss());
@@ -54,31 +55,32 @@ final class SymbiotePassive {
         }
         if (!Double.isFinite(hit.entry()) || hit.absorbed() || target == null || !target.eligible() || e.cinematic()) { breakContact(); return; }
         if (contact != target || contactLife != target.life()) { breakContact(); contact = target; contactLife = target.life(); }
-        int maximumTicks = Upgrades.ticks(s.symbioteInsatiableSeconds());
+        int maximumTicks = Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.FAST_METABOLISM));
         contactTicks = Math.min(maximumTicks, contactTicks + 1);
         growth = p.equipped == MetaProgress.Node.INSATIABLE ? s.symbioteInsatiableBonusPercent() / 100 * contactTicks / maximumTicks : 0;
-        double dps = permanentDps(e, p) * p.kit.damage(e, p) * Pickups.damage(e, p) * (1 + growth);
+        double fallen = 1 + Upgrades.value(e, p, Upgrades.Card.FALLEN_ALLIES) / 100 * Symbiote.fallenAllies(e, p);
+        double dps = permanentDps(e, p) * p.kit.damage(e, p) * Pickups.damage(e, p) * (1 + growth) * fallen;
         if (dps <= 0) { healRemainder = 0; return; }
         double total = damageRemainder + dps * Engine.DT * e.classes.bossDamage(e, p.id, target) * e.classes.incomingDamage(e, target);
         double damage = Math.floor(total * 10 + 1e-9) / 10;
         damageRemainder = Math.max(0, total - damage);
         if (damage > 0) e.damageBossFinal(target, damage, -p.id, Projectiles.SLIME.styleId(), p.id);
         if (p.hp >= Upgrades.maxHp(e, p)) { healRemainder = 0; return; }
-        healRemainder += s.symbioteLeechHealing() * (1 + growth) * Engine.DT * Upgrades.healingMultiplier(e, p);
+        healRemainder += Upgrades.value(e, p, Upgrades.Card.REGENERATIVE_TISSUE) * (1 + growth) * Engine.DT * Upgrades.healingMultiplier(e, p);
         double healing = Math.floor(healRemainder * 10 + 1e-9) / 10;
         healRemainder = Math.max(0, healRemainder - healing);
         double actual = Classes.healReceived(e, p, healing);
         if (actual > 0) { e.statistics.symbioteHealing(p.id, actual); e.classes.symbiote.heal(p.id, p.id, e.tick, actual, 0); }
         if (p.hp >= Upgrades.maxHp(e, p)) healRemainder = 0;
     }
-    void infect(Engine e, CombatTarget target, boolean spread) {
+    void infect(Engine e, Engine.Player owner, CombatTarget target, boolean spread) {
         if (target == null || !target.eligible() || e.cinematic()) return;
         double x = target.x(), y = target.y();
         for (int i = 0; i < e.targets.all().size(); i++) {
             CombatTarget other = e.targets.all().get(i);
-            if (other != target && (!spread || !other.eligible() || Math.hypot(other.x() - x, other.y() - y) > SPREAD_RADIUS)) continue;
+            if (other != target && (!spread || !other.eligible() || Math.hypot(other.x() - x, other.y() - y) > Upgrades.value(e, owner, Upgrades.Card.SPRAWLING_COLONY))) continue;
             if (spores[i] != other || lives[i] != other.life()) remainders[i] = 0;
-            spores[i] = other; lives[i] = other.life(); until[i] = e.motionTick + SPORE_TICKS;
+            spores[i] = other; lives[i] = other.life(); until[i] = e.motionTick + Upgrades.ticks(Upgrades.value(e, owner, Upgrades.Card.PERSISTENT_COLONY));
         }
     }
     void step(Engine e, Engine.Player p) {
@@ -87,7 +89,7 @@ final class SymbiotePassive {
             CombatTarget target = spores[i];
             if (target == null) continue;
             if (e.motionTick > until[i] || !e.targets.current(target, lives[i]) || !target.eligible()) { spores[i] = null; remainders[i] = 0; continue; }
-            double total = remainders[i] + target.hp() * SPORE_FRACTION * Engine.DT * e.classes.bossDamage(e, p.id, target) * e.classes.incomingDamage(e, target);
+            double total = remainders[i] + target.hp() * Upgrades.value(e, p, Upgrades.Card.VIRULENT_SPORES) / 100 * Engine.DT * e.classes.bossDamage(e, p.id, target) * e.classes.incomingDamage(e, target);
             double damage = Math.floor(total * 10 + 1e-9) / 10;
             remainders[i] = Math.max(0, total - damage);
             if (damage > 0) e.damageBossFinal(target, damage, -p.id, Projectiles.SPORE.styleId(), p.id);
@@ -96,7 +98,7 @@ final class SymbiotePassive {
     }
     static void hit(Engine e, Engine.Bullet shot, CombatTarget target) {
         Engine.Player owner = e.players.get(shot.owner);
-        if (owner != null && owner.alive() && owner.kit instanceof Symbiote s) s.passive.infect(e, target, shot.sporeSpread);
+        if (owner != null && owner.alive() && owner.kit instanceof Symbiote s) s.passive.infect(e, owner, target, shot.sporeSpread);
     }
     private int sporeCount(Engine e) {
         int count = 0;

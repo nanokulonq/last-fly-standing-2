@@ -56,13 +56,23 @@ final class Upgrades {
         FROST_PULSES(null, "Frequent Frost", "+8% Frost application frequency; does not increase ray DPS.", "pulses/s"),
         WIDE_RAY(null, "Wide Ray", "+10% ray hit width.", "units"),
         GROWING_COLD("CRYO", "Growing Cold", "+5% ray damage per second of contact, up to +25% per card. Resets after 0.5 seconds without contact. Maximum 10 cards.", "%/s"),
-        STRONG_PIERCING("CRYO", "Strong Piercing", "+10 percentage points of ray damage to the second target, up to 100%.", "%");
+        STRONG_PIERCING("CRYO", "Strong Piercing", "+10 percentage points of ray damage to the second target, up to 100%.", "%"),
+        REGENERATIVE_TISSUE(null, "Regenerative Tissue", "+20% tendril self-healing per second, before healing received bonuses.", "HP/s"),
+        LONG_TENDRIL(null, "Long Tendril", "+10% tendril range.", "units"),
+        FAST_METABOLISM("SYMBIOTE", "Fast Metabolism", "Insatiable reaches its maximum bonus 10% sooner.", "s"),
+        VIRULENT_SPORES("SYMBIOTE", "Virulent Spores", "+10% spore drain per second, based on the enemy's current HP. Maximum 10 cards.", "% current HP/s"),
+        PERSISTENT_COLONY("SYMBIOTE", "Persistent Colony", "Spore infection lasts 1 second longer. Repeat hits refresh the full duration. Maximum 10 cards.", "s"),
+        SPRAWLING_COLONY("SYMBIOTE", "Sprawling Colony", "+10% Overgrowth spread radius. Maximum 10 cards.", "units");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
         }
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
-        int limit() { return this == GROWING_COLD ? 10 : this == STRONG_PIERCING ? 5 : STACK_LIMIT; }
+        int limit() { return switch (this) {
+            case GROWING_COLD, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY -> 10;
+            case STRONG_PIERCING -> 5;
+            default -> STACK_LIMIT;
+        }; }
     }
     static final class Progress {
         final int[] stacks = new int[Card.values().length];
@@ -106,7 +116,10 @@ final class Upgrades {
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
             case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p);
-            case FALLEN_ALLIES -> !SymbiotePassive.leech(p);
+            case REGENERATIVE_TISSUE, LONG_TENDRIL -> SymbiotePassive.leech(p);
+            case FAST_METABOLISM -> p.kit.kind == Symbiote.DEFINITION && p.equipped == MetaProgress.Node.INSATIABLE;
+            case VIRULENT_SPORES, PERSISTENT_COLONY -> p.kit.kind == Symbiote.DEFINITION && SymbiotePassive.colony(p);
+            case SPRAWLING_COLONY -> p.kit.kind == Symbiote.DEFINITION && p.equipped == MetaProgress.Node.OVERGROWTH;
             case FROST_PULSES, WIDE_RAY, GROWING_COLD -> Cryo.usesBeam(p);
             case STRONG_PIERCING -> Cryo.usesBeam(p) && p.equipped == MetaProgress.Node.WINTER_BEAM;
             default -> true;
@@ -158,6 +171,9 @@ final class Upgrades {
         ClassSettings balance = e.settings.classes();
         classes.put("cryoBeamDps", Cryo.permanentBeamDps(e, p));
         classes.put("symbioteLeechDps", SymbiotePassive.permanentDps(e, p));
+        classes.put("symbioteLeechHealing", value(e, p, Card.REGENERATIVE_TISSUE));
+        classes.put("symbioteLeechRange", value(e, p, Card.LONG_TENDRIL));
+        classes.put("symbioteInsatiableSeconds", value(e, p, Card.FAST_METABOLISM));
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
         classes.put("queenMaxBrood", broodCap(e, p)); classes.put("queenSpawnInterval", broodTicks(e, p) / 60.0);
         classes.put("queenShieldCharges", value(e, p, Card.DENSE_SWARM));
@@ -193,6 +209,9 @@ final class Upgrades {
         result.put("frostSeconds", frostTicks(p) / 60.0); result.put("frostDamagePercent", value(e, p, Card.BITTER_COLD));
         result.put("fallenDamagePercent", value(e, p, Card.FALLEN_ALLIES));
         result.put("beamWidth", beamWidth(p));
+        result.put("sporeDamagePercent", value(e, p, Card.VIRULENT_SPORES));
+        result.put("sporeSeconds", value(e, p, Card.PERSISTENT_COLONY));
+        result.put("sporeRadius", value(e, p, Card.SPRAWLING_COLONY));
         result.put("common", cards(e, p, p.upgrades.common)); result.put("rare", cards(e, p, p.upgrades.rare));
         result.put("commonPick", p.upgrades.commonPick == null ? "" : p.upgrades.commonPick.name());
         result.put("rarePick", p.upgrades.rarePick == null ? "" : p.upgrades.rarePick.name());
@@ -204,7 +223,8 @@ final class Upgrades {
             double current = value(e, p, c), next = value(e, p, c, Math.min(c.limit(), p.upgrades.count(c) + 1));
             boolean beamDamage = c == Card.HEAVY_CALIBER && Cryo.usesBeam(p);
             boolean leechDamage = c == Card.HEAVY_CALIBER && SymbiotePassive.leech(p);
-            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : leechDamage ? "+10% tendril damage per second." : c.description, "unit", beamDamage || leechDamage ? "HP/s" : c.unit,
+            boolean leechFallen = c == Card.FALLEN_ALLIES && SymbiotePassive.leech(p);
+            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : leechDamage ? "+10% tendril damage per second." : leechFallen ? "+15% tendril damage per currently fallen ally; excludes self, spectators and departed players." : c.description, "unit", beamDamage || leechDamage ? "HP/s" : leechFallen ? "%/ally" : c.unit,
                     "current", current, "next", next, "stacks", p.upgrades.count(c), "rarity", c.rarity()));
             if (c == Card.GROWING_COLD) card.put("secondary", Map.of("current", current * 5, "next", next * 5, "unit", "% maximum bonus"));
             result.add(card);
@@ -266,7 +286,13 @@ final class Upgrades {
             case LONG_SHOCK -> s.voltDischargeStunDuration() + count;
             case VITAL_SURGE -> s.symbioteMaxDamageBonusPercent() + 20 * count;
             case DEEP_MARK -> s.symbioteQDamageBonusPercent() + 10 * count;
-            case FALLEN_ALLIES -> .5 * count;
+            case FALLEN_ALLIES -> (SymbiotePassive.leech(p) ? 15 : .5) * count;
+            case REGENERATIVE_TISSUE -> finite(s.symbioteLeechHealing() * (1 + .2 * count));
+            case LONG_TENDRIL -> finite(s.symbioteLeechRange() * (1 + .1 * count));
+            case FAST_METABOLISM -> cooldown(s.symbioteInsatiableSeconds(), .9, count);
+            case VIRULENT_SPORES -> SymbiotePassive.SPORE_FRACTION * 100 * (1 + .1 * Math.min(10, count));
+            case PERSISTENT_COLONY -> SymbiotePassive.SPORE_TICKS / 60.0 + Math.min(10, count);
+            case SPRAWLING_COLONY -> SymbiotePassive.SPREAD_RADIUS * (1 + .1 * Math.min(10, count));
         };
     }
 }

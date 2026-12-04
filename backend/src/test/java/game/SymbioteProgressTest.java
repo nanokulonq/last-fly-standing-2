@@ -1,6 +1,7 @@
 package game;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static game.Upgrades.Card.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
@@ -29,6 +30,71 @@ class SymbioteProgressTest {
     }
     private void patch(Engine e, String patch) throws Exception {
         var json = new com.fasterxml.jackson.databind.ObjectMapper(); e.settings = SettingsPatch.read(json, json.readTree(patch), e.settings);
+    }
+    @Test void tendrilCardsExtendActualContactAndComposeHealingWithoutChangingCadence() {
+        Engine e = arena(MetaProgress.Node.LEECH); var p = e.players.get(1); p.hp = 1;
+        var target = (MetaProgressTest.Target)e.targets.primary(); target.x = 550;
+        for (var other : e.targets.all()) if (other != target) ((MetaProgressTest.Target)other).enabled = false;
+        aim(e, 60); assertEquals(1000, target.hp()); assertEquals(1, p.hp);
+        p.upgrades.stacks[LONG_TENDRIL.ordinal()] = 2;
+        p.upgrades.stacks[REGENERATIVE_TISSUE.ordinal()] = 3;
+        p.upgrades.stacks[GOOD_ABSORPTION.ordinal()] = 2;
+        aim(e, 600);
+        assertEquals(980, target.hp(), 1e-8);
+        assertEquals(Upgrades.maxHp(e, p), p.hp);
+        p.hp = 1; aim(e, 60); assertEquals(2, p.hp, 1e-8); // 0.5 × 1.6 × 1.3, retaining the fractional remainder.
+        assertTrue(e.bullets.isEmpty());
+        p.kit.reset(e, p); assertEquals(2, p.upgrades.count(LONG_TENDRIL));
+        assertEquals(480, Upgrades.value(e, p, LONG_TENDRIL));
+    }
+    @Test void fallenAlliesBoostTendrilDpsWithoutAddingBossHealthDamageOrHealing() {
+        Engine e = arena(MetaProgress.Node.LEECH); var p = e.players.get(1); p.hp = 1;
+        var ally = e.join(2, "Waiting", 102); ally.hp = 0;
+        p.upgrades.stacks[FALLEN_ALLIES.ordinal()] = 2;
+        aim(e, 60); assertEquals(998, e.targets.primary().hp(), 1e-8); assertEquals(1.5, p.hp, 1e-8);
+        ally.inRound = true;
+        double hp = e.targets.primary().hp(), own = p.hp, dps = SymbiotePassive.permanentDps(e, p) * p.kit.damage(e, p) * 1.3;
+        aim(e, 60); assertEquals(dps, hp - e.targets.primary().hp(), .10001); assertEquals(.5, p.hp - own, .10001);
+        ally.hp = Upgrades.maxHp(e, ally); hp = e.targets.primary().hp();
+        aim(e, 60); assertEquals(2, hp - e.targets.primary().hp(), .10001);
+        ally.hp = 0; e.leave(2); hp = e.targets.primary().hp();
+        aim(e, 60); assertEquals(2, hp - e.targets.primary().hp(), .10001);
+    }
+    @Test void metabolismShortensInsatiableRampAndKeepsBothMaximumRatesAndContactReset() throws Exception {
+        Engine e = arena(MetaProgress.Node.INSATIABLE); var p = e.players.get(1);
+        patch(e, "{\"playerHp\":1000}"); p.hp = 1;
+        p.upgrades.stacks[FAST_METABOLISM.ordinal()] = 2;
+        assertEquals(8.1, Upgrades.value(e, p, FAST_METABOLISM));
+        aim(e, 486); double hp = e.targets.primary().hp(), own = p.hp;
+        aim(e, 60); assertEquals(4, hp - e.targets.primary().hp(), .10001); assertEquals(1, p.hp - own, .10001);
+        p.fire = false; aim(e, 1); p.fire = true; hp = e.targets.primary().hp();
+        aim(e, 60); assertTrue(hp - e.targets.primary().hp() < 2.4);
+        p.upgrades.stacks[FAST_METABOLISM.ordinal()] = FAST_METABOLISM.limit();
+        assertEquals(1.0 / 60, Upgrades.value(e, p, FAST_METABOLISM));
+    }
+    @Test void colonyCardsIncreaseCurrentHealthDrainRefreshDurationAndNonRecursiveSpread() {
+        Engine e = arena(MetaProgress.Node.OVERGROWTH); var p = e.players.get(1); var s = (Symbiote)p.kit;
+        var primary = (MetaProgressTest.Target)e.targets.primary(); primary.health = 500;
+        ((MetaProgressTest.Target)e.targets.all().get(1)).x = 750;
+        ((MetaProgressTest.Target)e.targets.all().get(2)).x = 1150;
+        p.upgrades.stacks[VIRULENT_SPORES.ordinal()] = 2;
+        p.upgrades.stacks[PERSISTENT_COLONY.ordinal()] = 2;
+        p.upgrades.stacks[SPRAWLING_COLONY.ordinal()] = 2;
+        p.upgrades.stacks[HEAVY_CALIBER.ordinal()] = 100;
+        s.passive.infect(e, p, primary, true);
+        for (int i = 1; i <= 360; i++) { e.motionTick = i; s.passive.step(e, p); }
+        assertEquals(500 * Math.pow(1 - .048 / 60, 360), primary.hp(), .11);
+        assertTrue(e.targets.all().get(1).hp() < 1000); assertEquals(1000, e.targets.all().get(2).hp());
+        var out = ByteBuffer.allocate(SymbiotePassive.frameBytes(e)).order(ByteOrder.LITTLE_ENDIAN);
+        SymbiotePassive.frame(e, out); assertEquals(420, out.getInt(52));
+        s.passive.infect(e, p, primary, false); s.passive.infect(e, p, primary, false);
+        out.clear(); SymbiotePassive.frame(e, out); assertEquals(780, out.getInt(52));
+        double hp = primary.hp(); e.motionTick = 361; s.passive.step(e, p);
+        assertEquals(.048 / 60 * hp, hp - primary.hp(), .10001);
+        hp = primary.hp(); e.motionTick = 781; s.passive.step(e, p); assertEquals(hp, primary.hp());
+        p.upgrades.stacks[PERSISTENT_COLONY.ordinal()] = PERSISTENT_COLONY.limit();
+        s.passive.infect(e, p, primary, false); out.clear(); SymbiotePassive.frame(e, out); assertEquals(1681, out.getInt(52));
+        assertDoesNotThrow(() -> e.snapshotFrame(true)); assertDoesNotThrow(() -> e.snapshotFrame(false));
     }
     @Test void newAchievementsCommitTogetherCapAndPersistBothIndependentLoadouts() {
         Path file = temp.resolve("symbiote.sqlite"); long id;
@@ -128,7 +194,7 @@ class SymbioteProgressTest {
         assertEquals(995.2, e.targets.all().getFirst().hp(), 1e-8); assertEquals(hp + .6, p.hp, 1e-8);
         patch(e, "{\"classes\":{\"symbioteLeechDps\":0}}"); hp = p.hp;
         aim(e, 120); assertEquals(hp, p.hp); assertEquals(995.2, e.targets.all().getFirst().hp(), 1e-8);
-        assertFalse(Upgrades.available(p, Upgrades.Card.BALLISTICS)); assertFalse(Upgrades.available(p, Upgrades.Card.QUICK_FEET)); assertFalse(Upgrades.available(p, Upgrades.Card.FALLEN_ALLIES));
+        assertFalse(Upgrades.available(p, Upgrades.Card.BALLISTICS)); assertFalse(Upgrades.available(p, Upgrades.Card.QUICK_FEET)); assertTrue(Upgrades.available(p, Upgrades.Card.FALLEN_ALLIES));
     }
     @Test void selfHealingFromHeartChargesOneSporeAndCapFailureKeepsTheCharge() {
         Engine e = arena(MetaProgress.Node.NUTRIENTS); var p = e.players.get(1); var s = (Symbiote)p.kit;
@@ -145,11 +211,11 @@ class SymbioteProgressTest {
         Engine e = arena(MetaProgress.Node.OVERGROWTH); var p = e.players.get(1); var s = (Symbiote)p.kit;
         var targets = e.targets.all(); ((MetaProgressTest.Target)targets.get(0)).health = 500;
         ((MetaProgressTest.Target)targets.get(2)).x = 701;
-        s.passive.infect(e, targets.get(0), true);
+        s.passive.infect(e, p, targets.get(0), true);
         for (int i = 1; i <= 60; i++) { e.motionTick = i; s.passive.step(e, p); }
         assertEquals(500 * Math.exp(-.04), targets.get(0).hp(), .11);
         assertEquals(1000 * Math.exp(-.04), targets.get(1).hp(), .11); assertEquals(1000, targets.get(2).hp());
-        s.passive.infect(e, targets.get(0), false); s.passive.infect(e, targets.get(0), false);
+        s.passive.infect(e, p, targets.get(0), false); s.passive.infect(e, p, targets.get(0), false);
         double hp = targets.get(0).hp();
         for (int i = 61; i <= 120; i++) { e.motionTick = i; s.passive.step(e, p); }
         assertEquals(hp * Math.exp(-.04), targets.get(0).hp(), .11);
@@ -174,7 +240,7 @@ class SymbioteProgressTest {
         e.body().hp = e.bossMaxHp() / 2;
         var a = (Symbiote)first.kit; var b = (Symbiote)second.kit;
         a.castQ(e, first, e.body().x, e.body().y);
-        a.passive.infect(e, e.targets.primary(), false); b.passive.infect(e, e.targets.primary(), false);
+        a.passive.infect(e, e.players.get(1), e.targets.primary(), false); b.passive.infect(e, e.players.get(2), e.targets.primary(), false);
         first.dx = second.dx = 1; first.inputAt = second.inputAt = System.nanoTime();
         first.stamina = second.stamina = 0;
         double x = first.x, otherX = second.x; int motion = e.motionTick;
