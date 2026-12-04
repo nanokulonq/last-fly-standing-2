@@ -158,7 +158,8 @@ final class Bruno {
                 damageBeams(e, spinLeft, spinRight, spinLeft, spinRight);
             } else if (spinPhase == 2) {
                 double oldLeft = spinLeft, oldRight = spinRight;
-                spinLeft = spinRight = Math.min(SPIN_ROTATION, (e.tick - spinStarted) * Engine.DT * SPIN_SPEED);
+                spinLeft = spinRight = Math.min(SPIN_ROTATION, spinLeft + Engine.DT * SPIN_SPEED
+                        * e.classes.movementScale(e, e.targets.get(Engine.HitBoss.BRUNO)));
                 if (e.tick - spinStarted >= SPIN_FIRING) {
                     spinPhase = 0; spinStarted = e.tick;
                     attackPause = TimurEncounter.ATTACK_GAP;
@@ -202,7 +203,7 @@ final class Bruno {
     private void fire(Engine e, boolean tracking) {
         double oldLeft = leftAngle, oldRight = rightAngle;
         Engine.Player tracked = e.pickups.target(e,target);
-        double travel = e.settings.brunoLaserSpeed() * Engine.DT;
+        double travel = e.settings.brunoLaserSpeed() * Engine.DT * e.classes.movementScale(e, e.targets.get(Engine.HitBoss.BRUNO));
         if (tracking && tracked != null && tracked.alive()) {
             leftAngle = turn(leftAngle, x - EYE_X, tracked, travel);
             rightAngle = turn(rightAngle, x + EYE_X, tracked, travel);

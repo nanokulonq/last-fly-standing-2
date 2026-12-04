@@ -66,7 +66,7 @@ class TongueAttack {
             }
             case CHASING -> {
                 double dx = victim.x - tipX, dy = victim.y - tipY, distance = Math.hypot(dx, dy);
-                double move = Math.min(distance, e.settings.tongueChaseSpeed() * DT);
+                double move = Math.min(distance, e.settings.tongueChaseSpeed() * DT * e.classes.movementScale(e, e.targets.primary()));
                 if (distance > 0) { tipX += dx / distance * move; tipY += dy / distance * move; }
                 damageTongue(e, oldX, oldY);
                 if (age + 1e-9 >= CHASE || victim.hp <= 0) retract(e);

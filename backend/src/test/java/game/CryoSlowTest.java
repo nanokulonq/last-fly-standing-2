@@ -80,6 +80,98 @@ class CryoSlowTest {
         };
     }
 
+    @ParameterizedTest @EnumSource(Cold.class)
+    void coldSlowsOrdinaryAndVolleyTongueChaseWithoutStretchingThePhase(Cold source) throws Exception {
+        for (boolean volley : new boolean[] {false, true}) for (boolean teamSlow : new boolean[] {false, true}) {
+            Engine normal = arena(Engine.HitBoss.TIMUR), slowed = arena(Engine.HitBoss.TIMUR);
+            for (Engine e : new Engine[] {normal, slowed}) {
+                TongueAttack tongue = volley ? timur(e).volley[0] : timur(e);
+                tongue.target = 1; tongue.tonguePhase = TimurEncounter.TonguePhase.CHASING;
+                tongue.tongueStarted = e.tick; tongue.tipX = 1200; tongue.tipY = 800;
+                if (teamSlow) e.pickups.slowUntil = 10000;
+            }
+            cold(slowed, slowed.targets.primary(), source);
+            int duration = teamSlow ? 78 : 39;
+            for (int i = 0; i < duration - 1; i++) { normal.step(); slowed.step(); }
+            TongueAttack baseline = volley ? timur(normal).volley[0] : timur(normal);
+            TongueAttack tongue = volley ? timur(slowed).volley[0] : timur(slowed);
+            double factor = source == Cold.FROST ? .7 : .5;
+            assertEquals((baseline.tipX - 1200) * factor, tongue.tipX - 1200, 1e-8);
+            assertEquals(TimurEncounter.TonguePhase.CHASING, tongue.tonguePhase);
+            normal.step(); slowed.step();
+            assertEquals(TimurEncounter.TonguePhase.RETRACTING, baseline.tonguePhase);
+            assertEquals(baseline.tonguePhase, tongue.tonguePhase);
+        }
+    }
+
+    @ParameterizedTest @EnumSource(Cold.class)
+    void coldSlowsBothLaserTrackingAnglesInBothLivesWithoutStretchingFiring(Cold source) throws Exception {
+        for (boolean finale : new boolean[] {false, true}) for (boolean teamSlow : new boolean[] {false, true}) {
+            Engine normal = arena(Engine.HitBoss.BRUNO), slowed = arena(Engine.HitBoss.BRUNO);
+            for (Engine e : new Engine[] {normal, slowed}) {
+                var b = timur(e).bruno;
+                if (finale) timur(e).phase = TimurEncounter.Phase.FINAL;
+                b.phase = Bruno.Phase.FIRING; b.started = e.tick; b.target = 1;
+                b.leftAngle = b.rightAngle = 0;
+                e.players.get(1).y = e.players.get(1).beforeY = 1800;
+                if (teamSlow) e.pickups.slowUntil = 10000;
+            }
+            cold(slowed, slowed.targets.get(Engine.HitBoss.BRUNO), source);
+            for (int i = 0; i < 30; i++) { normal.step(); slowed.step(); }
+            var baseline = timur(normal).bruno; var b = timur(slowed).bruno;
+            double factor = source == Cold.FROST ? .7 : .5;
+            assertTrue(baseline.leftAngle > 0);
+            assertEquals(baseline.leftAngle * factor, b.leftAngle, 1e-9);
+            assertEquals(baseline.rightAngle * factor, b.rightAngle, 1e-9);
+            int duration = teamSlow ? 360 : 180;
+            for (int i = 30; i < duration - 1; i++) { normal.step(); slowed.step(); }
+            assertEquals(Bruno.Phase.FIRING, b.phase);
+            normal.step(); slowed.step();
+            assertEquals(Bruno.Phase.COOLDOWN, baseline.phase);
+            assertEquals(baseline.phase, b.phase);
+        }
+    }
+
+    @ParameterizedTest @EnumSource(Cold.class)
+    void coldSlowsCircularLasersWithoutStretchingFiring(Cold source) throws Exception {
+        for (boolean teamSlow : new boolean[] {false, true}) {
+            Engine e = arena(Engine.HitBoss.BRUNO); var b = timur(e).bruno;
+            b.spinPhase = 2; b.spinStarted = e.tick;
+            cold(e, e.targets.get(Engine.HitBoss.BRUNO), source);
+            if (teamSlow) e.pickups.slowUntil = 10000;
+            double factor = source == Cold.FROST ? .7 : .5;
+            for (int i = 0; i < 60; i++) e.step();
+            assertEquals(Bruno.SPIN_SPEED * factor * (teamSlow ? .5 : 1), b.spinLeft, 1e-9);
+            assertEquals(b.spinLeft, b.spinRight);
+            int duration = Bruno.SPIN_FIRING * (teamSlow ? 2 : 1);
+            for (int i = 60; i < duration - 1; i++) {
+                if (source == Cold.TRAIL && i % 60 == 0) cold(e, e.targets.get(Engine.HitBoss.BRUNO), source);
+                e.step();
+            }
+            assertEquals(2, b.spinPhase);
+            e.step();
+            assertEquals(0, b.spinPhase);
+            assertEquals(Bruno.SPIN_ROTATION * factor, b.spinLeft, 1e-9);
+        }
+    }
+
+    @Test void circularSpeedChangesContinuouslyAndUsesOnlyBrunosCold() throws Exception {
+        Engine e = arena(Engine.HitBoss.BRUNO); var b = timur(e).bruno;
+        timur(e).phase = TimurEncounter.Phase.FINAL;
+        b.spinPhase = 2; b.spinStarted = e.tick;
+        cold(e, e.targets.primary(), Cold.FROST);
+        e.step();
+        assertEquals(Bruno.SPIN_SPEED * Engine.DT, b.spinLeft, 1e-9);
+        cold(e, e.targets.get(Engine.HitBoss.BRUNO), Cold.FROST);
+        double before = b.spinLeft;
+        e.step();
+        assertEquals(Bruno.SPIN_SPEED * Engine.DT * .7, b.spinLeft - before, 1e-9);
+        e.targets.get(Engine.HitBoss.BRUNO).effects.resetFrost();
+        before = b.spinLeft;
+        e.step();
+        assertEquals(Bruno.SPIN_SPEED * Engine.DT, b.spinLeft - before, 1e-9);
+    }
+
     @Test void partialFreezeSlowsVladDashWithoutSlowingItsActionAgeOrCooldownClock() throws Exception {
         Engine normal = arena(Engine.HitBoss.VLAD), slowed = arena(Engine.HitBoss.VLAD);
         cold(slowed, slowed.targets.primary(), Cold.PARTIAL_FREEZE);

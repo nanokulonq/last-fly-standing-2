@@ -60,7 +60,7 @@ Growth after casting does not change already granted shield charges. Companion l
 
 Persistent Frost upgrades, Ice Trail and the exclusive ray/snowball weapon branches belong to [account meta progression](meta-progression.md#cryofly-extensions). Base Q/E remain available regardless of their locked arsenal progression tabs.
 
-Actual icy projectile damage adds up to the configured number of Frost stacks independently per boss. Each stack reduces that boss's movement speed by 3%, without changing attack cooldowns, windups, active durations or damage intervals. Without another hit, melt one stack every 60 motion ticks before [card modifiers](upgrades.md#rare-modifiers). Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
+Actual icy projectile damage adds up to the configured number of Frost stacks independently per boss. Each stack reduces that boss's movement speed by 3%, with the attack-speed scope defined under [independent boss time](#independent-boss-time). Without another hit, melt one stack every 60 motion ticks before [card modifiers](upgrades.md#rare-modifiers). Projectile style is sampled at birth, so an icy shot keeps its behavior after its owner leaves.
 
 Frost, freeze and stun storage and target enumeration follow the [combat-target contract](combat-targets.md); Cryo and Volt contain no boss-specific eligibility or phase branches.
 
@@ -79,7 +79,7 @@ Passive and Blink share the same discharge radius, stun duration, flat damage an
 
 ## Independent boss time
 
-Frost, mist/Ice Trail, partial Deep Freeze and team Slow Time multiply movement speed for each boss independently. Partial Cryo effects change only body pursuit/dash speed; attack cooldowns, windups, active/recovery durations, tracking and damage intervals keep their ordinary timing. Overlapping mist/trail zones use the strongest zone slow. Full freeze (Cryo E consuming at least ten stacks) and either Volt discharge close the [shared action gate and interrupt attacks](combat-targets.md#stun-and-attack-interruption), retaining their existing durations and separate visual effects.
+Frost, mist/Ice Trail, partial Deep Freeze and team Slow Time multiply movement speed for each boss independently. Partial Cryo effects also multiply Timur's tongue chase speed (ordinary and volley branches), Bruno's ordinary laser tracking speed and his circular laser rotation speed by that target's current movement multiplier. Sample it on each action step, so changes affect ongoing attacks without position/angle jumps. A 30% slow gives a multiplier of 0.7. Attack cooldowns, windups, extension/retraction, active/recovery durations and damage intervals keep their ordinary timing; the slowed circular attack covers a smaller angle during its unchanged firing duration. Overlapping mist/trail zones use the strongest zone slow. Full freeze (Cryo E consuming at least ten stacks) and either Volt discharge close the [shared action gate and interrupt attacks](combat-targets.md#stun-and-attack-interruption), retaining their existing durations and separate visual effects.
 
 Only team Slow Time scales boss action clocks, using a per-target remainder accumulator to advance whole fixed steps. Apply Cryo's movement multiplier within those steps so team slow is not counted twice. Tongue, kick, beam and active book attacks keep moving-player collision checks on skipped team-slow steps. Arena hazard flight follows [items](items.md). [Kirill's phase cycle and body contact](kirill.md) keep their independent timing and obey the shared stun gate.
 
