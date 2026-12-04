@@ -86,13 +86,41 @@ class ClassesTest {
         assertEquals(e.motionTick,p.kit.eUntil);
         timur(e).rain.spawn(e,p.x,p.y,0,0); e.step(); assertEquals(999,p.hp); assertEquals(0,((Queen)p.kit).brood);
     }
-    @Test void shieldDoesNotStopLasersOrSyntheticEnemyShotsAndExpiresAtFifteenSeconds() {
+    @Test void shieldAbsorbsLasersAndSyntheticEnemyShotsAndExpiresAtFifteenSeconds() {
         Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
-        e.spawn(1,p.x,p.y,0,0,1,0); e.step(); assertEquals(999,p.hp); assertEquals(3,((Queen)p.kit).shield);
+        e.spawn(1,p.x,p.y,0,0,1,0); e.step(); assertEquals(1000,p.hp); assertEquals(2,((Queen)p.kit).shield);
         timur(e).bruno.phase=Bruno.Phase.FIRING; timur(e).bruno.started=e.tick; timur(e).bruno.x=p.x+Bruno.EYE_X;
         timur(e).bruno.target=1; timur(e).bruno.leftAngle=timur(e).bruno.rightAngle=Math.PI/2; e.step();
-        assertEquals(998,p.hp); assertEquals(3,((Queen)p.kit).shield);
+        assertEquals(1000,p.hp); assertEquals(1,((Queen)p.kit).shield); assertEquals(1,((Queen)p.kit).brood);
         timur(e).bruno.phase=Bruno.Phase.DORMANT; steps(e,898); assertEquals(0,((Queen)p.kit).shield);
+    }
+    @Test void shieldAbsorbsTongueDamageWithoutLosingACompanion() {
+        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
+        timur(e).tonguePhase=TimurEncounter.TonguePhase.CHASING; timur(e).target=1;
+        timur(e).tipX=p.x; timur(e).tipY=p.y; timur(e).tongueStarted=e.tick;
+        e.step(); assertEquals(1000,p.hp); assertEquals(2,((Queen)p.kit).shield); assertEquals(1,((Queen)p.kit).brood);
+    }
+    @Test void shieldSpendsOneChargePerPositiveHitBeforeRewindAndStopsAfterDepletionOrExpiry() {
+        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E"); Queen q=(Queen)p.kit;
+        p.buff.flags |= Pickups.REWIND; int growth=q.broodAt, ready=q.eReady;
+        p.buff.history=1; p.buff.hp[0]=p.hp; p.buff.hx[0]=p.x; p.buff.hy[0]=p.y;
+        assertFalse(Classes.hurt(e,p,.01)); assertEquals(3,q.shield);
+        for (double damage : new double[]{.1, 2000, 1}) {
+            int charges=q.shield;
+            assertFalse(Classes.hurt(e,p,damage)); assertEquals(charges-1,q.shield);
+            assertEquals(1000,p.hp); assertEquals(1,q.brood); assertEquals(growth,q.broodAt);
+            assertNotEquals(0,p.buff.flags & Pickups.REWIND); assertEquals(ready,q.eReady);
+        }
+        assertEquals(e.motionTick,q.eUntil); assertTrue(Classes.hurt(e,p,1)); assertEquals(999,p.hp); assertEquals(0,q.brood);
+        q.brood=1; q.eReady=0; cast(e,"E"); e.motionTick=q.eUntil;
+        assertTrue(Classes.hurt(e,p,1)); assertEquals(998,p.hp);
+    }
+    @Test void dashAndGhostProtectionDoNotSpendDamageAbsorptionCharges() {
+        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
+        p.invulnerableUntil=2; e.spawn(1,p.x,p.y,0,0,1,0); e.step();
+        assertEquals(3,((Queen)p.kit).shield); assertEquals(1000,p.hp);
+        p.buff.ghostUntil=3; e.step(); assertEquals(3,((Queen)p.kit).shield); assertEquals(1000,p.hp);
+        e.step(); assertEquals(2,((Queen)p.kit).shield); assertEquals(1000,p.hp);
     }
     @Test void frostHitsCapAtTenAndMeltOnePerSecondAfterTheLastHit() {
         Engine e=arena("CRYO");

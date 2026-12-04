@@ -50,8 +50,12 @@ class ClassSettingsTest {
         assertEquals(4.5, e.bullets.getLast().damage); assertEquals(e.motionTick + 120, p.kit.qReady);
         e.classes.cast(e, p, "E", 0, 0);
         assertEquals(120, ((Queen)p.kit).shield); assertEquals(e.motionTick + 240, p.kit.eReady);
-        Classes.hurt(e, p, 1); assertEquals(11, ((Queen)p.kit).brood);
-        assertEquals(e.motionTick + 6, ((Queen)p.kit).broodAt); assertEquals(120, ((Queen)p.kit).shield);
+        int growth = ((Queen)p.kit).broodAt;
+        assertFalse(Classes.hurt(e, p, 1)); assertEquals(12, ((Queen)p.kit).brood);
+        assertEquals(growth, ((Queen)p.kit).broodAt); assertEquals(119, ((Queen)p.kit).shield);
+        p.kit.eUntil = e.motionTick;
+        assertTrue(Classes.hurt(e, p, 1)); assertEquals(11, ((Queen)p.kit).brood);
+        assertEquals(e.motionTick + 6, ((Queen)p.kit).broodAt);
         e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1, ((Queen)p.kit).brood); assertEquals(6, ((Queen)p.kit).broodAt); assertEquals(0, p.kit.eReady);
     }

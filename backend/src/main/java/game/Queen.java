@@ -54,12 +54,16 @@ final class Queen extends FlyClass {
             if (ArrowRain.sweptQuad(a.oldX[n - 1] - p.beforeX, a.oldY[n - 1] - p.beforeY,
                     a.oldX[n] - p.beforeX, a.oldY[n] - p.beforeY, a.x[n] - p.x, a.y[n] - p.y,
                     a.x[n - 1] - p.x, a.y[n - 1] - p.y, Upgrades.value(e, p, Upgrades.Card.WIDE_SHIELD) + ArrowRain.RADIUS)) {
-                shield--; shieldHit = e.motionTick;
-                if (shield == 0) eUntil = e.motionTick;
-                return true;
+                return absorbDamage(e, p);
             }
         }
         return false;
+    }
+    @Override boolean absorbDamage(Engine e, Engine.Player p) {
+        if (shield <= 0 || e.motionTick >= eUntil) return false;
+        shield--; shieldHit = e.motionTick;
+        if (shield == 0) eUntil = e.motionTick;
+        return true;
     }
     @Override void resources(ByteBuffer out) { out.putInt(0).putInt(brood).putInt(shield); }
 }

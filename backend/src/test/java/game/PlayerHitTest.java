@@ -48,6 +48,14 @@ class PlayerHitTest {
         Classes.hurt(e, p, 1); e.state = Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); hits(e.frame(), 0);
         Classes.hurt(e, p, 1); e.state = Engine.State.DEFEAT; e.lobby(1); hits(e.frame(), 0);
     }
+    @Test void queenShieldAbsorptionProducesNoDamageEvent() {
+        Engine e = arena(); Engine.Player p = e.players.get(1);
+        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick);
+        p.kit.castE(e, p, 0, 0);
+        for (int i = 0; i < 3; i++) assertFalse(Classes.hurt(e, p, 100));
+        assertEquals(10, p.hp); hits(e.frame(), 0);
+        assertTrue(Classes.hurt(e, p, 1)); hits(e.frame(), 1);
+    }
     @Test void protectedEnemyProjectileProducesNoHitButOrdinaryContactDoes() {
         for (boolean protectedNow : new boolean[]{true, false}) {
             Engine e = arena(); Engine.Player p = e.players.get(1);

@@ -52,9 +52,9 @@ The [shared damage dispatch](../backend/src/main/java/game/Classes.java) uses ki
 Begin with one companion. Gain one per configured undamaged growth interval, up to the configured companion cap; actual damage removes one and restarts growth. Companions orbit at radius 65, copying owner cadence/projectile speed at the configured companion damage multiplier.
 
 - **Q / On Target!:** six seconds in a line perpendicular to aim, with the configured companion damage multiplier on top of normal companion damage; configured Q cooldown.
-- **E / Defensive Swarm:** requires at least one companion. Grant the configured number of charges per current companion, lasting up to 15 seconds; configured E cooldown. Companions stop firing while charges remain. Sweep-intercept whole flypaper arrows within radius 85 before player damage, spending one charge per arrow. Tongue, lasers and synthetic enemy shots pass through.
+- **E / Defensive Swarm:** requires at least one companion. Grant the configured number of charges per current companion, lasting up to 15 seconds; configured E cooldown. Companions stop firing while charges remain. Absorb any incoming damage source before Rewind or HP loss, spending one charge per positive rounded hit regardless of its damage. Absorbed hits preserve companions and growth timing and produce no actual-damage callbacks or player-hit events. Dash/revival/rewind immunity and Ghost prevent damage before charge absorption. Also sweep-intercept whole flypaper arrows within radius 85 before player damage, spending one charge per arrow. The last charge protects its entire hit and ends the shield immediately; expiry prevents further absorption.
 
-Growth/damage after casting does not change already granted shield charges. Companion layout/rig and bounded visuals follow [rendering](rendering.md).
+Growth after casting does not change already granted shield charges. Companion layout/rig and bounded visuals follow [rendering](rendering.md).
 
 ## CRYO — Cryofly
 

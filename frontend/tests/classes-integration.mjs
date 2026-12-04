@@ -93,5 +93,21 @@ try {
   assert.ok(frozen.impacts.some(h=>h.kind===2&&h.boss===1&&h.damage>0));
   const observer=await open();observer.send({type:'join',code:dual.room.code,name:'Freeze observer'});await observer.wait(c=>c.frame);
   assert.deepEqual(observer.frame.frost,frozen.frost);
-  console.log('Classes integration: class selection, cooldowns, synchronized frost/mist/freeze, lifecycle, instant clear and simultaneous two-boss freeze from a distant cursor with late snapshot passed.');
+
+  const protectedQueen=await open(); protectedQueen.send({type:'create'}); await protectedQueen.wait(c=>c.room);
+  protectedQueen.send({type:'class',class:'QUEEN'});
+  protectedQueen.send({type:'settings',settings:{playerHp:10,bossSpeed:0,bossKickDistance:0,tongueDamage:100,
+    tongueCooldown:.2,tongueChaseSpeed:2000,rainStartInterval:10,rainEndInterval:10,
+    classes:{queenSpawnInterval:600}}});
+  protectedQueen.send({type:'match',mode:'BOSS',boss:'TIMUR'});
+  await protectedQueen.wait(c=>c.room.settings.tongueDamage===100&&c.room.players[0].class==='QUEEN'&&c.room.mode==='BOSS');
+  protectedQueen.send({type:'start'}); await protectedQueen.waitForCombat(); skill(protectedQueen,'E');
+  await protectedQueen.wait(c=>me(c).kit.shield===3);
+  for (const charges of [2,1,0]) {
+    await protectedQueen.wait(c=>me(c).kit.shield===charges);
+    assert.equal(me(protectedQueen).hp,10); assert.equal(me(protectedQueen).kit.brood,1);
+    assert.equal(protectedQueen.frame.playerHits.length,0);
+  }
+  await protectedQueen.wait(c=>c.room.state==='DEFEAT'); assert.equal(me(protectedQueen).hp,0);
+  console.log('Classes integration: selection, cooldowns, synchronized frost/mist/freeze, lifecycle, instant and two-boss freeze, late snapshots and Queen shield absorbing three lethal tongue hits before depletion passed.');
 } finally { for(const t of timers) clearInterval(t); await Promise.all(clients.map(c=>c.close())); }

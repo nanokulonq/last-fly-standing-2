@@ -106,6 +106,7 @@ final class Classes {
     static boolean hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {
         boolean alive = p.alive();
         double damage = Math.min(p.hp, Engine.round(amount));
+        if (damage > 0 && p.kit.absorbDamage(e, p)) return false;
         if (Pickups.rewind(e, p, damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
