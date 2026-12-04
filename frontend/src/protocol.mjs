@@ -320,8 +320,32 @@ export function decodeFrame(buffer) {
     }
     if (count !== actors.filter(a => a.kit.kind === 2).length) throw new Error('Invalid Cryo count');
   }
+  const parasites = /** @type {Array<{id:number,until:number,x:number,y:number,endX:number,endY:number,growth:number,charged:number,boss:number,spores:Array<{boss:number,until:number,x:number,y:number,rx:number,ry:number}>}>} */ ([]);
+  if (reader.optional(FrameSection.parasites)) {
+    if (int() !== FrameSection.parasites) throw new Error('Invalid parasite section');
+    const count = int(), seen = new Set();
+    if (count < 0 || count > 8 || count * 40 > reader.remaining()) throw new Error('Invalid parasite count');
+    const point = (x, y) => x >= 0 && x <= ARENA_WIDTH && y >= 0 && y <= ARENA_HEIGHT;
+    for (let i = 0; i < count; i++) {
+      const state = { id: int(), until: int(), x: float(), y: float(), endX: float(), endY: float(), growth: float(), charged: int(), boss: int(), spores: /** @type {Array<{boss:number,until:number,x:number,y:number,rx:number,ry:number}>} */ ([]) };
+      const size = int(), actor = actors.find(a => a.id === state.id);
+      if (!actor || actor.kit.kind !== 4 || seen.has(state.id) || state.until < 0 || state.until > motionTick + 3
+          || state.until !== 0 && (state.until <= motionTick || actor.hp <= 0) || !point(state.x, state.y) || !point(state.endX, state.endY)
+          || state.growth < 0 || state.growth > 10 || state.charged < 0 || state.charged > 1 || state.boss < -1 || state.boss > 4
+          || state.until === 0 && (state.boss !== -1 || state.growth !== 0) || size < 0 || size > 16 || size * 24 > reader.remaining()) throw new Error('Invalid parasite state');
+      seen.add(state.id); const bosses = new Set();
+      for (let j = 0; j < size; j++) {
+        const spore = { boss: int(), until: int(), x: float(), y: float(), rx: float(), ry: float() };
+        if (spore.boss < 0 || spore.boss > 4 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 300
+            || !point(spore.x, spore.y) || spore.rx <= 0 || spore.ry <= 0 || spore.rx > ARENA_WIDTH || spore.ry > ARENA_HEIGHT) throw new Error('Invalid attached spore');
+        bosses.add(spore.boss); state.spores.push(spore);
+      }
+      parasites.push(state);
+    }
+    if (count !== actors.filter(a => a.kit.kind === 4).length) throw new Error('Invalid parasite owner count');
+  }
   reader.finish();
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, volt, symbiote, cryo };
+  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, volt, symbiote, cryo, parasites };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

@@ -44,6 +44,7 @@ final class Classes {
         if (reserved >= definition.maxPlayers())
             throw new IllegalArgumentException(definition.name() + " is already selected by the maximum number of players.");
         p.kit = definition.create(e.settings.classes(), e.motionTick);
+        p.equipped = p.progress.selectedFor(definition);
         p.kit.prepared(e, p);
     }
     static double dashCost(Engine e, Engine.Player p) { return p.upgrades.reduced(Upgrades.Card.EFFICIENT_DASH, e.settings.playerDashCost(), .92) * p.kit.dashCost(e, p); }
@@ -83,7 +84,10 @@ final class Classes {
     void memberLost(Engine e, int id) { for (Engine.Player p : e.players.values()) p.kit.memberLost(e, id); }
     void step(Engine e) {
         for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
-        for (Engine.Player p : e.players.values()) if (p.alive()) p.kit.step(e, p);
+        for (Engine.Player p : e.players.values()) if (p.alive()) {
+            p.kit.step(e, p);
+            if (e.cinematic()) return;
+        }
         Cryo.collectSlowing(e);
     }
     void hit(Engine e, Engine.Bullet shot, CombatTarget target, double actual) {

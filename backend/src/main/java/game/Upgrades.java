@@ -105,7 +105,8 @@ final class Upgrades {
     static int growingColdStacks(Engine.Player p) { return Math.min(10, p.upgrades.count(Card.GROWING_COLD)); }
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
-            case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p);
+            case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p);
+            case FALLEN_ALLIES -> !SymbiotePassive.leech(p);
             case FROST_PULSES, WIDE_RAY, GROWING_COLD -> Cryo.usesBeam(p);
             case STRONG_PIERCING -> Cryo.usesBeam(p) && p.equipped == MetaProgress.Node.WINTER_BEAM;
             default -> true;
@@ -156,6 +157,7 @@ final class Upgrades {
         Map<String, Object> classes = new LinkedHashMap<>();
         ClassSettings balance = e.settings.classes();
         classes.put("cryoBeamDps", Cryo.permanentBeamDps(e, p));
+        classes.put("symbioteLeechDps", SymbiotePassive.permanentDps(e, p));
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
         classes.put("queenMaxBrood", broodCap(e, p)); classes.put("queenSpawnInterval", broodTicks(e, p) / 60.0);
         classes.put("queenShieldCharges", value(e, p, Card.DENSE_SWARM));
@@ -201,7 +203,8 @@ final class Upgrades {
         for (Card c : cards) {
             double current = value(e, p, c), next = value(e, p, c, Math.min(c.limit(), p.upgrades.count(c) + 1));
             boolean beamDamage = c == Card.HEAVY_CALIBER && Cryo.usesBeam(p);
-            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : c.description, "unit", beamDamage ? "HP/s" : c.unit,
+            boolean leechDamage = c == Card.HEAVY_CALIBER && SymbiotePassive.leech(p);
+            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : leechDamage ? "+10% tendril damage per second." : c.description, "unit", beamDamage || leechDamage ? "HP/s" : c.unit,
                     "current", current, "next", next, "stacks", p.upgrades.count(c), "rarity", c.rarity()));
             if (c == Card.GROWING_COLD) card.put("secondary", Map.of("current", current * 5, "next", next * 5, "unit", "% maximum bonus"));
             result.add(card);
@@ -214,7 +217,7 @@ final class Upgrades {
     private static double value(Engine e, Engine.Player p, Card c, int count) {
         ClassSettings s = e.settings.classes();
         return switch (c) {
-            case HEAVY_CALIBER -> finite((Cryo.usesBeam(p) ? s.cryoBeamDps() : e.settings.playerDamage() * s.damage(p.kit.kind)) * (1 + .1 * count));
+            case HEAVY_CALIBER -> finite((Cryo.usesBeam(p) ? s.cryoBeamDps() : SymbiotePassive.leech(p) ? s.symbioteLeechDps() : e.settings.playerDamage() * s.damage(p.kit.kind)) * (1 + .1 * count));
             case QUICK_FEET, FROST_PULSES -> Math.min(100, finite(e.settings.playerRate() * (1 + .08 * count)));
             case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);
             case GROWING_COLD -> 5 * Math.min(10, count);

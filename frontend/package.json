@@ -15,7 +15,8 @@
     "test:auth-server": "node --experimental-sqlite tests/auth-server.mjs",
     "prebuild": "node ../scripts/generate-settings.mjs",
     "predev": "node ../scripts/generate-settings.mjs",
-    "pretest": "node ../scripts/generate-settings.mjs --check"
+    "pretest": "node ../scripts/generate-settings.mjs --check",
+    "test:symbiote-meta": "node --experimental-sqlite tests/symbiote-meta-integration.mjs"
   },
   "dependencies": {
     "pixi.js": "8.23.0",

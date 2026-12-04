@@ -2,6 +2,7 @@ import { Container } from 'pixi.js';
 import { Fly, flyTextures } from '../Fly';
 import { ClassVfx } from '../ClassVfx';
 import { CryoSkillVfx } from '../CryoSkillVfx';
+import { SymbiotePassiveVfx } from '../SymbiotePassiveVfx';
 import { combatEvents, type Actor } from '../store';
 import { VoltSkillVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
@@ -46,19 +47,22 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
     create: ([art, skillArt, symbioteArt]: [Art, Awaited<ReturnType<typeof voltTextures>> | undefined, Awaited<ReturnType<typeof symbioteSkillTextures>> | undefined]): ClassModule => {
       const effects = skills && skillArt ? skills.create(skillArt) : undefined;
       const symbiote = symbioteArt ? new SymbioteSkillVfx(symbioteArt) : undefined;
+      const parasites = symbiote ? new SymbiotePassiveVfx() : undefined;
+      if (symbiote && parasites) { symbiote.layer.addChild(parasites.layer); symbiote.overlay.addChild(parasites.overlay); }
       const cryo = definition.id === 2 ? new CryoSkillVfx() : undefined;
       const layer = symbiote?.layer ?? effects?.layer ?? cryo?.layer ?? new Container();
       let destroyed = false;
       return { layer, overlay: symbiote?.overlay, createActor: () => new ClassView(art, definition.skin),
         update: c => {
           symbiote?.update(c);
+          parasites?.update(c);
           cryo?.update(c);
           if (!effects) return;
           if (!c.clearingCombat) for (const event of combatEvents.volt)
             effects.trigger(event, Math.max(0, (c.world.tick - event.tick) / 60 + c.extrapolate));
           effects.update(c.cinematic ? 0 : c.elapsed);
         },
-        reset: () => { effects?.reset(); symbiote?.reset(); cryo?.reset(); },
+        reset: () => { effects?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); },
         destroy: () => {
           if (destroyed) return; destroyed = true;
           effects?.reset(); symbiote?.reset(); layer.destroy({ children: true, texture: false });

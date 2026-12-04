@@ -108,7 +108,7 @@ public class GameServer implements WebSocketHandler {
                 if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
                     throw new IllegalArgumentException("You are already in this room in another tab.");
                 Engine.Player joined = room.engine.join(p.id, p.auth.username, p.auth.userId);
-                joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selected();
+                joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selectedFor(joined.kit.kind);
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 p.auth.inRoom = true;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;

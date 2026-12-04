@@ -10,6 +10,7 @@ const relative = path.relative(fileURLToPath(new URL('../../.tools/', import.met
 if (relative.startsWith('..') || path.isAbsolute(relative) || !path.basename(data).startsWith('auth-fixture-'))
   throw new Error('GAME_TEST_DATA must name an isolated .tools/auth-fixture-* directory.');
 const peers = [];
+const symbioteDefaults = { symbioteHeartHealing: 0, symbioteHealing: 0, symbioteHearts: 0, selectedSymbiote: 'LIFE_FORCE' };
 async function login() { return fetch(new URL('/fixture/login?role=admin', provider)).then(r => r.json()); }
 async function api(auth, method = 'GET', body, extra = {}) {
   return fetch(base + '/api/progression/me', { method, headers: { Cookie: auth.cookie, Origin: base, 'X-CSRF-Token': auth.csrfToken, 'Content-Type': 'application/json', ...extra }, body: body && JSON.stringify(body) });
@@ -31,7 +32,7 @@ async function fight(client, overrides = {}) {
 try {
   assert.equal((await fetch(base + '/api/progression/me')).status, 401);
   const auth = await login();
-  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 0, shots: 0, selected: 'FROST' });
+  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 0, shots: 0, selected: 'FROST', ...symbioteDefaults });
   assert.equal((await api(auth, 'PUT', { selected: 'BEAM' })).status, 409);
   assert.equal((await api(auth, 'PUT', { selected: 'FROST', userId: 1 })).status, 400);
   assert.equal((await api(auth, 'PUT', { selected: 'FROST' }, { 'X-CSRF-Token': '' })).status, 403);
@@ -42,7 +43,7 @@ try {
   const fire = setInterval(() => host.input(0, 0, host.frame.bossX, host.frame.bossY, true), 80);
   try { await host.wait(c => c.frame.frost.timur.stacks > 0, 10000); await new Promise(resolve => setTimeout(resolve, 300)); }
   finally { clearInterval(fire); }
-  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 29999, shots: 1999, selected: 'FROST' });
+  assert.deepEqual(await (await api(auth)).json(), { slowTicks: 29999, shots: 1999, selected: 'FROST', ...symbioteDefaults });
   host.send({ type: 'surrender' }); await host.wait(c => c.room.state === 'DEFEAT');
   await host.wait(c => c.messages.some(m => m.type === 'achievements' && m.completed.includes('FIRST_FROST') && m.completed.includes('SNOW_THROWER')));
   const saved = await (await api(auth)).json(); assert.ok(saved.slowTicks >= 30000); assert.ok(saved.shots >= 2000);

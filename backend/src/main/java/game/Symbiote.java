@@ -11,9 +11,10 @@ final class Symbiote extends FlyClass {
     long markLife;
     int allyId;
     double selfRemainder, allyRemainder;
+    final SymbiotePassive passive = new SymbiotePassive();
 
     Symbiote() { super(DEFINITION); }
-    @Override void resetState(ClassSettings settings, int now) { mark = null; markLife = 0; allyId = 0; selfRemainder = allyRemainder = 0; }
+    @Override void resetState(ClassSettings settings, int now) { mark = null; markLife = 0; allyId = 0; selfRemainder = allyRemainder = 0; passive.reset(); }
     @Override void died(Engine e, Engine.Player p) { super.died(e, p); resetState(e.settings.classes(), e.motionTick); }
     @Override void memberLost(Engine e, int id) {
         if (allyId == id) { allyId = eUntil = 0; selfRemainder = allyRemainder = 0; }
@@ -28,7 +29,10 @@ final class Symbiote extends FlyClass {
     @Override void step(Engine e, Engine.Player p) {
         if (mark != null && !marked(e, mark)) { mark = null; qUntil = 0; }
         if (allyId != 0 && ally(e, p) == null) { allyId = 0; eUntil = 0; selfRemainder = allyRemainder = 0; }
+        passive.step(e, p);
     }
+    @Override boolean weapon(Engine e, Engine.Player p) { return passive.weapon(e, p); }
+    @Override void aimWeapon(Engine e, Engine.Player p) { passive.aim(e, p); }
     double bonus(Engine e, Engine.Player p) {
         double hp = 0, maxHp = 0; int count = 0;
         for (Engine.Player other : e.players.values()) if (other != p && other.inRound) { hp += other.hp; maxHp += Upgrades.maxHp(e, other); count++; }
@@ -58,7 +62,9 @@ final class Symbiote extends FlyClass {
     @Override void heart(Engine e, Engine.Player p) {
         double own = Classes.heal(e, p, e.settings.classes().symbioteHeartHeal());
         e.classes.symbiote.heal(p.id, p.id, e.tick, own, 0);
-        for (Engine.Player other : e.players.values()) if (nearby(e, p, other)) heal(e, p.id, other, Upgrades.value(e, p, Upgrades.Card.GENEROUS_DONOR), 1);
+        boolean healedAnyone = own > 0;
+        for (Engine.Player other : e.players.values()) if (nearby(e, p, other)) healedAnyone |= heal(e, p.id, other, Upgrades.value(e, p, Upgrades.Card.GENEROUS_DONOR), 1) > 0;
+        e.statistics.symbioteHeart(p.id, own, healedAnyone); passive.heart(p, own);
     }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         ClassSettings s = e.settings.classes();
@@ -97,9 +103,10 @@ final class Symbiote extends FlyClass {
         heal(e, owner, recipient, amount, 2);
         if (recipient.hp >= Upgrades.maxHp(e, recipient)) { if (self) selfRemainder = 0; else allyRemainder = 0; }
     }
-    private static void heal(Engine e, int source, Engine.Player recipient, double amount, int kind) {
+    private static double heal(Engine e, int source, Engine.Player recipient, double amount, int kind) {
         double actual = kind == 2 ? Classes.healReceived(e, recipient, amount) : Classes.heal(e, recipient, amount);
         if (actual > 0) e.classes.symbiote.heal(source, recipient.id, e.tick, actual, kind);
+        return actual;
     }
 
     /** Bounded reusable healing events and non-consuming state/snapshot adapter. */

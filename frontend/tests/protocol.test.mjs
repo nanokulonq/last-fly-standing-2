@@ -41,7 +41,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
     assert.equal(decoded.actors[0].kit.kind, kind); assert.equal(decoded.spawned[0].kind, kind); assert.equal(decoded.impacts[0].kind, kind);
   }
   for (const offset of [classAt + 12, classAt + 88, classAt + 92]) {
-    for (const invalid of [-1, offset === classAt + 12 ? 5 : 7, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
+    for (const invalid of [-1, offset === classAt + 12 ? 5 : 8, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
     v.setInt32(offset, 3, true);
   }
   v.setInt32(classAt + 88, 4, true); v.setInt32(classAt + 92, 4, true);

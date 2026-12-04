@@ -50,6 +50,7 @@ public final class Engine {
         CombatTarget ricochetTarget;
         long ricochetLife;
         boolean redirected;
+        boolean sporeSpread;
     }
     enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
@@ -192,7 +193,7 @@ public final class Engine {
         upgrades.reset(this); waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
         matchPlayers = Math.max(1, players.size());
         statistics.start(players.values());
-        for (Player p : players.values()) { p.inRound = true; p.equipped = p.progress.selected(); }
+        for (Player p : players.values()) { p.inRound = true; p.equipped = p.progress.selectedFor(p.kit.kind); }
         beginWave();
     }
     public void surrender(int id) {
@@ -287,6 +288,9 @@ public final class Engine {
         motionTick++;
         pickups.remember(this);
         classes.step(this);
+        if (cinematic()) return;
+        checkWaveClear();
+        if (state != State.PLAYING || waveCleared) return;
         long now = System.nanoTime();
         for (Player p : players.values()) {
             if (!p.alive()) continue;
@@ -396,6 +400,7 @@ public final class Engine {
         double entry = contact.entry();
         HitBoss boss = contact.boss();
         if (!Double.isFinite(entry)) return false;
+        if (shot.definition == Projectiles.SPORE) { SymbiotePassive.hit(this, shot, targets.get(boss)); return true; }
 
         double growth = shot.acceleration ? 1 + clamp((shot.travelled + Math.hypot(nx-shot.x,ny-shot.y)*entry)/shot.edgeDistance,0,1) : 1;
         double damage = applyBossDamage(boss, shot.damage * growth * (1 + shot.frostDamagePerStack * (targets.get(boss) == null ? 0 : targets.get(boss).effects.stacks))
@@ -481,9 +486,10 @@ public final class Engine {
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = player == null ? 0 : player.id; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
         b.definition = definition;
+        b.sporeSpread = definition == Projectiles.SPORE && player != null && player.equipped == MetaProgress.Node.OVERGROWTH;
         b.bounces = player == null ? 0 : player.kit.bounces(player);
         b.ricochetTarget = null; b.ricochetLife = 0; b.redirected = false;
-        b.bossHpDamageFraction = player == null ? 0 : player.kit.projectileBossHpFraction(this, player);
+        b.bossHpDamageFraction = player == null || definition == Projectiles.SPORE ? 0 : player.kit.projectileBossHpFraction(this, player);
         b.frostDamagePerStack = player == null ? 0 : player.kit.projectileFrostDamage(this, player);
         b.frostMeltTicks = player == null ? 60 : player.kit.projectileFrostTicks(this, player);
         b.acceleration = player != null && (player.buff.flags & Pickups.ACCELERATION) != 0; b.travelled = 0;
@@ -528,13 +534,14 @@ public final class Engine {
         int voltBytes = classes.volt.frameBytes(this, snapshot);
         int symbioteBytes = classes.symbiote.frameBytes(this, snapshot);
         int cryoBytes = Cryo.frameBytes(this);
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0);
+        int parasiteBytes = SymbiotePassive.frameBytes(this);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes + symbioteBytes + cryoBytes
+                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -601,6 +608,9 @@ public final class Engine {
         }
         if (cryoBytes > 0) {
             section = FrameSections.begin(b, sections, Cryo.MAGIC); Cryo.frame(this, b); FrameSections.end(b, section);
+        }
+        if (parasiteBytes > 0) {
+            section = FrameSections.begin(b, sections, SymbiotePassive.MAGIC); SymbiotePassive.frame(this, b); FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;

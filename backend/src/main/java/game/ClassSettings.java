@@ -42,13 +42,18 @@ public record ClassSettings(
         double symbioteFullBonusTeamHealthPercent,
         double symbioteHeartHeal,
         double symbioteHeartRadius,
+        double symbioteInsatiableBonusPercent,
+        double symbioteInsatiableSeconds,
+        double symbioteLeechDps,
+        double symbioteLeechHealing,
+        double symbioteLeechRange,
         double symbioteLifestealPercent,
         double symbioteMaxDamageBonusPercent,
         double symbioteQCooldown,
         double symbioteQDamageBonusPercent,
         double symbioteQDuration,
         double symbioteQHealthCost) {
-    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 12.0, 40.0, 3, 3.0, 0.5, 2.0, 3, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
+    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 12.0, 40.0, 3, 3.0, 0.5, 2.0, 3, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 100.0, 10.0, 2.0, 0.5, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
     public static ClassSettings defaults() { return DEFAULTS; }
 
     public ClassSettings {
@@ -94,6 +99,11 @@ public record ClassSettings(
         Settings.check(symbioteHeartHeal, 0.0, 1000.0);
         symbioteHeartHeal = Engine.round(symbioteHeartHeal);
         Settings.check(symbioteHeartRadius, 0.0, 2000.0);
+        Settings.check(symbioteInsatiableBonusPercent, 0.0, 1000.0);
+        Settings.check(symbioteInsatiableSeconds, 0.1, 120.0);
+        Settings.check(symbioteLeechDps, 0.0, 10000.0);
+        Settings.check(symbioteLeechHealing, 0.0, 1000.0);
+        Settings.check(symbioteLeechRange, 25.0, 2000.0);
         Settings.check(symbioteLifestealPercent, 0.0, 100.0);
         Settings.check(symbioteMaxDamageBonusPercent, 0.0, 1000.0);
         Settings.check(symbioteQCooldown, 0.1, 600.0);

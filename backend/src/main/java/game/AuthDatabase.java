@@ -161,10 +161,10 @@ final class AuthDatabase {
         });
     }
     private MetaProgress.State progress(Connection c, long userId) throws SQLException {
-        try (PreparedStatement p = c.prepareStatement("SELECT slow_ticks,shots,selected FROM meta_progress WHERE user_id=?")) {
+        try (PreparedStatement p = c.prepareStatement("SELECT slow_ticks,shots,selected,symbiote_heart_healing,symbiote_healing,symbiote_hearts,selected_symbiote FROM meta_progress WHERE user_id=?")) {
             p.setLong(1, userId);
             try (ResultSet r = p.executeQuery()) {
-                return r.next() ? new MetaProgress.State(r.getLong(1), r.getLong(2), MetaProgress.Node.valueOf(r.getString(3))) : MetaProgress.State.EMPTY;
+                return r.next() ? new MetaProgress.State(r.getLong(1), r.getLong(2), MetaProgress.Node.valueOf(r.getString(3)), r.getLong(4), r.getLong(5), r.getLong(6), MetaProgress.Node.valueOf(r.getString(7))) : MetaProgress.State.EMPTY;
             }
         }
     }
@@ -187,11 +187,12 @@ final class AuthDatabase {
                     // Freeze the loadout while any authenticated socket is attached to a room.
                     if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid() && a.inRoom))
                         throw new AuthFailure(409, "Leave the room before changing abilities.");
-                    try (PreparedStatement p = c.prepareStatement("INSERT INTO meta_progress(user_id,selected) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET selected=excluded.selected")) {
+                    String column = node.symbiote() ? "selected_symbiote" : "selected";
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO meta_progress(user_id," + column + ") VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET " + column + "=excluded." + column)) {
                         p.setLong(1, userId); p.setString(2, node.name()); p.executeUpdate();
                     }
                     c.commit();
-                    var state = new MetaProgress.State(old.slowTicks(), old.shots(), node);
+                    var state = old.select(node);
                     refreshProgress(userId, state);
                     return state;
                 } catch (Exception ex) { c.rollback(); throw ex; }
@@ -221,14 +222,20 @@ final class AuthDatabase {
                     }
                     p.executeBatch();
                     try (PreparedStatement meta = c.prepareStatement("""
-                            INSERT INTO meta_progress(user_id,slow_ticks,shots) VALUES(?,?,?)
-                            ON CONFLICT(user_id) DO UPDATE SET slow_ticks=MIN(180000,slow_ticks+excluded.slow_ticks),shots=MIN(10000,shots+excluded.shots)
+                            INSERT INTO meta_progress(user_id,slow_ticks,shots,symbiote_heart_healing,symbiote_healing,symbiote_hearts) VALUES(?,?,?,?,?,?)
+                            ON CONFLICT(user_id) DO UPDATE SET slow_ticks=MIN(180000,slow_ticks+excluded.slow_ticks),shots=MIN(10000,shots+excluded.shots),
+                                symbiote_heart_healing=MIN(10000,symbiote_heart_healing+excluded.symbiote_heart_healing),
+                                symbiote_healing=MIN(50000,symbiote_healing+excluded.symbiote_healing),
+                                symbiote_hearts=MIN(500,symbiote_hearts+excluded.symbiote_hearts)
                             """)) {
                         for (MatchStatistics.AccountResult result : results) {
-                            if (result.slowTicks() <= 0 && result.cryoShots() <= 0) continue;
+                            if (result.slowTicks() <= 0 && result.cryoShots() <= 0 && result.symbioteHeartHealing() <= 0 && result.symbioteHealing() <= 0 && result.symbioteHearts() <= 0) continue;
                             MetaProgress.State before = progress(c, result.userId());
                             meta.setLong(1, result.userId()); meta.setLong(2, Math.clamp(result.slowTicks(), 0, MetaProgress.MAX_SLOW_TICKS));
-                            meta.setLong(3, Math.clamp(result.cryoShots(), 0, MetaProgress.MAX_SHOTS)); meta.executeUpdate();
+                            meta.setLong(3, Math.clamp(result.cryoShots(), 0, MetaProgress.MAX_SHOTS));
+                            meta.setLong(4, Math.clamp(result.symbioteHeartHealing(), 0, MetaProgress.MAX_HEART_HEALING));
+                            meta.setLong(5, Math.clamp(result.symbioteHealing(), 0, MetaProgress.MAX_SYMBIOTE_HEALING));
+                            meta.setLong(6, Math.clamp(result.symbioteHearts(), 0, MetaProgress.MAX_HEALING_HEARTS)); meta.executeUpdate();
                             MetaProgress.State after = progress(c, result.userId());
                             commits.add(new MetaProgress.Commit(result.userId(), after, MetaProgress.completed(before, after)));
                         }

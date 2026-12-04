@@ -80,6 +80,12 @@ The kick uses cached upper-body/left-leg/right-leg texture views of those same c
 
 Cancelled attacks follow the [authoritative cancellation records](networking.md#join-and-delta-lifecycle): clear warnings, tongue, beams, kick and book poses on receipt. Idle tongue never interpolates the previous attack back into view. Cryo full freeze and Volt share gameplay blocking while retaining their separate ice/electric status rigs.
 
+## Symbiote passive effects
+
+[SymbiotePassiveVfx.ts](../frontend/src/SymbiotePassiveVfx.ts) uses one shared cached atlas and at most eight owner rigs. A 24-segment glossy organic tendril bends with traveling waves; bright nutrients flow from the contacted boss toward the fly. Its thickness/flow increase with authoritative Insatiable growth. A bobbing pod beside the fly indicates one ready spore. Attached parasites use three pulsing buds, short host-root tendrils, rising droplets and an emergence halo; a brief spreading vine joins simultaneous infections. Grow reusable attachment rigs only as needed, up to sixteen per owner. Animate transforms/opacity, hide expired/absent state and retain textures across remounts. Hide during cutscenes/clear and reset at ordinary lifecycle boundaries.
+
+The spore projectile uses its own compatible pool and stable style, with a rotating pulsing colony silhouette; it shares slime muzzle/impact resources without changing ordinary slime shots. Four generated upgrade icons identify arsenal nodes, achievement rewards and the equipped passive. HUD shows Insatiable’s actual damage/healing bonus, Leech contact status or a 0/1 spore charge, while the base Life Force aura remains available. The [visual harness](../frontend/tests/symbiote-meta.html) exercises the production effects independently of authoritative integration checks.
+
 ## Health
 
 Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text when HP or maximum HP changes. Destroy owned crop textures without destroying their shared source. Keep fractional/numeric behavior shared with the React HUD under [UI](ui.md#health-display).

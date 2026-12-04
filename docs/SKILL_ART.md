@@ -78,3 +78,18 @@ Five new 256 × 256 PNG icons were generated separately with the built-in imageg
 | [snow-thrower-ii.png](../frontend/public/assets/skills/snow-thrower-ii.png) | A powerful double-barrel ice-encrusted cannon firing a chain of three round white snowballs with ricocheting zigzag icy blue motion trails, upgraded heavy silhouette. |
 
 Icons identify arsenal nodes, achievement rewards and the equipped passive in the HUD. Authoritative rays, trail patches and enemy-to-enemy snowball ricochets are separate procedural combat visuals under [meta progression](../specs/meta-progression.md#cryofly-extensions).
+
+## Symbiote passive progression
+
+Four independent 256 × 256 PNG icons were generated with the built-in imagegen tool and resized for production, preserving the existing Life Force icon. The exact shared prompt was:
+
+> Use case: stylized-concept. Asset type: one square ability icon for a cartoon fly bullet hell. Hand-painted crisp cartoon game art, chunky dark outlines, luminous lavender and magenta organic slime highlights, deep violet shadows, dark brown-black background, high contrast, restrained painterly detail, centered close-up, full bleed square, readable at 64 pixels. No text, letters, UI frame or watermark. Exactly one icon, not a contact sheet. Subject: {subject}
+
+| Asset | Subject |
+| --- | --- |
+| [leech.png](../frontend/public/assets/skills/leech.png) | A short thick purple organic parasitic tendril with a rounded suction-cup mouth curling toward a bright small heart; flowing violet life energy beads travel back along the tendril. Clear single hooked silhouette. |
+| [insatiable.png](../frontend/public/assets/skills/insatiable.png) | An upgraded massive coiled violet parasitic tendril with layered glowing magenta suction rings, swollen with life energy, clutching a bright heart; visible pulsing organic channels and energetic purple aura. Strong powerful silhouette. |
+| [nutrient-reserve.png](../frontend/public/assets/skills/nutrient-reserve.png) | One bulbous purple nutrient spore pod with a brilliant magenta core and three plump satellite vesicles, a small pink heart-shaped nutrient suspended inside the central translucent membrane. Organic glossy cartoon colony. |
+| [overgrowth.png](../frontend/public/assets/skills/overgrowth.png) | A central luminous violet spore attached to a dark host silhouette, sending branching organic purple tendrils outward to three smaller spore buds; radial spreading colony, distinct bright magenta growth tips. |
+
+Icons identify arsenal nodes, achievement rewards and the equipped passive. Runtime tendrils, traveling nutrients, charge pods and attached/spreading colonies use a shared procedural atlas under [rendering](../specs/rendering.md#symbiote-passive-effects).

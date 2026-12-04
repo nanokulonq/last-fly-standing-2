@@ -101,6 +101,11 @@ export type ClassSettings = {
   symbioteFullBonusTeamHealthPercent: number;
   symbioteHeartHeal: number;
   symbioteHeartRadius: number;
+  symbioteInsatiableBonusPercent: number;
+  symbioteInsatiableSeconds: number;
+  symbioteLeechDps: number;
+  symbioteLeechHealing: number;
+  symbioteLeechRange: number;
   symbioteLifestealPercent: number;
   symbioteMaxDamageBonusPercent: number;
   symbioteQCooldown: number;

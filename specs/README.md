@@ -18,7 +18,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [IT Mentor](mentor.md) | Three phases, Alexander, revival cutscenes, beams, torpedoes, wood planes, aura and eye lasers. |
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
 | [Between-wave upgrades](upgrades.md) | Paused personal Common/Rare choices, stacking, stat composition and attempt lifecycle. |
-| [Account meta progression](meta-progression.md) | Arsenal, persistent class achievements, freely switchable loadouts and Cryofly's passive tree. |
+| [Account meta progression](meta-progression.md) | Arsenal, persistent class achievements, freely switchable loadouts and Cryofly/Symbiote passive trees. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
 | [Authentication](authentication.md) | Telegram OIDC, unique profiles, roles, cookie sessions, SQLite and migrations. |

@@ -8,7 +8,11 @@ import java.util.Map;
 /** Simulation-thread-owned counters for the at-most-eight starting match participants. */
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
-    record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots) {
+    record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
+                         long symbioteHeartHealing, long symbioteHealing, long symbioteHearts) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, 0, 0, 0);
+        }
         AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills) {
             this(userId, maxWave, totalWaves, damage, deaths, kills, 0, 0);
         }
@@ -22,12 +26,18 @@ final class MatchStatistics {
         int maxWave;
         long totalWaves, deaths, kills;
         long slowTicks, cryoShots;
+        long heartHealing, healing, healingHearts;
         final long slowLimit, shotLimit;
+        final long heartHealingLimit, healingLimit, heartsLimit;
         Entry(Engine.Player player) {
             id = player.id; name = player.name; userId = player.userId;
             boolean cryo = player.kit.kind == Cryo.DEFINITION;
             slowLimit = cryo ? MetaProgress.MAX_SLOW_TICKS - player.progress.slowTicks() : 0;
             shotLimit = cryo ? MetaProgress.MAX_SHOTS - player.progress.shots() : 0;
+            boolean symbiote = player.kit.kind == Symbiote.DEFINITION;
+            heartHealingLimit = symbiote ? MetaProgress.MAX_HEART_HEALING - player.progress.symbioteHeartHealing() : 0;
+            healingLimit = symbiote ? MetaProgress.MAX_SYMBIOTE_HEALING - player.progress.symbioteHealing() : 0;
+            heartsLimit = symbiote ? MetaProgress.MAX_HEALING_HEARTS - player.progress.symbioteHearts() : 0;
         }
     }
     private final Map<Integer, Entry> entries = new LinkedHashMap<>();
@@ -72,6 +82,17 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null && entry.slowTicks < entry.slowLimit) entry.slowTicks++;
     }
+    void symbioteHeart(int id, double ownHealing, boolean healedAnyone) {
+        Entry entry = entries.get(id);
+        if (entry == null) return;
+        if (healedAnyone && entry.healingHearts < entry.heartsLimit) entry.healingHearts++;
+        if (entry.heartHealing < entry.heartHealingLimit) entry.heartHealing = Math.min(entry.heartHealingLimit, entry.heartHealing + Math.max(0, Math.round(ownHealing * 10)));
+        symbioteHealing(id, ownHealing);
+    }
+    void symbioteHealing(int id, double actual) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.healing < entry.healingLimit) entry.healing = Math.min(entry.healingLimit, entry.healing + Math.max(0, Math.round(actual * 10)));
+    }
     void finish() {
         results = entries.values().stream()
                 .map(e -> new Result(e.id, e.name, e.damage, e.aliveTicks * Engine.DT)).toList();
@@ -79,6 +100,6 @@ final class MatchStatistics {
     List<Result> results() { return results; }
     List<AccountResult> accountResults() {
         return entries.values().stream().filter(e -> e.userId > 0)
-                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots)).toList();
+                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots, e.heartHealing, e.healing, e.healingHearts)).toList();
     }
 }

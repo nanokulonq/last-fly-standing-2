@@ -9,7 +9,7 @@ test('achievement thresholds unlock both exclusive paths and retain their ancest
   const state = { slowTicks: 0, shots: 10000, selected: 'FROST' };
   assert.ok(unlocked(state, 'FROST')); assert.equal(unlocked(state, 'SNOW'), false);
   state.slowTicks = 30000; assert.ok(unlocked(state, 'SNOW_II')); assert.equal(unlocked(state, 'BEAM'), false);
-  state.slowTicks = 180000; assert.ok(nodes.every(n => unlocked(state, n.id)));
+  state.slowTicks = 180000; assert.ok(nodes.filter(n => n.class === 'CRYO').every(n => unlocked(state, n.id)));
   assert.deepEqual([...activePath('WINTER_BEAM')], ['WINTER_BEAM', 'BEAM', 'TRAIL', 'FROST']);
   assert.deepEqual([...activePath('SNOW_II')], ['SNOW_II', 'SNOW', 'TRAIL', 'FROST']);
   for (const node of nodes) for (const key of [node.name, node.description]) assert.ok(Object.hasOwn(ru, key), key);
@@ -50,4 +50,13 @@ test('Cryo rejects wrong owners, duplicate capacity, invalid lifetimes, geometry
     assert.throws(() => decodeFrame(b));
   }
   for (let n = 449; n < 496; n++) assert.throws(() => decodeFrame(fixture().slice(0, n)));
+});
+
+test('Symbiote has two direct mutually exclusive branches with independent healing requirements', () => {
+  const state = { symbioteHeartHealing: 0, symbioteHealing: 50000, symbioteHearts: 500 };
+  assert.ok(unlocked(state, 'LIFE_FORCE')); assert.equal(unlocked(state, 'INSATIABLE'), false);
+  assert.ok(unlocked(state, 'OVERGROWTH')); state.symbioteHeartHealing = 10000; assert.ok(unlocked(state, 'INSATIABLE'));
+  assert.deepEqual([...activePath('INSATIABLE')], ['INSATIABLE', 'LEECH', 'LIFE_FORCE']);
+  assert.deepEqual([...activePath('OVERGROWTH')], ['OVERGROWTH', 'NUTRIENTS', 'LIFE_FORCE']);
+  assert.equal(activePath('INSATIABLE').has('NUTRIENTS'), false);
 });
