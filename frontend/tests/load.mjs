@@ -7,7 +7,7 @@ try {
   const host = await new Client().open(); clients.push(host); host.send({ type: 'create', name: 'Load 0' }); await host.wait(c => c.room);
   for (let i = 1; i < 8; i++) { const c = await new Client().open(); clients.push(c); c.send({ type: 'join', code: host.room.code, name: `Load ${i}` }); await c.wait(c => c.room); }
   await host.wait(c => c.room.players.length === 8);
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000000, playerDamage: 1, playerRate: 100, playerBulletSpeed: 100, bossHp: 10000000, bossSpeed: 0, tongueDamage: 1, tongueCooldown: 3 } });
+  host.send({ type: 'settings', settings: { playerHp: 1000000, playerDamage: 1, playerRate: 100, playerBulletSpeed: 100, bossHp: 10000000, bossSpeed: 0, tongueDamage: 1, tongueCooldown: 3 } });
   await host.wait(c => c.room.settings.playerRate === 100); host.send({ type: 'start' }); await host.wait(c => c.frame?.tick > 0);
   const ticks = []; let maxProjectiles = 0, inputMessages = 0, maxTick = 0;
   timer = setInterval(() => {

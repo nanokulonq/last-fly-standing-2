@@ -4,6 +4,8 @@ import { Client } from './client.mjs';
 const clients = []; let fire;
 const open = async () => { const c = await new Client().open(); clients.push(c); return c; };
 const member = (c, peer) => c.room.players.find(p => p.id === peer.id);
+const encounters = ['TIMUR', 'KIRILL', 'MENTOR', 'VLAD'];
+const completedWaves = encounters.length * 2;
 try {
   const host = await open(), guest = await open();
   host.send({ type: 'create', name: 'Wave host' }); await host.wait(c => c.room);
@@ -16,7 +18,8 @@ try {
   assert.deepEqual(host.room.matchResults, []);
   host.send({ type: 'surrender' }); await host.wait(c => c.messages.some(m => /No match/.test(m.message ?? '')));
   assert.equal(host.room.state, 'LOBBY');
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 1000, bossHp: 1, kirillHp: 1, mentorHp: 1, mentorSpeed: 0, brunoHp: 1,
+  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, kirillHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
+    mentorSpeed: 0, alexanderSpeed: 0, vladSpeed: 0, vladGothSpeed: 0, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);
   host.send({ type: 'settings', settings: { damage: { coconut: 9, laser: 3 }, scaling: { coconut: 25, rain: 0 } } });
@@ -25,7 +28,7 @@ try {
   assert.equal(guest.room.settings.scaling.rain, 0); assert.equal(guest.room.settings.damage.laser, 3);
   host.send({ type: 'start' }); await host.wait(c => c.frame?.epoch === 1);
   assert.equal(host.room.wave, 1);
-  host.send({ type: 'settings', settings: host.room.settings }); await host.wait(c => c.messages.some(m => /locked/.test(m.message ?? '')));
+  host.send({ type: 'settings', settings: { bossHp: 2 } }); await host.wait(c => c.messages.some(m => /locked/.test(m.message ?? '')));
   host.send({ type: 'start' }); await host.wait(c => c.messages.some(m => /already running/.test(m.message ?? '')));
   host.send({ type: 'lobby' }); await host.wait(c => c.messages.some(m => /Wait until/.test(m.message ?? '')));
   const observer = await open(); observer.send({ type: 'join', code, name: 'Wave observer' });
@@ -41,7 +44,7 @@ try {
   await overflow.wait(c => c.messages.some(m => /full/.test(m.message ?? ''))); await overflow.close();
   const order = [];
   let previousElapsed = 0;
-  for (let wave = 1; wave <= 6; wave++) {
+  for (let wave = 1; wave <= completedWaves; wave++) {
     order.push(host.room.encounter);
     const oldEpoch = host.room.epoch;
     fire = setInterval(() => host.shootBoss(), 33);
@@ -72,7 +75,10 @@ try {
     await observer.wait(c => c.room.wave === wave + 1 && c.frame?.epoch === c.room.epoch);
     assert.equal(host.room.state, 'PLAYING'); assert.equal(host.room.epoch, oldEpoch + 1);
     assert.deepEqual(host.room.matchResults, []);
-    assert.equal(host.frame.tick, 0); assert.ok(Math.abs(host.frame.bossHp - host.room.bossMaxHp) < 1e-5); assert.equal(host.room.bossMaxHp, [2.2, 2.4, 2.7, 2.9, 3.2, 3.5][wave - 1]); assert.equal(host.room.settings.bossHp, 1); assert.equal(host.room.settings.kirillHp, 1); assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
+    assert.equal(host.frame.tick, 0); assert.ok(Math.abs(host.frame.bossHp - host.room.bossMaxHp) < 1e-5);
+    assert.equal(host.room.bossMaxHp, Math.round(2 * 1.1 ** wave * 10) / 10);
+    for (const key of ['bossHp', 'kirillHp', 'mentorHp', 'alexanderHp', 'vladHp', 'vladGothHp']) assert.equal(host.room.settings[key], 1);
+    assert.ok(host.frame.elapsed > previousElapsed); previousElapsed = host.frame.elapsed;
     assert.ok(host.frame.actors.every(a => a.hp === host.room.players.find(p => p.id === a.id).upgrades.stats.playerHp));
     assert.equal(host.frame.actors.length, 2); assert.equal(member(observer, observer).inRound, false);
     assert.equal(host.frame.spawned.length, 0); assert.deepEqual(host.frame.impacts, []);
@@ -80,16 +86,17 @@ try {
     await host.wait(c => c.frame.tick >= 3);
     assert.equal(host.frame.actors.find(a => a.id === host.id).seq, 0);
   }
-  for (let i = 0; i < order.length; i += 3) assert.deepEqual(new Set(order.slice(i, i + 3)), new Set(['TIMUR', 'KIRILL', 'MENTOR']));
+  for (let i = 0; i < order.length; i += encounters.length)
+    assert.deepEqual(new Set(order.slice(i, i + encounters.length)), new Set(encounters));
   await Promise.all([host.close(), guest.close(), ...extraPeers.map(c => c.close())]);
   await observer.wait(c => c.room.state === 'DEFEAT' && c.room.host === c.id);
-  assert.equal(observer.room.wave, 7); assert.ok(observer.room.elapsed >= previousElapsed);
+  assert.equal(observer.room.wave, completedWaves + 1); assert.ok(observer.room.elapsed >= previousElapsed);
   const matchResults = observer.room.matchResults;
   assert.deepEqual(matchResults.map(p => p.id), [host.id, guest.id]);
   assert.ok(matchResults[0].damage > 0); assert.equal(matchResults[1].damage, 0);
   assert.ok(matchResults.every(p => p.survivalSeconds > 0 && p.survivalSeconds <= observer.room.elapsed));
   const results = await open(); results.send({ type: 'join', code, name: 'Results guest' }); await results.wait(c => c.frame);
-  assert.equal(results.room.wave, 7); assert.equal(results.frame.state, 3); assert.equal(results.frame.actors.length, 0);
+  assert.equal(results.room.wave, completedWaves + 1); assert.equal(results.frame.state, 3); assert.equal(results.frame.actors.length, 0);
   assert.deepEqual(results.room.matchResults, matchResults);
   observer.send({ type: 'start' }); await results.wait(c => c.frame?.epoch === c.room.epoch && c.room.state === 'PLAYING');
   assert.equal(results.room.wave, 1); assert.ok(results.frame.elapsed < .1);

@@ -6,7 +6,7 @@ const clients = [], me = c => c.frame.actors.find(p => p.id === c.id);
 try {
   const host = await new Client().open(); clients.push(host);
   host.send({ type: 'create', name: 'Dash host' }); await host.wait(c => c.room);
-  const settings = { ...host.room.settings, playerStamina: 100, playerDashCost: 50, playerStaminaRegen: 0,
+  const settings = { playerStamina: 100, playerDashCost: 50, playerStaminaRegen: 0,
     playerDashSpeed: 1000, bossSpeed: 0, tongueCooldown: 60, rainStartInterval: 10, rainEndInterval: 10 };
   host.send({ type: 'settings', settings }); await host.wait(c => c.room.settings.playerStamina === 100);
   const peer = await new Client().open(); clients.push(peer);

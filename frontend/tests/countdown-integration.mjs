@@ -9,7 +9,7 @@ try {
   host.send({ type: 'create' }); await host.wait(c => c.room);
   guest.send({ type: 'join', code: host.room.code }); await guest.wait(c => c.room);
   host.send({ type: 'class', class: 'VOLT' });
-  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, brunoHp: 1, kirillHp: 1, mentorHp: 1, alexanderHp: 1,
+  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, brunoHp: 1, kirillHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0, mentorSpeed: 0, alexanderSpeed: 0 } });
   await host.wait(c => c.room.players.length === 2 && c.room.settings.playerHp === 1000 && c.room.players[0].class === 'VOLT');
   host.send({ type: 'start' });

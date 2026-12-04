@@ -8,10 +8,10 @@ try {
   assert.equal(host.room.settings.pickupHeartInterval,3);assert.equal(host.room.settings.pickupUpgradeMinInterval,7);assert.equal(host.room.settings.pickupUpgradeMaxInterval,15);assert.equal(host.room.settings.pickupNukePercent,20);
   for(const changes of [{pickupHeartInterval:0},{pickupUpgradeMinInterval:16,pickupUpgradeMaxInterval:15},{pickupNukePercent:101}]) {
     const count=host.messages.filter(m=>m.type==='error').length;
-    host.send({type:'settings',settings:{...host.room.settings,...changes}});await host.wait(c=>c.messages.filter(m=>m.type==='error').length>count);
+    host.send({type:'settings',settings:changes});await host.wait(c=>c.messages.filter(m=>m.type==='error').length>count);
   }
-  guest.send({type:'settings',settings:{...guest.room.settings,pickupHeartInterval:.25}});await guest.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('admins')));
-  host.send({type:'settings',settings:{...host.room.settings,pickupHeartInterval:.5,pickupUpgradeMinInterval:.5,pickupUpgradeMaxInterval:.5,pickupNukePercent:25,playerHp:1000,playerSpeed:1000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
+  guest.send({type:'settings',settings:{pickupHeartInterval:.25}});await guest.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('admins')));
+  host.send({type:'settings',settings:{pickupHeartInterval:.5,pickupUpgradeMinInterval:.5,pickupUpgradeMaxInterval:.5,pickupNukePercent:25,playerHp:1000,playerSpeed:1000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
   await guest.wait(c=>c.room.settings.pickupNukePercent===25);host.send({type:'start'});await host.wait(c=>c.frame?.pickups.drops.some(d=>d.kind!==0));
   const first=host.frame.pickups.drops.find(d=>d.kind!==0);assert.notEqual(first.kind,4);
   await guest.wait(c=>c.frame?.pickups.drops.some(d=>d.id===first.id));
@@ -30,7 +30,7 @@ try {
   assert.ok(!guest.frame.pickups.drops.some(d=>d.id===first.id));assert.ok(!guest.frame.pickups.drops.some(d=>d.kind===4));
   const observer=await open();observer.send({type:'join',name:'Effect observer',code:host.room.code});await observer.wait(c=>c.frame);
   assert.equal(observer.frame.pickups.buffs.find(b=>b.id===host.id).lastKind,first.kind);
-  const old=host.room.settings.pickupHeartInterval;host.send({type:'settings',settings:{...host.room.settings,pickupHeartInterval:1}});
+  const old=host.room.settings.pickupHeartInterval;host.send({type:'settings',settings:{pickupHeartInterval:1}});
   await host.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('locked')));assert.equal(host.room.settings.pickupHeartInterval,old);
   console.log('Pickups integration: defaults and validation, admin permissions, synchronized drops and collection, rare-revival eligibility, late snapshots and waiting-player rejection passed.');
 } finally {for(const timer of timers)clearInterval(timer);await Promise.all(clients.map(c=>c.close()));}

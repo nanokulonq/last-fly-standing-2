@@ -13,7 +13,7 @@ try {
   await host.wait(c=>c.room.players.some(p=>p.id===cryo.id&&p.class==='CRYO'));
   host.send({type:'class',class:'CRYO'}); await host.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('already selected')));
   assert.equal(host.room.players.find(p=>p.id===host.id).class,'ACE');
-  host.send({type:'settings',settings:{...host.room.settings,playerHp:1000,playerRate:100,playerBulletSpeed:3000,bossHp:100000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
+  host.send({type:'settings',settings:{playerHp:1000,playerRate:100,playerBulletSpeed:3000,bossHp:100000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
   await cryo.wait(c=>c.room.settings.bossHp===100000);
   await host.startEncounter('TIMUR',[queen,cryo]); await Promise.all([host,queen,cryo].map(c=>c.wait(v=>v.frame?.epoch===1)));
   assert.equal(me(host).kit.kind,0); assert.equal(me(queen).kit.brood,1); assert.equal(me(cryo).kit.kind,2);
@@ -47,15 +47,15 @@ try {
   for(const c of [late,queen,host]) await c.close();
 
   const round=await open(); round.send({type:'create',name:'Restart'}); await round.wait(c=>c.room);
-  round.send({type:'settings',settings:{...round.room.settings,playerHp:1,bossSpeed:500,tongueCooldown:0,rainStartInterval:10,rainEndInterval:10}});
-  await round.wait(c=>c.room.settings.playerHp===1); round.send({type:'start'}); await round.wait(c=>c.room.state==='DEFEAT',8000);
+  round.send({type:'settings',settings:{playerHp:1,bossSpeed:500,tongueCooldown:0,rainStartInterval:10,rainEndInterval:10}});
+  await round.wait(c=>c.room.settings.playerHp===1); await round.startEncounter('TIMUR'); await round.wait(c=>c.room.state==='DEFEAT',8000);
   round.send({type:'class',class:'QUEEN'}); await round.wait(c=>c.room.players[0].class==='QUEEN');
   round.send({type:'start'}); await round.wait(c=>c.frame?.epoch===2);
   assert.equal(me(round).kit.kind,1); assert.equal(me(round).kit.brood,1); assert.equal(me(round).kit.qReady,0); assert.equal(me(round).kit.shield,0); assert.equal(round.frame.frost.timur.stacks,0);
   await round.close();
   const finisher=await open(); finisher.send({type:'create',name:'Freeze finisher'}); await finisher.wait(c=>c.room);
   finisher.send({type:'class',class:'CRYO'});
-  finisher.send({type:'settings',settings:{...finisher.room.settings,playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
+  finisher.send({type:'settings',settings:{playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
   await finisher.wait(c=>c.room.settings.bossHp===1000); await finisher.startEncounter('TIMUR'); await finisher.wait(c=>c.frame);
   const combat=setInterval(()=>{
     if(finisher.frame.fightPhase===FightPhase.final&&finisher.frame.bruno.hp===0&&finisher.frame.bossHp<=75) finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);

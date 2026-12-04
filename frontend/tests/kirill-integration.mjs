@@ -10,9 +10,9 @@ try {
   assert.equal(host.room.encounter, 'TIMUR');
   guest.send({ type: 'join', code: host.room.code, name: 'Kirill guest' });
   await guest.wait(c => c.room);
-  const { kirill: defaults, ...base } = host.room.settings;
+  const { kirill: defaults } = host.room.settings;
   assert.equal(defaults.stunDuration, .75);
-  host.send({ type: 'settings', settings: { ...base, bossHp: 12, kirillHp: 12, bossSpeed: 0, playerHp: 100,
+  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, bossSpeed: 0, playerHp: 100,
     playerDamage: 5, playerRate: 12, playerBulletSpeed: 3000, pickupHeartInterval: 600,
     pickupUpgradeMinInterval: 600, pickupUpgradeMaxInterval: 600 } });
   await guest.wait(c => c.room.settings.bossHp === 12);
@@ -75,7 +75,7 @@ try {
   await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await spectator.wait(c => c.frame?.epoch === epoch + 1);
   assert.equal(spectator.room.wave, 2);
-  assert.ok(['TIMUR', 'MENTOR'].includes(spectator.room.encounter));
+  assert.ok(['TIMUR', 'MENTOR', 'VLAD'].includes(spectator.room.encounter));
   assert.equal(spectator.room.players.find(p => p.id === spectator.id).inRound, false);
   assert.equal(spectator.frame.kirill, null);
   assert.equal(spectator.frame.actors.length, 2);

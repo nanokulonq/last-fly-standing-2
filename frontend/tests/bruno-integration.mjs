@@ -13,10 +13,10 @@ try {
   assert.equal(guest.room.settings.brunoHp, 150);
   assert.equal(guest.room.settings.brunoLaserSpeed, 300);
   assert.equal(guest.room.settings.tongueChaseSpeed, 480);
-  host.send({ type: 'settings', settings: { ...host.room.settings, brunoLaserSpeed: 5001 } });
+  host.send({ type: 'settings', settings: { brunoLaserSpeed: 5001 } });
   await host.wait(c => c.messages.some(m => m.type === 'error'));
 
-  host.send({ type: 'settings', settings: { ...host.room.settings, bossHp: 10, kirillHp: 10, mentorHp: 10, mentorSpeed: 0, bossSpeed: 0, brunoHp: 5.5,
+  host.send({ type: 'settings', settings: { bossHp: 10, kirillHp: 10, mentorHp: 10, vladHp: 10, mentorSpeed: 0, bossSpeed: 0, brunoHp: 5.5,
     brunoLaserSpeed: 300, playerDamage: 12, playerBulletSpeed: 3000, playerHp: 100,
     rainStartInterval: 10, rainEndInterval: 10 } });
   await guest.wait(c => c.room.settings.bossHp === 10 && c.room.settings.brunoHp === 5.5);
@@ -119,7 +119,7 @@ try {
   assert.equal(observer.frame.bruno.phase, BrunoPhase.dormant);
   assert.equal(observer.frame.bruno.locked, false);
   assert.equal(observer.frame.bossHp, 22); assert.equal(observer.room.bossMaxHp, 22);
-  assert.equal(observer.room.wave, 2); assert.ok(['KIRILL', 'MENTOR'].includes(observer.room.encounter));
+  assert.equal(observer.room.wave, 2); assert.ok(['KIRILL', 'MENTOR', 'VLAD'].includes(observer.room.encounter));
   assert.equal(observer.frame.actors.length, 2);
   assert.equal(observer.frame.fightPhase, FightPhase.opening); assert.equal(observer.frame.turnstileCount, 0);
   console.log('Bruno integration: synchronized lasers, frozen cutscenes, fixed turnstiles and late snapshot, absorption healing, revival, dual-boss wave clear and transition passed.');

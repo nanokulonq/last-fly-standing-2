@@ -32,7 +32,9 @@ export class Client {
   }
   send(m) {
     if (m.type === 'create' || m.type === 'join') m = { binaryVersion: Number(process.env.BINARY_VERSION ?? 2), ...m };
-    this.ws.send(JSON.stringify(m));
+    const text = JSON.stringify(m), bytes = Buffer.byteLength(text);
+    if (bytes > 4096) throw new Error(`${m.type} command is ${bytes} bytes; use partial settings patches to stay within the server limit`);
+    this.ws.send(text);
   }
   // Encounter-specific regressions use real random matches and retry room setup
   // until the desired boss is first; these suites exercise endless waves independently of boss-battle selection.
@@ -58,7 +60,9 @@ export class Client {
         await clients[i].wait(c => c.room);
       }
       await this.wait(c => c.room.players.length === clients.length);
-      this.send({ type: 'settings', settings });
+      const patch = Object.fromEntries(Object.entries(settings).filter(([key, value]) =>
+        JSON.stringify(value) !== JSON.stringify(this.room.settings[key])));
+      this.send({ type: 'settings', settings: patch });
       for (let i = 0; i < clients.length; i++) clients[i].send({ type: 'class', class: members[i].class });
       await this.wait(c => JSON.stringify(c.room.settings) === JSON.stringify(settings)
         && clients.every((peer, i) => c.room.players.some(p => p.id === peer.id && p.class === members[i].class)));

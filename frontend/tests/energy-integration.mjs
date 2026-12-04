@@ -6,7 +6,7 @@ let timer;
 try {
   host.send({ type: 'create', name: 'Energy Host' }); await host.wait(c => c.room);
   guest.send({ type: 'join', name: 'Energy Guest', code: host.room.code }); await guest.wait(c => c.room);
-  host.send({ type: 'settings', settings: { ...host.room.settings, bossSpeed: 0, bossHp: 7.5, brunoHp: 3.5, playerDamage: 10, playerRate: 1, playerBulletSpeed: 3000 } });
+  host.send({ type: 'settings', settings: { bossSpeed: 0, bossHp: 7.5, brunoHp: 3.5, playerDamage: 10, playerRate: 1, playerBulletSpeed: 3000 } });
   await guest.wait(c => c.room.settings.bossHp === 7.5);
   const received = [[], []], spawned = [];
   for (const [index, client] of [host, guest].entries()) {

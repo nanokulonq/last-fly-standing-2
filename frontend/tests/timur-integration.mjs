@@ -16,10 +16,10 @@ try {
     && host.room.settings.playerSpeed === 400 && host.room.settings.playerBulletSpeed === 500 && host.room.settings.bossHp === 150
     && host.room.settings.bossSpeed === 150 && host.room.settings.tongueExtendDuration === .1 && host.room.settings.tongueChaseSpeed === 480,
     'new room balance and absolute tongue speed reach both clients');
-  host.send({ type: 'settings', settings: { ...host.room.settings, playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210, rainStartInterval: 10, rainEndInterval: 10, pickupHeartInterval: 600 } });
+  host.send({ type: 'settings', settings: { playerHp: 100, playerSpeed: 300, bossSpeed: 100, tongueExtendDuration: .2, tongueChaseSpeed: 210, rainStartInterval: 10, rainEndInterval: 10, pickupHeartInterval: 600 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .2 && c.room.settings.tongueChaseSpeed === 210);
   check(true, 'custom lunge duration and absolute chase speed synchronize');
-  host.send({ type: 'settings', settings: { ...runner.room.settings, tongueExtendDuration: .06, tongueChaseSpeed: 540 } });
+  host.send({ type: 'settings', settings: { tongueExtendDuration: .06, tongueChaseSpeed: 540 } });
   await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseSpeed === 540);
   check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
   await host.startEncounter('TIMUR', [runner]);
@@ -73,7 +73,7 @@ try {
 
   const pulled = await new Client().open(); clients.push(pulled);
   pulled.send({ type: 'create', name: 'Pulled Fly' }); await pulled.wait(c => c.room);
-  pulled.send({ type: 'settings', settings: { ...pulled.room.settings, playerHp: 100, bossSpeed: 0, tongueCooldown: .2,
+  pulled.send({ type: 'settings', settings: { playerHp: 100, bossSpeed: 0, tongueCooldown: .2,
     bossKickDistance: 300, rainStartInterval: 10, rainEndInterval: 10, pickupHeartInterval: 600 } });
   await pulled.wait(c => c.room.settings.bossKickDistance === 300 && c.room.settings.bossSpeed === 0);
   await pulled.startEncounter('TIMUR');
