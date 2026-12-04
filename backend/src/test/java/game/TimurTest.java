@@ -22,7 +22,7 @@ class TimurTest {
         assertEquals(phase, timur(e).tonguePhase);
     }
     @Test void defaultsAndTongueBounds() {
-        assertEquals(1, Settings.defaults().tongueDamage()); assertEquals(3, Settings.defaults().tongueCooldown());
+        assertEquals(1, Settings.defaults().tongueDamage()); assertEquals(2, Settings.defaults().tongueCooldown());
         assertEquals(.1, Settings.defaults().tongueExtendDuration()); assertEquals(480, Settings.defaults().tongueChaseSpeed());
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, -.1, 3, .06, 540));
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 10, 300, 700, 5000, 100, 1, -1, .06, 540));
@@ -56,7 +56,7 @@ class TimurTest {
         Engine e = new Engine(java.util.List.of(Encounters.TIMUR));
         e.join(1, "Fly 1"); EncounterTestSupport.startPlaying(e, 1); timur(e).rain.nextSpawn = 1e9;
         double startY = e.body().y;
-        steps(e, 179);
+        steps(e, 119);
         assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
         assertEquals(0, timur(e).attackId);
         assertTrue(e.body().y > startY);

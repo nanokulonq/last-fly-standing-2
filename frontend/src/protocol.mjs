@@ -16,6 +16,8 @@ export const idleVladExtras = () => ({ rageUntil: 0, revenge: false, rate: 1,
   sword: {phase:0,age:0,angle:0,targetX:0,targetY:0}, ghosts:/** @type {Array<{id:number,x:number,y:number,angle:number,age:number}>} */ ([]),
 });
 export const BRUNO_Y = 190;
+export const idleTimurAttacks = () => ({ spin: { phase: 0, time: 0, left: 0, right: Math.PI },
+  tongues: /** @type {Array<{phase:number,time:number,target:number,attackId:number,strikeX:number,strikeY:number,tipX:number,tipY:number}>} */ ([]) });
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
 export const isCutscene = (bruno, fight, kirill = -1, mentor = -1, vlad = -1) =>
   isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || mentor === 1 || mentor === 3 || vlad === 1 || vlad === 3 || vlad === 5;
@@ -187,6 +189,25 @@ export function decodeFrame(buffer) {
     if (int() !== FrameSection.brunoPosition) throw new Error('Invalid Bruno position section');
     bruno.y = float();
     if (!Number.isFinite(bruno.y) || bruno.y < 0 || bruno.y > ARENA_HEIGHT) throw new Error('Invalid Bruno position');
+  }
+  const timurAttacks = idleTimurAttacks();
+  if (reader.optional(FrameSection.timurAttacks)) {
+    if (int() !== FrameSection.timurAttacks) throw new Error('Invalid Timur attack section');
+    bruno.y = float();
+    const spin = timurAttacks.spin;
+    spin.phase = int(); spin.time = float(); spin.left = float(); spin.right = float();
+    if (bruno.y < 0 || bruno.y > ARENA_HEIGHT || spin.phase < 0 || spin.phase > 2 || spin.time < 0
+      || spin.phase === 1 && spin.time > .6 || spin.phase === 2 && spin.time > 3)
+      throw new Error('Invalid Timur spin state');
+    const count = int(), targets = new Set();
+    if (count < 0 || count > MAX_PLAYERS) throw new Error('Invalid Timur tongue count');
+    for (let i = 0; i < count; i++) {
+      const t = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
+      if (t.phase < 1 || t.phase > 4 || t.time < 0 || t.time > 2 || t.target <= 0 || targets.has(t.target) || t.attackId <= 0
+        || [t.strikeX, t.tipX].some(x => x < 0 || x > ARENA_WIDTH) || [t.strikeY, t.tipY].some(y => y < 0 || y > ARENA_HEIGHT))
+        throw new Error('Invalid Timur tongue state');
+      targets.add(t.target); timurAttacks.tongues.push(t);
+    }
   }
   let kirill = null;
   if (reader.optional(0x4b495232)) {
@@ -402,7 +423,7 @@ export function decodeFrame(buffer) {
     if (count !== actors.filter(a => a.kit.kind === 4).length) throw new Error('Invalid parasite owner count');
   }
   reader.finish();
-  return { ...frame, tongue, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

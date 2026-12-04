@@ -2,7 +2,7 @@
   "section": "Timur",
   "fields": [
     {"path":"bossSpeed","default":150,"min":0,"max":500,"order":6,"label":"Movement speed","unit":"u / sec","step":1,"category":"boss"},
-    {"path":"tongueCooldown","default":3,"min":0,"max":60,"order":8,"label":"Tongue cooldown","unit":"sec","step":0.1,"category":"boss"},
+    {"path":"tongueCooldown","default":2,"min":0,"max":60,"order":8,"label":"Tongue cooldown","unit":"sec","step":0.1,"category":"boss"},
     {"path":"tongueExtendDuration","default":0.1,"min":0.05,"max":2,"order":9,"label":"Lunge duration","unit":"sec","step":0.01,"category":"boss"},
     {"path":"tongueChaseSpeed","default":480,"min":1,"max":5000,"order":10,"label":"Chase speed","unit":"u / sec","step":1,"category":"boss"},
     {"path":"rainStartInterval","default":0.42,"min":0.04,"max":10,"order":11,"label":"Start interval","unit":"sec","step":0.01,"category":"rain"},

@@ -18,7 +18,10 @@ class VoltTest {
         Engine e = new Engine(List.of(kirill ? Encounters.KIRILL : Encounters.TIMUR));
         e.settings = json.treeToValue(settings,Settings.class); e.join(1,"Volt"); e.join(2,"Peer");
         e.selectClass(1,"VOLT"); e.selectClass(2,"VOLT"); EncounterTestSupport.startPlaying(e, 1);
-        if (e.encounter instanceof TimurEncounter fight) fight.rain.nextSpawn = fight.kickCooldown = fight.bossCooldown = 1e9;
+        if (e.encounter instanceof TimurEncounter fight) {
+            fight.rain.nextSpawn = fight.kickCooldown = fight.bossCooldown = 1e9;
+            fight.volleyIn = Integer.MAX_VALUE;
+        }
         e.players.get(1).x=500; e.players.get(1).y=800;
         return e;
     }

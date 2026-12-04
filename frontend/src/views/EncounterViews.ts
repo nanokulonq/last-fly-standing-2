@@ -89,7 +89,7 @@ const timurModule = {
         const fighting = c.living && !c.cinematic && w.bossHp > 0 && (finale || !gemActive);
         boss.update(c.bossX, c.bossY, c.dt, c.room.epoch, w.bossHp, c.room.bossMaxHp, fighting, w.tongue, w.previousTongue, c.alpha, c.room.settings.tongueExtendDuration,
           w.tongue.target < 0 ? 'Decoy' : c.room.players.find(p => p.id === w.tongue.target)?.name ?? '', c.actors.get(w.tongue.target)?.body.position,
-          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), w.kickLeft, c.viewport);
+          mouthOpen, w.kickTime < 0 ? -1 : w.kickTime + c.extrapolate * bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), w.kickLeft, c.viewport, w.timurAttacks.tongues, w.previousTimurAttacks.tongues);
         boss.energyHit((c.now - bossHitAt) / 1000, energyDefaults.impactDuration);
         const writing = gemActive && !finale ? 1 : phase === BrunoPhase.intro ? Math.max(0, Math.min(1, (phaseTime - 1.4) / .8))
           : phase === BrunoPhase.outro ? Math.max(0, 1 - phaseTime / .4) : 0;
@@ -98,7 +98,7 @@ const timurModule = {
         secondary.frost.update(w.frost.bruno, w.motionTick, w.bruno.x, w.bruno.y, c.living && gemActive, w.volt.brunoStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living && fighting);
         secondary.stun.update(w.volt.brunoStunUntil, c.displayMotion, w.bruno.x, w.bruno.y, c.living && gemActive);
-        bruno.update(w.bruno, w.previousBruno, c.alpha, c.actors.get(w.bruno.target)?.body.position, c.now - brunoHitAt < 85);
+        bruno.update(w.bruno, w.previousBruno, c.alpha, c.actors.get(w.bruno.target)?.body.position, c.now - brunoHitAt < 85, w.timurAttacks.spin, w.previousTimurAttacks.spin);
       },
       destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
     };

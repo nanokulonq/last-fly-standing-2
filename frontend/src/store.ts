@@ -6,7 +6,7 @@ import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
-import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
+import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
 
 import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
@@ -45,9 +45,10 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), timurAttacks: idleTimurAttacks(), previousTimurAttacks: idleTimurAttacks(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
+  world.timurAttacks = idleTimurAttacks(); world.previousTimurAttacks = idleTimurAttacks();
   world.previousVlad = null; world.vlad = null; vladKeys.clear(); vladCombines.clear(); vladKisses.clear();
   world.mentor = null; mentorFlights.clear(); mentorPlanes.clear(); mentorMoney.length = 0;
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
@@ -106,6 +107,7 @@ export async function connect(code?: string) {
       const firstFrame = world.tick < 0;
       if (expectsSnapshot) { snapshotTick = frame.tick; snapshotMotionTick = frame.motionTick; expectsSnapshot = false; }
       world.previous = firstFrame ? frame.actors : world.actors;
+      world.previousTimurAttacks = firstFrame ? frame.timurAttacks : world.timurAttacks;
       world.previousTongue = firstFrame ? frame.tongue : world.tongue;
       world.previousBruno = firstFrame ? frame.bruno : world.bruno;
       world.previousBossX = firstFrame ? frame.bossX : world.bossX;

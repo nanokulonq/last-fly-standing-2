@@ -105,23 +105,26 @@ export class Timur extends Container {
   update(x: number, y: number, dt: number, epoch: number, hp: number, maxHp: number, playing: boolean,
     current: Tongue, previous: Tongue, alpha: number, extendDuration: number,
     targetName: string, targetPosition?: { x: number; y: number }, eating = false, kickTime = -1, kickLeft = false,
-    viewport = arenaViewport) {
+    viewport = arenaViewport, tongues: Tongue[] = [], previousTongues: Tongue[] = []) {
     if (epoch !== this.epoch) {
       this.epoch = epoch;
       this.gait.reset();
     }
     const delay = (1 - alpha) * .05;
-    const displayed = tongueSample(current, previous, alpha);
-    const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
+    const poseCurrent = current.phase !== 0 ? current : tongues[0] ?? current;
+    const posePrevious = poseCurrent === current ? previous : previousTongues.find(t => t.target === poseCurrent.target && t.attackId === poseCurrent.attackId) ?? poseCurrent;
+    const displayed = tongueSample(poseCurrent, posePrevious, alpha);
+    const age = displayed === posePrevious ? posePrevious.time + alpha * .05 : Math.max(0, poseCurrent.time - delay);
     const attacking = playing && displayed.phase !== 0;
+    const dangerous = current.phase >= EXTENDING || tongues.some(t => t.phase >= EXTENDING);
     const kick = timurKickPose(playing ? kickTime : -1, kickLeft);
     const preparing = displayed.phase === WARNING && age >= .46;
-    const lean = preparing ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(current.strikeX - x || 1) : 0;
+    const lean = preparing && !dangerous ? -4 * Math.sin(Math.min(1, (age - .46) / .14) * Math.PI) * Math.sign(poseCurrent.strikeX - x || 1) : 0;
     // Waddle eases out during the warning; the lunge has a stable mouth origin.
-    this.gait.update(x, y, dt, playing && !attacking, displayed.phase >= EXTENDING || eating || kick.active);
+    this.gait.update(x, y, dt, playing && !attacking, dangerous || eating || kick.active);
     this.body.rotation = this.gait.rotation + lean * Math.PI / 180;
     this.body.position.y = 90 - this.gait.lift * SCALE;
-    const open = eating || attacking && (preparing || displayed.phase >= EXTENDING)
+    const open = eating || attacking && (preparing || dangerous)
       || playing && displayed.phase === 0 && displayed.attackId > 0 && age < .11;
     const costume = this.costumes[timurDirtLevel(hp, maxHp)];
     const texture = open ? costume.attack : costume.idle;
@@ -139,6 +142,19 @@ export class Timur extends Container {
     this.impacts.clear();
     if (!playing) return;
 
+    this.drawTongue(x, y, current, previous, alpha, extendDuration, targetName, this.targetLabel, targetPosition, viewport);
+    for (let i = 0; i < tongues.length; i++) {
+      const tongue = tongues[i];
+      const before = previousTongues.find(t => t.target === tongue.target && t.attackId === tongue.attackId) ?? tongue;
+      this.drawTongue(x, y, tongue, before, alpha, extendDuration, '', undefined, undefined, viewport);
+    }
+  }
+
+  private drawTongue(x: number, y: number, current: Tongue, previous: Tongue, alpha: number,
+    extendDuration: number, targetName: string, label?: Text, targetPosition?: { x: number; y: number }, viewport = arenaViewport) {
+    const delay = (1 - alpha) * .05;
+    const displayed = tongueSample(current, previous, alpha);
+    const age = displayed === previous ? previous.time + alpha * .05 : Math.max(0, current.time - delay);
     if (displayed.phase === WARNING) {
       // Follow the displayed fly until the server supplies the locked strike point.
       const locked = age >= .42;
@@ -150,10 +166,12 @@ export class Timur extends Container {
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         this.marker.moveTo(mx + dx * 28, my + dy * 28).lineTo(mx + dx * 46, my + dy * 46).stroke({ color, width: 3, alpha: opacity, cap: 'round' });
       }
-      this.targetLabel.visible = true; this.targetLabel.text = targetName; this.targetLabel.style.fill = color; this.targetLabel.alpha = opacity;
-      const half = this.targetLabel.width / 2 + 6;
-      this.targetLabel.visible = mx + x >= viewport.left && mx + x <= viewport.right && my + y >= viewport.top && my + y <= viewport.bottom;
-      this.targetLabel.position.set(Math.max(viewport.left + half - x, Math.min(viewport.right - half - x, mx)), my + (my + y - viewport.top < 125 ? 76 : -110));
+      if (label) {
+        label.visible = true; label.text = targetName; label.style.fill = color; label.alpha = opacity;
+        const half = label.width / 2 + 6;
+        label.visible = mx + x >= viewport.left && mx + x <= viewport.right && my + y >= viewport.top && my + y <= viewport.bottom;
+        label.position.set(Math.max(viewport.left + half - x, Math.min(viewport.right - half - x, mx)), my + (my + y - viewport.top < 125 ? 76 : -110));
+      }
     }
     if (displayed.phase >= EXTENDING && displayed.phase <= RETRACTING) {
       const sameAttack = previous.attackId === current.attackId && previous.phase >= EXTENDING && previous.phase <= RETRACTING;

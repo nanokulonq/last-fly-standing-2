@@ -465,3 +465,42 @@ test('Bruno position extension preserves legacy fields, validates bounds and dec
   view.setFloat32(4,1700,true); view.setInt32(0,42,true);
   assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [section])), /Bruno position section/);
 });
+
+function timurAttackPayload(count = 2) {
+  const payload = new Uint8Array(28 + count * 32), v = new DataView(payload.buffer);
+  v.setInt32(0, 0x544d5231, true); v.setFloat32(4, 1700, true);
+  v.setInt32(8, 2, true); v.setFloat32(12, .5, true);
+  v.setFloat32(16, 5, true); v.setFloat32(20, 5 + Math.PI, true); v.setInt32(24, count, true);
+  for (let i = 0; i < count; i++) {
+    const at = 28 + i * 32;
+    v.setInt32(at, 2, true); v.setFloat32(at + 4, .05, true);
+    v.setInt32(at + 8, i + 1, true); v.setInt32(at + 12, 3, true);
+    for (const offset of [16, 20, 24, 28]) v.setFloat32(at + offset, 500 + i * 100, true);
+  }
+  return payload;
+}
+
+test('Timur simultaneous tongues and untargeted spin decode in both formats and reordered sections', () => {
+  const payload = timurAttackPayload(10), section = { id: 0x544d5231, flags: 1, payload };
+  const modern = decodeFrame(envelope([section, ...sectionsOf(sectionFrame()).reverse()]));
+  const base = voltFrame(), legacy = new Uint8Array(base.byteLength + payload.length);
+  legacy.set(new Uint8Array(base, 0, 340)); legacy.set(payload, 340);
+  legacy.set(new Uint8Array(base, 340), 340 + payload.length);
+  assert.deepEqual(decodeFrame(legacy.buffer), modern);
+  assert.equal(modern.bruno.y, 1700); assert.equal(modern.timurAttacks.spin.phase, 2);
+  assert.equal(modern.timurAttacks.tongues.length, 10);
+  assert.deepEqual(modern.timurAttacks.tongues.map(t => t.target), [1,2,3,4,5,6,7,8,9,10]);
+  assert.deepEqual(decodeFrame(voltFrame()).timurAttacks.tongues, []);
+});
+
+test('Timur specials reject invalid phases, geometry, duplicate targets, counts and truncation', () => {
+  for (const [offset, value, float = false] of [[4,-1,true],[4,ARENA_HEIGHT+1,true],[8,3],[12,-1,true],
+    [16,NaN,true],[24,11],[28,0],[32,3,true],[36,0],[40,0],[44,-1,true],[48,ARENA_HEIGHT+1,true],[68,1]]) {
+    const payload = timurAttackPayload(), v = new DataView(payload.buffer);
+    v[float ? 'setFloat32' : 'setInt32'](offset, value, true);
+    assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [{id:0x544d5231, flags:1, payload}])));
+  }
+  const payload = timurAttackPayload();
+  for (let i = 0; i < payload.length; i++)
+    assert.throws(() => decodeFrame(sectionFrame(voltFrame(), [{id:0x544d5231, flags:1, payload:payload.slice(0,i)}])));
+});

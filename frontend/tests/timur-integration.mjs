@@ -10,7 +10,7 @@ try {
   const runner = await new Client().open(); clients.push(runner);
   runner.send({ type: 'join', name: 'Dodging Fly', code: host.room.code });
   await host.wait(c => c.room.players.length === 2); await runner.wait(c => c.room);
-  check(host.room.settings.tongueDamage === 1 && host.room.settings.tongueCooldown === 3, 'tongue defaults reach both clients');
+  check(host.room.settings.tongueDamage === 1 && host.room.settings.tongueCooldown === 2, 'tongue defaults reach both clients');
   check(host.room.settings.bossKickDistance === 300, 'default kick distance reaches clients');
   check(host.room.settings.playerHp === 10 && host.room.settings.playerDamage === 1 && host.room.settings.playerRate === 2
     && host.room.settings.playerSpeed === 400 && host.room.settings.playerBulletSpeed === 500 && host.room.settings.bossHp === 150
@@ -23,7 +23,7 @@ try {
   await runner.wait(c => c.room.settings.tongueExtendDuration === .06 && c.room.settings.tongueChaseSpeed === 540);
   check(runner.room.settings.tongueExtendDuration === .06 && runner.room.settings.tongueChaseSpeed === 540, 'fast tongue settings reach the guest');
   await host.startEncounter('TIMUR', [runner]);
-  await runner.wait(c => c.frame?.elapsed >= 2.7);
+  await runner.wait(c => c.frame?.elapsed >= host.room.settings.tongueCooldown - .3);
   check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 0 && runner.frame.bossY < CENTER_Y - 40,
     'Timur pursues the nearest fly before the first warning');
   await runner.wait(c => c.frame?.tongue.phase === 1);
@@ -59,7 +59,7 @@ try {
   movementTimer = setInterval(() => host.input(0, -1, 960, 140, false), 1000 / 30);
   await host.wait(c => c.frame.actors.find(p => p.id === c.id).y <= CENTER_Y - 190);
   clearInterval(movementTimer); host.input(0, 0, 960, 140, false);
-  await runner.wait(c => c.frame.elapsed >= endedAt + 2.7);
+  await runner.wait(c => c.frame.elapsed >= endedAt + host.room.settings.tongueCooldown - .3);
   check(runner.frame.tongue.phase === 0 && runner.frame.tongue.attackId === 1, 'cooldown is measured after retraction');
   check(Math.hypot(runner.frame.bossX - start.x, runner.frame.bossY - start.y) > 20, 'Timur moves again during cooldown');
   await runner.wait(c => c.frame.tongue.phase === 1 && c.frame.tongue.attackId === 2);

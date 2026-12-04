@@ -87,7 +87,7 @@ final class SettingsSchema {
             new Field("damage.mentorEye", 0.0, 100000.0, false, false, 1.0),
             new Field("scaling.mentorEye", 0.0, 1000.0, false, false, 10.0),
             new Field("bossSpeed", 0.0, 500.0, false, false, 150.0),
-            new Field("tongueCooldown", 0.0, 60.0, false, false, 3.0),
+            new Field("tongueCooldown", 0.0, 60.0, false, false, 2.0),
             new Field("tongueExtendDuration", 0.05, 2.0, false, false, 0.1),
             new Field("tongueChaseSpeed", 1.0, 5000.0, false, false, 480.0),
             new Field("rainStartInterval", 0.04, 10.0, false, false, 0.42),

@@ -13,6 +13,7 @@ class ClassesTest {
         e.settings = new Settings(1000, 1, 2, 400, 500, 1000, 150, 1, 60, .1, 480);
         e.join(1, "First fly"); e.selectClass(1, kind); EncounterTestSupport.startPlaying(e, 1);
         timur(e).rain.nextSpawn = 1e9; timur(e).bossCooldown = 1000;
+        timur(e).volleyIn = Integer.MAX_VALUE; // Isolate class mechanics from the independent volley.
         e.players.get(1).x = 500; e.players.get(1).y = 700;
         return e;
     }
@@ -185,7 +186,7 @@ class ClassesTest {
     @Test void classSnapshotCarriesTimersZonesFrostAndImmutableProjectileStyles() {
         Engine e=arena("CRYO"); Engine.Player p=e.players.get(1); cast(e,"Q"); hit(e);
         e.spawnOwned(p,100,100,1); ByteBuffer b=ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        int end=b.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES), extension=end-e.classes.frameBytes(1,e.bullets.size(),0);
+        int end=b.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + TimurEncounter.ATTACK_FRAME_BYTES), extension=end-e.classes.frameBytes(1,e.bullets.size(),0);
         assertEquals(Classes.FRAME_MAGIC,b.getInt(extension)); assertEquals(1,b.getInt(extension+4));
         assertEquals(1,b.getInt(extension+8)); assertEquals(2,b.getInt(extension+12));
         assertEquals(720,b.getInt(extension+8+20)); assertEquals(360,b.getInt(extension+8+44));
@@ -205,7 +206,7 @@ class ClassesTest {
         cast(e,"E"); assertEquals(Engine.State.PLAYING,e.state); assertTrue(e.waveCleared); assertEquals(0,e.body().hp);
         ByteBuffer b=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1,b.getInt(148)); assertEquals(9.3,b.getFloat(168),1e-5);
-        assertEquals(2,b.getInt(b.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES)-4)); assertEquals(348,e.frame().length);
+        assertEquals(2,b.getInt(b.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + TimurEncounter.ATTACK_FRAME_BYTES)-4)); assertEquals(368,e.frame().length);
     }
     @Test void deepFreezeHitsBothBossesWithIndependentStacksRegardlessOfCursorOrDistance() {
         for (double[] cursor : new double[][] {{960, Bruno.Y}, {960, 540}, {0, 1080}, {-10000, 10000}}) {
@@ -257,6 +258,6 @@ class ClassesTest {
         Engine e=new Engine(java.util.List.of(Encounters.TIMUR)); e.join(1,"Cryo");e.join(2,"Ace");e.selectClass(1,"CRYO");EncounterTestSupport.startPlaying(e, 1);timur(e).rain.nextSpawn=1e9;
         e.spawnOwned(e.players.get(1),e.body().x,e.body().y,1); assertEquals(2,e.bullets.getFirst().definition.styleId());
         e.leave(1);e.step();assertEquals(1,e.targets.primary().effects.stacks);
-        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + Bruno.POSITION_FRAME_BYTES)-4));
+        ByteBuffer frame=ByteBuffer.wrap(e.frame()).order(ByteOrder.LITTLE_ENDIAN);assertEquals(2,frame.getInt(frame.limit()-(Turnstiles.HEADER_BYTES + TimurEncounter.KICK_FRAME_BYTES + Engine.PLAYER_HIT_HEADER_BYTES + TimurEncounter.ATTACK_FRAME_BYTES)-4));
     }
 }

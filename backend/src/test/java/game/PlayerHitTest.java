@@ -13,7 +13,7 @@ class PlayerHitTest {
     // Fixtures here have no optional pickups, bullets or boss impacts.
     private ByteBuffer hits(byte[] frame, int count) {
         ByteBuffer b = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
-        b.position(frame.length - Engine.PLAYER_HIT_HEADER_BYTES - Bruno.POSITION_FRAME_BYTES - count * 24);
+        b.position(frame.length - Engine.PLAYER_HIT_HEADER_BYTES - TimurEncounter.ATTACK_FRAME_BYTES - count * 24);
         assertEquals(0x48555231, b.getInt()); assertEquals(count, b.getInt()); return b;
     }
     @Test void actualFractionalAndLethalHitsAreDeliveredOnceWithoutSnapshotConsumption() {

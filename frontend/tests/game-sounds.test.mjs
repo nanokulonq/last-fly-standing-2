@@ -84,6 +84,20 @@ test('tongue plays once at extension/chase, never at warning/retraction or acros
   assert.equal(f.events.length, 3, 'A new epoch may reuse attack IDs');
 });
 
+test('a simultaneous tongue volley plays once and spin audio follows its independent state', () => {
+  const f = fixture();
+  f.frame.timurAttacks = { tongues: [{phase:2,attackId:3},{phase:2,attackId:3}], spin: {phase:2,time:.5} };
+  f.frame.bruno.phase = BrunoPhase.cooldown;
+  f.receive(); f.receive();
+  assert.deepEqual(f.events.map(e => e.type), ['timurTongue']);
+  assert.equal(f.loops.at(-1).event.elapsed, .5);
+  f.frame.timurAttacks.spin.phase = 0; f.receive();
+  assert.equal(f.loops.at(-1).event, null);
+  f.adapter.reset(); f.frame.tick = 11; f.receive(11);
+  f.frame.tick = 12; f.receive(11);
+  assert.equal(f.events.length, 1, 'A snapshot never replays an ongoing volley');
+});
+
 test('snapshots and returning tabs do not replay tongue starts; warning joins hear a future launch', () => {
   const f = fixture();
   f.frame.tongue = { phase: 2, attackId: 4 }; f.receive(11);

@@ -31,9 +31,9 @@ class FrameSectionsTest {
                 timur(e).rain.spawn(e, 100, 100, 0, 60);
                 timur(e).turnstiles.spawn(e, 100, 100, 60, 0, 0);
                 timur(e).bruno.y = 1700;
-                ByteBuffer position = section(e.snapshotFrame(true), FrameSections.BRUNO_POSITION);
-                assertEquals(Bruno.POSITION_FRAME_BYTES, position.remaining());
-                assertEquals(FrameSections.BRUNO_POSITION, position.getInt()); assertEquals(1700, position.getFloat());
+                ByteBuffer position = section(e.snapshotFrame(true), FrameSections.TIMUR_ATTACKS);
+                assertEquals(TimurEncounter.ATTACK_FRAME_BYTES, position.remaining());
+                assertEquals(FrameSections.TIMUR_ATTACKS, position.getInt()); assertEquals(1700, position.getFloat());
             }
             assertArrayEquals(e.snapshotFrame(), FrameSections.legacy(e.snapshotFrame(true)));
             assertArrayEquals(e.snapshotFrame(), FrameSections.legacy(e.snapshotFrame(true)));

@@ -2,7 +2,7 @@ import { t } from './i18n.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BrunoPhase, isBrunoActive } from './protocol.mjs';
-import type { BrunoState } from './store';
+import type { BrunoState, world } from './store';
 import { sharedLoad } from './sharedLoad.mjs';
 
 const SIZE = 180, EYE_X = 68 * SIZE / 512, EYE_Y = -43 * SIZE / 512;
@@ -25,7 +25,7 @@ export class Bruno extends Container {
     this.visible = false;
   }
 
-  update(current: BrunoState, previous: BrunoState, alpha: number, target?: { x: number; y: number }, flashing = false) {
+  update(current: BrunoState, previous: BrunoState, alpha: number, target?: { x: number; y: number }, flashing = false, spin?: typeof world.timurAttacks.spin, previousSpin?: typeof world.timurAttacks.spin) {
     this.visible = isBrunoActive(current.phase) || current.phase === BrunoPhase.reviving;
     this.beams.clear();
     this.lockLabel.visible = false;
@@ -53,6 +53,16 @@ export class Bruno extends Container {
       const blend = previous.phase === current.phase ? alpha : 1;
       this.beam(x - EYE_X, eyeY, previous.leftAngle + (current.leftAngle - previous.leftAngle) * blend);
       this.beam(x + EYE_X, eyeY, previous.rightAngle + (current.rightAngle - previous.rightAngle) * blend);
+    }
+    if (spin?.phase === 1) {
+      const opacity = .5 + .5 * Math.sin(spin.time * Math.PI * 12) ** 2;
+      this.beams.circle(x, eyeY, 65).stroke({ color: WARNING_RED, width: 4, alpha: opacity });
+      for (const eye of [x - EYE_X, x + EYE_X]) this.beams.circle(eye, eyeY, 13).fill({ color: WARNING_RED, alpha: opacity * .45 });
+    } else if (spin?.phase === 2) {
+      const blend = previousSpin?.phase === 2 ? alpha : 1;
+      const before = previousSpin ?? spin;
+      this.beam(x - EYE_X, eyeY, before.left + (spin.left - before.left) * blend);
+      this.beam(x + EYE_X, eyeY, before.right + (spin.right - before.right) * blend);
     }
   }
 

@@ -64,7 +64,7 @@ class TurnstilesTest {
         Engine e = arena(); timur(e).turnstiles.nextSpawn = Engine.DT;
         e.step(); assertEquals(1, timur(e).turnstiles.size());
         ByteBuffer snapshot = ByteBuffer.wrap(e.snapshotFrame()).order(ByteOrder.LITTLE_ENDIAN);
-        int gate = snapshot.limit() - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Bruno.POSITION_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4;
+        int gate = snapshot.limit() - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - TimurEncounter.ATTACK_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4;
         assertEquals(450, Math.hypot(snapshot.getFloat(gate + 16), snapshot.getFloat(gate + 20)));
         assertEquals(snapshot.limit(), e.frame().length);
         assertEquals(snapshot.limit() - Turnstiles.RECORD_BYTES, e.frame().length);
@@ -77,20 +77,20 @@ class TurnstilesTest {
         Engine e = arena();
         Turnstiles.Gate gate = timur(e).turnstiles.spawn(e, ArenaBounds.WIDTH + 99, 500, 600, 0, 0);
         byte[] snapshot = e.snapshotFrame();
-        assertEquals(gate.id, ByteBuffer.wrap(snapshot).order(ByteOrder.LITTLE_ENDIAN).getInt(snapshot.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Bruno.POSITION_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4));
+        assertEquals(gate.id, ByteBuffer.wrap(snapshot).order(ByteOrder.LITTLE_ENDIAN).getInt(snapshot.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - TimurEncounter.ATTACK_FRAME_BYTES - Turnstiles.RECORD_BYTES - 4));
         e.step(); assertEquals(0, timur(e).turnstiles.size());
         byte[] delta = e.frame();
         ByteBuffer b = ByteBuffer.wrap(delta).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(1, b.getInt(delta.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Bruno.POSITION_FRAME_BYTES - 8)); assertEquals(gate.id, b.getInt(delta.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - Bruno.POSITION_FRAME_BYTES - 4));
+        assertEquals(1, b.getInt(delta.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - TimurEncounter.ATTACK_FRAME_BYTES - 8)); assertEquals(gate.id, b.getInt(delta.length - TimurEncounter.KICK_FRAME_BYTES - Engine.PLAYER_HIT_HEADER_BYTES - TimurEncounter.ATTACK_FRAME_BYTES - 4));
         assertEquals(delta.length - 4, e.frame().length);
     }
 
-    @Test void fasterTongueAndAbsorptionStayOnTheirSeparateClocks() {
+    @Test void configuredTongueAndAbsorptionStayOnTheirSeparateClocks() {
         Engine e = arena(); Engine.Player p = e.players.get(1);
-        advance(e, 29); assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
+        advance(e, KirillSettings.ticks(e.settings.tongueCooldown()) - 1); assertEquals(TimurEncounter.TonguePhase.IDLE, timur(e).tonguePhase);
         e.step(); assertEquals(TimurEncounter.TonguePhase.WARNING, timur(e).tonguePhase);
         while (timur(e).tonguePhase != TimurEncounter.TonguePhase.IDLE) e.step();
-        assertEquals(.5, timur(e).bossCooldown);
+        assertEquals(e.settings.tongueCooldown(), timur(e).bossCooldown);
 
         Turnstiles.Gate gate = timur(e).turnstiles.spawn(e, p.x + 65, p.y, 0, 0, 0);
         double hp = p.hp, x = p.x, y = p.y, angle = gate.angle;

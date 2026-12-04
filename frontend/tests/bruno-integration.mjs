@@ -57,7 +57,7 @@ try {
   const cooldown = await waitPhase(tracked, BrunoPhase.cooldown);
   assert.ok(cooldown.tick - firing.tick >= 178 && cooldown.tick - firing.tick <= 182);
   const nextWarning = await waitPhase(tracked, BrunoPhase.warning);
-  assert.ok(nextWarning.tick - cooldown.tick >= 178 && nextWarning.tick - cooldown.tick <= 182, 'three-second cooldown without a center approach');
+  assert.ok(nextWarning.tick - cooldown.tick >= 118 && nextWarning.tick - cooldown.tick <= 122, 'two-second cooldown without a center approach');
   assert.ok(Math.abs(nextWarning.bruno.y - warning.bruno.y) > 100, 'Bruno pursues vertically toward the nearest fly');
   const followSnapshot = new Client();
   try {
