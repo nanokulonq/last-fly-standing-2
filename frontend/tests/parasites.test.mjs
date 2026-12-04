@@ -26,7 +26,7 @@ test('parasite charge, tendril and attached spores decode in both formats and re
   assert.deepEqual(decodeFrame(fixture().slice(0,448)).parasites,[]);
 });
 test('parasites reject malformed owners, deadlines, growth, charge, geometry and truncation',()=>{
-  for(const [at,n,float=false] of [[452,9],[456,2],[460,60],[460,64],[464,-1,true],[472,Infinity,true],[480,NaN,true],[480,10.1,true],[484,2],[488,6],[492,17],[496,6],[500,60],[500,361],[512,0,true],[516,Infinity,true]]) {
+  for(const [at,n,float=false] of [[452,9],[456,2],[460,60],[460,64],[464,-1,true],[472,Infinity,true],[480,NaN,true],[480,10.1,true],[484,2],[488,9],[492,17],[496,9],[500,60],[500,361],[512,0,true],[516,Infinity,true]]) {
     const b=fixture();new DataView(b)[float?'setFloat32':'setInt32'](at,n,true);assert.throws(()=>decodeFrame(b),undefined,`${at}=${n}`);
   }
   for(let n=449;n<520;n++) assert.throws(()=>decodeFrame(fixture().slice(0,n)));

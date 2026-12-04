@@ -1,3 +1,4 @@
+import { gothCoordinate } from './VladGoths';
 import { t as translate } from './i18n.mjs';
 import { Assets, CanvasSource, Container, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { sharedLoad } from './sharedLoad.mjs';
@@ -130,8 +131,9 @@ export class SymbioteSkillVfx {
       const m = this.marks[marks++]; if (m.boss !== state.boss || m.until !== until) m.age = 0;
       m.boss = state.boss; m.until = until; m.age += dt; m.root.visible = true;
       // Share the displayed boss center; never interpolate through a separate status position.
-      const x = state.boss === 4 && w.mentor ? w.mentor.assistantX : state.boss === 1 ? w.previousBruno.x + (w.bruno.x - w.previousBruno.x) * c.alpha : c.bossX;
-      const y = state.boss === 4 && w.mentor ? w.mentor.assistantY : state.boss === 1 ? w.previousBruno.y + (w.bruno.y - w.previousBruno.y) * c.alpha : c.bossY;
+      const goth = state.boss >= 6 ? w.vlad?.goths[state.boss - 6] : undefined;
+      const x = goth ? gothCoordinate(c,state.boss-6,'x') : state.boss === 4 && w.mentor ? w.mentor.assistantX : state.boss === 1 ? w.previousBruno.x + (w.bruno.x - w.previousBruno.x) * c.alpha : c.bossX;
+      const y = goth ? gothCoordinate(c,state.boss-6,'y') : state.boss === 4 && w.mentor ? w.mentor.assistantY : state.boss === 1 ? w.previousBruno.y + (w.bruno.y - w.previousBruno.y) * c.alpha : c.bossY;
       m.root.position.set(x, y - Math.min(22, state.ry * .15));
       const size = Math.max(70, Math.min(110, state.rx * 1.6)), pulse = 1 + .055 * Math.sin(tick * .1);
       const appear = 1 + .35 * Math.exp(-m.age * 10);

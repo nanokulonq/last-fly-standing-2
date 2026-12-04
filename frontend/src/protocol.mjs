@@ -9,10 +9,15 @@ export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transfo
 export const KirillFlight = Object.freeze({ question: 0, ricochet: 1, keyboard: 2, coconut: 3, cracking: 4 });
 export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2 });
 const idleEyes = () => ({ phase: 0, time: 0, target: 0, left: 0, right: 0, strikeX: 0, strikeY: 0, locked: 0 });
+export const idleVladExtras = () => ({ rageUntil: 0, revenge: false, rate: 1,
+  goths: /** @type {Array<{x:number,y:number,hp:number,maxHp:number,facing:number,walkTime:number,frost:ReturnType<typeof idleFrost>,stun:number}>} */ ([]),
+  kisses: {count:0,flights:/** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,radius:number,owner:number}>} */ ([]),removed:/** @type {number[]} */ ([])},
+  sword: {phase:0,age:0,angle:0,targetX:0,targetY:0}, ghosts:/** @type {Array<{id:number,x:number,y:number,angle:number,age:number}>} */ ([]),
+});
 export const BRUNO_Y = 190;
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
 export const isCutscene = (bruno, fight, kirill = -1, mentor = -1, vlad = -1) =>
-  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || mentor === 1 || mentor === 3 || vlad === 1;
+  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || mentor === 1 || mentor === 3 || vlad === 1 || vlad === 3 || vlad === 5;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
@@ -123,7 +128,7 @@ export function decodeFrame(buffer) {
   for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 5) throw new Error('Invalid impact style or boss');
+    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 8) throw new Error('Invalid impact style or boss');
   }
   reader.select(FrameSection.phase);
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
@@ -173,7 +178,7 @@ export function decodeFrame(buffer) {
     const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
     for (let n=0;n<nukes;n++) {
       const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
-      if (bomb.boss < 0 || bomb.boss > 5 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      if (bomb.boss < 0 || bomb.boss > 8 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
   }
@@ -248,19 +253,20 @@ export function decodeFrame(buffer) {
     for (let i=0;i<count;i++) { const id=int(); if(id<=0 || seen.has(id) || removed.has(id)) throw new Error('Invalid plane removal'); removed.add(id); planes.removed.push(id); }
   }
   let vlad = null;
-  if (reader.optional(FrameSection.vlad)) {
-    if (int() !== FrameSection.vlad) throw new Error('Invalid Vlad section');
+  const vladFinal = reader.optional(FrameSection.vladFinal);
+  if (vladFinal || reader.optional(FrameSection.vlad)) {
+    if (int() !== (vladFinal ? FrameSection.vladFinal : FrameSection.vlad)) throw new Error('Invalid Vlad section');
     const phase = int(), started = int(), facing = int(), walkTime = float(), strikeTime = float(), size = float();
-    if (phase < 0 || phase > 2 || started < 0 || started > frame.tick || ![-1, 1].includes(facing)
+    if (phase < 0 || phase > (vladFinal ? 6 : 2) || started < 0 || started > frame.tick || ![-1, 1].includes(facing)
       || walkTime < 0 || strikeTime < -1 || size < 1 || size > 3) throw new Error('Invalid Vlad state');
-    const flights = () => {
+    const flights = (kisses = false) => {
       const count = int(), updates = int();
-      const flights = /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,radius:number}>} */ ([]);
+      const flights = /** @type {Array<{id:number,tick:number,x:number,y:number,vx:number,vy:number,angle:number,radius:number,owner:number}>} */ ([]);
       const removed = /** @type {number[]} */ ([]), seen = new Set();
-      if (count < 0 || count > 128 || updates < 0 || updates > count || updates * 32 > reader.remaining()) throw new Error('Invalid Vlad flights');
+      if (count < 0 || count > 128 || updates < 0 || updates > count || updates * (kisses ? 36 : 32) > reader.remaining()) throw new Error('Invalid Vlad flights');
       for (let i = 0; i < updates; i++) {
-        const f = { id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), angle: float(), radius: float() };
-        if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.radius < 4 || f.radius > 320
+        const f = { id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), angle: float(), radius: float(), owner: kisses ? int() : -1 };
+        if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || kisses && (f.owner < 0 || f.owner > 2 || f.radius > 50) || f.radius < 4 || f.radius > 320
           || Math.abs(f.vx) > 6001 || Math.abs(f.vy) > 6001 || f.x < -640 || f.x > ARENA_WIDTH + 640
           || f.y < -640 || f.y > ARENA_HEIGHT + 640) throw new Error('Invalid Vlad flight');
         seen.add(f.id); flights.push(f);
@@ -273,11 +279,32 @@ export function decodeFrame(buffer) {
       }
       return { count, flights, removed };
     };
-    vlad = { phase, started, facing, walkTime, strikeTime, size, keys: flights(), combines: flights() };
+    vlad = { phase, started, facing, walkTime, strikeTime, size, keys: flights(), combines: flights(), ...idleVladExtras() };
+    if (vladFinal) {
+      vlad.rageUntil = int(); const revenge = int(); vlad.rate = float(); vlad.revenge = revenge === 1;
+      if (vlad.rageUntil < 0 || ![0,1].includes(revenge) || vlad.rate < 1 || vlad.rate > 3) throw new Error('Invalid Vlad rage');
+      for (let i=0;i<3;i++) {
+        const g = { x:float(), y:float(), hp:float(), maxHp:float(), facing:int(), walkTime:float(), frost:frostState(), stun:int() };
+        if (g.x < 0 || g.x > ARENA_WIDTH || g.y < 0 || g.y > ARENA_HEIGHT || g.hp < 0 || g.maxHp <= 0 || g.hp > g.maxHp
+          || ![-1,1].includes(g.facing) || g.walkTime < 0 || g.stun < 0) throw new Error('Invalid Goth state');
+        vlad.goths.push(g);
+      }
+      vlad.kisses = flights(true);
+      vlad.sword = { phase:int(), age:float(), angle:float(), targetX:float(), targetY:float() };
+      const sword = vlad.sword;
+      if (sword.phase < 0 || sword.phase > 3 || sword.age < 0 || sword.targetX < 0 || sword.targetX > ARENA_WIDTH || sword.targetY < 0 || sword.targetY > ARENA_HEIGHT) throw new Error('Invalid sword state');
+      const count = int(), seen = new Set();
+      if (count < 0 || count > 16 || count * 20 > reader.remaining()) throw new Error('Invalid phantom count');
+      for (let i=0;i<count;i++) {
+        const ghost = {id:int(),x:float(),y:float(),angle:float(),age:float()};
+        if (ghost.id <= 0 || seen.has(ghost.id) || ghost.x < 0 || ghost.x > ARENA_WIDTH || ghost.y < 0 || ghost.y > ARENA_HEIGHT || ghost.age < 0 || ghost.age > 5) throw new Error('Invalid phantom');
+        seen.add(ghost.id); vlad.ghosts.push(ghost);
+      }
+    }
   }
   if (Number(!!kirill) + Number(!!mentor) + Number(!!vlad) > 1 || !kirill && pickups.nukes.some(nuke => nuke.boss === 2)
     || !mentor && pickups.nukes.some(nuke => (nuke.boss === 3 || nuke.boss === 4))
-    || !vlad && pickups.nukes.some(nuke => nuke.boss === 5)) throw new Error('Invalid encounter target');
+    || !vlad && pickups.nukes.some(nuke => nuke.boss >= 5)) throw new Error('Invalid encounter target');
   const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
   if (reader.optional(0x564c5431)) {
     if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
@@ -310,7 +337,7 @@ export function decodeFrame(buffer) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
       if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 2010
-        || state.boss < -1 || state.boss > 5 || state.markUntil < 0 || state.linkUntil < 0
+        || state.boss < -1 || state.boss > 8 || state.markUntil < 0 || state.linkUntil < 0
         || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
         || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT
         || (state.boss === -1 ? state.markUntil !== 0 || state.rx !== 0 || state.ry !== 0 : actor.hp <= 0 || state.markUntil <= motionTick || state.rx <= 0 || state.ry <= 0)
@@ -360,12 +387,12 @@ export function decodeFrame(buffer) {
       const size = int(), actor = actors.find(a => a.id === state.id);
       if (!actor || actor.kit.kind !== 4 || seen.has(state.id) || state.until < 0 || state.until > motionTick + 3
           || state.until !== 0 && (state.until <= motionTick || actor.hp <= 0) || !point(state.x, state.y) || !point(state.endX, state.endY)
-          || state.growth < 0 || state.growth > 10 || state.charged < 0 || state.charged > 1 || state.boss < -1 || state.boss > 5
+          || state.growth < 0 || state.growth > 10 || state.charged < 0 || state.charged > 1 || state.boss < -1 || state.boss > 8
           || state.until === 0 && (state.boss !== -1 || state.growth !== 0) || size < 0 || size > 16 || size * 24 > reader.remaining()) throw new Error('Invalid parasite state');
       seen.add(state.id); const bosses = new Set();
       for (let j = 0; j < size; j++) {
         const spore = { boss: int(), until: int(), x: float(), y: float(), rx: float(), ry: float() };
-        if (spore.boss < 0 || spore.boss > 5 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 300
+        if (spore.boss < 0 || spore.boss > 8 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 300
             || !point(spore.x, spore.y) || spore.rx <= 0 || spore.ry <= 0 || spore.rx > ARENA_WIDTH || spore.ry > ARENA_HEIGHT) throw new Error('Invalid attached spore');
         bosses.add(spore.boss); state.spores.push(spore);
       }

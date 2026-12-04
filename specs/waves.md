@@ -4,7 +4,7 @@ Owns boss sequencing, wave counters and recovery within an endless match. Single
 
 ## Sequence and counters
 
-A new match starts at wave 1. Each wave is one complete independent boss encounter. Timur includes Bruno and their full finale; Bruno never occupies another slot in the cycle. Kirill includes his transformation and final life. Vlad includes his stimulant transition and second life. Intermediate deaths and cutscenes do not advance the wave.
+A new match starts at wave 1. Each wave is one complete independent boss encounter. Timur includes Bruno and their full finale; Bruno never occupies another slot in the cycle. Kirill includes his transformation and final life. Vlad includes his stimulant, linked Goth stage and sword finale. Intermediate deaths and cutscenes do not advance the wave.
 
 Each cycle contains every registered encounter exactly once, shuffled with Fisher–Yates by the server. After its final encounter, independently shuffle another full cycle and continue indefinitely. Repetition across cycle boundaries is allowed. The scheduler retains only one cycle, bounded by the number of registered encounters; it does not accumulate match history or assume two bosses.
 

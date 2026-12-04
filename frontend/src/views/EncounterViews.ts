@@ -4,6 +4,7 @@ import { Bruno, brunoTexture } from '../Bruno';
 import { KirillView, kirillTextures } from '../Kirill';
 import { MentorView, mentorTextures } from '../Mentor';
 import { VladView, vladTextures } from '../Vlad';
+import { gothTextures, gothCoordinate } from '../VladGoths';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
@@ -179,28 +180,45 @@ const mentorModule = {
     };
   },
 };
-type VladArt = [Awaited<ReturnType<typeof vladTextures>>, VoltArt, Texture];
+type VladArt = [Awaited<ReturnType<typeof vladTextures>>, VoltArt, Texture, Awaited<ReturnType<typeof gothTextures>>];
 const vladModule = {
-  id: 'VLAD', load: () => Promise.all([vladTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/vlad_background.webp')]),
-  create: ([art, volt, background]: VladArt): EncounterView => {
-    const view = layers(background), vlad = new VladView(art), primary = status(volt, view.overlay);
+  id: 'VLAD', load: () => Promise.all([vladTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/vlad_background.webp'), gothTextures()]),
+  create: ([art, volt, background, gothArt]: VladArt): EncounterView => {
+    const view = layers(background), vlad = new VladView(art,gothArt), primary = status(volt, view.overlay);
+    const gothStatus = Array.from({length:3},()=>status(volt,view.overlay));
     view.body.addChild(vlad.combines.root, vlad.keys.root, vlad.fighter);
+    view.body.addChild(vlad.goths.ground,vlad.goths.bodies,vlad.kisses.root,vlad.phantoms,vlad.weapons,vlad.goths.overlay);
+    view.overlay.addChild(vlad.effects);
     let destroyed = false;
     const reset = () => { vlad.reset(); view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false; };
     reset();
-    return { ...view, reset, spectate: primaryCameraTarget, clip: () => null,
+    return { ...view, reset, spectate: (c,target) => {
+        const index=c.world.vlad?.goths.findIndex(g=>g.hp>0)??-1; const goth=c.world.vlad?.goths[index];
+        if(c.world.bossHp<=0 && c.world.vlad?.phase===4 && goth){target.x=gothCoordinate(c,index,'x');target.y=gothCoordinate(c,index,'y');}else primaryCameraTarget(c,target);
+      }, clip: () => null,
       camera: (c, cue) => {
         const s = c.world.vlad;
-        return !!s && s.phase === 1 && cameraCue(cue, 'vlad-stimulant', (c.world.tick - s.started) / 60 + c.extrapolate,
-          c.room.settings.vladTransformationDuration, c.bossX, c.bossY);
+        if(!s || ![1,3,5].includes(s.phase))return false;
+        const age=(c.world.tick-s.started)/60+c.extrapolate;
+        return cameraCue(cue, `vlad-scene-${s.phase}`, age,
+          s.phase===1?c.room.settings.vladTransformationDuration:s.phase===3?c.room.settings.vladGothArrivalDuration:c.room.settings.vladFinaleDuration,
+          s.phase===3&&age<1.6?(s.goths[0]?.x??c.bossX):c.bossX,s.phase===3&&age<1.6?(s.goths[0]?.y??c.bossY):c.bossY);
       },
-      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age, c.bossX, c.bossY),
+      hit: (hit, age, c, projectiles) => {
+        const g=hit.boss>=6?c.world.vlad?.goths[hit.boss-6]:undefined;
+        projectiles.hit(hit,age,g?gothCoordinate(c,hit.boss-6,'x'):c.bossX,g?gothCoordinate(c,hit.boss-6,'y'):c.bossY);
+      },
       update: c => {
         view.background.visible = view.body.visible = view.overlay.visible = c.world.tick >= 0;
         vlad.update(c);
         const active = c.living && !c.cinematic && c.world.bossHp > 0;
         primary.frost.update(c.world.frost.timur, c.world.motionTick, c.bossX, c.bossY, active, c.world.volt.primaryStunUntil > c.world.motionTick);
         primary.stun.update(c.world.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, active);
+        for(let i=0;i<3;i++){
+          const g=c.world.vlad?.goths[i],show=c.living&&!c.cinematic&&c.world.vlad?.phase===4&&!!g&&g.hp>0;
+          gothStatus[i].frost.update(g?.frost??c.world.frost.bruno,c.world.motionTick,gothCoordinate(c,i,'x'),gothCoordinate(c,i,'y'),show,(g?.stun??0)>c.world.motionTick);
+          gothStatus[i].stun.update(g?.stun??0,c.displayMotion,g?.x??0,g?.y??0,show);
+        }
       },
       destroy: () => { if (!destroyed) { destroyed = true; reset(); release(view); } },
     };

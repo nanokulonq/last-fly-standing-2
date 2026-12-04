@@ -52,7 +52,7 @@ public final class Engine {
         boolean redirected;
         boolean sporeSpread;
     }
-    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD }
+    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD, GOTH_ONE, GOTH_TWO, GOTH_THREE }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
     private final ArrayList<Impact> impacts = new ArrayList<>();
     static final int PLAYER_HIT_HEADER_BYTES = 8, PLAYER_HIT_LIMIT = 256;
@@ -92,6 +92,7 @@ public final class Engine {
     private Settings combatSettings;
     private int combatWave = -1;
     private int matchPlayers = 1, combatPlayers;
+    int startingPlayers() { return matchPlayers; }
     private WaveCombat combat;
     WaveCombat combat() {
         if (combatSettings != settings || combatWave != wave || combatPlayers != matchPlayers) {

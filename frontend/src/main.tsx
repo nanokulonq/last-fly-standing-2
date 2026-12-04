@@ -127,7 +127,7 @@ function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: n
 
 function Cutscene() {
   const { bruno, fightPhase, mentor, vlad } = world;
-  if (vlad?.phase === 1) return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="vlad-stimulant"><p role="status"><small className="cutscene-speaker">{t("Vlad Levchik")}</small><span lang="ru">ААААААА, МНЕ НУЖНО ГЗТ</span></p></div>;
+  if (vlad && [1,3,5].includes(vlad.phase)) return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="vlad-stimulant"><p role="status"><small className="cutscene-speaker">{t("Vlad Levchik")}</small><span lang="ru">{vlad.phase===1?'ААААААА, МНЕ НУЖНО ГЗТ':vlad.phase===3?'АААААААААА СИЛА ГОМЕЛЯ':vlad.revenge?'Я ОТОМЩУ':''}</span></p></div>;
   let scene, line;
   if (mentor?.phase === 1) {
     const age=(world.tick-mentor.started)/60;
@@ -205,10 +205,11 @@ function Match(audio: AudioVolumeProps) {
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? t("Boss battle") : t`Wave ${room.wave}`}</div>
           <div className={(dual || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
             {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
-              phase={world.vlad && !ended ? t`Phase ${world.vlad.phase === 0 ? 1 : 2}` : world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
+              phase={world.vlad && !ended ? t`Phase ${world.vlad.phase < 2 ? 1 : world.vlad.phase === 2 ? 2 : world.vlad.phase < 5 ? 3 : 4}` : world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
             {!ended && world.mentor && world.mentor.phase > 0 && <BossHealth name="Assistant Alexander" hp={world.mentor.assistantHp} max={world.mentor.assistantMaxHp}/>}
           </div>
+          {!ended && world.vlad && world.vlad.rageUntil > world.motionTick && <div className="spectating vlad-rage" role="status">{t`Rage · ${Math.ceil((world.vlad.rageUntil-world.motionTick)/60)}s`}</div>}
           {!ended && waiting && <div className="spectating" role="status">{t("Spectating · You’ll play next match")}</div>}
         </div>
 
@@ -220,7 +221,7 @@ function Match(audio: AudioVolumeProps) {
             {t("FPS ")}{metrics.fps} {t("· Frame ")}{metrics.frameMs.toFixed(2)} {t("ms")}<br/>
             {t("Ping ")}{ping} {t("ms · Server 60 Hz")}<br/>
             {t("Tick ")}{world.tickMs.toFixed(3)} {t("ms")}<br/>
-            {room.encounter === 'VLAD' ? <>{t("Thrown keys ")}{world.vlad?.keys.count ?? 0}<br/>{t("Combines ")}{world.vlad?.combines.count ?? 0}<br/></> : room.encounter === 'MENTOR' ? <>{t("Mentor torpedoes ")}{world.mentor?.count ?? 0}<br/>{t("Wood planes ")}{world.mentor?.planes.count ?? 0}<br/>{t("Beams ")}{world.mentor?.beamPhase === 2 ? t("active") : world.mentor?.beamPhase === 1 ? t("projection") : t("cooldown")}<br/></> : kirill ? <>{t("Kirill hazards ")}{kirillState?.count ?? 0}<br/></> : <>
+            {room.encounter === 'VLAD' ? <>{t("Kisses ")}{world.vlad?.kisses.count ?? 0}<br/>{t("Thrown keys ")}{world.vlad?.keys.count ?? 0}<br/>{t("Combines ")}{world.vlad?.combines.count ?? 0}<br/></> : room.encounter === 'MENTOR' ? <>{t("Mentor torpedoes ")}{world.mentor?.count ?? 0}<br/>{t("Wood planes ")}{world.mentor?.planes.count ?? 0}<br/>{t("Beams ")}{world.mentor?.beamPhase === 2 ? t("active") : world.mentor?.beamPhase === 1 ? t("projection") : t("cooldown")}<br/></> : kirill ? <>{t("Kirill hazards ")}{kirillState?.count ?? 0}<br/></> : <>
               {t("Tongue ")}{t(['idle', 'warning', 'extending', 'chasing', 'retracting'][world.tongue.phase])} · {world.tongue.time.toFixed(2)} {t("s")}<br/>
               {showBruno && <>{t("Bruno ")}{t(['dormant', 'intro', 'approach', 'warning', 'firing', 'cooldown', 'outro', 'defeated', 'reviving'][brunoPhase])} · {world.bruno.time.toFixed(2)} {t("s")}<br/></>}
               {t("Encounter ")}{t(['opening', 'turnstiles', 'absorption', 'revival', 'final'][world.fightPhase])} · {world.fightTime.toFixed(2)} {t("s")}<br/>
@@ -229,7 +230,7 @@ function Match(audio: AudioVolumeProps) {
             </>}
             {t("Player shots ")}{world.playerBullets}<br/>
             {t("Boss shots ")}{world.bossBullets}<br/>
-            {t("Total ")}{world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0) + (world.mentor?.planes.count ?? 0) + (world.vlad?.keys.count ?? 0) + (world.vlad?.combines.count ?? 0)} / 10,000<br/>
+            {t("Total ")}{world.playerBullets + world.bossBullets + world.arrowCount + world.turnstileCount + (kirillState?.count ?? 0) + (world.mentor?.count ?? 0) + (world.mentor?.planes.count ?? 0) + (world.vlad?.keys.count ?? 0) + (world.vlad?.combines.count ?? 0) + (world.vlad?.kisses.count ?? 0)} / 10,000<br/>
             {t("In ")}{(metrics.inRate / 1024).toFixed(1)} {t("KiB/s")}<br/>
             {t("Out ")}{(metrics.outRate / 1024).toFixed(1)} {t("KiB/s ")}</div>
         )}

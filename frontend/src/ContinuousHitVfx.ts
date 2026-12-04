@@ -5,7 +5,7 @@ import type { Impact } from './store';
 /** One reusable number per boss; continuous damage never creates splats or particle bursts. */
 export class ContinuousHitVfx {
   readonly layer = new Container();
-  private readonly bosses: ({ root: Container; glyphs: Sprite[]; pending: number; clock: number; age: number; amount: number } | undefined)[] = new Array(6);
+  private readonly bosses: ({ root: Container; glyphs: Sprite[]; pending: number; clock: number; age: number; amount: number } | undefined)[] = new Array(9);
   constructor() { this.layer.visible = false; }
   hit(hit: Impact, age: number, x: number, y: number) {
     if (hit.damage <= 0 || age >= .9 || hit.boss < 0 || hit.boss >= this.bosses.length) return;

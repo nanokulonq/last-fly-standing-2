@@ -2,7 +2,7 @@
 
 Owns the Timur and Bruno encounter, one boss slot in the [endless wave cycle](waves.md). [TimurEncounter.java](../backend/src/main/java/game/TimurEncounter.java) owns Timur's body, phases, tongue, kick, [Bruno](../backend/src/main/java/game/Bruno.java), rain and gates, including their update/cleanup scheduling. Shared ownership and registration rules belong to [waves](waves.md#adding-a-boss). Host-configurable HP, movement, tongue, kick distance and tracking values belong to [Settings.java](../backend/src/main/java/game/Settings.java). See [Kirill Zhukov](kirill.md) for his encounter and [game loop](game-loop.md#clocks-and-cutscenes) for shared cutscene pause semantics.
 
-The independent [Vlad Levchik encounter](vlad.md) owns wrench strikes, three-key cones, arena combines and his stimulant second life.
+The independent [Vlad Levchik encounter](vlad.md) owns wrench strikes, three-key cones, arena combines, stimulant, linked Goth stage and sword finale.
 
 ## Encounter sequence
 

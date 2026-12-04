@@ -37,7 +37,7 @@ test('Symbiote state and actual healing decode identically in legacy and reorder
   assert.equal(decodeFrame(snapshot).symbiote.states.get(1).ally, 2); assert.deepEqual(decodeFrame(snapshot).symbiote.heals, []);
 });
 test('Symbiote rejects malformed ownership, bounds, timers, links, healing and truncation', () => {
-  for (const [offset, value, float = false] of [[452, 9], [456, 2], [460, 2010.1, true], [460, NaN, true], [464, 6], [468, 60],
+  for (const [offset, value, float = false] of [[452, 9], [456, 2], [460, 2010.1, true], [460, NaN, true], [464, 9], [468, 60],
     [472, -1, true], [480, 0, true], [484, Infinity, true], [488, 1], [488, 99], [492, 60], [496, 129], [500, 0], [508, 61], [512, -.1, true], [516, 3]]) {
     const bytes = fixture(), view = new DataView(bytes); view[float ? 'setFloat32' : 'setInt32'](offset, value, true);
     assert.throws(() => decodeFrame(bytes), /Symbiote/, `${offset}=${value}`);

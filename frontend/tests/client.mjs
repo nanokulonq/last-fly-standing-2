@@ -79,6 +79,10 @@ export class Client {
   }
   shootBoss(preferBruno = false) {
     if (!this.frame || isCutscene(this.frame.bruno.phase, this.frame.fightPhase, this.frame.kirill?.phase, this.frame.mentor?.phase, this.frame.vlad?.phase)) return;
+    if(this.frame.vlad?.phase === 4 && this.frame.bossHp <= 0) {
+      const target=this.frame.vlad.goths.find(g=>g.hp>0);
+      if(target){this.input(0,0,target.x,target.y);return;}
+    }
     if(this.frame.mentor && this.frame.bossHp <= 0 && this.frame.mentor.assistantHp > 0) {
       this.input(0,0,this.frame.mentor.assistantX,this.frame.mentor.assistantY); return;
     }

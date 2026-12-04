@@ -48,7 +48,7 @@ class VladTest {
         assertEquals(x - e.settings.vladSpeed() * 2 * Engine.DT, e.body().x, 1e-9); assertEquals(-1, v.facing);
         v.keys.spawn(e, e.body().x, e.body().y, 0, v.size(e));
         assertEquals(1000, v.keys.flights.getFirst().speed); assertEquals(24, v.keys.flights.getFirst().radius);
-        v.damage(e, e.primaryBoss(), 99999); assertTrue(v.defeated(e));
+        v.damage(e, e.primaryBoss(), 99999); assertEquals(VladEncounter.ARRIVAL, v.phase); assertFalse(v.defeated(e));
     }
     @Test void keysResolveEarliestInterceptAndCombinesPierceEachFlyOnceWithRelativeSweeps() throws Exception {
         Engine e = arena("{}", 2); VladEncounter v = v(e); double x = e.body().x, y = e.body().y;

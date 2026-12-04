@@ -28,6 +28,7 @@ export const turnstileState = new Map<number, Turnstile>();
 type KirillFrame = NonNullable<ReturnType<typeof decodeFrame>['kirill']>;
 export type VladFrame = NonNullable<ReturnType<typeof decodeFrame>['vlad']>;
 export const vladKeys = new Map<number, VladFrame['keys']['flights'][number]>();
+export const vladKisses = new Map<number, VladFrame['kisses']['flights'][number]>();
 export const vladCombines = new Map<number, VladFrame['combines']['flights'][number]>();
 export type MentorFrame = NonNullable<ReturnType<typeof decodeFrame>['mentor']>;
 export type MentorFlight = MentorFrame['flights'][number] & { previous?: MentorFrame['flights'][number] };
@@ -44,10 +45,10 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
-  world.vlad = null; vladKeys.clear(); vladCombines.clear();
+  world.previousVlad = null; world.vlad = null; vladKeys.clear(); vladCombines.clear(); vladKisses.clear();
   world.mentor = null; mentorFlights.clear(); mentorPlanes.clear(); mentorMoney.length = 0;
   world.pickups = idlePickups(); arrowState.clear(); turnstileState.clear();
   world.mouthOpenUntil = -1; world.swallowedTick = -100; world.arrowCount = world.turnstileCount = 0;
@@ -136,13 +137,15 @@ export async function connect(code?: string) {
       } else {
         world.kirill = null; kirillFlights.clear(); kirillEffects.length = 0;
       }
-      world.vlad = vlad;
+      world.previousVlad = world.vlad; world.vlad = vlad;
       if (vlad) {
+        for (const f of vlad.kisses.flights) vladKisses.set(f.id, f);
+        for (const id of vlad.kisses.removed) vladKisses.delete(id);
         for (const f of vlad.keys.flights) vladKeys.set(f.id, f);
         for (const id of vlad.keys.removed) vladKeys.delete(id);
         for (const f of vlad.combines.flights) vladCombines.set(f.id, f);
         for (const id of vlad.combines.removed) vladCombines.delete(id);
-      } else { vladKeys.clear(); vladCombines.clear(); }
+      } else { vladKeys.clear(); vladCombines.clear(); vladKisses.clear(); }
       world.mentor = mentor;
       if (mentor) {
         for (const f of mentor.planes.flights) mentorPlanes.set(f.id, f);

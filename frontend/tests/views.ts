@@ -1,15 +1,16 @@
 import { Application, Container, Text, type Texture } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import type { ViewFrame } from '../src/views/types';
-import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorPlanes, mentorMoney, vladKeys, vladCombines, type Actor, type Room } from '../src/store';
+import { world, arrowState, turnstileState, kirillFlights, mentorFlights, mentorPlanes, mentorMoney, vladKeys, vladCombines, vladKisses, type Actor, type Room } from '../src/store';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { vladTextures } from '../src/Vlad';
+import { gothTextures } from '../src/VladGoths';
 import { mentorTextures } from '../src/Mentor';
 import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
 import { symbioteTextures } from '../src/SymbioteVfx';
-import { idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
+import { idleVladExtras, idleKit, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
 import type { CameraCue } from '../src/arenaGeometry.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import { PassiveMeter } from '../src/PassiveMeter';
@@ -33,7 +34,7 @@ async function run() {
     assistantFrost:{stacks:0,freezeUntil:0,freezePower:0,scale:1},assistantStun:0,primaryStun:0,
     mentorEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},assistantEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},
     planes:{count:0,flights:[],removed:[]}, beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
-  world.vlad = { phase: 0, started: 0, facing: 1, walkTime: 1, strikeTime: -1, size: 1, keys: {count:0,flights:[],removed:[]}, combines: {count:0,flights:[],removed:[]} };
+  world.vlad = { ...idleVladExtras(), phase: 0, started: 0, facing: 1, walkTime: 1, strikeTime: -1, size: 1, keys: {count:0,flights:[],removed:[]}, combines: {count:0,flights:[],removed:[]} };
   world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1 };
   for (let i = 1; i <= 128; i++) {
     arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
@@ -132,8 +133,8 @@ async function run() {
     for (let cycle = 0; cycle < 3; cycle++) {
       world.vlad!.phase = 2; world.vlad!.size = 2;
       for (let id = 1; id <= 128; id++) {
-        vladKeys.set(id, {id,tick:0,x:900,y:500,vx:1000,vy:0,angle:0,radius:24});
-        vladCombines.set(id, {id,tick:0,x:900,y:500,vx:750,vy:0,angle:0,radius:180});
+        vladKeys.set(id, {id,tick:0,x:900,y:500,vx:1000,vy:0,angle:0,radius:24,owner:-1});
+        vladCombines.set(id, {id,tick:0,x:900,y:500,vx:750,vy:0,angle:0,radius:180,owner:-1});
       }
       frame.cinematic = false; vladView.update(frame);
       const [combines, keys, rig] = vladView.body.children as Container[];
@@ -149,6 +150,24 @@ async function run() {
       vladView.reset(); vladView.reset(); vladKeys.clear(); vladCombines.clear();
       check(!vladView.body.visible && keys.children.every(s => !s.visible), 'Vlad reset leaked flights');
       world.vlad!.phase = 0; world.vlad!.size = 1; world.vlad!.facing = 1; frame.cinematic = false;
+    }
+    for(let cycle=0;cycle<3;cycle++){
+      const state=world.vlad!;state.phase=4;state.size=1;state.rageUntil=600;state.rate=2;
+      state.goths=Array.from({length:3},(_,i)=>({x:700+i*200,y:500,hp:i===0?0:100,maxHp:100,facing:1,walkTime:1,frost:{stacks:0,freezeUntil:0,freezePower:0,scale:1},stun:0}));
+      for(let id=1;id<=128;id++)vladKisses.set(id,{id,tick:0,x:700,y:500,vx:450,vy:0,angle:0,radius:14,owner:id%3});
+      vladView.update(frame);
+      const bodies=vladView.body.getChildByLabel('goth-bodies')!,overhead=vladView.body.getChildByLabel('goth-overhead')!,kisses=vladView.body.getChildByLabel('goth-kisses')!;
+      check(bodies.children.filter(c=>c.visible).length===2,'Dead Goth remained visible');
+      check(overhead.children.filter(c=>c.label==='goth-health'&&c.visible).length===2,'Goth health was not attached above living rigs');
+      check(kisses.children.length===128,'Kiss pool exceeded its bound');
+      state.phase=6;state.size=2;state.sword={phase:3,age:.18,angle:0,targetX:1200,targetY:500};
+      state.ghosts=Array.from({length:16},(_,i)=>({id:i+1,x:500+i*40,y:600,angle:0,age:.6}));
+      vladView.update(frame);
+      const ghosts=vladView.body.getChildByLabel('vlad-phantoms')!;
+      check(ghosts.children.length===32,'Phantom rig capacity changed');
+      check(!bodies.visible&&!overhead.visible,'Goths leaked into the sword finale');
+      vladView.reset();vladView.reset();vladKisses.clear();state.ghosts=[];state.goths=[];state.phase=0;state.size=1;state.rageUntil=0;state.rate=1;
+      check(ghosts.children.every(c=>!c.visible),'Reset retained a phantom');
     }
     const mentorView = encounters[2];
     let flightCapacity = 0, moneyCapacity = 0;
@@ -246,6 +265,7 @@ async function run() {
   check(Object.values(await symbioteTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Slime atlas destroyed across mounts');
   check(Object.values(await mentorTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Mentor art destroyed across mounts');
   check(Object.values(await vladTextures()).every(t => !t.destroyed && !t.source.destroyed), 'Vlad art destroyed across mounts');
+  check(Object.values(await gothTextures()).every(t=>!t.destroyed&&!t.source.destroyed),'Goth art destroyed across mounts');
   document.getElementById('result')!.textContent = 'PASS: shared graphics preload before renderer creation; independent arena backgrounds and cached texture survival; cinematic camera cues and world effect parenting; immediate tongue/laser cancellation; two WebGL mounts; all four encounters; Vlad mirrored gait, doubled rig, forward combines, 256 pooled flights and cinematic/reset lifecycle; five classes; all six projectile styles; 1,000 pooled shots; 128 rain and 128 gate views; 128 torpedoes, 128 wood planes and 96 money effects; Alexander eye alignment and cutscene/reset lifecycle; mirrored Mentor gait and both beam axes; repeated wave reset/destroy; shared texture identity.';
 }
 run().catch(error => { document.getElementById('result')!.textContent = `FAIL: ${error.stack ?? error}`; throw error; });

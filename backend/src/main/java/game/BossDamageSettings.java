@@ -15,9 +15,13 @@ public record BossDamageSettings(
         double mentorEye,
         double mentorTorpedo,
         double vladCombine,
+        double vladGhost,
+        double vladGothAura,
+        double vladGothKiss,
         double vladKey,
-        double vladMelee) {
-    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+        double vladMelee,
+        double vladSword) {
+    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0);
     public static BossDamageSettings defaults() { return DEFAULTS; }
 
     public BossDamageSettings {
@@ -47,9 +51,17 @@ public record BossDamageSettings(
         mentorTorpedo = Engine.round(mentorTorpedo);
         Settings.check(vladCombine, 0.0, 100000.0);
         vladCombine = Engine.round(vladCombine);
+        Settings.check(vladGhost, 0.0, 100000.0);
+        vladGhost = Engine.round(vladGhost);
+        Settings.check(vladGothAura, 0.0, 100000.0);
+        vladGothAura = Engine.round(vladGothAura);
+        Settings.check(vladGothKiss, 0.0, 100000.0);
+        vladGothKiss = Engine.round(vladGothKiss);
         Settings.check(vladKey, 0.0, 100000.0);
         vladKey = Engine.round(vladKey);
         Settings.check(vladMelee, 0.0, 100000.0);
         vladMelee = Engine.round(vladMelee);
+        Settings.check(vladSword, 0.0, 100000.0);
+        vladSword = Engine.round(vladSword);
     }
 }

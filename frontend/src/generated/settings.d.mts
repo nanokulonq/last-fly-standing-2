@@ -59,6 +59,25 @@ export type Settings = {
   vladCombineLifetime: number;
   vladCombineRadius: number;
   vladCombineSpeed: number;
+  vladDashDistance: number;
+  vladDashInterval: number;
+  vladDashSpeed: number;
+  vladDashWarning: number;
+  vladFinaleDuration: number;
+  vladGhostInterval: number;
+  vladGhostWarning: number;
+  vladGothArrivalDuration: number;
+  vladGothArrivalRadius: number;
+  vladGothAuraInterval: number;
+  vladGothAuraRadius: number;
+  vladGothHp: number;
+  vladGothKissInterval: number;
+  vladGothKissLifetime: number;
+  vladGothKissRadius: number;
+  vladGothKissSpeed: number;
+  vladGothLifesteal: number;
+  vladGothSpeed: number;
+  vladGothVolleyInterval: number;
   vladHp: number;
   vladKeyInterval: number;
   vladKeyLifetime: number;
@@ -68,7 +87,14 @@ export type Settings = {
   vladMeleeInterval: number;
   vladMeleeRadius: number;
   vladPhaseMultiplier: number;
+  vladRageDuration: number;
+  vladRageMultiplier: number;
   vladSpeed: number;
+  vladSwordActive: number;
+  vladSwordReach: number;
+  vladSwordRecovery: number;
+  vladSwordWidth: number;
+  vladSwordWindup: number;
   vladTransformationDuration: number;
   vladVolleyInterval: number;
   classes?: ClassSettings;
@@ -143,8 +169,12 @@ export type BossDamageSettings = {
   mentorEye: number;
   mentorTorpedo: number;
   vladCombine: number;
+  vladGhost: number;
+  vladGothAura: number;
+  vladGothKiss: number;
   vladKey: number;
   vladMelee: number;
+  vladSword: number;
 };
 export type WaveScalingSettings = {
   timurHp: number;
@@ -168,9 +198,14 @@ export type WaveScalingSettings = {
   mentorHp: number;
   mentorTorpedo: number;
   vladCombine: number;
+  vladGhost: number;
+  vladGothAura: number;
+  vladGothHp: number;
+  vladGothKiss: number;
   vladHp: number;
   vladKey: number;
   vladMelee: number;
+  vladSword: number;
 };
 export type KirillSettings = {
   preparationDuration: number;

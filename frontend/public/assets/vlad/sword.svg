@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="448" viewBox="0 0 144 448">
+<g stroke="#20232d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<!-- wrapped handle and heavy pommel -->
+<path d="M59 331 L85 331 83 417 Q72 426 61 417Z" fill="#503c39"/>
+<path d="M60 346 L84 356 84 368 60 358Z M60 372 L84 382 83 394 61 384Z M61 398 L83 408 82 417 62 412Z" fill="#977467" stroke-width="2.5"/>
+<path d="M58 414 Q72 410 86 414 L90 429 Q89 441 72 441 Q55 441 54 429Z" fill="#777e8e"/>
+<path d="M60 421 Q72 417 82 421 L83 426 59 426Z" fill="#c0c5ce" stroke="none"/>
+<path d="M57 432 Q72 437 87 432" fill="none" stroke="#414653" stroke-width="4"/>
+<!-- massive slab blade -->
+<path d="M72 7 L130 47 127 306 105 329 39 329 17 306 14 47Z" fill="#aeb7c5"/>
+<path d="M72 25 L112 56 109 297 95 313 49 313 35 297 32 56Z" fill="#4c5262" stroke-width="3"/>
+<path d="M72 25 L72 313 49 313 35 297 32 56Z" fill="#626b7e" stroke="none"/>
+<path d="M72 25 L112 56 109 297 95 313 72 313Z" fill="#3b414f" stroke="none"/>
+<path d="M72 7 L14 47 17 306 39 329 49 313 35 297 32 56 72 25Z" fill="#dce4ec" stroke="none"/>
+<path d="M72 7 L130 47 127 306 105 329 95 313 109 297 112 56 72 25Z" fill="#8c98ab" stroke="none"/>
+<path d="M72 7 L130 47 127 306 105 329 39 329 17 306 14 47Z" fill="none"/>
+<path d="M24 64 L26 139 M27 161 L28 188" stroke="#f7faff" stroke-width="4" fill="none"/>
+<!-- restrained forged metal wear -->
+<path d="M40 89 L57 77 45 97Z M42 222 L60 209 48 229Z M96 153 L106 143 99 161Z" fill="#919bab" stroke="none"/>
+<path d="M81 274 L98 259" stroke="#222936" stroke-width="3" fill="none"/>
+<!-- short chunky guard -->
+<path d="M30 316 Q72 322 114 316 L119 332 Q120 340 111 344 L86 341 82 349 62 349 58 341 33 344 Q24 340 25 332Z" fill="#515867"/>
+<path d="M31 320 Q72 327 113 320 L115 329 Q72 335 29 329Z" fill="#9da6b6" stroke="none"/>
+<path d="M62 333 Q72 329 82 333 L80 343 64 343Z" fill="#303541" stroke-width="2.5"/>
+</g></svg>

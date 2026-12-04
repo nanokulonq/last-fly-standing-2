@@ -286,6 +286,31 @@ function vladPayload() {
   }
   assert.equal(at, 116); return new Uint8Array(buffer);
 }
+function vladFinalPayload() {
+  const buffer=new ArrayBuffer(352),v=new DataView(buffer);new Uint8Array(buffer).set(vladPayload());
+  v.setInt32(0,0x564c4432,true);v.setInt32(4,4,true);let at=116;
+  const i=n=>{v.setInt32(at,n,true);at+=4;},f=n=>{v.setFloat32(at,n,true);at+=4;};
+  i(600);i(1);f(2);
+  for(let n=0;n<3;n++){f(500+n*300);f(800);f(100);f(100);i(n===0?-1:1);f(2);i(3);i(0);f(0);f(.91);i(0);}
+  i(1);i(1);i(10);i(0);f(500);f(800);f(450);f(0);f(0);f(14);i(2);i(0);
+  i(3);f(.2);f(1);f(900);f(800);i(1);i(11);f(700);f(800);f(1);f(.3);
+  assert.equal(at,352);return new Uint8Array(buffer);
+}
+test('Vlad linked targets, rage, kisses, sword and phantoms decode in both wire formats',()=>{
+  const payload=vladFinalPayload(),section={id:0x564c4432,flags:1,payload},base=voltFrame();
+  const legacy=new Uint8Array(base.byteLength+payload.length);
+  legacy.set(new Uint8Array(base,0,340));legacy.set(payload,340);legacy.set(new Uint8Array(base,340),340+payload.length);
+  const a=decodeFrame(legacy.buffer),b=decodeFrame(envelope([section,...sectionsOf(sectionFrame()).reverse()]));
+  assert.deepEqual(a,b);assert.equal(a.vlad.goths.length,3);assert.equal(a.vlad.goths[0].hp,100);
+  assert.equal(a.vlad.kisses.flights[0].owner,2);assert.equal(a.vlad.rageUntil,600);assert.equal(a.vlad.rate,2);
+  assert.equal(a.vlad.sword.phase,3);assert.equal(a.vlad.ghosts.length,1);
+  for(const [at,n,float=false]of [[4,7],[116,-1],[120,2],[124,4,true],[128,-1,true],[136,101,true],[140,0,true],[144,0],[152,31],[172,-1],[260,129],[296,51,true],[300,3],[308,4],[312,-1,true],[328,17],[332,0],[348,-1,true]]){
+    const invalid=vladFinalPayload();new DataView(invalid.buffer)[float?'setFloat32':'setInt32'](at,n,true);
+    assert.throws(()=>decodeFrame(sectionFrame(base,[{...section,payload:invalid}])));
+  }
+  for(let n=0;n<payload.length;n++)assert.throws(()=>decodeFrame(sectionFrame(base,[{...section,payload:payload.slice(0,n)}])));
+  for(const phase of [3,5])assert.equal(isCutscene(0,0,-1,-1,phase),true);
+});
 test('Vlad phases, cone flights and combines decode in both formats and reversed sections', () => {
   const payload = vladPayload(), section = { id: 0x564c4431, flags: 1, payload };
   const base = voltFrame(), legacy = new Uint8Array(base.byteLength + payload.length);

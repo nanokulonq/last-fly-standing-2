@@ -15,7 +15,7 @@ These documents describe the current agreed behavior and architectural contracts
 | [Classes](classes.md) | Selection/reservation, passives, Q/E, companions and per-boss time scaling. |
 | [Encounters](encounters.md) | Timur/Bruno state machines, vulnerability, cutscenes and finale. |
 | [Kirill Zhukov](kirill.md) | Preparation, interview, transformation, Java questions and coconuts. |
-| [Vlad Levchik](vlad.md) | Walking, wrench attacks, combines, stimulant and second life. |
+| [Vlad Levchik](vlad.md) | Wrench attacks, combines, stimulant, linked Goths, rage and sword finale. |
 | [IT Mentor](mentor.md) | Three phases, Alexander, revival cutscenes, beams, torpedoes, wood planes, aura and eye lasers. |
 | [Arena hazards](hazards.md) | Flypaper rain, swallowing, turnstiles and absorption. |
 | [Between-wave upgrades](upgrades.md) | Paused personal Common/Rare choices, stacking, stat composition and attempt lifecycle. |

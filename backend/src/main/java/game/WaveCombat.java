@@ -2,7 +2,7 @@
 package game;
 
 /** Immutable, cached effective values; computed only when settings, wave or starting player count changes. */
-record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut, double alexanderHp, double alexanderPlane, double mentorAura, double mentorBeam, double mentorEye, double mentorHp, double mentorTorpedo, double vladCombine, double vladHp, double vladKey, double vladMelee) {
+record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut, double alexanderHp, double alexanderPlane, double mentorAura, double mentorBeam, double mentorEye, double mentorHp, double mentorTorpedo, double vladCombine, double vladGhost, double vladGothAura, double vladGothHp, double vladGothKiss, double vladHp, double vladKey, double vladMelee, double vladSword) {
     static final double LIMIT = 1_000_000_000_000d;
     static double scale(double base, double percent, int wave) {
         if (base == 0) return 0;
@@ -34,8 +34,13 @@ record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue
                 scale(s.mentorHp() * players, s.scaling().mentorHp(), wave),
                 scale(s.damage().mentorTorpedo(), s.scaling().mentorTorpedo(), wave),
                 scale(s.damage().vladCombine(), s.scaling().vladCombine(), wave),
+                scale(s.damage().vladGhost(), s.scaling().vladGhost(), wave),
+                scale(s.damage().vladGothAura(), s.scaling().vladGothAura(), wave),
+                scale(s.vladGothHp() * players, s.scaling().vladGothHp(), wave),
+                scale(s.damage().vladGothKiss(), s.scaling().vladGothKiss(), wave),
                 scale(s.vladHp() * players, s.scaling().vladHp(), wave),
                 scale(s.damage().vladKey(), s.scaling().vladKey(), wave),
-                scale(s.damage().vladMelee(), s.scaling().vladMelee(), wave));
+                scale(s.damage().vladMelee(), s.scaling().vladMelee(), wave),
+                scale(s.damage().vladSword(), s.scaling().vladSword(), wave));
     }
 }

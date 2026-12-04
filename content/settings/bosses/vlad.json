@@ -150,6 +150,256 @@
       "label": "Stimulant cutscene duration",
       "unit": "s",
       "step": 0.1
+    },
+    {
+      "path": "vladGothSpeed",
+      "default": 270,
+      "min": 0,
+      "max": 1500,
+      "category": "vlad",
+      "label": "Goth walk speed",
+      "unit": "units/s",
+      "step": 10
+    },
+    {
+      "path": "vladGothArrivalDuration",
+      "default": 6,
+      "min": 3,
+      "max": 15,
+      "category": "vlad",
+      "label": "Goth arrival duration",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGothArrivalRadius",
+      "default": 300,
+      "min": 150,
+      "max": 600,
+      "category": "vlad",
+      "label": "Goth arrival distance",
+      "unit": "units",
+      "step": 10
+    },
+    {
+      "path": "vladGothKissInterval",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 10,
+      "category": "vlad",
+      "label": "Aimed kiss interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGothVolleyInterval",
+      "default": 5,
+      "min": 0.1,
+      "max": 60,
+      "category": "vlad",
+      "label": "All-player kiss interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGothKissSpeed",
+      "default": 450,
+      "min": 10,
+      "max": 2000,
+      "category": "vlad",
+      "label": "Kiss flight speed",
+      "unit": "units/s",
+      "step": 10
+    },
+    {
+      "path": "vladGothKissRadius",
+      "default": 14,
+      "min": 4,
+      "max": 50,
+      "category": "vlad",
+      "label": "Kiss hit radius",
+      "unit": "units",
+      "step": 1
+    },
+    {
+      "path": "vladGothKissLifetime",
+      "default": 10,
+      "min": 0.5,
+      "max": 30,
+      "category": "vlad",
+      "label": "Kiss lifetime",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGothAuraRadius",
+      "default": 140,
+      "min": 0,
+      "max": 400,
+      "category": "vlad",
+      "label": "Love aura radius",
+      "unit": "units",
+      "step": 10
+    },
+    {
+      "path": "vladGothAuraInterval",
+      "default": 1,
+      "min": 0.1,
+      "max": 10,
+      "category": "vlad",
+      "label": "Love aura damage interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGothLifesteal",
+      "default": 10,
+      "min": 0,
+      "max": 100,
+      "category": "vlad",
+      "label": "Goth damage healing multiplier",
+      "unit": "×",
+      "step": 1
+    },
+    {
+      "path": "vladRageDuration",
+      "default": 10,
+      "min": 0,
+      "max": 60,
+      "category": "vlad",
+      "label": "Rage duration",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladRageMultiplier",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "category": "vlad",
+      "label": "Rage speed and attack rate",
+      "unit": "×",
+      "step": 0.1
+    },
+    {
+      "path": "vladFinaleDuration",
+      "default": 3,
+      "min": 2,
+      "max": 10,
+      "category": "vlad",
+      "label": "Sword reveal duration",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladDashInterval",
+      "default": 3,
+      "min": 0.5,
+      "max": 30,
+      "category": "vlad",
+      "label": "Sword dash interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladDashWarning",
+      "default": 0.35,
+      "min": 0.15,
+      "max": 2,
+      "category": "vlad",
+      "label": "Sword dash warning",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladDashSpeed",
+      "default": 2400,
+      "min": 500,
+      "max": 5000,
+      "category": "vlad",
+      "label": "Sword dash speed",
+      "unit": "units/s",
+      "step": 100
+    },
+    {
+      "path": "vladDashDistance",
+      "default": 800,
+      "min": 100,
+      "max": 1500,
+      "category": "vlad",
+      "label": "Sword dash distance",
+      "unit": "units",
+      "step": 50
+    },
+    {
+      "path": "vladSwordReach",
+      "default": 330,
+      "min": 150,
+      "max": 600,
+      "category": "vlad",
+      "label": "Sword reach",
+      "unit": "units",
+      "step": 10
+    },
+    {
+      "path": "vladSwordWidth",
+      "default": 55,
+      "min": 15,
+      "max": 120,
+      "category": "vlad",
+      "label": "Sword hit thickness",
+      "unit": "units",
+      "step": 5
+    },
+    {
+      "path": "vladSwordWindup",
+      "default": 0.12,
+      "min": 0.08,
+      "max": 1,
+      "category": "vlad",
+      "label": "Sword swing windup",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladSwordActive",
+      "default": 0.12,
+      "min": 0.05,
+      "max": 0.5,
+      "category": "vlad",
+      "label": "Sword swing active time",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladSwordRecovery",
+      "default": 0.22,
+      "min": 0.1,
+      "max": 1,
+      "category": "vlad",
+      "label": "Sword swing recovery",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGhostInterval",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "category": "vlad",
+      "label": "Phantom volley interval",
+      "unit": "s",
+      "step": 0.1
+    },
+    {
+      "path": "vladGhostWarning",
+      "default": 0.4,
+      "min": 0.15,
+      "max": 2,
+      "category": "vlad",
+      "label": "Phantom warning",
+      "unit": "s",
+      "step": 0.1
     }
   ],
   "stats": [
@@ -177,6 +427,37 @@
       "label": "Vlad combines",
       "base": "damage.vladCombine",
       "default": 1
+    },
+    {
+      "key": "vladGothHp",
+      "label": "Goth HP",
+      "base": "vladGothHp",
+      "default": 100,
+      "health": true
+    },
+    {
+      "key": "vladGothKiss",
+      "label": "Goth kisses",
+      "base": "damage.vladGothKiss",
+      "default": 1
+    },
+    {
+      "key": "vladGothAura",
+      "label": "Goth love aura",
+      "base": "damage.vladGothAura",
+      "default": 1
+    },
+    {
+      "key": "vladSword",
+      "label": "Vlad sword",
+      "base": "damage.vladSword",
+      "default": 2
+    },
+    {
+      "key": "vladGhost",
+      "label": "Phantom sword",
+      "base": "damage.vladGhost",
+      "default": 2
     }
   ]
 }
