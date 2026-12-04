@@ -42,13 +42,16 @@ try {
   assert.equal(firing.timurAttacks.spin.left, firing.timurAttacks.spin.right);
   const sample = await host.wait(c => c.frame.timurAttacks.spin.phase === 2 && c.frame.tick >= firing.tick + 30 && c.frame);
   const delta = sample.timurAttacks.spin.left - firing.timurAttacks.spin.left;
-  assert.ok(Math.abs(delta - (sample.tick-firing.tick)/60*Math.PI*600/180) < .00001);
+  assert.ok(Math.abs(delta - (sample.tick-firing.tick)/60*Math.PI*300/180) < .00001);
   assert.equal(sample.timurAttacks.spin.left, sample.timurAttacks.spin.right);
   const observer = await open(); observer.send({type:'join',code:host.room.code});
   const spinSnapshot = await observer.wait(c => c.frame);
   assert.equal(spinSnapshot.timurAttacks.spin.phase, 2);
   assert.equal(spinSnapshot.timurAttacks.tongues.length, 0);
   const recovered = await host.wait(c => c.frame.timurAttacks.spin.phase === 0 && c.frame);
+  const firingStart = firing.tick - Math.round(firing.timurAttacks.spin.time * 60);
+  assert.ok(recovered.tick - firingStart >= 144 && recovered.tick - firingStart <= 146, 'spin completes two turns in 2.4 action-clock seconds');
+  assert.ok(Math.abs(recovered.timurAttacks.spin.left - Math.PI * 4) < .00001);
   const tracked = await host.wait(c => c.frame.bruno.phase === BrunoPhase.warning && c.frame);
   assert.ok(tracked.tick - Math.round(tracked.bruno.time * 60) - recovered.tick >= 28, 'tracked warning waits half a second after spin ends');
   host.send({type:'surrender'}); await host.wait(c => c.room.state === 'DEFEAT');
@@ -56,5 +59,5 @@ try {
   host.send({type:'start'}); await host.waitForCombat();
   assert.equal(host.frame.timurAttacks.tongues.length, 0);
   assert.equal(host.frame.timurAttacks.spin.phase, 0);
-  console.log('PASS: exclusive volleys/spin, half-second recovery, target roster, parallel 600°/s beams, late snapshots and restart');
+  console.log('PASS: exclusive volleys/spin, half-second recovery, target roster, parallel 300°/s beams capped at two turns, late snapshots and restart');
 } finally { await Promise.all(clients.map(c => c.close())); }

@@ -15,7 +15,8 @@ final class Bruno {
     private static final double CENTER = ArenaBounds.CENTER_X, SPAWN_OFFSET = 180, SPEED = 300;
     private static final double HIT_RADIUS = 26; // 20-unit fly body plus a 6-unit beam radius.
     private static final int INTRO_TICKS = 180, OUTRO_TICKS = 240, WARNING = 36, FIRING = 180, COOLDOWN = 120, DAMAGE_INTERVAL = 30;
-    static final double SPIN_SPEED = Math.toRadians(600);
+    static final double SPIN_SPEED = Math.toRadians(300), SPIN_ROTATION = Math.PI * 4;
+    static final int SPIN_FIRING = KirillSettings.ticks(SPIN_ROTATION / SPIN_SPEED);
     int spinPhase, spinStarted, spinIn = TimurEncounter.SPECIAL_INTERVAL, spinReadyAt;
     double spinLeft, spinRight;
     private int attackPause;
@@ -155,12 +156,13 @@ final class Bruno {
                 spinPhase = 2; spinStarted = e.tick;
                 for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
                 damageBeams(e, spinLeft, spinRight, spinLeft, spinRight);
-            } else if (spinPhase == 2 && e.tick - spinStarted >= FIRING) {
-                spinPhase = 0; spinStarted = e.tick;
-                attackPause = TimurEncounter.ATTACK_GAP;
             } else if (spinPhase == 2) {
                 double oldLeft = spinLeft, oldRight = spinRight;
-                spinLeft += SPIN_SPEED * Engine.DT; spinRight += SPIN_SPEED * Engine.DT;
+                spinLeft = spinRight = Math.min(SPIN_ROTATION, (e.tick - spinStarted) * Engine.DT * SPIN_SPEED);
+                if (e.tick - spinStarted >= SPIN_FIRING) {
+                    spinPhase = 0; spinStarted = e.tick;
+                    attackPause = TimurEncounter.ATTACK_GAP;
+                }
                 damageBeams(e, oldLeft, oldRight, spinLeft, spinRight);
             }
             return true;

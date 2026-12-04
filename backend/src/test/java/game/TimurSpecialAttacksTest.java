@@ -45,7 +45,7 @@ class TimurSpecialAttacksTest {
         steps(e, 60); assertFalse(f.volleyActive()); assertEquals(999, a.hp);
     }
 
-    @Test void spinHasNoTargetAndTurnsAtSixHundredDegreesPerSecondInBothLives() {
+    @Test void spinHasNoTargetAndStopsAfterTwoTurnsAtThreeHundredDegreesPerSecondInBothLives() {
         for (boolean finale : new boolean[]{false, true}) {
             Engine e = arena(1); var f = timur(e); var b = f.bruno;
             if (finale) { f.phase = TimurEncounter.Phase.FINAL; e.body().hp = 0; }
@@ -55,10 +55,14 @@ class TimurSpecialAttacksTest {
             steps(e, 36); assertEquals(2, b.spinPhase); assertEquals(0, b.spinLeft);
             e.players.get(1).x = 3000; e.players.get(1).y = 1900;
             steps(e, 60);
-            assertEquals(Math.toRadians(600), b.spinLeft, 1e-9);
+            assertEquals(Math.toRadians(300), b.spinLeft, 1e-9);
             assertEquals(b.spinLeft, b.spinRight, 1e-9, "Both eyes emit parallel rays");
             assertEquals(x, b.x); assertEquals(y, b.y);
-            steps(e, 120); assertEquals(0, b.spinPhase);
+            steps(e, 83); assertEquals(2, b.spinPhase);
+            assertEquals(Math.toRadians(715), b.spinLeft, 1e-9);
+            e.step(); assertEquals(0, b.spinPhase);
+            assertEquals(Math.PI * 4, b.spinLeft, 1e-9);
+            assertEquals(b.spinLeft, b.spinRight, 1e-9);
             steps(e, 29); assertEquals(0, b.spinPhase); assertEquals(Bruno.Phase.COOLDOWN, b.phase);
             e.step(); assertEquals(Bruno.Phase.WARNING, b.phase);
         }
@@ -92,9 +96,22 @@ class TimurSpecialAttacksTest {
         b.spinIn = 1; p.x = b.x + 1000; p.y = b.eyeY() + 90;
         e.step(); steps(e, 36);
         assertEquals(1000, p.hp, "The initial horizontal rays miss this fly");
-        e.step(); assertEquals(999, p.hp, "A ten-degree rotation sweeps over the fly");
+        e.step(); assertEquals(999, p.hp, "A five-degree rotation sweeps over the fly");
         steps(e, 29); assertEquals(999, p.hp, "Further revolutions share the per-fly interval");
-        steps(e, 20); assertTrue(p.hp < 999);
+        steps(e, 44); assertTrue(p.hp < 999);
+    }
+
+    @Test void finalSpinStepSweepsToTwoFullTurnsThenBecomesHarmless() {
+        Engine e = arena(1); var b = timur(e).bruno; var p = e.players.get(1);
+        b.phase = Bruno.Phase.COOLDOWN; b.x = 1000; b.y = 900; b.spinIn = 1;
+        e.step(); steps(e, 36 + 143);
+        p.x = b.x + 1000; p.y = b.eyeY() - 40; p.nextLaserHitTick = e.tick;
+        double hp = p.hp;
+        e.step(); assertEquals(hp - 1, p.hp, "The last five degrees still deal swept damage");
+        assertEquals(0, b.spinPhase); assertEquals(Math.PI * 4, b.spinLeft, 1e-9);
+        p.nextLaserHitTick = e.tick;
+        steps(e, 29); assertEquals(hp - 1, p.hp);
+        assertEquals(Math.PI * 4, b.spinLeft, 1e-9, "Rotation never enters a third turn");
     }
 
     @Test void teamSlowHalvesSpecialCadenceAndSnapshotsDoNotAdvanceIt() {
@@ -157,7 +174,7 @@ class TimurSpecialAttacksTest {
         f.volley[0].beginTongue(e, e.players.get(1), 1, 2);
         f.volley[0].tonguePhase = TimurEncounter.TonguePhase.RETRACTING;
         f.volley[0].tongueStarted = e.tick - 15;
-        b.spinPhase = 2; b.spinStarted = e.tick - 180;
+        b.spinPhase = 2; b.spinStarted = e.tick - 144;
         f.bossCooldown = 0;
         e.step();
         assertFalse(f.volleyActive()); assertEquals(0, b.spinPhase);
