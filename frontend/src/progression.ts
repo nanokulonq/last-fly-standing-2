@@ -9,7 +9,7 @@ export type Progression = {
   inertiaSeconds: number; afterburnSpeedPercent: number; overloadMaxSeconds: number; focusSeconds: number; shieldRadius: number;
   mistSeconds: number; freezeSeconds: number; healingReceivedPercent: number; pickupRadius: number;
   afterburnSeconds: number; mistRadius: number; frostSeconds: number; frostDamagePercent: number; fallenDamagePercent: number;
-  beamWidth?: number;
+  beamWidth?: number; arcWidth?: number; arcReach?: number; returnPercent?: number;
   sporeDamagePercent?: number; sporeSeconds?: number; sporeRadius?: number;
 };
 const cache = new WeakMap<Room, Map<number, Settings>>();

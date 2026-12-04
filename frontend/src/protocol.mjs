@@ -343,7 +343,7 @@ export function decodeFrame(buffer) {
     if (countEffects < 0 || countEffects > 128 || countEffects * 32 > reader.remaining()) throw new Error('Invalid Volt effect count');
     for (let i = 0; i < countEffects; i++) {
       const event = { owner: int(), kind: int(), tick: int(), x: float(), y: float(), fromX: float(), fromY: float(), radius: float() };
-      if (event.owner <= 0 || event.kind < 0 || event.kind > 2 || event.tick < 0 || event.tick > frame.tick
+      if (event.owner <= 0 || event.kind < 0 || event.kind > 4 || event.tick < 0 || event.tick > frame.tick
           || ![event.x,event.y,event.fromX,event.fromY,event.radius].every(Number.isFinite)
           || event.x < 0 || event.x > ARENA_WIDTH || event.y < 0 || event.y > ARENA_HEIGHT || event.fromX < 0 || event.fromX > ARENA_WIDTH
           || event.fromY < 0 || event.fromY > ARENA_HEIGHT || event.radius < 0 || event.radius > 1001000) throw new Error('Invalid Volt effect');
@@ -422,8 +422,25 @@ export function decodeFrame(buffer) {
     }
     if (count !== actors.filter(a => a.kit.kind === 4).length) throw new Error('Invalid parasite owner count');
   }
+  const arc = /** @type {Array<{id:number,until:number,mode:number,powered:number,x:number,y:number,endX:number,endY:number,chainX:number,chainY:number}>} */ ([]);
+  if (reader.optional(FrameSection.arc)) {
+    if (int() !== FrameSection.arc) throw new Error('Invalid arc section');
+    const count = int(), seen = new Set();
+    if (count < 0 || count > MAX_PLAYERS || count * 40 > reader.remaining()) throw new Error('Invalid arc count');
+    const point = (x, y) => x >= 0 && x <= ARENA_WIDTH && y >= 0 && y <= ARENA_HEIGHT;
+    for (let i = 0; i < count; i++) {
+      const state = { id: int(), until: int(), mode: int(), powered: int(), x: float(), y: float(), endX: float(), endY: float(), chainX: float(), chainY: float() };
+      const actor = actors.find(a => a.id === state.id);
+      if (!actor || actor.kit.kind !== 3 || seen.has(state.id) || state.until < 0 || state.until > motionTick + 3
+          || state.until !== 0 && (state.until <= motionTick || actor.hp <= 0) || state.mode < 0 || state.mode > 2
+          || state.until === 0 && state.mode !== 0 || state.powered < 0 || state.powered > 1
+          || !point(state.x, state.y) || !point(state.endX, state.endY) || !point(state.chainX, state.chainY)) throw new Error('Invalid arc state');
+      seen.add(state.id); arc.push(state);
+    }
+    if (count !== actors.filter(a => a.kit.kind === 3).length) throw new Error('Invalid arc owner count');
+  }
   reader.finish();
-  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

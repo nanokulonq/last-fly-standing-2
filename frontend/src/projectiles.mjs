@@ -1,8 +1,9 @@
 import { defaultProjectile } from './classDefinitions.mjs';
 // Stable projectile IDs mirror Projectiles.java, independently of actor class IDs.
-export const ProjectileStyle = Object.freeze({ ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4, slime: 5, snow: 6, spore: 7, freezingRay: 8 });
+export const ProjectileStyle = Object.freeze({ ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4, slime: 5, snow: 6, spore: 7, freezingRay: 8, arc: 9 });
 /** @type {Map<number, Readonly<{effect: 'energy' | 'ice' | 'volt' | 'slime', pool: number, empowered: boolean}>>} */
 const definitions = new Map([
+  [ProjectileStyle.arc, Object.freeze({ effect: 'volt', pool: 3, empowered: false })],
   [ProjectileStyle.ace, Object.freeze({ effect: 'energy', pool: 0, empowered: false })],
   [ProjectileStyle.queen, Object.freeze({ effect: 'energy', pool: 0, empowered: false })],
   [ProjectileStyle.ice, Object.freeze({ effect: 'ice', pool: 2, empowered: false })],
@@ -26,4 +27,4 @@ export const projectilePool = (team, style) => team ? 1 : projectileDefinition(s
 export const classProjectileStyle = defaultProjectile;
 
 /** Negative IDs identify skill damage; positive slime IDs are ordinary projectile hits. */
-export const isContinuousImpact = hit => hit.id < 0 && (hit.kind === ProjectileStyle.slime || hit.kind === ProjectileStyle.spore || hit.kind === ProjectileStyle.freezingRay);
+export const isContinuousImpact = hit => hit.id < 0 && (hit.kind === ProjectileStyle.slime || hit.kind === ProjectileStyle.spore || hit.kind === ProjectileStyle.freezingRay || hit.kind === ProjectileStyle.arc);

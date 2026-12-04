@@ -17,6 +17,7 @@
     "prebuild": "node ../scripts/generate-settings.mjs",
     "predev": "node ../scripts/generate-settings.mjs",
     "pretest": "node ../scripts/generate-settings.mjs --check",
+    "test:volt-meta": "node --experimental-sqlite tests/volt-meta-integration.mjs",
     "test:symbiote-meta": "node --experimental-sqlite tests/symbiote-meta-integration.mjs"
   },
   "dependencies": {

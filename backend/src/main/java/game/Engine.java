@@ -304,6 +304,9 @@ public final class Engine {
                 if (!stunned && !pulled && motionTick >= p.dashUntil && p.stamina >= Classes.dashCost(this, p)) {
                     p.stamina -= Classes.dashCost(this, p);
                     Classes.dash(this, p);
+                    if (cinematic()) return;
+                    checkWaveClear();
+                    if (state != State.PLAYING || waveCleared) return;
                     p.dashUntil = motionTick + DASH_TICKS;
                     p.invulnerableUntil = motionTick + INVULNERABLE_TICKS;
                     clearDisplacement(p);
@@ -326,6 +329,9 @@ public final class Engine {
             }
             p.angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
             p.kit.aimWeapon(this, p);
+            if (cinematic()) return;
+            checkWaveClear();
+            if (state != State.PLAYING || waveCleared) return;
             p.cooldown -= DT;
             if (p.fire && !stunned) {
                 while (p.cooldown <= 0) {
@@ -536,13 +542,14 @@ public final class Engine {
         int symbioteBytes = classes.symbiote.frameBytes(this, snapshot);
         int cryoBytes = Cryo.frameBytes(this);
         int parasiteBytes = SymbiotePassive.frameBytes(this);
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0);
+        int arcBytes = VoltWeapon.frameBytes(this);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes
+                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -612,6 +619,9 @@ public final class Engine {
         }
         if (parasiteBytes > 0) {
             section = FrameSections.begin(b, sections, SymbiotePassive.MAGIC); SymbiotePassive.frame(this, b); FrameSections.end(b, section);
+        }
+        if (arcBytes > 0) {
+            section = FrameSections.begin(b, sections, VoltWeapon.MAGIC); VoltWeapon.frame(this, b); FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;

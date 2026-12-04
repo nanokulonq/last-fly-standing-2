@@ -208,6 +208,8 @@ export const settingsFields = [
   {"path":"classes.voltECooldown","default":60,"min":0.1,"max":600,"order":29,"label":"E · Overvoltage cooldown","unit":"sec","step":0.1,"category":"classes","section":"Volt"},
   {"path":"classes.voltEDuration","default":10,"min":0.1,"max":600,"order":30,"label":"E · Overvoltage duration","unit":"sec","step":0.1,"category":"classes","section":"Volt"},
   {"path":"classes.voltOvervoltageQCooldown","default":2,"min":0.1,"max":600,"order":31,"label":"E · Blink cooldown while active","unit":"sec","step":0.1,"category":"classes","section":"Volt"},
+  {"path":"classes.voltArcDps","default":3,"min":0,"max":10000,"order":31.1,"label":"Arc Cannon damage","unit":"HP/s","step":0.1,"category":"classes","section":"Volt"},
+  {"path":"classes.voltStaticDamage","default":0,"min":0,"max":10000,"order":31.2,"label":"Dash pulse damage","unit":"HP","step":0.1,"category":"classes","section":"Volt"},
   {"path":"pickupHeartInterval","default":3,"min":0.25,"max":600,"order":26,"label":"Heart interval","unit":"sec","step":0.25,"category":"pickup","section":"Drops"},
   {"path":"pickupUpgradeMinInterval","default":7,"min":0.25,"max":600,"order":27,"label":"Upgrade min interval","unit":"sec","step":0.25,"category":"pickup","section":"Drops"},
   {"path":"pickupUpgradeMaxInterval","default":15,"min":0.25,"max":600,"order":28,"label":"Upgrade max interval","unit":"sec","step":0.25,"category":"pickup","section":"Drops"},
@@ -443,7 +445,9 @@ export const defaultSettings = {
     "voltQCooldown": 6,
     "voltECooldown": 60,
     "voltEDuration": 10,
-    "voltOvervoltageQCooldown": 2
+    "voltOvervoltageQCooldown": 2,
+    "voltArcDps": 3,
+    "voltStaticDamage": 0
   },
   "pickupHeartInterval": 3,
   "pickupUpgradeMinInterval": 7,

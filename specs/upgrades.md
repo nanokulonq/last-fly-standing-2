@@ -46,6 +46,12 @@ Heart healing to allies composes the collector's Generous Donor modifier with ea
 
 Symbiote's ordinary team-health fraction sums each ally's upgraded maximum HP. Common maximum-health bonuses therefore compose with Life Force and all healing caps, including allied healing and Rewind restoration.
 
+## Volt passive branch cards
+
+Arc Cannon and Return Current replace ineffective Common Quick Feet/Ballistics offers with Conductive Channel (lightning hit width) and Long Arc (jump radius). Heavy Caliber displays and raises lightning HP/s. The Rare Impulse Accelerator is excluded for lightning; Arc Resonance adds a capped permanent DPS bonus and Closed Circuit is available only for Return Current, raising the return fraction to its cap. Existing High Voltage still affects full-charge lightning damage. These cards never add projectile speed or cadence scaling to continuous DPS.
+
+Static Field and Breakdown retain ordinary projectile cards and gain Rare Static Potential, adding flat dash-pulse damage from the zero base. Existing Wide Spark and Live Wire affect both dash pulses; Long Shock affects Breakdown stun and ordinary reactive/Blink stuns, while Static Field remains unable to stun. Exact increments and limits belong to [Upgrades.java](../backend/src/main/java/game/Upgrades.java). Permanent snapshots expose personal lightning DPS, pulse damage, width, jump radius and return fraction for HUD/descriptions; authoritative geometry and damage use those same values.
+
 ## Synchronization
 
 The [JSON contract](networking.md#between-wave-progression) carries choices, stacks and personal permanent values. No additional combat records are required. The server alone rolls and commits choices; clients send only a card ID with epoch and cleared wave. The pause does not repeatedly send the frozen final frame. A new-wave room message precedes its immediate tick-zero frame, preserving epoch cleanup and final-hit delivery.

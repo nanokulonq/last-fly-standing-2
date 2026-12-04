@@ -10,7 +10,7 @@ const relative = path.relative(fileURLToPath(new URL('../../.tools/', import.met
 if (relative.startsWith('..') || path.isAbsolute(relative) || !path.basename(data).startsWith('auth-fixture-'))
   throw new Error('GAME_TEST_DATA must name an isolated .tools/auth-fixture-* directory.');
 const peers = [];
-const symbioteDefaults = { symbioteHeartHealing: 0, symbioteHealing: 0, symbioteHearts: 0, selectedSymbiote: 'LIFE_FORCE' };
+const symbioteDefaults = { symbioteHeartHealing: 0, symbioteHealing: 0, symbioteHearts: 0, selectedSymbiote: 'LIFE_FORCE', voltFullTicks: 0, voltDashCharges: 0, selectedVolt: 'CAPACITOR' };
 async function login() { return fetch(new URL('/fixture/login?role=admin', provider)).then(r => r.json()); }
 async function api(auth, method = 'GET', body, extra = {}) {
   return fetch(base + '/api/progression/me', { method, headers: { Cookie: auth.cookie, Origin: base, 'X-CSRF-Token': auth.csrfToken, 'Content-Type': 'application/json', ...extra }, body: body && JSON.stringify(body) });

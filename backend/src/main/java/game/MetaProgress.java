@@ -7,21 +7,31 @@ import java.util.List;
 final class MetaProgress {
     static final long MAX_SLOW_TICKS = 3000 * 60, MAX_SHOTS = 10_000;
     static final long MAX_HEART_HEALING = 1000 * 10, MAX_SYMBIOTE_HEALING = 5000 * 10, MAX_HEALING_HEARTS = 500;
+    static final long MAX_VOLT_TICKS = 1500 * 60, MAX_VOLT_CHARGES = 1500;
     enum Node {
         FROST, TRAIL, BEAM, WINTER_BEAM, SNOW, SNOW_II,
-        LIFE_FORCE, LEECH, INSATIABLE, NUTRIENTS, OVERGROWTH;
+        LIFE_FORCE, LEECH, INSATIABLE, NUTRIENTS, OVERGROWTH,
+        CAPACITOR, ARC_CANNON, RETURN_CURRENT, STATIC_FIELD, BREAKDOWN;
+        boolean volt() { return this == CAPACITOR || this == ARC_CANNON || this == RETURN_CURRENT || this == STATIC_FIELD || this == BREAKDOWN; }
         boolean symbiote() { return this == LIFE_FORCE || this == LEECH || this == INSATIABLE || this == NUTRIENTS || this == OVERGROWTH; }
     }
-    record State(long slowTicks, long shots, Node selected, long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, Node selectedSymbiote) {
+    record State(long slowTicks, long shots, Node selected, long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, Node selectedSymbiote, long voltFullTicks, long voltDashCharges, Node selectedVolt) {
+        State(long slowTicks, long shots, Node selected, long heartHealing, long healing, long hearts, Node symbiote) {
+            this(slowTicks, shots, selected, heartHealing, healing, hearts, symbiote, 0, 0, Node.CAPACITOR);
+        }
         State(long slowTicks, long shots, Node selected) { this(slowTicks, shots, selected, 0, 0, 0, Node.LIFE_FORCE); }
         static final State EMPTY = new State(0, 0, Node.FROST);
-        Node selectedFor(ClassDefinition kind) { return kind == Symbiote.DEFINITION ? selectedSymbiote : kind == Cryo.DEFINITION ? selected : Node.FROST; }
+        Node selectedFor(ClassDefinition kind) { return kind == Volt.DEFINITION ? selectedVolt : kind == Symbiote.DEFINITION ? selectedSymbiote : kind == Cryo.DEFINITION ? selected : Node.FROST; }
         State select(Node node) {
-            return new State(slowTicks, shots, node.symbiote() ? selected : node, symbioteHeartHealing, symbioteHealing, symbioteHearts, node.symbiote() ? node : selectedSymbiote);
+            return new State(slowTicks, shots, node.symbiote() || node.volt() ? selected : node, symbioteHeartHealing, symbioteHealing, symbioteHearts, node.symbiote() ? node : selectedSymbiote, voltFullTicks, voltDashCharges, node.volt() ? node : selectedVolt);
         }
         boolean unlocked(Node node) {
             return switch (node) {
-                case FROST -> true;
+                case CAPACITOR, FROST -> true;
+                case ARC_CANNON -> voltFullTicks >= 300 * 60;
+                case RETURN_CURRENT -> voltFullTicks >= MAX_VOLT_TICKS;
+                case STATIC_FIELD -> voltDashCharges >= 300;
+                case BREAKDOWN -> voltDashCharges >= MAX_VOLT_CHARGES;
                 case TRAIL -> slowTicks >= 500 * 60;
                 case BEAM -> slowTicks >= 1000 * 60;
                 case WINTER_BEAM -> slowTicks >= MAX_SLOW_TICKS;
@@ -47,6 +57,10 @@ final class MetaProgress {
         if (before.symbioteHealing < MAX_SYMBIOTE_HEALING && after.symbioteHealing >= MAX_SYMBIOTE_HEALING) ids.add("INSATIABLE_APPETITE");
         if (before.symbioteHearts < 100 && after.symbioteHearts >= 100) ids.add("NOURISHING_COLONY");
         if (before.symbioteHearts < MAX_HEALING_HEARTS && after.symbioteHearts >= MAX_HEALING_HEARTS) ids.add("THRIVING_COLONY");
+        if (before.voltFullTicks < 300 * 60 && after.voltFullTicks >= 300 * 60) ids.add("CHARGED_UP");
+        if (before.voltFullTicks < MAX_VOLT_TICKS && after.voltFullTicks >= MAX_VOLT_TICKS) ids.add("UNLIMITED_POWER");
+        if (before.voltDashCharges < 300 && after.voltDashCharges >= 300) ids.add("STATIC_BUILDUP");
+        if (before.voltDashCharges < MAX_VOLT_CHARGES && after.voltDashCharges >= MAX_VOLT_CHARGES) ids.add("BREAKTHROUGH");
         return List.copyOf(ids);
     }
     private MetaProgress() { }

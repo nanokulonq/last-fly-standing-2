@@ -34,6 +34,8 @@ public record ClassSettings(
         double voltECooldown,
         double voltEDuration,
         double voltOvervoltageQCooldown,
+        double voltArcDps,
+        double voltStaticDamage,
         double cryoBeamDps,
         double symbioteAllyHeartHeal,
         double symbioteDamageMultiplier,
@@ -53,7 +55,7 @@ public record ClassSettings(
         double symbioteQDamageBonusPercent,
         double symbioteQDuration,
         double symbioteQHealthCost) {
-    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 12.0, 40.0, 3, 3.0, 0.5, 2.0, 3, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 100.0, 10.0, 2.0, 0.5, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
+    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 12.0, 40.0, 3, 3.0, 0.5, 2.0, 3, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 0.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 100.0, 10.0, 2.0, 0.5, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
     public static ClassSettings defaults() { return DEFAULTS; }
 
     public ClassSettings {
@@ -89,6 +91,8 @@ public record ClassSettings(
         Settings.check(voltECooldown, 0.1, 600.0);
         Settings.check(voltEDuration, 0.1, 600.0);
         Settings.check(voltOvervoltageQCooldown, 0.1, 600.0);
+        Settings.check(voltArcDps, 0.0, 10000.0);
+        Settings.check(voltStaticDamage, 0.0, 10000.0);
         Settings.check(cryoBeamDps, 0.0, 10000.0);
         Settings.check(symbioteAllyHeartHeal, 0.0, 1000.0);
         symbioteAllyHeartHeal = Engine.round(symbioteAllyHeartHeal);

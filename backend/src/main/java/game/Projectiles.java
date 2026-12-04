@@ -18,6 +18,7 @@ final class Projectiles {
     static final Definition SNOW = new Definition(6, HitBehavior.FROST);
     static final Definition SPORE = new Definition(7, HitBehavior.NONE);
     static final Definition FREEZING_RAY = new Definition(8, HitBehavior.NONE);
+    static final Definition ARC = new Definition(9, HitBehavior.NONE);
 
     static Definition sample(Engine e, Engine.Player p) {
         return p.kit.projectile(e, p);

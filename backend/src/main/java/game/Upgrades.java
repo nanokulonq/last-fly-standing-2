@@ -62,7 +62,12 @@ final class Upgrades {
         FAST_METABOLISM("SYMBIOTE", "Fast Metabolism", "Insatiable reaches its maximum bonus 10% sooner.", "s"),
         VIRULENT_SPORES("SYMBIOTE", "Virulent Spores", "+10% spore drain per second, based on the enemy's current HP. Maximum 10 cards.", "% current HP/s"),
         PERSISTENT_COLONY("SYMBIOTE", "Persistent Colony", "Spore infection lasts 1 second longer. Repeat hits refresh the full duration. Maximum 10 cards.", "s"),
-        SPRAWLING_COLONY("SYMBIOTE", "Sprawling Colony", "+10% Overgrowth spread radius. Maximum 10 cards.", "units");
+        SPRAWLING_COLONY("SYMBIOTE", "Sprawling Colony", "+10% Overgrowth spread radius. Maximum 10 cards.", "units"),
+        ARC_WIDTH(null, "Conductive Channel", "+10% lightning hit width; does not increase DPS.", "units"),
+        ARC_REACH(null, "Long Arc", "+10% lightning jump radius.", "units"),
+        ARC_POWER("VOLT", "Arc Resonance", "+15% lightning damage per second. Maximum 10 cards.", "%"),
+        RETURN_POWER("VOLT", "Closed Circuit", "+10 percentage points of return impulse damage, up to 100%.", "%"),
+        STATIC_POWER("VOLT", "Static Potential", "+5 dash pulse damage. Maximum 10 cards.", "HP");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
@@ -70,7 +75,8 @@ final class Upgrades {
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
         int limit() { return switch (this) {
             case GROWING_COLD, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY -> 10;
-            case STRONG_PIERCING -> 5;
+            case STRONG_PIERCING, RETURN_POWER -> 5;
+            case ARC_POWER, STATIC_POWER -> 10;
             default -> STACK_LIMIT;
         }; }
     }
@@ -115,7 +121,11 @@ final class Upgrades {
     static int growingColdStacks(Engine.Player p) { return Math.min(10, p.upgrades.count(Card.GROWING_COLD)); }
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
-            case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p);
+            case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p) && !VoltWeapon.active(p);
+            case IMPULSE_ACCELERATOR -> !VoltWeapon.active(p);
+            case ARC_WIDTH, ARC_REACH, ARC_POWER -> VoltWeapon.active(p);
+            case RETURN_POWER -> VoltWeapon.active(p) && p.equipped == MetaProgress.Node.RETURN_CURRENT;
+            case STATIC_POWER -> p.kit.kind == Volt.DEFINITION && (p.equipped == MetaProgress.Node.STATIC_FIELD || p.equipped == MetaProgress.Node.BREAKDOWN);
             case REGENERATIVE_TISSUE, LONG_TENDRIL -> SymbiotePassive.leech(p);
             case FAST_METABOLISM -> p.kit.kind == Symbiote.DEFINITION && p.equipped == MetaProgress.Node.INSATIABLE;
             case VIRULENT_SPORES, PERSISTENT_COLONY -> p.kit.kind == Symbiote.DEFINITION && SymbiotePassive.colony(p);
@@ -169,6 +179,8 @@ final class Upgrades {
         stats.put("playerDashSpeed", value(e, p, Card.JET_WINGS));
         Map<String, Object> classes = new LinkedHashMap<>();
         ClassSettings balance = e.settings.classes();
+        classes.put("voltArcDps", VoltWeapon.active(p) ? VoltWeapon.permanentDps(e, p) : e.settings.classes().voltArcDps());
+        classes.put("voltStaticDamage", value(e, p, Card.STATIC_POWER));
         classes.put("cryoBeamDps", Cryo.permanentBeamDps(e, p));
         classes.put("symbioteLeechDps", SymbiotePassive.permanentDps(e, p));
         classes.put("symbioteLeechHealing", value(e, p, Card.REGENERATIVE_TISSUE));
@@ -209,6 +221,9 @@ final class Upgrades {
         result.put("frostSeconds", frostTicks(p) / 60.0); result.put("frostDamagePercent", value(e, p, Card.BITTER_COLD));
         result.put("fallenDamagePercent", value(e, p, Card.FALLEN_ALLIES));
         result.put("beamWidth", beamWidth(p));
+        result.put("arcWidth", value(e, p, Card.ARC_WIDTH));
+        result.put("arcReach", value(e, p, Card.ARC_REACH));
+        result.put("returnPercent", value(e, p, Card.RETURN_POWER));
         result.put("sporeDamagePercent", value(e, p, Card.VIRULENT_SPORES));
         result.put("sporeSeconds", value(e, p, Card.PERSISTENT_COLONY));
         result.put("sporeRadius", value(e, p, Card.SPRAWLING_COLONY));
@@ -221,10 +236,11 @@ final class Upgrades {
         List<Object> result = new ArrayList<>();
         for (Card c : cards) {
             double current = value(e, p, c), next = value(e, p, c, Math.min(c.limit(), p.upgrades.count(c) + 1));
+            boolean arcDamage = c == Card.HEAVY_CALIBER && VoltWeapon.active(p);
             boolean beamDamage = c == Card.HEAVY_CALIBER && Cryo.usesBeam(p);
             boolean leechDamage = c == Card.HEAVY_CALIBER && SymbiotePassive.leech(p);
             boolean leechFallen = c == Card.FALLEN_ALLIES && SymbiotePassive.leech(p);
-            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : leechDamage ? "+10% tendril damage per second." : leechFallen ? "+15% tendril damage per currently fallen ally; excludes self, spectators and departed players." : c.description, "unit", beamDamage || leechDamage ? "HP/s" : leechFallen ? "%/ally" : c.unit,
+            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", arcDamage ? "+10% lightning damage per second." : beamDamage ? "+10% ray damage per second." : leechDamage ? "+10% tendril damage per second." : leechFallen ? "+15% tendril damage per currently fallen ally; excludes self, spectators and departed players." : c.description, "unit", arcDamage || beamDamage || leechDamage ? "HP/s" : leechFallen ? "%/ally" : c.unit,
                     "current", current, "next", next, "stacks", p.upgrades.count(c), "rarity", c.rarity()));
             if (c == Card.GROWING_COLD) card.put("secondary", Map.of("current", current * 5, "next", next * 5, "unit", "% maximum bonus"));
             result.add(card);
@@ -237,8 +253,13 @@ final class Upgrades {
     private static double value(Engine e, Engine.Player p, Card c, int count) {
         ClassSettings s = e.settings.classes();
         return switch (c) {
-            case HEAVY_CALIBER -> finite((Cryo.usesBeam(p) ? s.cryoBeamDps() : SymbiotePassive.leech(p) ? s.symbioteLeechDps() : e.settings.playerDamage() * s.damage(p.kit.kind)) * (1 + .1 * count));
+            case HEAVY_CALIBER -> finite((VoltWeapon.active(p) ? s.voltArcDps() * (1 + .15 * Math.min(10, p.upgrades.count(Card.ARC_POWER))) : Cryo.usesBeam(p) ? s.cryoBeamDps() : SymbiotePassive.leech(p) ? s.symbioteLeechDps() : e.settings.playerDamage() * s.damage(p.kit.kind)) * (1 + .1 * count));
             case QUICK_FEET, FROST_PULSES -> Math.min(100, finite(e.settings.playerRate() * (1 + .08 * count)));
+            case ARC_WIDTH -> 6 * (1 + .1 * count);
+            case ARC_REACH -> 500 * (1 + .1 * count);
+            case ARC_POWER -> 15 * Math.min(10, count);
+            case RETURN_POWER -> Math.min(100, 50 + 10 * count);
+            case STATIC_POWER -> finite(s.voltStaticDamage() + 5 * Math.min(10, count) + 20 * p.upgrades.count(Card.LIVE_WIRE));
             case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);
             case GROWING_COLD -> 5 * Math.min(10, count);
             case STRONG_PIERCING -> Math.min(100, 50 + 10 * count);
