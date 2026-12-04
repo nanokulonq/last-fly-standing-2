@@ -24,25 +24,33 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
     double bossCooldown, kickCooldown;
     boolean kickLeft;
     private double oldX, oldY, oldBrunoX, oldBrunoY;
-    static final int SPECIAL_INTERVAL = 300, ATTACK_FRAME_BYTES = 28;
+    static final int SPECIAL_INTERVAL = 300, ATTACK_GAP = 30, ATTACK_FRAME_BYTES = 28;
     final TongueAttack[] volley = new TongueAttack[MAX_PLAYERS];
     private final Set<Integer> volleyHits = new HashSet<>();
     int volleyIn = SPECIAL_INTERVAL, volleyReadyAt, volleySerial;
+    private int tonguePause;
     TimurEncounter() { for (int i = 0; i < volley.length; i++) volley[i] = new TongueAttack(volleyHits); }
     boolean volleyActive() {
         for (TongueAttack tongue : volley) if (tongue.tonguePhase != TonguePhase.IDLE) return true;
         return false;
     }
     private void stepVolley(Engine e) {
+        volleyIn = Math.max(0, volleyIn - 1);
+        if (volleyActive()) {
+            for (TongueAttack tongue : volley) if (tongue.tonguePhase != TonguePhase.IDLE) tongue.stepTongue(e, false);
+            if (!volleyActive()) tonguePause = ATTACK_GAP;
+            return;
+        }
         if (volleyReadyAt > 0) {
             if (e.motionTick < volleyReadyAt) return;
-            volleyReadyAt = 0; volleyIn = 1;
+            volleyReadyAt = 0; volleyIn = 0;
         }
-        if (--volleyIn <= 0) {
+        // A due volley waits for the entire ordinary strike and its recovery gap.
+        if (volleyIn == 0 && tonguePhase == TonguePhase.IDLE && tonguePause == 0) {
             volleyIn = SPECIAL_INTERVAL; volleySerial++; volleyHits.clear();
             int i = 0;
             for (Player p : e.players.values()) if (p.alive()) volley[i++].beginTongue(e, p, p.id, volleySerial);
-        } else for (TongueAttack tongue : volley) if (tongue.tonguePhase != TonguePhase.IDLE) tongue.stepTongue(e, false);
+        }
     }
     public Body body() { return body; }
     public List<ArenaHazards.Source> hazards() { return sources; }
@@ -111,6 +119,7 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
         if (vulnerable(e)) {
             if (e.classes.advance(e, e.targets.primary())) {
                 kickCooldown = Math.max(0, kickCooldown - DT);
+                tonguePause = Math.max(0, tonguePause - 1);
                 stepVolley(e); stepTimur(e); kick(e, oldX, oldY);
             } else {
                 tongueStarted++;
@@ -203,6 +212,7 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
         resetStrike(e);
         for (TongueAttack tongue : volley) tongue.resetStrike(e);
         volleyIn = SPECIAL_INTERVAL; volleyReadyAt = 0;
+        tonguePause = 0;
         kickCooldown = 0; kickLeft = false;
         tongueReadyAt = kickReadyAt = 0;
         for (Player p : e.players.values()) clearDisplacement(p);
@@ -213,7 +223,9 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
         boolean tongue = tonguePhase != TonguePhase.IDLE;
         boolean kicking = kickCooldown > 0;
         int previousTongueReady = tongueReadyAt, previousKickReady = kickReadyAt;
+        int previousPause = tonguePause;
         resetTongue(e);
+        tonguePause = previousPause;
         tongueReadyAt = tongue ? now + KirillSettings.ticks(tongueCooldown(e)) : previousTongueReady;
         if (multi) volleyReadyAt = now + SPECIAL_INTERVAL;
         else { volleyIn = previousVolleyIn; volleyReadyAt = previousVolleyReady; }
@@ -266,7 +278,7 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
                 bossCooldown = Math.max(0, (tongueReadyAt - e.motionTick) * DT);
                 if (bossCooldown == 0) tongueReadyAt = 0;
             } else bossCooldown = Math.max(0, bossCooldown - DT);
-            if (bossCooldown <= 1e-9) {
+            if (bossCooldown <= 1e-9 && !volleyActive() && tonguePause == 0) {
                 tongueHits.clear();
                 beginTongue(e, victim, target, attackId + 1);
             } else if (!volleyActive()) {
@@ -278,6 +290,9 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
             return;
         }
         stepTongue(e, true);
-        if (tonguePhase == TonguePhase.IDLE) bossCooldown = tongueCooldown(e);
+        if (tonguePhase == TonguePhase.IDLE) {
+            bossCooldown = tongueCooldown(e);
+            tonguePause = ATTACK_GAP;
+        }
     }
 }

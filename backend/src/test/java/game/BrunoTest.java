@@ -101,6 +101,7 @@ class BrunoTest {
 
     @Test void laserCycleUsesExactDurationsAndIndependentFlyCooldowns() {
         Engine e = arena();
+        timur(e).bruno.spinIn = Integer.MAX_VALUE; // Isolate the ordinary salvo's own timing.
         Engine.Player first = e.players.get(1), second = e.players.get(2);
         first.x = second.x = ArenaBounds.CENTER_X; first.y = second.y = 900;
         hit(e, e.body().x, e.body().y, e.bossMaxHp() / 2);

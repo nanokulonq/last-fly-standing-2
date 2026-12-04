@@ -56,10 +56,11 @@ class TimurSpecialAttacksTest {
             e.players.get(1).x = 3000; e.players.get(1).y = 1900;
             steps(e, 60);
             assertEquals(Math.toRadians(600), b.spinLeft, 1e-9);
-            assertEquals(Math.PI + Math.toRadians(600), b.spinRight, 1e-9);
+            assertEquals(b.spinLeft, b.spinRight, 1e-9, "Both eyes emit parallel rays");
             assertEquals(x, b.x); assertEquals(y, b.y);
             steps(e, 120); assertEquals(0, b.spinPhase);
-            steps(e, 120 - 36); assertEquals(1, b.spinPhase);
+            steps(e, 29); assertEquals(0, b.spinPhase); assertEquals(Bruno.Phase.COOLDOWN, b.phase);
+            e.step(); assertEquals(Bruno.Phase.WARNING, b.phase);
         }
     }
 
@@ -78,6 +79,8 @@ class TimurSpecialAttacksTest {
         assertEquals(ready, f.volleyReadyAt); assertEquals(ready, b.spinReadyAt);
         while (e.motionTick < ready - 1) e.step();
         assertEquals(1, f.volleySerial); assertEquals(0, b.spinPhase);
+        // Keep the ordinary salvo in cooldown so this checks the stun deadline itself.
+        b.phase = Bruno.Phase.COOLDOWN; b.started = e.tick;
         e.step(); assertEquals(2, f.volleySerial); assertEquals(1, b.spinPhase);
         f.pause(e, true); b.defeat(e);
         assertFalse(f.volleyActive()); assertEquals(0, b.spinPhase);
@@ -101,5 +104,69 @@ class TimurSpecialAttacksTest {
         e.snapshotFrame(); e.snapshotFrame(true); assertEquals(0, f.volleySerial);
         steps(e, 2); assertEquals(1, f.volleySerial);
         assertArrayEquals(e.snapshotFrame(), FrameSections.legacy(e.snapshotFrame(true)));
+    }
+
+    @Test void tongueModesWaitForFullRetractionAndHalfASecondInBothDirections() {
+        for (var stage : new TimurEncounter.Phase[]{TimurEncounter.Phase.OPENING, TimurEncounter.Phase.TURNSTILES, TimurEncounter.Phase.FINAL}) {
+            Engine e = arena(2); var f = timur(e);
+            f.phase = stage; f.bossCooldown = 0; f.volleyIn = 2;
+            e.step(); assertEquals(TimurEncounter.TonguePhase.WARNING, f.tonguePhase);
+            do {
+                e.step(); assertFalse(f.volleyActive(), "A due volley must wait for the ordinary tongue");
+            } while (f.tonguePhase != TimurEncounter.TonguePhase.IDLE);
+            steps(e, 29); assertFalse(f.volleyActive());
+            e.step(); assertTrue(f.volleyActive(), "The queued volley starts exactly 0.5 s after retraction");
+            f.bossCooldown = 0;
+            do {
+                e.step(); assertEquals(TimurEncounter.TonguePhase.IDLE, f.tonguePhase);
+            } while (f.volleyActive());
+            steps(e, 29); assertEquals(TimurEncounter.TonguePhase.IDLE, f.tonguePhase);
+            e.step(); assertEquals(TimurEncounter.TonguePhase.WARNING, f.tonguePhase);
+        }
+    }
+
+    @Test void brunoQueuesSpinAfterTrackedSalvoAndWaitsHalfASecondBeforeTrackingAgain() {
+        for (boolean finale : new boolean[]{false, true}) {
+            Engine e = arena(1); var f = timur(e); var b = f.bruno;
+            if (finale) { f.phase = TimurEncounter.Phase.FINAL; e.body().hp = 0; }
+            b.phase = Bruno.Phase.APPROACH; b.spinIn = 2;
+            e.step(); assertEquals(Bruno.Phase.WARNING, b.phase);
+            do {
+                e.step(); assertEquals(0, b.spinPhase, "A due spin must wait through warning and firing");
+            } while (b.phase != Bruno.Phase.COOLDOWN);
+            steps(e, 29); assertEquals(0, b.spinPhase);
+            e.step(); assertEquals(1, b.spinPhase);
+            double x = b.x, y = b.y;
+            do {
+                e.step(); assertEquals(Bruno.Phase.COOLDOWN, b.phase);
+                assertEquals(x, b.x); assertEquals(y, b.y);
+                assertEquals(b.spinLeft, b.spinRight, 1e-9);
+            } while (b.spinPhase != 0);
+            steps(e, 29); assertEquals(Bruno.Phase.COOLDOWN, b.phase);
+            e.step(); assertEquals(Bruno.Phase.WARNING, b.phase);
+        }
+    }
+
+    @Test void recoveryGapsUseActionTimeUnderTeamSlow() {
+        Engine e = arena(1); var f = timur(e); var b = f.bruno;
+        f.phase = TimurEncounter.Phase.FINAL;
+        f.volleyIn = b.spinIn = 1; b.phase = Bruno.Phase.COOLDOWN;
+        e.step();
+        while (f.volleyActive() || b.spinPhase != 0) e.step();
+        // Start new final steps of both attacks together, then count their shared recovery.
+        f.volley[0].beginTongue(e, e.players.get(1), 1, 2);
+        f.volley[0].tonguePhase = TimurEncounter.TonguePhase.RETRACTING;
+        f.volley[0].tongueStarted = e.tick - 15;
+        b.spinPhase = 2; b.spinStarted = e.tick - 180;
+        f.bossCooldown = 0;
+        e.step();
+        assertFalse(f.volleyActive()); assertEquals(0, b.spinPhase);
+        e.pickups.slowUntil = 10000;
+        steps(e, 58);
+        assertEquals(TimurEncounter.TonguePhase.IDLE, f.tonguePhase);
+        assertEquals(Bruno.Phase.COOLDOWN, b.phase);
+        steps(e, 2);
+        assertEquals(TimurEncounter.TonguePhase.WARNING, f.tonguePhase);
+        assertEquals(Bruno.Phase.WARNING, b.phase);
     }
 }

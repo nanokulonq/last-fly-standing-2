@@ -13,6 +13,7 @@ class TimurTest {
         EncounterTestSupport.startPlaying(e, 1);
         timur(e).kickCooldown = 1e9; // Isolate tongue timing/damage from the separately tested kick.
         timur(e).rain.nextSpawn = 1e9; // Isolate tongue mechanics from the independently tested background rain.
+        timur(e).volleyIn = Integer.MAX_VALUE; // Isolate ordinary strikes from the separately tested volley scheduler.
         for (Engine.Player p : e.players.values()) { p.x = e.body().x + 440 + p.id * 20; p.y = e.body().y - 26; }
         return e;
     }

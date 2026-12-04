@@ -17,7 +17,8 @@ final class Bruno {
     private static final int INTRO_TICKS = 180, OUTRO_TICKS = 240, WARNING = 36, FIRING = 180, COOLDOWN = 120, DAMAGE_INTERVAL = 30;
     static final double SPIN_SPEED = Math.toRadians(600);
     int spinPhase, spinStarted, spinIn = TimurEncounter.SPECIAL_INTERVAL, spinReadyAt;
-    double spinLeft, spinRight = Math.PI;
+    double spinLeft, spinRight;
+    private int attackPause;
 
     Phase phase = Phase.DORMANT;
     int started, target;
@@ -28,6 +29,7 @@ final class Bruno {
     void reset(Settings settings) {
         phase = Phase.DORMANT; started = target = 0;
         interruptedCooldownUntil = 0;
+        attackPause = 0;
         resetSpin(0);
         x = CENTER; y = Y; hp = Engine.round(settings.brunoHp());
         leftAngle = rightAngle = Math.PI / 2;
@@ -61,10 +63,12 @@ final class Bruno {
         y = Engine.clamp(e.body().y - SPAWN_OFFSET, HALF_HEIGHT, ArenaBounds.HEIGHT - HALF_HEIGHT);
     }
 
-    void resume(Engine e) { resetSpin(e.tick); enter(Phase.APPROACH, e.tick); }
+    void resume(Engine e) { resetSpin(e.tick); attackPause = 0; enter(Phase.APPROACH, e.tick); }
     void defeat(Engine e) { target = 0; resetSpin(e.tick); enter(Phase.COMPLETE, e.tick); }
     void interrupt(Engine e, int now) {
-        if (spinPhase != 0) { resetSpin(e.tick); spinReadyAt = now + TimurEncounter.SPECIAL_INTERVAL; }
+        if (spinPhase != 0) {
+            resetSpin(e.tick); spinReadyAt = now + TimurEncounter.SPECIAL_INTERVAL;
+        }
         if (phase != Phase.APPROACH && phase != Phase.WARNING && phase != Phase.FIRING) return;
         target = 0; strikeLocked = false;
         strikeX = x; strikeY = y; leftAngle = rightAngle = Math.PI / 2;
@@ -73,10 +77,11 @@ final class Bruno {
     }
 
     void step(Engine e) {
-        stepSpin(e);
+        attackPause = Math.max(0, attackPause - 1);
+        if (stepSpin(e)) return;
         int age = e.tick - started;
         switch (phase) {
-            case APPROACH -> beginWarning(e);
+            case APPROACH -> { if (attackPause == 0) beginWarning(e); }
             case WARNING -> {
                 if (!strikeLocked) {
                     Engine.Player tracked = e.pickups.target(e,target);
@@ -91,7 +96,7 @@ final class Bruno {
                 if (age >= WARNING) {
                     leftAngle = Math.atan2(strikeY - eyeY(), strikeX - (x - EYE_X));
                     rightAngle = Math.atan2(strikeY - eyeY(), strikeX - (x + EYE_X));
-                    if (spinPhase != 2) for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
+                    for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
                     enter(Phase.FIRING, e.tick);
                     // The first contact uses only the locked rays, without sweeping from the old angles.
                     fire(e, false);
@@ -100,12 +105,13 @@ final class Bruno {
             case FIRING -> {
                 if (age >= FIRING) {
                     target = 0;
+                    attackPause = TimurEncounter.ATTACK_GAP;
                     enter(Phase.COOLDOWN, e.tick);
                 } else fire(e, true);
             }
             case COOLDOWN -> {
-                if (spinPhase == 0) pursue(e);
-                if (interruptedCooldownUntil > 0 ? e.motionTick >= interruptedCooldownUntil : age >= COOLDOWN) {
+                pursue(e);
+                if (attackPause == 0 && (interruptedCooldownUntil > 0 ? e.motionTick >= interruptedCooldownUntil : age >= COOLDOWN)) {
                     interruptedCooldownUntil = 0;
                     beginWarning(e);
                 }
@@ -140,27 +146,36 @@ final class Bruno {
 
     void resetSpin(int tick) {
         spinPhase = 0; spinStarted = tick; spinIn = TimurEncounter.SPECIAL_INTERVAL; spinReadyAt = 0;
-        spinLeft = 0; spinRight = Math.PI;
+        spinLeft = spinRight = 0;
     }
-    private void stepSpin(Engine e) {
-        if (spinReadyAt > 0) {
-            if (e.motionTick < spinReadyAt) return;
-            spinReadyAt = 0; spinIn = 1;
-        }
-        if (--spinIn <= 0) {
-            spinIn = TimurEncounter.SPECIAL_INTERVAL;
-            spinPhase = 1; spinStarted = e.tick; spinLeft = 0; spinRight = Math.PI;
-        } else if (spinPhase == 1 && e.tick - spinStarted >= WARNING) {
-            spinPhase = 2; spinStarted = e.tick;
-            damageBeams(e, spinLeft, spinRight, spinLeft, spinRight);
-        } else if (spinPhase == 2) {
-            if (e.tick - spinStarted >= FIRING) { spinPhase = 0; spinStarted = e.tick; }
-            else {
+    private boolean stepSpin(Engine e) {
+        spinIn = Math.max(0, spinIn - 1);
+        if (spinPhase != 0) {
+            if (spinPhase == 1 && e.tick - spinStarted >= WARNING) {
+                spinPhase = 2; spinStarted = e.tick;
+                for (Engine.Player p : e.players.values()) p.nextLaserHitTick = e.tick;
+                damageBeams(e, spinLeft, spinRight, spinLeft, spinRight);
+            } else if (spinPhase == 2 && e.tick - spinStarted >= FIRING) {
+                spinPhase = 0; spinStarted = e.tick;
+                attackPause = TimurEncounter.ATTACK_GAP;
+            } else if (spinPhase == 2) {
                 double oldLeft = spinLeft, oldRight = spinRight;
                 spinLeft += SPIN_SPEED * Engine.DT; spinRight += SPIN_SPEED * Engine.DT;
                 damageBeams(e, oldLeft, oldRight, spinLeft, spinRight);
             }
+            return true;
         }
+        if (spinReadyAt > 0) {
+            if (e.motionTick < spinReadyAt) return false;
+            spinReadyAt = 0; spinIn = 0;
+        }
+        // A due spin takes the next free slot, never interrupting a tracked salvo.
+        if (spinIn == 0 && attackPause == 0 && (phase == Phase.COOLDOWN || phase == Phase.APPROACH)) {
+            spinIn = TimurEncounter.SPECIAL_INTERVAL;
+            spinPhase = 1; spinStarted = e.tick; spinLeft = spinRight = 0;
+            return true;
+        }
+        return false;
     }
 
     private void pursue(Engine e) {

@@ -56,8 +56,14 @@ try {
   assert.ok(Math.abs(firing.bruno.leftAngle - Math.atan2(lock.bruno.strikeY - (firing.bruno.y - 43*180/512), lock.bruno.strikeX - (firing.bruno.x - 68*180/512))) < .02);
   const cooldown = await waitPhase(tracked, BrunoPhase.cooldown);
   assert.ok(cooldown.tick - firing.tick >= 178 && cooldown.tick - firing.tick <= 182);
+  await tracked.wait(c => c.frame.timurAttacks.spin.phase === 1);
+  const spin = await tracked.wait(c => c.frame.timurAttacks.spin.phase === 2 && c.frame);
+  assert.equal(spin.bruno.phase, BrunoPhase.cooldown, 'spin occupies the eyes without a tracked salvo');
+  assert.equal(spin.timurAttacks.spin.left, spin.timurAttacks.spin.right, 'parallel eye beams');
+  const recovered = await tracked.wait(c => c.frame.timurAttacks.spin.phase === 0 && c.frame);
   const nextWarning = await waitPhase(tracked, BrunoPhase.warning);
-  assert.ok(nextWarning.tick - cooldown.tick >= 118 && nextWarning.tick - cooldown.tick <= 122, 'two-second cooldown without a center approach');
+  assert.ok(nextWarning.tick - recovered.tick >= 28 && nextWarning.tick - recovered.tick <= 32, 'half-second gap after the full circular animation');
+  assert.ok(nextWarning.tick - cooldown.tick >= 120, 'ordinary cooldown still applies');
   assert.ok(Math.abs(nextWarning.bruno.y - warning.bruno.y) > 100, 'Bruno pursues vertically toward the nearest fly');
   const followSnapshot = new Client();
   try {
