@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './protocol.mjs';
 import { gothCoordinate } from './VladGoths';
 import { t as translate } from './i18n.mjs';
 import { Assets, CanvasSource, Container, Rectangle, Sprite, Text, Texture } from 'pixi.js';
@@ -48,14 +49,14 @@ export class SymbioteSkillVfx {
   constructor(private readonly art: Art) {
     this.layer.eventMode = this.overlay.eventMode = 'none';
     this.layer.label = 'symbiote-links'; this.overlay.label = 'symbiote-marks';
-    this.rigs = Array.from({ length: 8 }, () => {
+    this.rigs = Array.from({ length: MAX_PLAYERS }, () => {
       const root = new Container(), aura = sprite(art.ring), dots = Array.from({ length: 3 }, () => sprite(art.orb));
       const segments = Array.from({ length: 20 }, () => { const s = sprite(art.line); s.anchor.x = 1 / 56; return s; });
       const hearts = Array.from({ length: 8 }, () => sprite(art.heart)), ends = [sprite(art.orb), sprite(art.orb)], timer = label(12);
       root.addChild(...segments, aura, ...dots, ...ends, ...hearts, timer); this.layer.addChild(root); root.visible = false;
       return { root, aura, dots, segments, hearts, ends, timer, owner: 0 };
     });
-    this.marks = Array.from({ length: 8 }, () => {
+    this.marks = Array.from({ length: MAX_PLAYERS }, () => {
       const root = new Container(), eye = sprite(art.eye), halo = sprite(art.orb), timer = label(15);
       root.addChild(halo, eye, timer); this.overlay.addChild(root); root.visible = false;
       return { root, eye, halo, timer, boss: -1, until: 0, age: 0 };

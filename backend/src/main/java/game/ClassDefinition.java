@@ -11,7 +11,7 @@ record ClassDefinition(String name, int wireId, int maxPlayers, Projectiles.Defi
     ClassDefinition {
         Objects.requireNonNull(name); Objects.requireNonNull(projectile); Objects.requireNonNull(factory);
         Objects.requireNonNull(damage); Objects.requireNonNull(qCooldown); Objects.requireNonNull(eCooldown);
-        if (name.isBlank() || wireId < 0 || maxPlayers < 1 || maxPlayers > 8)
+        if (name.isBlank() || wireId < 0 || maxPlayers < 1 || maxPlayers > Engine.MAX_PLAYERS)
             throw new IllegalArgumentException("Invalid class definition.");
     }
     FlyClass create(ClassSettings settings, int now) {

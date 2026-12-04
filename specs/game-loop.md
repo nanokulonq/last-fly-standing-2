@@ -14,7 +14,7 @@ Owns match states, wave boundaries and shared pause/reset semantics. Implementat
 
 ## Match statistics
 
-[MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java) owns in-memory counters on the simulation thread. Capture the starting participants' IDs and names once, keeping at most eight entries for that room's current match. Waiting spectators never enter this roster. Departed participants remain in the statistics, including credit for their already-fired shots or collected bombs; rejoining creates a new waiting identity under [multiplayer](multiplayer.md).
+[MatchStatistics.java](../backend/src/main/java/game/MatchStatistics.java) owns in-memory counters on the simulation thread. Capture the starting participants' IDs and names once, keeping at most one entry per allowed [room member](multiplayer.md#membership-and-host) for that room's current match. Waiting spectators never enter this roster. Departed participants remain in the statistics, including credit for their already-fired shots or collected bombs; rejoining creates a new waiting identity under [multiplayer](multiplayer.md).
 
 Damage sums actual rounded boss HP loss across every wave, boss and life. Attribute player and companion projectiles, Cryo bursts and pickup nukes to their immutable owner ID. Ignore protected/zero-damage hits and overkill beyond remaining HP. Do not count damage to hazards.
 

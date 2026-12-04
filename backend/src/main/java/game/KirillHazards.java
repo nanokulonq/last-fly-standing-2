@@ -20,7 +20,7 @@ final class KirillHazards implements ArenaHazards.Source {
 
     static final class Flight {
         int id, variant, until, hits;
-        final int[] hitIds = new int[8];
+        final int[] hitIds = new int[Engine.MAX_PLAYERS];
         double x, y, vx, vy, oldY, stopY;
         Kind kind;
         boolean dirty, mock;

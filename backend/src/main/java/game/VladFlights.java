@@ -9,7 +9,7 @@ final class VladFlights implements ArenaHazards.Source {
     static final int CAP = 128, BYTES = 32;
     static final class Flight {
         int id, hits, owner;
-        final int[] hitIds = new int[8];
+        final int[] hitIds = new int[Engine.MAX_PLAYERS];
         double x, y, angle, speed, radius, age;
         boolean dirty;
     }

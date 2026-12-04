@@ -313,6 +313,17 @@ class KirillTest {
             assertEquals(8,e.players.get(1).hp); assertEquals(8,e.players.get(2).hp);
         }
     }
+    @Test void oneQuestionRemembersEveryHitInAFullRoom() {
+        Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
+        for (int id = 1; id <= Engine.MAX_PLAYERS; id++) e.join(id, "Fly " + id);
+        EncounterTestSupport.startPlaying(e, 1); slowBoss(e, 4000);
+        for (var p : e.players.values()) place(p, 500, 800);
+        e.step();
+        var question = incomingQuestion(e, 200, 800, 24000, 0);
+        e.step(); question.x = 200; question.kind = RICOCHET; e.step();
+        assertEquals(Engine.MAX_PLAYERS, question.hits);
+        for (var p : e.players.values()) assertEquals(9, p.hp);
+    }
 
     @Test void protectedQuestionContactDoesNotSpendTheLaterHitButRewindDoes() {
         for(boolean rewind : new boolean[]{false,true}) {

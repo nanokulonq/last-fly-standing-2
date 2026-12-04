@@ -19,7 +19,8 @@ class EngineTest {
         e.join(1,"Fly"); EncounterTestSupport.startPlaying(e, 1); assertEquals(10,e.players.get(1).hp); assertEquals(150,e.body().hp);
     }
     @Test void roomCapacityAndNicknameValidation() {
-        Engine e = engine(8); assertThrows(IllegalArgumentException.class, () -> e.join(9, "Extra"));
+        Engine e = engine(Engine.MAX_PLAYERS); assertThrows(IllegalArgumentException.class, () -> e.join(Engine.MAX_PLAYERS + 1, "Extra"));
+        assertEquals(10, e.players.size());
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x"));
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, " "));
         assertThrows(IllegalArgumentException.class, () -> engine(0).join(1, "x".repeat(21)));
@@ -29,9 +30,9 @@ class EngineTest {
         assertThrows(IllegalArgumentException.class, () -> e.configure(0, Settings.defaults())); e.leave(1); assertEquals(2, e.host); EncounterTestSupport.startPlaying(e, 2);
     }
     @Test void spawnDistributionAndFullHealth() {
-        Engine e = engine(8); EncounterTestSupport.startPlaying(e, 1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);
+        Engine e = engine(Engine.MAX_PLAYERS); EncounterTestSupport.startPlaying(e, 1); assertEquals(ArenaBounds.CENTER_X, e.body().x); assertEquals(ArenaBounds.CENTER_Y, e.body().y);
         for (Engine.Player p : e.players.values()) { assertEquals(400, Math.hypot(p.x - ArenaBounds.CENTER_X, p.y - ArenaBounds.CENTER_Y), .0001); assertEquals(100, p.hp); }
-        assertThrows(IllegalArgumentException.class, () -> e.join(9, "Late"));
+        assertThrows(IllegalArgumentException.class, () -> e.join(Engine.MAX_PLAYERS + 1, "Late"));
     }
     @Test void settingsAreBoundedAndLocked() {
         assertThrows(IllegalArgumentException.class, () -> new Settings(100, 10, 101, 300, 700, 5000, 100, 1, 3, .06, 540));

@@ -13,9 +13,9 @@ class ArenaBoundsTest {
         return e;
     }
 
-    @Test void worldCenterAndEightPlayerSpawnRingUseTheExpandedArena() {
+    @Test void worldCenterAndFullRosterSpawnRingUseTheExpandedArena() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        for (int id = 1; id <= 8; id++) e.join(id, "Fly " + id);
+        for (int id = 1; id <= Engine.MAX_PLAYERS; id++) e.join(id, "Fly " + id);
         EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1920, e.body().x); assertEquals(1080, e.body().y);
         for (Engine.Player p : e.players.values()) {

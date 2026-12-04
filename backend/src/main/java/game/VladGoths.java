@@ -14,7 +14,7 @@ final class VladGoths {
     static final class Goth {
         double x, y, oldX, oldY, hp, walk, startX, startY, endX, endY;
         int facing = 1, clock, nextKiss, nextVolley;
-        final int[] players = new int[8], nextAura = new int[8];
+        final int[] players = new int[Engine.MAX_PLAYERS], nextAura = new int[Engine.MAX_PLAYERS];
     }
     final Goth[] all = { new Goth(), new Goth(), new Goth() };
     final VladFlights kisses = new VladFlights(false, true);
@@ -96,8 +96,8 @@ final class VladGoths {
         owner.body().hp = Engine.round(Math.min(owner.maxHp(e), owner.body().hp + actual * e.settings.vladGothLifesteal() * e.startingPlayers()));
     }
     private int playerSlot(Goth g, int id) {
-        for (int i = 0; i < 8; i++) if (g.players[i] == id) return i;
-        for (int i = 0; i < 8; i++) if (g.players[i] == 0) { g.players[i] = id; return i; }
+        for (int i = 0; i < g.players.length; i++) if (g.players[i] == id) return i;
+        for (int i = 0; i < g.players.length; i++) if (g.players[i] == 0) { g.players[i] = id; return i; }
         throw new IllegalStateException("Goth player slots exhausted");
     }
     void step(Engine e) {

@@ -277,6 +277,35 @@ function sectionsOf(buffer) {
   return sections;
 }
 
+test('both wire formats accept ten actors with buffs and Volt state and reject an eleventh actor', () => {
+  const sections = sectionsOf(sectionFrame()), originalBase = sections[0].payload, originalClasses = sections[2].payload;
+  const base = new Uint8Array(80 + 10 * 60 + 12), baseView = new DataView(base.buffer);
+  base.set(originalBase.subarray(0, 80)); baseView.setInt32(76, 10, true);
+  const classes = new Uint8Array(8 + 10 * 48 + 32), classView = new DataView(classes.buffer);
+  classes.set(originalClasses.subarray(0, 8)); classView.setInt32(4, 10, true);
+  const buffs = new Uint8Array(20 + 10 * 92), buffView = new DataView(buffs.buffer);
+  buffView.setInt32(0, 0x50555031, true); buffView.setInt32(12, 10, true);
+  const volt = new Uint8Array(20 + 10 * 8), voltView = new DataView(volt.buffer);
+  voltView.setInt32(0, 0x564c5431, true); voltView.setInt32(12, 10, true);
+  for (let i = 0; i < 10; i++) {
+    base.set(originalBase.subarray(80, 140), 80 + i * 60); baseView.setInt32(80 + i * 60, i + 1, true);
+    classes.set(originalClasses.subarray(8, 56), 8 + i * 48); classView.setInt32(8 + i * 48, i + 1, true);
+    buffView.setInt32(16 + i * 92, i + 1, true);
+    voltView.setInt32(16 + i * 8, i + 1, true); voltView.setInt32(20 + i * 8, i + 1, true);
+  }
+  base.set(originalBase.subarray(140), 680); classes.set(originalClasses.subarray(56), 488);
+  sections[0].payload = base; sections[2].payload = classes; sections.pop();
+  sections.push({id:0x50555031, flags:1, payload:buffs}, {id:0x564c5431, flags:1, payload:volt});
+  const legacy = new Uint8Array(sections.reduce((sum, section) => sum + section.payload.length, 0));
+  let at = 0; for (const section of sections) { legacy.set(section.payload, at); at += section.payload.length; }
+  for (const buffer of [legacy.buffer, envelope(sections)]) {
+    const frame = decodeFrame(buffer);
+    assert.equal(frame.actors.length, 10); assert.equal(frame.pickups.buffs.length, 10);
+    assert.equal(frame.actors[9].kit.blinkSerial, 10);
+  }
+  baseView.setInt32(76, 11, true); assert.throws(() => decodeFrame(envelope(sections)), /actor count/);
+});
+
 function vladPayload() {
   const buffer = new ArrayBuffer(116), view = new DataView(buffer); let at = 0;
   const i = n => { view.setInt32(at, n, true); at += 4; }, f = n => { view.setFloat32(at, n, true); at += 4; };

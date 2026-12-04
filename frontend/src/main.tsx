@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './protocol.mjs';
 import { applyDocumentLanguage, errorText, getLanguage, t } from './i18n.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -88,9 +89,9 @@ function Lobby(audio: AudioVolumeProps) {
     try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
   }
-  return <main className="lobby"><div className="page-heading lobby-heading"><h1>{t("Lobby")}</h1><AudioVolumes {...audio}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>{t("Players")}</h2><span className="count">{room.players.length} / 8</span></div>
+  return <main className="lobby"><div className="page-heading lobby-heading"><h1>{t("Lobby")}</h1><AudioVolumes {...audio}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>{t("Players")}</h2><span className="count">{room.players.length} / {MAX_PLAYERS}</span></div>
     <div className="players-list">
-      {Array.from({ length: 8 }, (_, i) => {
+      {Array.from({ length: MAX_PLAYERS }, (_, i) => {
         const player = room.players[i];
         return <div className={`player-row${player ? '' : ' empty'}`} key={player?.id ?? `empty-${i}`}>
           <div className={`player-avatar color-${i}`} aria-hidden="true">{player ? <FlyArt/> : '＋'}</div>
@@ -107,7 +108,7 @@ function Lobby(audio: AudioVolumeProps) {
         <div hidden={section !== 'class'}><ClassPicker/></div>
         <div hidden={section !== 'settings'}><GameSettings/></div>
         <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>{t("Controls")}</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> {t("Cast class abilities. Aimed abilities use your cursor.")}</p><p>{t("Each heart represents 2 HP. Half a heart represents 1 HP.")}</p></section><PickupGuide/></div>
-        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–8 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
+        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–10 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(getLanguage() === 'ru' ? 'ru-RU' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

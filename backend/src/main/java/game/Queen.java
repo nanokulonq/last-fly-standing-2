@@ -3,7 +3,7 @@ package game;
 import java.nio.ByteBuffer;
 
 final class Queen extends FlyClass {
-    static final ClassDefinition DEFINITION = new ClassDefinition("QUEEN", 1, 8, Projectiles.QUEEN, Queen::new,
+    static final ClassDefinition DEFINITION = new ClassDefinition("QUEEN", 1, Engine.MAX_PLAYERS, Projectiles.QUEEN, Queen::new,
             ClassSettings::queenDamageMultiplier, ClassSettings::queenQCooldown, ClassSettings::queenECooldown);
     static final double SHIELD_RADIUS = 85;
     int brood, broodAt, shield, shieldHit;

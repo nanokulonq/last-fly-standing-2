@@ -10,7 +10,7 @@ final class ArrowRain implements ArenaHazards.Source {
     static final double LENGTH = 120, SPACING = LENGTH / (NODES - 1), RADIUS = 22;
     static final class Arrow {
         int id, mode, hits;
-        final int[] hitIds = new int[8];
+        final int[] hitIds = new int[Engine.MAX_PLAYERS];
         final double[] x = new double[NODES], y = new double[NODES], oldX = new double[NODES], oldY = new double[NODES];
         double vx, vy, speed, angle;
         boolean announced, entered;

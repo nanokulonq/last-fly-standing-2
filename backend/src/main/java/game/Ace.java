@@ -3,7 +3,7 @@ package game;
 import java.nio.ByteBuffer;
 
 final class Ace extends FlyClass {
-    static final ClassDefinition DEFINITION = new ClassDefinition("ACE", 0, 8, Projectiles.ACE, Ace::new,
+    static final ClassDefinition DEFINITION = new ClassDefinition("ACE", 0, Engine.MAX_PLAYERS, Projectiles.ACE, Ace::new,
             ClassSettings::aceDamageMultiplier, ClassSettings::aceQCooldown, ClassSettings::aceECooldown);
     int stacks, stackUntil, overloadStart;
     Ace() { super(DEFINITION); }

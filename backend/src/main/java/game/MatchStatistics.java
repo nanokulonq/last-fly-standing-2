@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Simulation-thread-owned counters for the at-most-eight starting match participants. */
+/** Simulation-thread-owned counters for the bounded starting match participants. */
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
     record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,

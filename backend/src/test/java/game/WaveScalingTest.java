@@ -60,7 +60,7 @@ class WaveScalingTest {
     @Test void startingRosterScalesEveryBossInBothModesWithoutChangingSettingsOrDamage() {
         for (Engine.MatchMode mode : Engine.MatchMode.values()) {
             for (Encounters.Definition boss : Encounters.ALL) {
-                for (int players = 1; players <= 8; players++) {
+                for (int players = 1; players <= Engine.MAX_PLAYERS; players++) {
                     Engine e = new Engine(List.of(boss));
                     Settings base = e.settings;
                     double baseHp = e.bossMaxHp();

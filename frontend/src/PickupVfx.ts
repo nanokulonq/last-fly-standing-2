@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './protocol.mjs';
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { pickupIcon, pickupKinds } from './Pickups';
 import { Fly, type flyTextures } from './Fly';
@@ -49,7 +50,7 @@ export class PickupVfx {
       v.root.position.set(d.x,d.y); v.icon.y=Math.sin(tick*.075+d.id)*3; v.root.alpha=d.until-tick<180 ? .55+.45*Math.sin(tick*.2)**2 : 1;
     }
     for (const b of state.buffs) {
-      if (!this.decoys.has(b.id) && (b.decoyUntil>0 || b.trailCount>0) && this.decoys.size<8) {
+      if (!this.decoys.has(b.id) && (b.decoyUntil>0 || b.trailCount>0) && this.decoys.size<MAX_PLAYERS) {
         const fly=new Fly(this.fly); fly.alpha=.65; fly.body.tint=0xffc56c;
         const ring=new Graphics().circle(0,0,220).stroke({color:0xffd58b,width:4});
         const trails=Array.from({length:6},()=>{const s=new Sprite(this.textures[6]);s.anchor.set(.5);s.width=s.height=65;return s;});

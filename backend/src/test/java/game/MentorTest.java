@@ -21,6 +21,13 @@ class MentorTest {
     private void steps(Engine e, int count) { for (int i = 0; i < count; i++) e.step(); }
     private void position(Engine.Player p, double x, double y) { p.beforeX = p.x = x; p.beforeY = p.y = y; }
 
+    @Test void auraTracksIndependentDamageIntervalsForAFullRoom() throws Exception {
+        Engine e = arena("{\"mentorSpeed\":0,\"mentorBeamCooldown\":60,\"mentorTorpedoInterval\":60}", Engine.MAX_PLAYERS);
+        for (var p : e.players.values()) position(p, e.body().x, e.body().y);
+        e.step(); e.step();
+        for (var p : e.players.values()) assertEquals(999, p.hp);
+    }
+
     @Test void beamsProjectThenFireForFiveSecondsAndCooldownOnlyAfterCompletion() throws Exception {
         Engine e = arena("{\"mentorSpeed\":0,\"mentorAuraRadius\":0,\"mentorTorpedoInterval\":60}", 1);
         MentorEncounter m = mentor(e); m.beamAxis = 0;

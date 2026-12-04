@@ -18,7 +18,7 @@ final class MentorEncounter implements BossEncounter {
     final MentorTorpedoes torpedoes = new MentorTorpedoes();
     private final List<ArenaHazards.Source> sources = List.of(torpedoes, planes);
     private final Random random = new Random();
-    private final Slot[] slots = new Slot[8];
+    private final Slot[] slots = new Slot[Engine.MAX_PLAYERS];
     private final Money[] money = new Money[128];
     private int moneyCount, clock, nextVolley, bursts, pendingBursts;
     int beamPhase, beamAxis;

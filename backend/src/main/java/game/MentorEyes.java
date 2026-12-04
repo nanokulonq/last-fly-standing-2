@@ -9,7 +9,7 @@ final class MentorEyes {
     double left, right, strikeX, strikeY;
     boolean locked;
     private int interruptedUntil;
-    private final int[] ids = new int[8], ready = new int[8];
+    private final int[] ids = new int[Engine.MAX_PLAYERS], ready = new int[Engine.MAX_PLAYERS];
     void reset() {
         phase = clock = started = target = interruptedUntil = 0; locked = false;
         left = right = Math.PI / 2; strikeX = strikeY = 0;

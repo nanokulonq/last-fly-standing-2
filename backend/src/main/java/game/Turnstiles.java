@@ -14,7 +14,7 @@ final class Turnstiles implements ArenaHazards.Source {
 
     static final class Gate {
         int id, hits;
-        final int[] hitIds = new int[8];
+        final int[] hitIds = new int[Engine.MAX_PLAYERS];
         double x, y, vx, vy, angle, scale, pullSpeed;
         boolean announced;
     }

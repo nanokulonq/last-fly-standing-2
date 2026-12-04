@@ -12,7 +12,7 @@ Choose any unlocked endpoint to equip it together with its ancestors. The two we
 
 ## Counting and persistence
 
-Only starting match participants collect the achievement counters belonging to their selected class. Waiting/reconnected identities and other classes do not. In-memory counters share the at-most-eight starting statistics entries, without event history or per-tick database access.
+Only starting match participants collect the achievement counters belonging to their selected class. Waiting/reconnected identities and other classes do not. In-memory counters share the bounded starting [statistics entries](game-loop.md#match-statistics), without event history or per-tick database access.
 
 - Slow time counts one motion tick per eligible enemy affected by that participant's Frost, Deep Freeze, Icy Mist or Ice Trail. Overlapping Cryofly sources count once for the same enemy; simultaneous enemies each contribute time. Count the duration of a slow, without weighting by its strength. Exclude countdowns, cutscenes, between-wave pauses and inactive/protected/dead enemy targets. Lingering owned Frost/freeze may contribute after death/departure while still affecting an eligible target; personal zones end with death/departure.
 - Frost applications use the requested approximation: count emitted Cryofly shots rather than confirmed hits or the target's capped stack total. The continuous ray counts one shot per scheduled Frost pulse at the ordinary weapon cadence; its motion-tick damage does not add shots. Ricochets add no shots. No firing credit when the projectile cap prevents emission.

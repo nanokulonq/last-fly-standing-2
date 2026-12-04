@@ -8,7 +8,7 @@ The backend is a single Java process using Spring WebFlux/Reactor Netty and raw 
 
 The monotonic-clock accumulator advances a 60 Hz fixed-step simulation with bounded catch-up. Overload slows simulated time instead of creating an unbounded catch-up spiral. Actor/delta broadcasts normally run at 20 Hz, with immediate state-transition broadcasts. Client input is approximately 30 Hz. Simulation and paused motion-clock semantics belong to [game loop](game-loop.md#clocks-and-cutscenes).
 
-React owns menus/HUD, Zustand owns UI/connection state, and a mutable render state avoids React reconciliation for every projectile update. PixiJS owns the arena. The client interpolates remote actors, extrapolates projectile flight and predicts local movement with authoritative reconciliation; it never decides gameplay outcomes. With at most eight players, direct projectile/target loops are simpler than a spatial index.
+React owns menus/HUD, Zustand owns UI/connection state, and a mutable render state avoids React reconciliation for every projectile update. PixiJS owns the arena. The client interpolates remote actors, extrapolates projectile flight and predicts local movement with authoritative reconciliation; it never decides gameplay outcomes. With the bounded [room roster](multiplayer.md#membership-and-host), direct projectile/target loops are simpler than a spatial index.
 
 ## Source map
 

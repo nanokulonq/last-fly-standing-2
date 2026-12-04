@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 public final class Engine {
     public static final double DT = 1.0 / 60;
     static final int START_COUNTDOWN_TICKS = 4 * 60;
-    public static final int CAP = 10_000;
+    public static final int MAX_PLAYERS = 10, CAP = 10_000;
     public static final int DASH_TICKS = 30, INVULNERABLE_TICKS = 60, ACTOR_BYTES = 60;
     static final double PLAYER_RADIUS = 20;
     public enum State { LOBBY, PLAYING, VICTORY, DEFEAT }
@@ -146,7 +146,7 @@ public final class Engine {
         return join(id, name, 0);
     }
     Player join(int id, String name, long userId) {
-        if (players.size() >= 8) throw new IllegalArgumentException("This room is full (8 players).");
+        if (players.size() >= MAX_PLAYERS) throw new IllegalArgumentException("This room is full (" + MAX_PLAYERS + " players).");
         if (name == null || name.strip().length() < 2 || name.strip().length() > 20)
             throw new IllegalArgumentException("Use a nickname with 2–20 characters.");
         Player p = new Player(id, name.strip(), true, userId); players.put(id, p);

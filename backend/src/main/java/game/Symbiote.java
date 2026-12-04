@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 
 /** Team vitality, life-bound boss marks and reciprocal healing links. */
 final class Symbiote extends FlyClass {
-    static final ClassDefinition DEFINITION = new ClassDefinition("SYMBIOTE", 4, 8, Projectiles.SLIME, Symbiote::new,
+    static final ClassDefinition DEFINITION = new ClassDefinition("SYMBIOTE", 4, Engine.MAX_PLAYERS, Projectiles.SLIME, Symbiote::new,
             ClassSettings::symbioteDamageMultiplier, ClassSettings::symbioteQCooldown, ClassSettings::symbioteECooldown);
     static final int MAGIC = 0x53594d31, STATE_BYTES = 40, HEAL_BYTES = 20, EFFECT_LIMIT = 128;
     CombatTarget mark;

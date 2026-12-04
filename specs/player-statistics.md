@@ -22,7 +22,7 @@ Both routes return 401 without a session and use `Cache-Control: no-store`. They
 
 ## Persistence and bounds
 
-The simulation thread accumulates fixed counters in the existing at-most-eight match entries, retaining no per-wave/event history and doing no database work. Every match completion (victory, elimination, surrender or last participant departure) freezes one immutable account batch and submits it once before the room can be discarded/restarted. No lifetime counters are written while a match is running. An interrupted unfinished match is not persisted.
+The simulation thread accumulates fixed counters in the existing bounded [match entries](game-loop.md#match-statistics), retaining no per-wave/event history and doing no database work. Every match completion (victory, elimination, surrender or last participant departure) freezes one immutable account batch and submits it once before the room can be discarded/restarted. No lifetime counters are written while a match is running. An interrupted unfinished match is not persisted.
 
 The existing bounded single database worker applies the entire batch in one SQLite transaction with a reused prepared statement/batch. Upserts take the maximum wave and add the remaining counters, preventing lost updates across rooms of the same account. Damage remains rounded to one decimal. The [migration](../backend/src/main/resources/db/migration/V2__player_statistics.sql) stores one `player_statistics` row per participating account, keyed by `users.id` with cascading deletion; account identity and migration ownership belong to [authentication](authentication.md#persistence-and-migrations).
 

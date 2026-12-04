@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './protocol.mjs';
 import { CanvasSource, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { ViewFrame } from './views/types';
 
@@ -34,7 +35,7 @@ export class SymbiotePassiveVfx {
   readonly layer = new Container();
   readonly overlay = new Container();
   private readonly art = cached ??= bake();
-  private readonly rigs = Array.from({ length: 8 }, () => {
+  private readonly rigs = Array.from({ length: MAX_PLAYERS }, () => {
     const root = new Container(), segments = Array.from({ length: 24 }, () => sprite(this.art.tube));
     const flow = Array.from({ length: 6 }, () => sprite(this.art.glow));
     const charge = new Container(), chargePod = sprite(this.art.pod), chargeGlow = sprite(this.art.glow);

@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './protocol.mjs';
 import { CanvasSource, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { ViewFrame } from './views/types';
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
@@ -51,7 +52,7 @@ function bakeTrail() {
 export class CryoSkillVfx {
   readonly layer = new Container();
   private readonly art = cached ??= bakeTrail();
-  private readonly rigs = Array.from({ length: 8 }, () => {
+  private readonly rigs = Array.from({ length: MAX_PLAYERS }, () => {
     const root = new Container(), beam = new Graphics().rect(0, -7, 1, 14).fill({ color: 0x49b8ef, alpha: .35 })
       .rect(0, -3, 1, 6).fill(0xa2e9ff).rect(0, -1, 1, 2).fill(0xffffff);
     const contact = new Sprite(this.art.mist); contact.anchor.set(.5); contact.tint = 0xb6edff;

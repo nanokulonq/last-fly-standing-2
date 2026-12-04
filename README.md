@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-Cooperative top-down browser bullet hell for 1–8 players. Sign in with Telegram, choose a unique game username and survive endless shuffled boss waves together, or choose a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes), [waves](specs/waves.md) and [accounts/persistence](specs/authentication.md). Rooms live in memory; profiles and sessions use local SQLite.
+Cooperative top-down browser bullet hell for 1–10 players. Sign in with Telegram, choose a unique game username and survive endless shuffled boss waves together, or choose a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes), [waves](specs/waves.md) and [accounts/persistence](specs/authentication.md). Rooms live in memory; profiles and sessions use local SQLite.
 
 ## Documentation
 

@@ -12,7 +12,7 @@ import java.util.Map;
 class SymbioteTest {
     @Test void multiplePlayersCanSelectSymbioteAndKeepSelectionAcrossRestart() {
         Engine e = new Engine(List.of(Encounters.TIMUR));
-        for (int id = 1; id <= 8; id++) { e.join(id, "Fly " + id); e.selectClass(id, "SYMBIOTE"); }
+        for (int id = 1; id <= Engine.MAX_PLAYERS; id++) { e.join(id, "Fly " + id); e.selectClass(id, "SYMBIOTE"); }
         EncounterTestSupport.startPlaying(e, 1);
         assertThrows(IllegalArgumentException.class, () -> e.selectClass(1, "ACE"));
         e.surrender(1); EncounterTestSupport.startPlaying(e, 1);

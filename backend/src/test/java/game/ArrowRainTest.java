@@ -74,6 +74,14 @@ class ArrowRainTest {
         p.beforeX = p.x = 500; p.beforeY = 0; p.y = 300;
         timur(e).rain.spawn(e,550,150,0,0); step(timur(e).rain,e); assertEquals(99,p.hp);
     }
+    @Test void oneArrowRemembersEveryHitInAFullRoom() {
+        Engine e = arena(Engine.MAX_PLAYERS);
+        for (Engine.Player p : e.players.values()) { p.x = p.beforeX = 500; p.y = p.beforeY = 500; }
+        ArrowRain.Arrow arrow = timur(e).rain.spawn(e, 500, 500, 0, 0);
+        step(timur(e).rain, e); step(timur(e).rain, e);
+        assertEquals(Engine.MAX_PLAYERS, arrow.hits);
+        for (Engine.Player p : e.players.values()) assertEquals(99, p.hp);
+    }
     @Test void arrowSurvivesUntilItsEntireTailLeavesTheArena() {
         Engine e = arena(1); ArrowRain.Arrow a = timur(e).rain.spawn(e,ArenaBounds.WIDTH + 20,200,0,900); a.entered = true;
         step(timur(e).rain,e); assertTrue(timur(e).rain.arrows.contains(a));

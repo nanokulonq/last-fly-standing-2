@@ -48,6 +48,17 @@ class TurnstilesTest {
         assertEquals(Math.TAU * 62 / 240, gate.angle, 1e-9);
         advance(e, 178); assertEquals(Math.TAU, gate.angle, 1e-9);
     }
+    @Test void oneGateRemembersEveryHitInAFullRoom() {
+        Engine e = arena();
+        for (int id = 2; id <= Engine.MAX_PLAYERS; id++) {
+            var p = e.join(id, "Fly " + id); p.inRound = true; p.hp = 100;
+        }
+        for (var p : e.players.values()) { p.x = p.beforeX = 400; p.y = p.beforeY = 400; }
+        var gate = timur(e).turnstiles.spawn(e, 400, 454, 0, 0, 0);
+        advance(e, 3);
+        assertEquals(Engine.MAX_PLAYERS, gate.hits);
+        for (var p : e.players.values()) assertEquals(99, p.hp);
+    }
 
     @Test void turnstilesStartAtFixedSpeedAndIntervalAndUseSparseDeltas() {
         Engine e = arena(); timur(e).turnstiles.nextSpawn = Engine.DT;

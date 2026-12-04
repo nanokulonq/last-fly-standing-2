@@ -3,6 +3,7 @@ import { frameReader, FrameSection } from './frameSections.mjs';
 import { isClassId } from './classDefinitions.mjs';
 import { isProjectileStyle } from './projectiles.mjs';
 
+export const MAX_PLAYERS = 10;
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
 export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
@@ -81,7 +82,7 @@ export function decodeFrame(buffer) {
   const frame = { epoch: int(), tick: int(), state: int(), elapsed: float(), bossX: float(), bossY: float(), bossAngle: float(), bossHp: float(), tickMs: float(), playerBullets: int(), bossBullets: int(), actors, spawned: shots, removed: removedIds };
   const tongue = { phase: int(), time: float(), target: int(), attackId: int(), strikeX: float(), strikeY: float(), tipX: float(), tipY: float() };
   const count = int();
-  if (count < 0 || count > 8) throw new Error('Invalid actor count');
+  if (count < 0 || count > MAX_PLAYERS) throw new Error('Invalid actor count');
   for (let i = 0; i < count; i++) frame.actors.push({ id: int(), x: float(), y: float(), angle: float(), hp: float(), seq: int(), tongueHitTick: int(), stamina: float(), dashUntil: int(), invulnerableUntil: int(), dashX: float(), dashY: float(), forcedUntil: int(), forcedVx: float(), forcedVy: float(), kit: idleKit() });
   const spawned = int();
   if (spawned < 0 || spawned > 20000) throw new Error("Invalid projectile count");
@@ -166,7 +167,7 @@ export function decodeFrame(buffer) {
       if (d.kind < 0 || d.kind > 9 || !Number.isFinite(d.x+d.y) || d.x < 0 || d.x > ARENA_WIDTH || d.y < 0 || d.y > ARENA_HEIGHT) throw new Error('Invalid pickup');
       pickups.drops.push(d);
     }
-    const buffs = int(), seenBuffs = new Set(); if (buffs < 0 || buffs > 8) throw new Error('Invalid pickup actors');
+    const buffs = int(), seenBuffs = new Set(); if (buffs < 0 || buffs > MAX_PLAYERS) throw new Error('Invalid pickup actors');
     for (let n=0;n<buffs;n++) {
       const b = { id:int(),flags:int(),coffeeUntil:int(),ghostUntil:int(),decoyUntil:int(),decoyX:float(),decoyY:float(),rewindTick:int(),trailCount:int(),lastKind:int(),lastTick:int(),trail:[] };
       if (!actors.some(a=>a.id===b.id) || seenBuffs.has(b.id) || b.flags < 0 || b.flags > 7 || b.trailCount < 0 || b.trailCount > 6 || b.lastKind < 0 || b.lastKind > 9) throw new Error('Invalid pickup buff');
@@ -310,7 +311,7 @@ export function decodeFrame(buffer) {
     if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
     volt.primaryStunUntil = int(); volt.brunoStunUntil = int();
     const count = int(), seen = new Set();
-    if (volt.primaryStunUntil < 0 || volt.brunoStunUntil < 0 || count < 0 || count > 8) throw new Error('Invalid Volt state');
+    if (volt.primaryStunUntil < 0 || volt.brunoStunUntil < 0 || count < 0 || count > MAX_PLAYERS) throw new Error('Invalid Volt state');
     for (let i = 0; i < count; i++) {
       const id = int(), serial = int(), actor = actors.find(a => a.id === id);
       if (!actor || actor.kit.kind !== 3 || seen.has(id) || serial < 0) throw new Error('Invalid Volt actor');
@@ -332,7 +333,7 @@ export function decodeFrame(buffer) {
   if (reader.optional(FrameSection.symbiote)) {
     if (int() !== FrameSection.symbiote) throw new Error('Invalid Symbiote section');
     const count = int();
-    if (count < 0 || count > 8 || count * 40 > reader.remaining()) throw new Error('Invalid Symbiote actor count');
+    if (count < 0 || count > MAX_PLAYERS || count * 40 > reader.remaining()) throw new Error('Invalid Symbiote actor count');
     for (let i = 0; i < count; i++) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
@@ -358,7 +359,7 @@ export function decodeFrame(buffer) {
   if (reader.optional(FrameSection.cryo)) {
     if (int() !== FrameSection.cryo) throw new Error('Invalid Cryo section');
     const count = int(), seen = new Set();
-    if (count < 0 || count > 8) throw new Error('Invalid Cryo count');
+    if (count < 0 || count > MAX_PLAYERS) throw new Error('Invalid Cryo count');
     for (let i = 0; i < count; i++) {
       const state = { id: int(), beamUntil: int(), x: float(), y: float(), endX: float(), endY: float(), trails: /** @type {Array<{x:number,y:number,until:number}>} */ ([]) };
       const actor = actors.find(a => a.id === state.id), trails = int();
@@ -380,7 +381,7 @@ export function decodeFrame(buffer) {
   if (reader.optional(FrameSection.parasites)) {
     if (int() !== FrameSection.parasites) throw new Error('Invalid parasite section');
     const count = int(), seen = new Set();
-    if (count < 0 || count > 8 || count * 40 > reader.remaining()) throw new Error('Invalid parasite count');
+    if (count < 0 || count > MAX_PLAYERS || count * 40 > reader.remaining()) throw new Error('Invalid parasite count');
     const point = (x, y) => x >= 0 && x <= ARENA_WIDTH && y >= 0 && y <= ARENA_HEIGHT;
     for (let i = 0; i < count; i++) {
       const state = { id: int(), until: int(), x: float(), y: float(), endX: float(), endY: float(), growth: float(), charged: int(), boss: int(), spores: /** @type {Array<{boss:number,until:number,x:number,y:number,rx:number,ry:number}>} */ ([]) };

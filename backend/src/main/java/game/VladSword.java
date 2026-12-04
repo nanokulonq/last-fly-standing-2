@@ -7,7 +7,7 @@ final class VladSword {
     static final int CAP = 16, GHOST_BYTES = 20;
     static final class Swing {
         int id, hits;
-        final int[] players = new int[8];
+        final int[] players = new int[Engine.MAX_PLAYERS];
         double x, y, angle, age;
         boolean active;
     }
@@ -126,7 +126,7 @@ final class VladSword {
                 if (ArrowRain.sweptQuad(ax, ay, ax + Math.cos(a0) * reach, ay + Math.sin(a0) * reach,
                         dx + Math.cos(a1) * reach, dy + Math.sin(a1) * reach, dx, dy, Engine.PLAYER_RADIUS + e.settings.vladSwordWidth() / 2)) {
                     Classes.hurt(e, p, damage, x, y);
-                    if (swing.hits < 8) swing.players[swing.hits++] = p.id;
+                    if (swing.hits < swing.players.length) swing.players[swing.hits++] = p.id;
                     break;
                 }
             }

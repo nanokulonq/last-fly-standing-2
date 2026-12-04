@@ -102,15 +102,22 @@ class VladTest {
         assertThrows(IllegalArgumentException.class, () -> SettingsPatch.read(mapper, mapper.readTree("{\"vladSpeed\":300,\"vladKeyInterval\":0}"), before));
         assertSame(before, e.settings);
     }
-    @Test void eightPlayerVolleyFitsThePoolAndDecoysReplaceOnlyTheAggroCone() throws Exception {
-        Engine e = arena("{\"vladSpeed\":0,\"vladKeyInterval\":1,\"vladVolleyInterval\":1,\"vladCombineInterval\":10}", 8);
+    @Test void fullRoomVolleyFitsThePoolAndDecoysReplaceOnlyTheAggroCone() throws Exception {
+        Engine e = arena("{\"vladSpeed\":0,\"vladKeyInterval\":1,\"vladVolleyInterval\":1,\"vladCombineInterval\":10}", Engine.MAX_PLAYERS);
         for (Engine.Player p : e.players.values()) position(p, e.body().x + 400, e.body().y + p.id * 30);
         Engine.Player owner = e.players.get(1);
         owner.buff.decoyUntil = 1000; owner.buff.decoy.inRound = true; owner.buff.decoy.hp = 1;
         position(owner.buff.decoy, e.body().x - 400, e.body().y);
-        steps(e, 60); assertEquals(27, v(e).keys.size());
+        steps(e, 60); assertEquals(3 * (Engine.MAX_PLAYERS + 1), v(e).keys.size());
         assertEquals(Math.PI, v(e).keys.flights.get(1).angle, 1e-9);
-        for (int i = 3; i < 27; i += 3) assertTrue(Math.abs(v(e).keys.flights.get(i + 1).angle) < Math.PI / 2);
-        assertEquals(8, e.players.size()); assertTrue(v(e).keys.size() < VladFlights.CAP);
+        for (int i = 3; i < 3 * (Engine.MAX_PLAYERS + 1); i += 3) assertTrue(Math.abs(v(e).keys.flights.get(i + 1).angle) < Math.PI / 2);
+        assertEquals(Engine.MAX_PLAYERS, e.players.size()); assertTrue(v(e).keys.size() < VladFlights.CAP);
+    }
+    @Test void oneCombineRemembersEveryHitInAFullRoom() throws Exception {
+        Engine e = arena("{}", Engine.MAX_PLAYERS);
+        for (var p : e.players.values()) position(p, 500, 500);
+        v(e).combines.spawn(e, 500, 500, 0, 1);
+        v(e).combines.step(e); v(e).combines.step(e);
+        for (var p : e.players.values()) assertEquals(999, p.hp);
     }
 }

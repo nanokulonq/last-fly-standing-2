@@ -5,7 +5,7 @@ import java.util.ArrayList;
 
 /** Per-player capacitor, instantaneous Blink and bounded deferred reactions. */
 final class Volt extends FlyClass {
-    static final ClassDefinition DEFINITION = new ClassDefinition("VOLT", 3, 8, Projectiles.VOLT, Volt::new,
+    static final ClassDefinition DEFINITION = new ClassDefinition("VOLT", 3, Engine.MAX_PLAYERS, Projectiles.VOLT, Volt::new,
             ClassSettings::voltDamageMultiplier, ClassSettings::voltQCooldown, ClassSettings::voltECooldown);
     static final int MAGIC = 0x564c5431, EFFECT_LIMIT = 128;
     record Effect(int owner, int kind, int tick, double x, double y, double fromX, double fromY, double radius) { }
