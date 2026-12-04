@@ -30,7 +30,12 @@ class MetaProgressTest {
             assertEquals(10000, db.value.progress(id).block().shots());
             var login = db.value.login("issuer", "fly", null).block();
             var socket = db.value.attachSocket(login.session()).block();
+            assertEquals(MetaProgress.Node.BEAM, db.value.selectProgress(id, "BEAM").block().selected());
+            assertEquals(MetaProgress.Node.BEAM, socket.progress.selected());
+            socket.inRoom = true;
             assertThrows(AuthFailure.class, () -> db.value.selectProgress(id, "BEAM").block());
+            socket.inRoom = false;
+            assertEquals(MetaProgress.Node.SNOW, db.value.selectProgress(id, "SNOW").block().selected());
             db.value.release(socket);
             assertEquals(MetaProgress.Node.BEAM, db.value.selectProgress(id, "BEAM").block().selected());
         }
@@ -64,15 +69,65 @@ class MetaProgressTest {
     }
     @Test void continuousRayReplacesProjectilesAndPiercesOnlyOneTargetAtHalfDamage() {
         Engine e = arena(MetaProgress.Node.WINTER_BEAM, 180000, 0); var p = e.players.get(1);
-        double damage = Classes.damage(e, p);
         e.classes.shoot(e, p);
+        assertEquals(1000, e.targets.all().getFirst().hp());
+        p.fire = true;
+        for (int i = 0; i < 60; i++) { e.motionTick++; p.kit.aimWeapon(e, p); }
         assertEquals(0, e.bullets.size());
-        assertEquals(1000 - damage, e.targets.all().get(0).hp());
-        assertEquals(1000 - damage * .5, e.targets.all().get(1).hp());
+        assertEquals(997, e.targets.all().get(0).hp(), 1e-8);
+        assertEquals(998.5, e.targets.all().get(1).hp(), 1e-8);
         assertEquals(1000, e.targets.all().get(2).hp());
         assertEquals(1, e.targets.all().getFirst().effects.stacks);
         assertEquals(1, e.statistics.accountResults().getFirst().cryoShots());
         assertDoesNotThrow(() -> e.snapshotFrame(true)); assertDoesNotThrow(() -> e.frame(false));
+    }
+    @Test void beamDpsHasIndependentSettingsAndPreservesSmallFractionalDamageAndModifiers() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (double dps : new double[] {0, .1, 3, 7.3}) {
+            Engine e = arena(MetaProgress.Node.BEAM, 180000, 10000); var p = e.players.get(1);
+            e.settings = SettingsPatch.read(json, json.readTree("{\"playerDamage\":999,\"playerRate\":100,\"classes\":{\"cryoDamageMultiplier\":100,\"cryoBeamDps\":" + dps + "}}"), e.settings);
+            p.upgrades.stacks[Upgrades.Card.QUICK_FEET.ordinal()] = 100;
+            p.fire = true;
+            for (int i = 0; i < 600; i++) { e.motionTick++; p.kit.aimWeapon(e, p); }
+            assertEquals(1000 - 10 * dps, e.targets.all().getFirst().hp(), 1e-8);
+        }
+        Engine e = arena(MetaProgress.Node.BEAM, 180000, 10000); var p = e.players.get(1); p.fire = true;
+        p.upgrades.stacks[Upgrades.Card.HEAVY_CALIBER.ordinal()] = 2;
+        p.upgrades.stacks[Upgrades.Card.BITTER_COLD.ordinal()] = 1;
+        e.targets.all().getFirst().effects.stacks = 10;
+        for (int i = 0; i < 600; i++) { e.motionTick++; p.kit.aimWeapon(e, p); }
+        assertEquals(1000 - 39.6, e.targets.all().getFirst().hp(), 1e-8);
+    }
+    @Test void beamFractionsNeverTransferAcrossEnemyLivesDeathOrRestart() {
+        Engine e = arena(MetaProgress.Node.BEAM, 180000, 10000); var p = e.players.get(1); p.fire = true;
+        var target = e.targets.all().getFirst();
+        p.kit.aimWeapon(e, p); assertEquals(1000, target.hp());
+        target.nextStage(); p.kit.aimWeapon(e, p); assertEquals(1000, target.hp());
+        p.kit.aimWeapon(e, p); assertEquals(999.9, target.hp(), 1e-8);
+        p.kit.aimWeapon(e, p); p.kit.died(e, p); p.kit.aimWeapon(e, p); assertEquals(999.9, target.hp(), 1e-8);
+        e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1); p.x = 100; p.y = 500; p.angle = 0; p.fire = true;
+        p.kit.aimWeapon(e, p); assertEquals(1000, e.targets.all().getFirst().hp());
+    }
+    @Test void rayWireCoordinatesStayInsideArenaForEveryDirectionAndBoundaryOrigin() {
+        for (var node : List.of(MetaProgress.Node.BEAM, MetaProgress.Node.WINTER_BEAM)) {
+            Engine e = arena(node, 180000, 10000); var p = e.players.get(1);
+            for (var target : e.targets.all()) ((Target)target).enabled = false;
+            p.fire = true;
+            var bytes = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            for (double x : new double[] {20, 100, ArenaBounds.CENTER_X, ArenaBounds.WIDTH - 20})
+                for (double y : new double[] {20, 500, ArenaBounds.CENTER_Y, ArenaBounds.HEIGHT - 20})
+                    for (int direction = 0; direction < 1440; direction++) {
+                        p.x = x; p.y = y; p.angle = direction * Math.PI / 720;
+                        p.kit.weapon(e, p); p.kit.aimWeapon(e, p);
+                        bytes.clear(); Cryo.frame(e, bytes);
+                        for (int offset : new int[] {16, 20, 24, 28}) {
+                            float value = bytes.getFloat(offset);
+                            int max = offset % 8 == 0 ? ArenaBounds.WIDTH : ArenaBounds.HEIGHT;
+                            assertTrue(Float.isFinite(value) && value >= 0 && value <= max,
+                                    "Ray coordinate outside arena: " + value + ", origin " + x + "," + y + ", direction " + direction);
+                        }
+                    }
+        }
     }
     @Test void threeRicochetsAlternateTwoBossesAndOneRicochetStopsAfterSecondHit() {
         for (var node : List.of(MetaProgress.Node.SNOW, MetaProgress.Node.SNOW_II)) {
@@ -120,9 +175,13 @@ class MetaProgressTest {
         public boolean cinematic(Engine e) { return false; } public void advanceCutscene(Engine e) { }
         public boolean vulnerable(Engine e) { return true; } public boolean defeated(Engine e) { return false; }
         public Contact contact(Engine e, Engine.Bullet b, double x, double y) {
+            return contact(e, b, x, y, 0);
+        }
+        public Contact contact(Engine e, Engine.Bullet b, double x, double y, double padding) {
             double nearest = Double.POSITIVE_INFINITY; var boss = primaryBoss();
             for (var t : e.targets.all()) if (t.eligible()) {
-                double entry = Engine.ellipseEntry((b.x-t.x())/20, (b.y-t.y())/20, (x-t.x())/20, (y-t.y())/20);
+                double r = 20 + padding;
+                double entry = Engine.ellipseEntry((b.x-t.x())/r, (b.y-t.y())/r, (x-t.x())/r, (y-t.y())/r);
                 if (entry < nearest) { nearest = entry; boss = t.presentation; }
             }
             return new Contact(boss, nearest);

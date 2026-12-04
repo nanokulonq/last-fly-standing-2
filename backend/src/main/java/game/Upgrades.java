@@ -52,12 +52,17 @@ final class Upgrades {
         LONG_SHOCK("VOLT", "Long Shock", "+1 second discharge stun.", "s"),
         VITAL_SURGE("SYMBIOTE", "Vital Surge", "+20 percentage points to maximum Life Force weapon bonus.", "%"),
         DEEP_MARK("SYMBIOTE", "Deep Mark", "+10 percentage points to Symbiosis Mark damage amplification.", "%"),
-        FALLEN_ALLIES("SYMBIOTE", "Fallen Allies", "Each currently fallen ally adds 0.5% of the hit boss's maximum HP to each ordinary projectile hit.", "% boss HP/ally");
+        FALLEN_ALLIES("SYMBIOTE", "Fallen Allies", "Each currently fallen ally adds 0.5% of the hit boss's maximum HP to each ordinary projectile hit.", "% boss HP/ally"),
+        FROST_PULSES(null, "Frequent Frost", "+8% Frost application frequency; does not increase ray DPS.", "pulses/s"),
+        WIDE_RAY(null, "Wide Ray", "+10% ray hit width.", "units"),
+        GROWING_COLD("CRYO", "Growing Cold", "+5% ray damage per second of contact, up to +25% per card. Resets after 0.5 seconds without contact. Maximum 10 cards.", "%/s"),
+        STRONG_PIERCING("CRYO", "Strong Piercing", "+10 percentage points of ray damage to the second target, up to 100%.", "%");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
         }
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
+        int limit() { return this == GROWING_COLD ? 10 : this == STRONG_PIERCING ? 5 : STACK_LIMIT; }
     }
     static final class Progress {
         final int[] stacks = new int[Card.values().length];
@@ -94,6 +99,18 @@ final class Upgrades {
     static double dischargeDamage(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeDamage() + 20 * p.upgrades.count(Card.LIVE_WIRE); }
     static double dischargeStun(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeStunDuration() + p.upgrades.count(Card.LONG_SHOCK); }
     static int frostTicks(Engine.Player p) { return 60 * (1 + p.upgrades.count(Card.LASTING_FROST)); }
+    static Card cadenceCard(Engine.Player p) { return Cryo.usesBeam(p) ? Card.FROST_PULSES : Card.QUICK_FEET; }
+    static double beamWidth(Engine.Player p) { return Cryo.BEAM_WIDTH * (1 + .1 * p.upgrades.count(Card.WIDE_RAY)); }
+    static double piercingFraction(Engine.Player p) { return Math.min(1, .5 + .1 * p.upgrades.count(Card.STRONG_PIERCING)); }
+    static int growingColdStacks(Engine.Player p) { return Math.min(10, p.upgrades.count(Card.GROWING_COLD)); }
+    static boolean available(Engine.Player p, Card c) {
+        return switch (c) {
+            case QUICK_FEET, BALLISTICS -> !Cryo.usesBeam(p);
+            case FROST_PULSES, WIDE_RAY, GROWING_COLD -> Cryo.usesBeam(p);
+            case STRONG_PIERCING -> Cryo.usesBeam(p) && p.equipped == MetaProgress.Node.WINTER_BEAM;
+            default -> true;
+        };
+    }
     void reset(Engine e) { active = false; revision++; for (Engine.Player p : e.players.values()) p.upgrades.reset(); }
     void open(Engine e) {
         active = true; revision++;
@@ -105,7 +122,8 @@ final class Upgrades {
     }
     private List<Card> offer(Engine e, Engine.Player p, boolean rare) {
         List<Card> cards = new ArrayList<>();
-        for (Card c : Card.values()) if ((rare ? p.kit.kind.name().equals(c.owner) : c.owner == null) && p.upgrades.count(c) < STACK_LIMIT && value(e, p, c) != value(e, p, c, STACK_LIMIT)) cards.add(c);
+        for (Card c : Card.values()) if ((rare ? p.kit.kind.name().equals(c.owner) : c.owner == null) && available(p, c)
+                && p.upgrades.count(c) < c.limit() && value(e, p, c) != value(e, p, c, c.limit())) cards.add(c);
         Collections.shuffle(cards, random);
         return List.copyOf(cards.subList(0, Math.min(3, cards.size())));
     }
@@ -130,13 +148,14 @@ final class Upgrades {
         result.put("stacks", stacks);
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("playerHp", maxHp(e, p)); stats.put("playerStamina", stamina(e, p));
-        stats.put("playerSpeed", value(e, p, Card.LIGHT_WINGS)); stats.put("playerRate", value(e, p, Card.QUICK_FEET));
+        stats.put("playerSpeed", value(e, p, Card.LIGHT_WINGS)); stats.put("playerRate", value(e, p, cadenceCard(p)));
         stats.put("playerDamage", p.upgrades.increased(Card.HEAVY_CALIBER, e.settings.playerDamage(), .1));
         stats.put("playerStaminaRegen", value(e, p, Card.SECOND_WIND)); stats.put("playerDashCost", value(e, p, Card.EFFICIENT_DASH));
         stats.put("playerBulletSpeed", value(e, p, Card.BALLISTICS));
         stats.put("playerDashSpeed", value(e, p, Card.JET_WINGS));
         Map<String, Object> classes = new LinkedHashMap<>();
         ClassSettings balance = e.settings.classes();
+        classes.put("cryoBeamDps", Cryo.permanentBeamDps(e, p));
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
         classes.put("queenMaxBrood", broodCap(e, p)); classes.put("queenSpawnInterval", broodTicks(e, p) / 60.0);
         classes.put("queenShieldCharges", value(e, p, Card.DENSE_SWARM));
@@ -171,6 +190,7 @@ final class Upgrades {
         result.put("afterburnSeconds", value(e, p, Card.EXTRA_TANK)); result.put("mistRadius", mistRadius(p));
         result.put("frostSeconds", frostTicks(p) / 60.0); result.put("frostDamagePercent", value(e, p, Card.BITTER_COLD));
         result.put("fallenDamagePercent", value(e, p, Card.FALLEN_ALLIES));
+        result.put("beamWidth", beamWidth(p));
         result.put("common", cards(e, p, p.upgrades.common)); result.put("rare", cards(e, p, p.upgrades.rare));
         result.put("commonPick", p.upgrades.commonPick == null ? "" : p.upgrades.commonPick.name());
         result.put("rarePick", p.upgrades.rarePick == null ? "" : p.upgrades.rarePick.name());
@@ -179,9 +199,12 @@ final class Upgrades {
     private List<Object> cards(Engine e, Engine.Player p, List<Card> cards) {
         List<Object> result = new ArrayList<>();
         for (Card c : cards) {
-            double current = value(e, p, c), next = value(e, p, c, p.upgrades.count(c) + 1);
-            result.add(Map.of("id", c.name(), "title", c.title, "description", c.description, "unit", c.unit,
+            double current = value(e, p, c), next = value(e, p, c, Math.min(c.limit(), p.upgrades.count(c) + 1));
+            boolean beamDamage = c == Card.HEAVY_CALIBER && Cryo.usesBeam(p);
+            Map<String, Object> card = new LinkedHashMap<>(Map.of("id", c.name(), "title", c.title, "description", beamDamage ? "+10% ray damage per second." : c.description, "unit", beamDamage ? "HP/s" : c.unit,
                     "current", current, "next", next, "stacks", p.upgrades.count(c), "rarity", c.rarity()));
+            if (c == Card.GROWING_COLD) card.put("secondary", Map.of("current", current * 5, "next", next * 5, "unit", "% maximum bonus"));
+            result.add(card);
         }
         return result;
     }
@@ -191,8 +214,11 @@ final class Upgrades {
     private static double value(Engine e, Engine.Player p, Card c, int count) {
         ClassSettings s = e.settings.classes();
         return switch (c) {
-            case HEAVY_CALIBER -> finite(e.settings.playerDamage() * s.damage(p.kit.kind) * (1 + .1 * count));
-            case QUICK_FEET -> Math.min(100, finite(e.settings.playerRate() * (1 + .08 * count)));
+            case HEAVY_CALIBER -> finite((Cryo.usesBeam(p) ? s.cryoBeamDps() : e.settings.playerDamage() * s.damage(p.kit.kind)) * (1 + .1 * count));
+            case QUICK_FEET, FROST_PULSES -> Math.min(100, finite(e.settings.playerRate() * (1 + .08 * count)));
+            case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);
+            case GROWING_COLD -> 5 * Math.min(10, count);
+            case STRONG_PIERCING -> Math.min(100, 50 + 10 * count);
             case LIGHT_WINGS -> finite(e.settings.playerSpeed() * (1 + .06 * count));
             case HARD_TO_KILL -> finite(e.settings.playerHp() + count);
             case SECOND_WIND -> finite(e.settings.playerStaminaRegen() * (1 + .12 * count));

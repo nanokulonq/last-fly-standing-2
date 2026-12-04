@@ -3,6 +3,7 @@ import type { Settings } from './generated/settings.mjs';
 export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { notifyAchievements } from './metaNotices';
+import { leaveConnection } from './leaveConnection.mjs';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote } from './protocol.mjs';
@@ -190,7 +191,7 @@ export async function connect(code?: string) {
 }
 export function disconnect(reset = true) {
   resetGameSounds(false);
-  clearInterval(heartbeat); const old = socket; socket = null; old?.close(); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
+  clearInterval(heartbeat); const old = socket; socket = null; leaveConnection(old); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
   combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
   world.tongue = idleTongue(); world.previousTongue = idleTongue();
   useGame.setState({ connected: false, connecting: false, canEditSettings: false, room: null, id: 0, ...(reset ? { error: '' } : {}) });

@@ -6,9 +6,11 @@ import type { Progression, UpgradeCard } from '../src/progression';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { idleKit } from '../src/protocol.mjs';
+import { setLanguage, t } from '../src/i18n.mjs';
 import '../src/style.css';
 
 const query = new URLSearchParams(location.search);
+if (query.get('lang') === 'en') setLanguage('en');
 const common: UpgradeCard[] = [
   { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% ordinary projectile damage.', unit: 'HP', current: 1, next: 1.1, stacks: 0, rarity: 'COMMON' },
   { id: 'GOOD_ABSORPTION', title: 'Good Absorption', description: '+15% healing received from hearts and abilities; excludes revival and Rewind.', unit: '%', current: 115, next: 130, stacks: 1, rarity: 'COMMON' },
@@ -19,6 +21,16 @@ const rare: UpgradeCard[] = [
   { id: 'PERMAFROST', title: 'Permafrost', description: 'Deep Freeze slow or full freeze lasts 0.5 seconds longer.', unit: 's', current: 5, next: 5.5, stacks: 0, rarity: 'RARE' },
   { id: 'BITTER_COLD', title: 'Bitter Cold', description: '+1% personal boss damage per Frost stack.', unit: '%/stack', current: 0, next: 1, stacks: 0, rarity: 'RARE' },
 ];
+if (query.has('ray')) {
+  common.splice(0, 3,
+    { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% ray damage per second.', unit: 'HP/s', current: 3, next: 3.3, stacks: 0, rarity: 'COMMON' },
+    { id: 'FROST_PULSES', title: 'Frequent Frost', description: '+8% Frost application frequency; does not increase ray DPS.', unit: 'pulses/s', current: 2, next: 2.16, stacks: 0, rarity: 'COMMON' },
+    { id: 'WIDE_RAY', title: 'Wide Ray', description: '+10% ray hit width.', unit: 'units', current: 6, next: 6.6, stacks: 0, rarity: 'COMMON' });
+  rare.splice(0, 3,
+    { id: 'GROWING_COLD', title: 'Growing Cold', description: '+5% ray damage per second of contact, up to +25% per card. Resets after 0.5 seconds without contact. Maximum 10 cards.', unit: '%/s', current: 45, next: 50, stacks: 9, rarity: 'RARE', secondary: { current: 225, next: 250, unit: '% maximum bonus' } },
+    { id: 'STRONG_PIERCING', title: 'Strong Piercing', description: '+10 percentage points of ray damage to the second target, up to 100%.', unit: '%', current: 90, next: 100, stacks: 4, rarity: 'RARE' },
+    { id: 'BITTER_COLD', title: 'Bitter Cold', description: '+1% personal boss damage per Frost stack.', unit: '%/stack', current: 0, next: 1, stacks: 0, rarity: 'RARE' });
+}
 const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
   commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,
   focusSeconds: 6, shieldRadius: 85, mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
@@ -55,7 +67,7 @@ if (query.get('rows') === '4') {
 document.addEventListener('click', event => {
   const button = (event.target as Element).closest<HTMLButtonElement>('.upgrade-card');
   if (!button || button.disabled) return;
-  const card = [...common, ...rare].find(card => button.textContent?.includes(card.title));
+  const card = [...common, ...rare].find(card => button.textContent?.includes(t(card.title)));
   if (!card) return;
   queueMicrotask(() => {
     const next = structuredClone(useGame.getState().room!);

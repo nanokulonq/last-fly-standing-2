@@ -256,7 +256,10 @@ final class KirillHazards implements ArenaHazards.Source {
     }
 
     boolean hitCoconut(Engine e, double x, double y, double nx, double ny, double first) {
-        double radius = e.settings.kirill().coconutRadius();
+        return hitCoconut(e, x, y, nx, ny, first, 0);
+    }
+    boolean hitCoconut(Engine e, double x, double y, double nx, double ny, double first, double padding) {
+        double radius = e.settings.kirill().coconutRadius() + padding;
         int hit = -1;
         for (int i = 0; i < flights.size(); i++) {
             Flight f = flights.get(i);

@@ -32,9 +32,11 @@ export const kits = {
 
 const displayStat = (value: number) => Number(value.toFixed(2));
 
-function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progression) {
+function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progression, ability?: string) {
   const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
   const weapon = (multiplier: number) => t(" Weapon damage: {0} HP before buffs.", (baseDamage * multiplier).toFixed(1));
+  const cryoWeapon = ability === 'BEAM' || ability === 'WINTER_BEAM'
+    ? t(' Ray damage: {0} HP/s before temporary effects and target modifiers.', displayStat(c.cryoBeamDps)) : weapon(c.cryoDamageMultiplier);
   return {
     SYMBIOTE: { ...kits.SYMBIOTE, description: t("Gain up to +{0}% weapon damage, scaling linearly as other combatants lose health. Full bonus at {1}% combined ally HP or less. Fallen allies count as zero HP; you and waiting players are excluded. No allies means no bonus. Each currently fallen ally also adds {2}% of the hit boss maximum HP to each ordinary projectile. Hearts heal you for {3} HP and living allies within {4} units for {5} HP, without overhealing or revival.{6}", c.symbioteMaxDamageBonusPercent, c.symbioteFullBonusTeamHealthPercent, (progress?.fallenDamagePercent ?? 0), c.symbioteHeartHeal, c.symbioteHeartRadius, displayStat(c.symbioteAllyHeartHeal), weapon(c.symbioteDamageMultiplier)),
       q: { ...kits.SYMBIOTE.q, cooldown: c.symbioteQCooldown, description: t("Mark the living vulnerable boss nearest the cursor for {0} s. All incoming damage increases by {1}%. Costs {2} HP, bypassing protection. Requires more HP than the cost. No target means no cost or cooldown. Multiple marks use the strongest bonus; marks end on boss phase change or caster death.", c.symbioteQDuration, c.symbioteQDamageBonusPercent, c.symbioteQHealthCost) },
@@ -48,7 +50,7 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
     QUEEN: { ...queen, description: t("Start each wave with one companion. Gain one every {0} s without taking damage, up to {1}. Damage removes one. Each copies your weapon at ×{2} damage.{3}", displayStat(c.queenSpawnInterval), c.queenMaxBrood, displayStat(c.queenCompanionDamageMultiplier), weapon(c.queenDamageMultiplier)),
       q: { ...queen.q, cooldown: c.queenQCooldown, description: t("For {0} s: companions form a line across your aim direction and deal ×{1} companion damage.", (progress?.focusSeconds ?? 6), displayStat(c.queenFocusDamageMultiplier)) },
       e: { ...queen.e, cooldown: c.queenECooldown, description: t("Gain {0} charges per companion, up to {1}, for up to 15 s. Companions stop shooting and destroy flypaper arrows within {2} units, spending one charge each. Tongue and lasers pass through. Requires a companion.", c.queenShieldCharges, c.queenShieldCharges * c.queenMaxBrood, (progress?.shieldRadius ?? 85)) } },
-    CRYO: { ...cryo, description: t("Icy hits apply up to {0} Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every {1} s. Personal boss damage increases by {2}% per Frost stack. Frost and abilities multiply remaining speed. Arena hazards keep moving.{3}", c.cryoMaxStacks, (progress?.frostSeconds ?? 1), (progress?.frostDamagePercent ?? 0), weapon(c.cryoDamageMultiplier)),
+    CRYO: { ...cryo, description: t("Icy hits apply up to {0} Frost stacks per boss. Each slows movement and attacks by 3%. Without new hits, one melts every {1} s. Personal boss damage increases by {2}% per Frost stack. Frost and abilities multiply remaining speed. Arena hazards keep moving.{3}", c.cryoMaxStacks, (progress?.frostSeconds ?? 1), (progress?.frostDamagePercent ?? 0), cryoWeapon),
       q: { ...cryo.q, cooldown: c.cryoQCooldown, description: t("Create a {0}-unit-radius mist at the cursor for {1} s. Bosses touching it move and attack 50% slower.", (progress?.mistRadius ?? 155), (progress?.mistSeconds ?? 6)) },
       e: { ...cryo.e, cooldown: c.cryoECooldown, description: t("Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals {0}% maximum HP and slows movement and attacks by 10% for {1} s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.", displayStat(c.cryoFreezeDamagePercent), (progress?.freezeSeconds ?? 5)) } },
   };
@@ -72,7 +74,8 @@ function PassiveIcon({ kind, icon }: { kind: ClassName; icon?: string }) {
 }
 export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
-  const selected = room.players.find(p => p.id === id)?.class ?? 'ACE', kit = balancedKits(room.settings.classes ?? defaultClassSettings, room.settings.playerDamage)[selected];
+  const member = room.players.find(p => p.id === id);
+  const selected = member?.class ?? 'ACE', kit = balancedKits(room.settings.classes ?? defaultClassSettings, room.settings.playerDamage, undefined, member?.ability)[selected];
   const cryoOwner = room.players.find(p => p.class === 'CRYO' && p.id !== id);
   return <section className="class-picker panel" aria-label={t("Choose your class")}>
     <div className="class-picker-heading"><h2>{t("Your class")}</h2><small>{t("Choose before the next match")}</small></div>
@@ -92,7 +95,8 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const { room, connected } = useGame(); if (!room || !actor) return null;
   const personal = playerSettings(room, actor.id);
   const balance = personal.classes ?? defaultClassSettings;
-  const kind = classNames[actor.kit.kind], kit = balancedKits(balance, personal.playerDamage, room.players.find(p => p.id === actor.id)?.upgrades)[kind], state = actor.kit, tick = world.motionTick;
+  const member = room.players.find(p => p.id === actor.id);
+  const kind = classNames[actor.kit.kind], kit = balancedKits(balance, personal.playerDamage, member?.upgrades, member?.ability)[kind], state = actor.kit, tick = world.motionTick;
   const kirill = world.kirill, kirillStatus = kirill?.statuses.get(actor.id);
   const canCast = connected && (room.startCountdown ?? -1) < 0 && !room.choosingUpgrades && actor.hp > 0 && tick >= (kirillStatus?.stunnedUntil ?? 0)
     && !isCutscene(world.bruno.phase, world.fightPhase, kirill?.phase, world.mentor?.phase);
@@ -104,8 +108,11 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const passive = kind === 'SYMBIOTE' ? `+${Math.round((world.symbiote.states.get(actor.id)?.bonus ?? 0) * 100)}%` : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   const node = kind === 'CRYO' ? nodes.find(n => n.id === room.players.find(p => p.id === actor.id)?.ability) : undefined;
   const passiveName = node?.name ?? kit.passive;
+  const nodeDescription = node?.id === 'WINTER_BEAM'
+    ? t('The ray pierces the first enemy and deals {0}% damage to the next.', Math.min(100, 50 + 10 * (member?.upgrades?.stacks.STRONG_PIERCING ?? 0)))
+    : node ? t(node.description) : '';
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={t`${t(kit.name)} abilities`}>
-    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.id !== 'FROST' && <p>{t(node.description)}</p>}</div></div>
+    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><span className="skill-key">P</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.id !== 'FROST' && <p>{nodeDescription}</p>}</div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
       const symbiote = world.symbiote.states.get(actor.id);

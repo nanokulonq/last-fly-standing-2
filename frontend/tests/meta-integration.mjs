@@ -20,9 +20,9 @@ function seed(id, slow, shots) {
   finally { db.close(); }
 }
 async function connect(auth) { const client = new Client(); client.cookie = auth.cookie; peers.push(client); await client.open(); client.send({ type: 'create' }); await client.wait(c => c.room); return client; }
-async function fight(client) {
+async function fight(client, overrides = {}) {
   client.send({ type: 'class', class: 'CRYO' });
-  client.send({ type: 'settings', settings: { playerHp: 1000000, mentorHp: 1000000, mentorSpeed: 0, playerRate: 10, playerBulletSpeed: 3000 } });
+  client.send({ type: 'settings', settings: { playerHp: 1000000, mentorHp: 1000000, mentorSpeed: 0, playerRate: 10, playerBulletSpeed: 3000, ...overrides } });
   await client.wait(c => c.room.settings.mentorSpeed === 0);
   client.send({ type: 'match', mode: 'BOSS', boss: 'MENTOR' });
   await client.wait(c => c.room.selectedBoss === 'MENTOR');
@@ -47,10 +47,14 @@ try {
   await host.wait(c => c.messages.some(m => m.type === 'achievements' && m.completed.includes('FIRST_FROST') && m.completed.includes('SNOW_THROWER')));
   const saved = await (await api(auth)).json(); assert.ok(saved.slowTicks >= 30000); assert.ok(saved.shots >= 2000);
   assert.equal(host.messages.filter(m => m.type === 'achievements' && m.completed.length).length, 1);
-  await host.close();
-  let choice;
-  for (let i = 0; i < 30; i++) { choice = await api(auth, 'PUT', { selected: 'SNOW' }); if (choice.ok) break; await new Promise(resolve => setTimeout(resolve, 100)); }
+  const oldCode = host.room.code;
+  host.send({ type: 'leave' }); await host.wait(c => c.messages.some(m => m.type === 'left'));
+  const choice = await api(auth, 'PUT', { selected: 'SNOW' });
   assert.equal(choice.status, 200);
+  await host.close();
+  const probeAuth = await login(), probe = new Client(); probe.cookie = probeAuth.cookie; peers.push(probe); await probe.open();
+  probe.send({ type: 'join', code: oldCode }); await probe.wait(c => c.messages.some(m => m.type === 'error' && /Room not found/.test(m.message)));
+  await probe.close();
   const snow = await connect(auth); await fight(snow);
   assert.equal(snow.room.players.find(p => p.id === snow.id).ability, 'SNOW');
   snow.input(0, 0, snow.frame.bossX, snow.frame.bossY, true);
@@ -59,10 +63,23 @@ try {
   snow.send({ type: 'surrender' }); await snow.wait(c => c.room.state === 'DEFEAT'); await snow.close();
   const rayAuth = await login(); seed(rayAuth.user.id, 180000, 10000);
   assert.equal((await api(rayAuth, 'PUT', { selected: 'WINTER_BEAM' })).status, 200);
-  const ray = await connect(rayAuth); await fight(ray);
+  const ray = await connect(rayAuth); await fight(ray, { playerDamage: 999, playerRate: 100, classes: { cryoDamageMultiplier: 100, cryoBeamDps: 3 } });
   ray.input(0, 0, ray.frame.bossX, ray.frame.bossY, true);
   await ray.wait(c => c.frame.cryo.some(s => s.beamUntil > c.frame.motionTick));
   assert.equal(ray.frame.spawned.filter(s => s.owner === ray.id).length, 0);
+  const before = { tick: ray.frame.motionTick, hp: ray.frame.bossHp };
+  const sustain = setInterval(() => ray.input(0, 0, ray.frame.bossX, ray.frame.bossY, true), 80);
+  try { await ray.wait(c => c.frame.motionTick >= before.tick + 60); }
+  finally { clearInterval(sustain); }
+  const expectedDamage = 3 * (ray.frame.motionTick - before.tick) / 60;
+  assert.ok(Math.abs(before.hp - ray.frame.bossHp - expectedDamage) < .2, 'Beam must retain 3 DPS independently of projectile damage, multiplier and fire rate');
+  const sweepStart = ray.frames;
+  for (let i = 0; i < 120; i++) {
+    const actor = ray.frame.actors.find(a => a.id === ray.id), angle = i * Math.PI / 60;
+    ray.input(0, 0, actor.x + Math.cos(angle) * 2000, actor.y + Math.sin(angle) * 2000, true);
+    await new Promise(resolve => setTimeout(resolve, 30));
+  }
+  assert.ok(ray.frames > sweepStart + 20); assert.equal(ray.ws.readyState, 1);
   ray.send({ type: 'surrender' }); await ray.wait(c => c.room.state === 'DEFEAT');
-  console.log('Meta progression: protected API, match-only writes, multiple unlocks, switchable snow/ray loadouts and live effects passed');
+  console.log('Meta progression: protected API, match-only writes, multiple unlocks, immediate leave/unlock, room deletion, snow/ray loadouts, independent 3 DPS and full-circle ray frames passed');
 } finally { await Promise.all(peers.map(c => c.close())); }

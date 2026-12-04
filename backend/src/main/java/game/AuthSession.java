@@ -8,6 +8,7 @@ final class AuthSession implements Principal {
     final String tokenHash, csrfToken, username, role;
     final long userId, expiresAt;
     volatile boolean revoked;
+    volatile boolean inRoom;
     volatile MetaProgress.State progress = MetaProgress.State.EMPTY;
 
     AuthSession(String tokenHash, String csrfToken, long userId, String username, String role, long expiresAt) {

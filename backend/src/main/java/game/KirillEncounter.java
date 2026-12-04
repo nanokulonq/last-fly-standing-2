@@ -28,9 +28,12 @@ final class KirillEncounter implements BossEncounter {
     public boolean defeated(Engine e) { return e.body().hp <= 0 && kirill.phase == Kirill.Phase.FINAL; }
     public void step(Engine e) { oldX = body.x; oldY = body.y; kirill.step(e, oldX, oldY); }
     public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny) {
+        return contact(e, shot, nx, ny, 0);
+    }
+    public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny, double padding) {
         double entry = e.body().hp <= 0 ? Double.POSITIVE_INFINITY
-                : Kirill.entry(e.settings.kirill(), shot.x, shot.y, nx, ny, oldX, oldY, e.body().x, e.body().y, 0);
-        if (kirill.phase == Kirill.Phase.FINAL && kirill.hazards.hitCoconut(e, shot.x, shot.y, nx, ny, entry))
+                : Kirill.entry(e.settings.kirill(), shot.x, shot.y, nx, ny, oldX, oldY, e.body().x, e.body().y, padding);
+        if (kirill.phase == Kirill.Phase.FINAL && kirill.hazards.hitCoconut(e, shot.x, shot.y, nx, ny, entry, padding))
             return new Contact(primaryBoss(), 0, true);
         return new Contact(primaryBoss(), entry);
     }

@@ -1,5 +1,10 @@
 /** English source text is the key; placeholders are substituted after translation. */
 export default {
+  'Projectile damage multiplier': 'Множитель урона снарядов',
+  'Freezing Ray damage per second': 'Морозящий луч · урон в секунду',
+  'HP/s': 'ОЗ/с',
+  '+10% ray damage per second.': '+10% урона луча в секунду.',
+  ' Ray damage: {0} HP/s before temporary effects and target modifiers.': ' Урон луча: {0} ОЗ/с до временных эффектов и модификаторов цели.',
   'Frost stacks': 'стаков Мороза',
   'Items': 'Предметы',
   'Best wave': 'Рекорд волн',
@@ -642,4 +647,16 @@ export default {
   "This ability upgrade is locked.": "Это улучшение способности ещё закрыто.",
   "Leave the room before changing abilities.": "Выйдите из комнаты, чтобы изменить способности.",
   "Invalid ability selection.": "Некорректный выбор способности.",
+  "Frequent Frost": "Частый Мороз",
+  "+8% Frost application frequency; does not increase ray DPS.": "+8% к частоте наложения Мороза. Не увеличивает урон луча в секунду.",
+  "pulses/s": "наложений/с",
+  "Wide Ray": "Широкий луч",
+  "+10% ray hit width.": "+10% к толщине попадания луча.",
+  "Growing Cold": "Нарастающий холод",
+  "+5% ray damage per second of contact, up to +25% per card. Resets after 0.5 seconds without contact. Maximum 10 cards.": "+5% урона луча за каждую секунду контакта, до +25% за карточку. Сброс после 0,5 с без контакта. Максимум 10 карточек.",
+  "%/s": "%/с",
+  "% maximum bonus": "% предельного бонуса",
+  "Strong Piercing": "Усиленное пробитие",
+  "The ray pierces the first enemy and deals {0}% damage to the next.": "Луч пробивает первого врага и наносит следующему {0}% урона.",
+  "+10 percentage points of ray damage to the second target, up to 100%.": "+10 процентных пунктов урона луча второй цели, вплоть до 100%.",
 };

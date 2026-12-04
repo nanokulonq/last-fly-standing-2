@@ -85,7 +85,8 @@ export class CryoSkillVfx {
       rig.beam.visible = state.beamUntil > c.displayMotion;
       if (rig.beam.visible) {
         rig.beam.position.set(state.x, state.y); rig.beam.rotation = Math.atan2(state.endY - state.y, state.endX - state.x);
-        rig.beam.scale.set(Math.hypot(state.endX - state.x, state.endY - state.y), 1 + .12 * Math.sin(c.displayMotion * .9));
+        const width = c.room.players.find(p => p.id === state.id)?.upgrades?.beamWidth ?? 6;
+        rig.beam.scale.set(Math.hypot(state.endX - state.x, state.endY - state.y), width / 6);
       }
     }
   }

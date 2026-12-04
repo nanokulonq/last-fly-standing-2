@@ -39,6 +39,10 @@ export function UpgradeChoices({ onSurrender }: { onSurrender: () => void }) {
           <div className="upgrade-values"><span aria-label={t`Current: ${format(card.current)} ${t(card.unit)}`}>{format(card.current)}</span>
             {!picked && <><span className="upgrade-value-arrow" aria-hidden="true">→</span><strong aria-label={t`After pick: ${format(card.next)} ${t(card.unit)}`}>{format(card.next)}</strong></>}
             <small>{t(card.unit)}</small>{picked === card.id && <span className="upgrade-selected">{t("✓ Selected")}</span>}</div>
+          {card.secondary && <div className="upgrade-values"><span aria-label={t`Current: ${format(card.secondary.current)} ${t(card.secondary.unit)}`}>{format(card.secondary.current)}</span>
+            {!picked && <><span className="upgrade-value-arrow" aria-hidden="true">→</span><strong aria-label={t`After pick: ${format(card.secondary.next)} ${t(card.secondary.unit)}`}>{format(card.secondary.next)}</strong></>}
+            <small>{t(card.secondary.unit)}</small>
+          </div>}
         </button>)}</div>
       </section>;
     }) : <p className="upgrade-waiting">{t("Spectating · Your squad is choosing upgrades.")}</p>}

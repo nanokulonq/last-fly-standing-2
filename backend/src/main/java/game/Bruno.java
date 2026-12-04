@@ -195,12 +195,15 @@ final class Bruno {
 
     /** Entry fraction for a projectile sweeping against the moving hexagon. */
     double entry(double sx, double sy, double nx, double ny, double oldX, double oldY) {
+        return entry(sx, sy, nx, ny, oldX, oldY, 0);
+    }
+    double entry(double sx, double sy, double nx, double ny, double oldX, double oldY, double padding) {
         double ax = sx - oldX, ay = sy - oldY, bx = nx - x, by = ny - y;
         double low = 0, high = 1;
         for (int axis = -1; axis <= 1; axis++) {
             double a = axis == 0 ? ay : ax + axis * SLOPE * ay;
             double b = axis == 0 ? by : bx + axis * SLOPE * by;
-            double bound = axis == 0 ? HALF_HEIGHT : HALF_WIDTH;
+            double bound = axis == 0 ? HALF_HEIGHT + padding : HALF_WIDTH + padding * Math.hypot(1, SLOPE);
             if (a == b) {
                 if (Math.abs(a) > bound) return Double.POSITIVE_INFINITY;
                 continue;

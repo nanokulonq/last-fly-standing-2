@@ -23,4 +23,6 @@ Welcome, room state and the one-time binary snapshot must arrive in order; the s
 
 Leave room remains available in lobby/results for host and guests. A connection loss removes membership, class reservation and targeting eligibility. If no living combatant remains during play, finish in defeat regardless of waiting members. Room changes must reset client state even when the new room has the same epoch as the previous one.
 
+The client sends explicit `leave` before closing its socket. On the simulation thread, remove that peer's membership, release its arsenal lock, migrate the host or delete the empty room, and finalize a last-participant match once; only then acknowledge with private `left` and end the peer output. The client closes transport after acknowledgement, with a one-second fallback and listener/timer cleanup for stalled or already-closed connections. Normal close/timeout cleanup remains idempotent and uses the same membership removal. Room lifetime and arsenal availability do not wait for the close handshake or inactivity timeout.
+
 Bounds, inactivity handling and slow-client disconnection belong to [architecture](architecture.md#resource-bounds). UI invite creation and missing-room recovery belong to [UI](ui.md#entry-and-lobby).

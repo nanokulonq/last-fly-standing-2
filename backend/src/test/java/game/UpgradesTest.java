@@ -19,6 +19,19 @@ class UpgradesTest {
     }
     private void choose(Engine e, int id, Upgrades.Card card) { e.upgrades.choose(e, id, e.epoch, e.wave, card.name()); }
 
+    @Test void heavyCaliberShowsIndependentBeamDpsAndKeepsProjectileValuesForOtherBranches() {
+        Engine e = arena("CRYO"); var p = e.players.get(1); p.equipped = MetaProgress.Node.BEAM;
+        p.upgrades.common = List.of(HEAVY_CALIBER); add(p, HEAVY_CALIBER, 2);
+        var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+        var card = (Map<?, ?>)((List<?>)snapshot.get("common")).getFirst();
+        assertEquals("HP/s", card.get("unit")); assertEquals("+10% ray damage per second.", card.get("description"));
+        assertEquals(3.6, (double)card.get("current"), 1e-8); assertEquals(3.9, (double)card.get("next"), 1e-8);
+        assertEquals(3.6, (double)((Map<?, ?>)snapshot.get("classes")).get("cryoBeamDps"), 1e-8);
+        p.equipped = MetaProgress.Node.SNOW;
+        card = (Map<?, ?>)((List<?>)((Map<?, ?>)e.upgrades.snapshot(e, p)).get("common")).getFirst();
+        assertEquals("HP", card.get("unit")); assertEquals(1.2, (double)card.get("current"), 1e-8);
+    }
+
     @Test void pausesEveryClockAndWaitsForDeadPlayersButNotSpectatorsOrDepartures() {
         Engine e = arena("ACE"); var host = e.players.get(1); var ally = e.players.get(2);
         ally.hp = 0; e.join(3, "Spectator"); e.tick = 123; e.motionTick = 100; e.elapsed = 123 * Engine.DT;
@@ -258,10 +271,10 @@ class UpgradesTest {
     }
 
     @Test void extendedPoolsKeepAllSevenRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
-        assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
+        assertEquals(13, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
         for (String kind : List.of("ACE", "QUEEN", "CRYO", "VOLT", "SYMBIOTE")) {
             Engine e = arena(kind); e.leave(2); e.wave = 2; var p = e.players.get(1);
-            List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner)).toList();
+            List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner) && Upgrades.available(p, c)).toList();
             assertEquals(7, pool.size());
             for (var expected : pool) {
                 for (var c : pool) add(p, c, c == expected ? 0 : Upgrades.STACK_LIMIT);
@@ -272,6 +285,51 @@ class UpgradesTest {
         add(p, COLD_FRONT, 100); add(p, QUICK_FEET, 1000);
         assertEquals(1.0 / 60, Upgrades.value(e, p, COLD_FRONT)); assertEquals(100, Upgrades.value(e, p, QUICK_FEET));
         e.upgrades.open(e); assertFalse(p.upgrades.rare.contains(COLD_FRONT)); assertFalse(p.upgrades.common.contains(QUICK_FEET));
+    }
+
+    @Test void rayPoolsReplaceProjectileCardsAndRestrictRaresToCompatibleBranchesAndCaps() {
+        for (var node : MetaProgress.Node.values()) {
+            Engine e = arena("CRYO"); var p = e.players.get(1); p.equipped = node; e.wave = 2;
+            boolean ray = Cryo.usesBeam(p);
+            assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
+            assertEquals(!ray, Upgrades.available(p, QUICK_FEET)); assertEquals(!ray, Upgrades.available(p, BALLISTICS));
+            assertEquals(ray, Upgrades.available(p, FROST_PULSES)); assertEquals(ray, Upgrades.available(p, WIDE_RAY));
+            assertEquals(ray, Upgrades.available(p, GROWING_COLD));
+            assertEquals(node == MetaProgress.Node.WINTER_BEAM, Upgrades.available(p, STRONG_PIERCING));
+            for (var expected : Upgrades.Card.values()) {
+                p.upgrades.reset();
+                for (var c : Upgrades.Card.values()) if (c != expected) add(p, c, c.limit());
+                e.upgrades.open(e);
+                var offers = expected.owner == null ? p.upgrades.common : p.upgrades.rare;
+                if (Upgrades.available(p, expected) && (expected.owner == null || expected.owner.equals("CRYO"))) {
+                    // Some zero-base cards have no effective gain and must remain excluded.
+                    if (expected == GROWING_COLD || expected == STRONG_PIERCING || expected == WIDE_RAY || expected == FROST_PULSES)
+                        assertEquals(List.of(expected), offers);
+                } else assertFalse(offers.contains(expected));
+            }
+            p.upgrades.reset();
+            for (var c : Upgrades.Card.values()) add(p, c, c.limit());
+            add(p, GROWING_COLD, 9); e.upgrades.open(e);
+            assertEquals(ray ? List.of(GROWING_COLD) : List.of(), p.upgrades.rare);
+            add(p, GROWING_COLD, 10); e.upgrades.open(e); assertTrue(p.upgrades.rare.isEmpty());
+        }
+    }
+
+    @Test void growingColdCardDisplaysBothStackedGrowthAndCapAndStopsAtTen() {
+        Engine e = arena("CRYO"); var p = e.players.get(1); p.equipped = MetaProgress.Node.BEAM;
+        p.upgrades.rare = List.of(GROWING_COLD);
+        for (int count : new int[] {0, 1, 2, 3, 9, 10}) {
+            add(p, GROWING_COLD, count);
+            var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+            var card = (Map<?, ?>)((List<?>)snapshot.get("rare")).getFirst();
+            assertEquals(5.0 * count, card.get("current"));
+            assertEquals(5.0 * Math.min(10, count + 1), card.get("next"));
+            var cap = (Map<?, ?>)card.get("secondary");
+            assertEquals(25.0 * count, cap.get("current")); assertEquals(25.0 * Math.min(10, count + 1), cap.get("next"));
+        }
+        add(p, FROST_PULSES, 2); add(p, QUICK_FEET, 10);
+        assertEquals(e.settings.playerRate() * 1.16, Classes.rate(e, p), 1e-8);
+        assertEquals(e.settings.playerRate() * 1.16, ((Map<?, ?>)((Map<?, ?>)e.upgrades.snapshot(e, p)).get("stats")).get("playerRate"));
     }
 
 }

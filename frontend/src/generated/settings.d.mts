@@ -93,6 +93,7 @@ export type ClassSettings = {
   voltECooldown: number;
   voltEDuration: number;
   voltOvervoltageQCooldown: number;
+  cryoBeamDps: number;
   symbioteAllyHeartHeal: number;
   symbioteDamageMultiplier: number;
   symbioteECooldown: number;

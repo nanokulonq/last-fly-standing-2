@@ -238,10 +238,13 @@ final class MentorEncounter implements BossEncounter {
         }
     }
     public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny) {
+        return contact(e, shot, nx, ny, 0);
+    }
+    public Contact contact(Engine e, Engine.Bullet shot, double nx, double ny, double padding) {
         double primary = !vulnerable(e) ? Double.POSITIVE_INFINITY : Engine.ellipseEntry(
-                (shot.x - oldX) / RX, (shot.y - oldY) / RY, (nx - body.x) / RX, (ny - body.y) / RY);
+                (shot.x - oldX) / (RX + padding), (shot.y - oldY) / (RY + padding), (nx - body.x) / (RX + padding), (ny - body.y) / (RY + padding));
         double secondary = !e.targets.get(Engine.HitBoss.ALEXANDER).eligible() ? Double.POSITIVE_INFINITY : Engine.ellipseEntry(
-                (shot.x - assistantOldX) / 88, (shot.y - assistantOldY) / 108, (nx - assistantX) / 88, (ny - assistantY) / 108);
+                (shot.x - assistantOldX) / (88 + padding), (shot.y - assistantOldY) / (108 + padding), (nx - assistantX) / (88 + padding), (ny - assistantY) / (108 + padding));
         return secondary < primary ? new Contact(Engine.HitBoss.ALEXANDER, secondary) : new Contact(primaryBoss(), primary);
     }
     public double damage(Engine e, Engine.HitBoss boss, double amount) {

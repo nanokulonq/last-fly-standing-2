@@ -30,6 +30,8 @@ interface BossEncounter {
     boolean defeated(Engine e);
     void step(Engine e);
     Contact contact(Engine e, Engine.Bullet shot, double nx, double ny);
+    /** Ray width; custom encounters may retain point contact until they supply expanded geometry. */
+    default Contact contact(Engine e, Engine.Bullet shot, double nx, double ny, double padding) { return contact(e, shot, nx, ny); }
     double damage(Engine e, Engine.HitBoss boss, double amount);
     // Fixed legacy wire slots. Encounters without those mechanics emit neutral records.
     default int arenaFrameBytes(Engine e, boolean snapshot) { return EncounterFrames.ARENA_BYTES; }

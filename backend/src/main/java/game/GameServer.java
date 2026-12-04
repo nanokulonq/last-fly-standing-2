@@ -83,6 +83,11 @@ public class GameServer implements WebSocketHandler {
             p.lastSeen = System.nanoTime();
             JsonNode m = json.readTree(text); String type = m.path("type").asText();
             if (type.equals("ping")) { p.send(json.writeValueAsString(Map.of("type", "pong", "time", m.path("time").asDouble()))); return; }
+            if (type.equals("leave")) {
+                leaveRoom(p);
+                p.send(json.writeValueAsString(Map.of("type", "left")));
+                disconnect(p); return;
+            }
             if (type.equals("create") || type.equals("join")) {
                 if (p.auth == null || !p.auth.valid() || p.auth.username == null) throw new IllegalArgumentException("Please sign in with Telegram.");
                 if (p.room != null) throw new IllegalArgumentException("Already connected to a room.");
@@ -105,6 +110,7 @@ public class GameServer implements WebSocketHandler {
                 Engine.Player joined = room.engine.join(p.id, p.auth.username, p.auth.userId);
                 joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selected();
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
+                p.auth.inRoom = true;
                 boolean snapshot = room.engine.state != Engine.State.LOBBY;
                 p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
                         "canEditSettings", p.auth.canEditSettings())));
@@ -221,7 +227,12 @@ public class GameServer implements WebSocketHandler {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
     void disconnect(Peer p) {
+        p.closed = true;
         peers.remove(p.id); p.output.tryEmitComplete();
+        leaveRoom(p);
+    }
+    private void leaveRoom(Peer p) {
+        if (p.auth != null) p.auth.inRoom = false;
         if (p.room != null) {
             Room room = p.room; room.peers.remove(p.id); room.engine.leave(p.id); p.room = null;
             if (room.peers.isEmpty()) rooms.remove(room.code); else broadcast(room);

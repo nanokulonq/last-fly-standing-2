@@ -435,8 +435,12 @@ public final class Engine {
     }
 
     double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
+        return damageBossFinal(target, amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target), id, style, owner);
+    }
+    /** Amount already includes owner/target multipliers; encounter protections and actual HP loss still apply. */
+    double damageBossFinal(CombatTarget target, double amount, int id, int style, int owner) {
         double x = target.x(), y = target.y();
-        double damage = round(target.damage(amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target)));
+        double damage = round(target.damage(amount));
         if (state == State.PLAYING) statistics.damage(owner, damage);
         classes.dealtDamage(this, owner, damage);
         impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));

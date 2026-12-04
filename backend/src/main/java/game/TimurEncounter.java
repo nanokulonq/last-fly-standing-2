@@ -116,9 +116,12 @@ final class TimurEncounter implements BossEncounter {
         else rain.step(e, oldX, oldY, phase == Phase.FINAL);
     }
     public Contact contact(Engine e, Bullet shot, double nx, double ny) {
-        double entry = e.body().hp > 0 ? ellipseEntry((shot.x - oldX) / 53, (shot.y - oldY) / 105,
-                (nx - e.body().x) / 53, (ny - e.body().y) / 105) : Double.POSITIVE_INFINITY;
-        double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX, oldBrunoY) : Double.POSITIVE_INFINITY;
+        return contact(e, shot, nx, ny, 0);
+    }
+    public Contact contact(Engine e, Bullet shot, double nx, double ny, double padding) {
+        double entry = e.body().hp > 0 ? ellipseEntry((shot.x - oldX) / (53 + padding), (shot.y - oldY) / (105 + padding),
+                (nx - e.body().x) / (53 + padding), (ny - e.body().y) / (105 + padding)) : Double.POSITIVE_INFINITY;
+        double gem = bruno.active() ? bruno.entry(shot.x, shot.y, nx, ny, oldBrunoX, oldBrunoY, padding) : Double.POSITIVE_INFINITY;
         return gem < entry ? new Contact(HitBoss.BRUNO, gem) : new Contact(primaryBoss(), entry);
     }
     public double damage(Engine e, HitBoss boss, double amount) {

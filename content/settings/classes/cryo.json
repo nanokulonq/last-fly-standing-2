@@ -1,7 +1,8 @@
 {
   "section": "Cryofly",
   "fields": [
-    {"path":"classes.cryoDamageMultiplier","default":1,"min":0,"max":100,"order":14,"label":"Weapon damage","unit":"×","step":0.1,"category":"classes"},
+    {"path":"classes.cryoDamageMultiplier","default":1,"min":0,"max":100,"order":14,"label":"Projectile damage multiplier","unit":"×","step":0.1,"category":"classes"},
+    {"path":"classes.cryoBeamDps","default":3,"min":0,"max":10000,"label":"Freezing Ray damage per second","unit":"HP/s","step":0.1,"category":"classes"},
     {"path":"classes.cryoQCooldown","default":12,"min":0.1,"max":600,"order":15,"label":"Q · Icy Mist cooldown","unit":"sec","step":0.1,"category":"classes"},
     {"path":"classes.cryoECooldown","default":25,"min":0.1,"max":600,"order":16,"label":"E · Deep Freeze cooldown","unit":"sec","step":0.1,"category":"classes"},
     {"path":"classes.cryoMaxStacks","default":10,"min":1,"max":30,"order":17,"integer":true,"label":"Frost stack limit","unit":"stacks","step":1,"category":"classes"},

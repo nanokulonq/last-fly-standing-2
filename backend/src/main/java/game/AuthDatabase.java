@@ -185,13 +185,15 @@ final class AuthDatabase {
                     MetaProgress.State old = progress(c, userId);
                     if (!old.unlocked(node)) throw new AuthFailure(409, "This ability upgrade is locked.");
                     // Freeze the loadout while any authenticated socket is attached to a room.
-                    if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid()))
+                    if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid() && a.inRoom))
                         throw new AuthFailure(409, "Leave the room before changing abilities.");
                     try (PreparedStatement p = c.prepareStatement("INSERT INTO meta_progress(user_id,selected) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET selected=excluded.selected")) {
                         p.setLong(1, userId); p.setString(2, node.name()); p.executeUpdate();
                     }
                     c.commit();
-                    return new MetaProgress.State(old.slowTicks(), old.shots(), node);
+                    var state = new MetaProgress.State(old.slowTicks(), old.shots(), node);
+                    refreshProgress(userId, state);
+                    return state;
                 } catch (Exception ex) { c.rollback(); throw ex; }
             }
         });
