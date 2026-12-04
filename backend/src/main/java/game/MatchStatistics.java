@@ -9,7 +9,10 @@ import java.util.Map;
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
     record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
-                         long symbioteHeartHealing, long symbioteHealing, long symbioteHearts) {
+                         long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, long voltFullTicks, long voltDashCharges) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots, long heartHealing, long healing, long hearts) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, 0, 0);
+        }
         AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots) {
             this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, 0, 0, 0);
         }
@@ -26,11 +29,15 @@ final class MatchStatistics {
         int maxWave;
         long totalWaves, deaths, kills;
         long slowTicks, cryoShots;
-        long heartHealing, healing, healingHearts;
+        long heartHealing, healing, healingHearts, voltFullTicks, voltDashCharges;
+        final long voltFullLimit, voltChargesLimit;
         final long slowLimit, shotLimit;
         final long heartHealingLimit, healingLimit, heartsLimit;
         Entry(Engine.Player player) {
             id = player.id; name = player.name; userId = player.userId;
+            boolean volt = player.kit.kind == Volt.DEFINITION;
+            voltFullLimit = volt ? MetaProgress.MAX_VOLT_TICKS - player.progress.voltFullTicks() : 0;
+            voltChargesLimit = volt ? MetaProgress.MAX_VOLT_CHARGES - player.progress.voltDashCharges() : 0;
             boolean cryo = player.kit.kind == Cryo.DEFINITION;
             slowLimit = cryo ? MetaProgress.MAX_SLOW_TICKS - player.progress.slowTicks() : 0;
             shotLimit = cryo ? MetaProgress.MAX_SHOTS - player.progress.shots() : 0;
@@ -93,6 +100,14 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null && entry.healing < entry.healingLimit) entry.healing = Math.min(entry.healingLimit, entry.healing + Math.max(0, Math.round(actual * 10)));
     }
+    void voltFull(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.voltFullTicks < entry.voltFullLimit) entry.voltFullTicks++;
+    }
+    void voltCharges(int id, int actual) {
+        Entry entry = entries.get(id);
+        if (entry != null) entry.voltDashCharges = Math.min(entry.voltChargesLimit, entry.voltDashCharges + Math.max(0, actual));
+    }
     void finish() {
         results = entries.values().stream()
                 .map(e -> new Result(e.id, e.name, e.damage, e.aliveTicks * Engine.DT)).toList();
@@ -100,6 +115,6 @@ final class MatchStatistics {
     List<Result> results() { return results; }
     List<AccountResult> accountResults() {
         return entries.values().stream().filter(e -> e.userId > 0)
-                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots, e.heartHealing, e.healing, e.healingHearts)).toList();
+                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots, e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges)).toList();
     }
 }

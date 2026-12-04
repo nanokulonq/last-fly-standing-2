@@ -5,6 +5,7 @@ import { CryoSkillVfx } from '../CryoSkillVfx';
 import { SymbiotePassiveVfx } from '../SymbiotePassiveVfx';
 import { combatEvents, type Actor } from '../store';
 import { VoltSkillVfx } from '../VoltSkillVfx';
+import { VoltArcVfx } from '../VoltArcVfx';
 import { voltTextures } from '../VoltVfx';
 import { SymbioteSkillVfx, symbioteSkillTextures } from '../SymbioteSkillVfx';
 import type { Lifecycle, Registry, ViewFrame } from './types';
@@ -46,6 +47,8 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
     load: () => Promise.all([flyTextures(), skills?.load(), definition.id === 4 ? symbioteSkillTextures() : undefined]),
     create: ([art, skillArt, symbioteArt]: [Art, Awaited<ReturnType<typeof voltTextures>> | undefined, Awaited<ReturnType<typeof symbioteSkillTextures>> | undefined]): ClassModule => {
       const effects = skills && skillArt ? skills.create(skillArt) : undefined;
+      const arc = effects ? new VoltArcVfx() : undefined;
+      if (effects && arc) effects.layer.addChild(arc.layer);
       const symbiote = symbioteArt ? new SymbioteSkillVfx(symbioteArt) : undefined;
       const parasites = symbiote ? new SymbiotePassiveVfx() : undefined;
       if (symbiote && parasites) { symbiote.layer.addChild(parasites.layer); symbiote.overlay.addChild(parasites.overlay); }
@@ -57,12 +60,13 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
           symbiote?.update(c);
           parasites?.update(c);
           cryo?.update(c);
+          arc?.update(c);
           if (!effects) return;
           if (!c.clearingCombat) for (const event of combatEvents.volt)
             effects.trigger(event, Math.max(0, (c.world.tick - event.tick) / 60 + c.extrapolate));
           effects.update(c.cinematic ? 0 : c.elapsed);
         },
-        reset: () => { effects?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); },
+        reset: () => { effects?.reset(); arc?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); },
         destroy: () => {
           if (destroyed) return; destroyed = true;
           effects?.reset(); symbiote?.reset(); layer.destroy({ children: true, texture: false });

@@ -13,7 +13,9 @@
     {"path":"classes.voltQCooldown","default":6,"min":0.1,"max":600,"order":28,"label":"Q · Blink cooldown","unit":"sec","step":0.1,"category":"classes"},
     {"path":"classes.voltECooldown","default":60,"min":0.1,"max":600,"order":29,"label":"E · Overvoltage cooldown","unit":"sec","step":0.1,"category":"classes"},
     {"path":"classes.voltEDuration","default":10,"min":0.1,"max":600,"order":30,"label":"E · Overvoltage duration","unit":"sec","step":0.1,"category":"classes"},
-    {"path":"classes.voltOvervoltageQCooldown","default":2,"min":0.1,"max":600,"order":31,"label":"E · Blink cooldown while active","unit":"sec","step":0.1,"category":"classes"}
+    {"path":"classes.voltOvervoltageQCooldown","default":2,"min":0.1,"max":600,"order":31,"label":"E · Blink cooldown while active","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.voltArcDps","default":3,"min":0,"max":10000,"order":31.1,"label":"Arc Cannon damage","unit":"HP/s","step":0.1,"category":"classes"},
+    {"path":"classes.voltStaticDamage","default":0,"min":0,"max":10000,"order":31.2,"label":"Dash pulse damage","unit":"HP","step":0.1,"category":"classes"}
   ],
   "constraints": [
     {"left":"classes.voltDischargeCost","right":"classes.voltMaxCharges","message":"Discharge cost cannot exceed maximum charges."}

@@ -41,7 +41,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
     assert.equal(decoded.actors[0].kit.kind, kind); assert.equal(decoded.spawned[0].kind, kind); assert.equal(decoded.impacts[0].kind, kind);
   }
   for (const offset of [classAt + 12, classAt + 88, classAt + 92]) {
-    for (const invalid of [-1, offset === classAt + 12 ? 5 : 9, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
+    for (const invalid of [-1, offset === classAt + 12 ? 5 : 10, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
     v.setInt32(offset, 3, true);
   }
   v.setInt32(classAt + 88, 4, true); v.setInt32(classAt + 92, 4, true);
@@ -68,7 +68,7 @@ test('Volt extension preserves blink discontinuities and independent stuns witho
   assert.equal(decodeFrame(snapshot).actors[0].kit.blinkSerial,2); assert.deepEqual(decodeFrame(snapshot).volt.effects,[]);
 });
 test('Volt extension rejects malformed actors, future events, non-finite positions and unbounded effects',()=>{
-  for(const [offset,value] of [[344,-1],[348,-1],[352,9],[356,8],[360,-1],[364,129],[368,0],[372,3],[376,43]]) {
+  for(const [offset,value] of [[344,-1],[348,-1],[352,9],[356,8],[360,-1],[364,129],[368,0],[372,5],[376,43]]) {
     const b=voltFrame();new DataView(b).setInt32(offset,value,true);assert.throws(()=>decodeFrame(b),/Volt/);
   }
   for(const [offset,value] of [[380,NaN],[384,ARENA_HEIGHT + 1],[388,-1],[392,Infinity],[396,1001001]]) {

@@ -217,6 +217,8 @@ final class SettingsSchema {
             new Field("classes.voltECooldown", 0.1, 600.0, false, false, 60.0),
             new Field("classes.voltEDuration", 0.1, 600.0, false, false, 10.0),
             new Field("classes.voltOvervoltageQCooldown", 0.1, 600.0, false, false, 2.0),
+            new Field("classes.voltArcDps", 0.0, 10000.0, false, false, 3.0),
+            new Field("classes.voltStaticDamage", 0.0, 10000.0, false, false, 0.0),
             new Field("pickupHeartInterval", 0.25, 600.0, false, false, 3.0),
             new Field("pickupUpgradeMinInterval", 0.25, 600.0, false, false, 7.0),
             new Field("pickupUpgradeMaxInterval", 0.25, 600.0, false, false, 15.0),

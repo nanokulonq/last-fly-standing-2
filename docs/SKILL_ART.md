@@ -93,3 +93,18 @@ Four independent 256 × 256 PNG icons were generated with the built-in imagegen 
 | [overgrowth.png](../frontend/public/assets/skills/overgrowth.png) | A central luminous violet spore attached to a dark host silhouette, sending branching organic purple tendrils outward to three smaller spore buds; radial spreading colony, distinct bright magenta growth tips. |
 
 Icons identify arsenal nodes, achievement rewards and the equipped passive. Runtime tendrils, traveling nutrients, charge pods and attached/spreading colonies use a shared procedural atlas under [rendering](../specs/rendering.md#symbiote-passive-effects).
+
+## Volt passive progression
+
+Four independent images were generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each uses this shared prompt (substitute the name and subject below):
+
+> Use case: stylized-concept. Create one square game ability icon for {name}. Subject: {subject}. Polished hand-painted cartoon fantasy skill art, bold dark outlines, rich gold and amber with pale white electric cores, deep burgundy near-black swirling background filling entire square edge to edge, glossy high contrast like a MOBA spell icon. Single readable large central composition, legible at 48px. No frame, no letters, no text, no watermark.
+
+| Asset | Subject |
+| --- | --- |
+| [arc-cannon.png](../frontend/public/assets/skills/arc-cannon.png) | A stylized brass organic sci-fi Tesla cannon firing a branching jagged yellow-white lightning bolt that forks toward two distant glowing targets. |
+| [return-current.png](../frontend/public/assets/skills/return-current.png) | A powerful yellow lightning bolt looping back in a circular arc into the same glowing electric core, clear return-flow composition. |
+| [static-field.png](../frontend/public/assets/skills/static-field.png) | A tiny black electric fly at the center of an expanding circular golden electric shockwave, short jagged sparks radiating out. |
+| [breakdown.png](../frontend/public/assets/skills/breakdown.png) | An electric fly bursting through a bright golden shock ring with branching white lightning and stunned enemy silhouettes. |
+
+Icons identify arsenal nodes, achievements and equipped passives. Runtime lightning uses the cached procedural atlas; dash pulses reuse existing electric discharge artwork.

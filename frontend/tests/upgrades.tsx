@@ -47,6 +47,20 @@ if (query.has('colony')) {
     { id: 'PERSISTENT_COLONY', title: 'Persistent Colony', description: 'Spore infection lasts 1 second longer. Repeat hits refresh the full duration. Maximum 10 cards.', unit: 's', current: 5, next: 6, stacks: 0, rarity: 'RARE' },
     { id: 'SPRAWLING_COLONY', title: 'Sprawling Colony', description: '+10% Overgrowth spread radius. Maximum 10 cards.', unit: 'units', current: 400, next: 440, stacks: 0, rarity: 'RARE' });
 }
+if (query.has('arc')) {
+  common.splice(0, 3,
+    { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% lightning damage per second.', unit: 'HP/s', current: 3, next: 3.3, stacks: 0, rarity: 'COMMON' },
+    { id: 'ARC_WIDTH', title: 'Conductive Channel', description: '+10% lightning hit width; does not increase DPS.', unit: 'units', current: 6, next: 6.6, stacks: 0, rarity: 'COMMON' },
+    { id: 'ARC_REACH', title: 'Long Arc', description: '+10% lightning jump radius.', unit: 'units', current: 500, next: 550, stacks: 0, rarity: 'COMMON' });
+  rare.splice(0, 3,
+    { id: 'ARC_POWER', title: 'Arc Resonance', description: '+15% lightning damage per second. Maximum 10 cards.', unit: '%', current: 0, next: 15, stacks: 0, rarity: 'RARE' },
+    { id: 'RETURN_POWER', title: 'Closed Circuit', description: '+10 percentage points of return impulse damage, up to 100%.', unit: '%', current: 50, next: 60, stacks: 0, rarity: 'RARE' },
+    { id: 'HIGH_VOLTAGE', title: 'High Voltage', description: '+0.15 to the full-charge weapon damage multiplier.', unit: '×', current: 2, next: 2.15, stacks: 0, rarity: 'RARE' });
+}
+if (query.has('static')) rare.splice(0, 3,
+  { id: 'STATIC_POWER', title: 'Static Potential', description: '+5 dash pulse damage. Maximum 10 cards.', unit: 'HP', current: 0, next: 5, stacks: 0, rarity: 'RARE' },
+  { id: 'WIDE_SPARK', title: 'Wide Spark', description: '+10% passive and Blink discharge radius.', unit: 'units', current: 200, next: 220, stacks: 0, rarity: 'RARE' },
+  { id: 'LIVE_WIRE', title: 'Live Wire', description: '+20 discharge damage.', unit: 'HP', current: 0, next: 20, stacks: 0, rarity: 'RARE' });
 const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
   commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,
   focusSeconds: 6, shieldRadius: 85, mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
@@ -55,12 +69,12 @@ const room: Room = { code: 'PREVIEW', host: 1, state: 'PLAYING', epoch: 1, elaps
   mode: 'WAVES', selectedBoss: 'TIMUR', encounter: 'TIMUR', settings: structuredClone(defaultSettings), bossMaxHp: 5000,
   brunoMaxHp: 150, matchResults: [], players: Array.from({ length: 8 }, (_, i) => ({ id: i + 1,
     name: ['Local player', 'Wingmate', 'Electric fly', 'Broodmother', 'Cryofly', 'Ace Fly', 'Symbiote', 'Last survivor'][i],
-    class: 'CRYO', inRound: true, upgrades: { ...progress, ready: i > 0 && i < 6 } })) };
+    class: query.has('arc') || query.has('static') ? 'VOLT' : 'CRYO', ability: query.has('arc') ? 'RETURN_CURRENT' : query.has('static') ? 'BREAKDOWN' : 'FROST', inRound: true, upgrades: { ...progress, ready: i > 0 && i < 6 } })) };
 if (query.has('selected')) { room.players[0].upgrades = { ...progress, commonPick: common[1].id, rarePick: rare[0].id, ready: true }; }
 useGame.setState({ room, id: query.has('spectator') ? 99 : 1, connected: true });
 world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossHp = 0;
 world.actors = [{ id: 1, x: CENTER_X + 400, y: CENTER_Y, angle: -Math.PI / 2, hp: 10, seq: 0, tongueHitTick: -100,
-  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: 2 } }];
+  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: query.has('arc') || query.has('static') ? 3 : 2 } }];
 world.previous = world.actors;
 
 // Extra rows are layout-only clones, not new gameplay categories or offers.

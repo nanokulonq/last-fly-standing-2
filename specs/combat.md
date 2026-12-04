@@ -1,6 +1,6 @@
 # Combat
 
-Symbiote tendrils and charged spores follow [Symbiote progression](meta-progression.md#symbiote-extensions). Cryofly's continuous ray and enemy-to-enemy snowball ricochets follow [Cryofly progression](meta-progression.md#cryofly-extensions), retaining authoritative damage, Frost modifiers and projectile bounds.
+Volt lightning and dash pulses follow [Volt progression](meta-progression.md#volt-extensions). Symbiote tendrils and charged spores follow [Symbiote progression](meta-progression.md#symbiote-extensions). Cryofly's continuous ray and enemy-to-enemy snowball ricochets follow [Cryofly progression](meta-progression.md#cryofly-extensions), retaining authoritative damage, Frost modifiers and projectile bounds.
 
 Owns authoritative shooting, hits, damage and protection. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), shared player damage in [Classes.java](../backend/src/main/java/game/Classes.java), dispatching [per-player kit handlers](classes.md#implementation-and-extension-contract). Configurable weapon/damage values and bounds are in [Settings.java](../backend/src/main/java/game/Settings.java).
 
