@@ -3,164 +3,72 @@ import { test } from 'node:test';
 import { createMusicPlayer } from '../src/music.mjs';
 
 class TestAudio extends EventTarget {
-  src = '';
-  volume = 1;
-  currentTime = 0;
-  paused = true;
-  ended = false;
-  played = [];
-  failure;
-
+  src = ''; volume = 1; currentTime = 0; duration = NaN; paused = true; ended = false; played = []; failure;
   async play() {
     this.played.push(this.src);
-    if (this.failure) {
-      const failure = this.failure;
-      this.failure = undefined;
-      throw failure;
-    }
+    if (this.failure) { const failure = this.failure; this.failure = undefined; throw failure; }
     this.paused = false;
   }
-
   pause() { this.paused = true; }
-  load() { this.currentTime = 0; this.ended = false; }
+  load() { this.currentTime = 0; this.ended = false; this.duration = NaN; }
   removeAttribute() { this.src = ''; }
+  metadata(duration = 120) { this.duration = duration; this.dispatchEvent(new Event('loadedmetadata')); }
+}
+const sample = (position = 0, serial = 1, track = 'a') => ({ track, serial, position });
+function setup(tracks = { a: 'a.mp3', b: 'b.ogg' }) {
+  const audio = new TestAudio(), page = new EventTarget(); let time = 0;
+  const music = createMusicPlayer(audio, tracks, page, () => time);
+  return { audio, page, music, advance: ms => { time += ms; } };
 }
 
-test('an empty playlist leaves audio idle', () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  createMusicPlayer(audio, [], page)?.setActive(true);
-  page.dispatchEvent(new Event('click'));
-  assert.deepEqual(audio.played, []);
-  assert.equal(audio.src, '');
+test('silence outside a match, with an empty playlist or an unavailable track', () => {
+  const { audio, page, music } = setup({});
+  music.sync(null); music.sync(sample()); page.dispatchEvent(new Event('click'));
+  assert.deepEqual(audio.played, []); assert.equal(audio.src, ''); music.dispose();
 });
 
-test('only an active match starts playback and cycles through every track', () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  const tracks = ['a.mp3', 'b.ogg', 'c.wav'];
-  const music = createMusicPlayer(audio, tracks, page);
-  page.dispatchEvent(new Event('keydown'));
-  page.dispatchEvent(new Event('click'));
-  assert.deepEqual(audio.played, []);
-  music.setActive(true);
-  music.setActive(true);
-  assert.equal(audio.played.length, 1);
-
-  for (let i = 1; i < 12; i++) audio.dispatchEvent(new Event('ended'));
-  for (let i = 0; i < audio.played.length; i += tracks.length) {
-    assert.deepEqual(audio.played.slice(i, i + tracks.length).sort(), tracks);
-    if (i > 0) assert.notEqual(audio.played[i - 1], audio.played[i]);
-  }
-
-  music.dispose();
-  page.dispatchEvent(new Event('click'));
-  audio.dispatchEvent(new Event('ended'));
-  assert.equal(audio.played.length, 12);
-  assert.equal(audio.src, '');
+test('peers and late joins follow the same authoritative track and position', () => {
+  const host = setup(), guest = setup();
+  host.music.sync(sample()); host.audio.metadata(); host.advance(17000); host.music.refresh();
+  guest.music.sync(sample(17)); guest.audio.metadata();
+  assert.equal(host.audio.src, guest.audio.src); assert.equal(host.audio.currentTime, 17); assert.equal(guest.audio.currentTime, 17);
+  for (const peer of [host, guest]) { peer.music.sync(sample(0, 2, 'b')); assert.equal(peer.audio.src, 'b.ogg'); peer.music.dispose(); }
 });
 
-test('volume changes and repeated active updates leave playback in place', async () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  const music = createMusicPlayer(audio, ['a.mp3', 'b.mp3'], page);
-  music.setVolume(.05);
-  music.setActive(true);
-  await Promise.resolve();
-  const first = audio.src;
-  audio.currentTime = 12;
-
-  music.setVolume(0);
-  music.setActive(true);
-  assert.equal(audio.volume, 0);
-  assert.deepEqual(audio.played, [first]);
-  music.setVolume(.42);
-  assert.equal(audio.paused, false);
-  assert.equal(audio.volume, .42);
-  assert.equal(audio.currentTime, 12);
-  assert.deepEqual(audio.played, [first]);
-  music.dispose();
+test('volume and clock samples preserve playback; drift and stalled tabs catch up', async () => {
+  const { audio, music, advance } = setup(); music.sync(sample(12)); audio.metadata(); await Promise.resolve();
+  music.setVolume(.05); music.sync(sample(12)); assert.equal(audio.currentTime, 12); assert.equal(audio.played.length, 1);
+  audio.currentTime = 12.2; music.refresh(); assert.equal(audio.currentTime, 12.2);
+  advance(9000); music.refresh(); assert.equal(audio.currentTime, 21);
+  music.setVolume(0); assert.equal(audio.volume, 0); assert.equal(audio.currentTime, 21); assert.equal(audio.paused, false); music.dispose();
 });
 
-test('a new match discards the old queue and position and reshuffles all tracks', t => {
-  t.mock.method(Math, 'random', () => .999);
-  const audio = new TestAudio(), page = new EventTarget();
-  const tracks = ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3', 'e.mp3'];
-  const music = createMusicPlayer(audio, tracks, page);
-  music.setActive(true);
-  const track = audio.src;
-  assert.equal(track, 'e.mp3');
-  audio.currentTime = 12;
-
-  music.setActive(false);
-  assert.equal(audio.paused, true);
-  assert.equal(audio.src, '');
-  assert.equal(audio.currentTime, 0);
-  page.dispatchEvent(new Event('click'));
-  audio.dispatchEvent(new Event('ended'));
-  assert.deepEqual(audio.played, [track]);
-
-  Math.random.mock.mockImplementation(() => 0);
-  music.setActive(true);
-  assert.equal(audio.currentTime, 0);
-  assert.equal(audio.src, 'a.mp3');
-  for (let i = 1; i < 10; i++) audio.dispatchEvent(new Event('ended'));
-  for (let i = 1; i < audio.played.length; i += tracks.length) {
-    assert.deepEqual(audio.played.slice(i, i + tracks.length).sort(), tracks);
-    assert.notEqual(audio.played[i - 1], audio.played[i]);
-  }
-  music.dispose();
+test('ended and unreadable tracks never choose a different song locally', async () => {
+  const { audio, music, page } = setup(); music.sync(sample()); audio.metadata(); await Promise.resolve();
+  audio.ended = true; audio.paused = true; audio.dispatchEvent(new Event('ended')); music.refresh();
+  assert.equal(audio.src, 'a.mp3'); assert.equal(audio.played.length, 1);
+  audio.dispatchEvent(new Event('error')); page.dispatchEvent(new Event('click')); music.refresh(); assert.equal(audio.played.length, 1);
+  music.sync(sample(0, 2, 'b')); assert.equal(audio.src, 'b.ogg'); assert.equal(audio.played.length, 2); music.dispose();
 });
 
-test('a single track repeats from time zero and restarts from time zero in a new match', async () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  const music = createMusicPlayer(audio, ['only.mp3'], page);
-  music.setActive(true);
-  audio.currentTime = 30;
-  audio.dispatchEvent(new Event('ended'));
-  assert.equal(audio.currentTime, 0);
-  await Promise.resolve();
-  audio.currentTime = 12;
-  music.setActive(false);
-  music.setActive(true);
-  assert.equal(audio.currentTime, 0);
-  assert.deepEqual(audio.played, ['only.mp3', 'only.mp3', 'only.mp3']);
-  music.dispose();
+test('blocked playback catches up on activation instead of restarting the track', async () => {
+  const { audio, page, music, advance } = setup(); audio.failure = new DOMException('Blocked', 'NotAllowedError');
+  music.sync(sample(5)); audio.metadata(); await Promise.resolve(); advance(8000); music.refresh();
+  assert.equal(audio.played.length, 1); page.dispatchEvent(new Event('click')); assert.equal(audio.currentTime, 13);
+  await Promise.resolve(); assert.equal(audio.paused, false); music.dispose();
 });
 
-test('late playback rejection from a previous match cannot skip the new track', async () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  audio.failure = new DOMException('Old playback aborted', 'NotSupportedError');
-  const music = createMusicPlayer(audio, ['a.mp3', 'b.mp3'], page);
-  music.setActive(true);
-  const first = audio.src;
-  music.setActive(false);
-  music.setActive(true);
-  const next = audio.src;
-  assert.notEqual(next, first);
-  await Promise.resolve();
-  assert.deepEqual(audio.played, [first, next]);
-  assert.equal(audio.src, next);
-  music.dispose();
+test('restart and single-track repeats use the new serial and reset position', () => {
+  const { audio, music } = setup(); music.sync(sample(20)); audio.metadata();
+  music.sync(null); assert.equal(audio.src, ''); assert.equal(audio.paused, true);
+  music.sync(sample(0, 2)); audio.metadata(); assert.equal(audio.currentTime, 0);
+  audio.currentTime = 90; music.sync(sample(0, 3)); audio.metadata(); assert.equal(audio.currentTime, 0); music.dispose();
 });
 
-test('blocked playback retries on interaction and unreadable tracks are skipped', async () => {
-  const audio = new TestAudio(), page = new EventTarget();
-  audio.failure = new DOMException('User interaction required', 'NotAllowedError');
-  const music = createMusicPlayer(audio, ['a.mp3', 'b.mp3'], page);
-  music.setActive(true);
-  const first = audio.src;
-  await Promise.resolve();
-  assert.deepEqual(audio.played, [first]);
-
-  audio.failure = new DOMException('Cannot decode audio', 'NotSupportedError');
-  page.dispatchEvent(new Event('click'));
-  await Promise.resolve();
-  const second = audio.src;
-  assert.notEqual(first, second);
-  audio.dispatchEvent(new Event('ended'));
-  assert.deepEqual(audio.played, [first, first, second, second]);
-
-  audio.dispatchEvent(new Event('error'));
-  page.dispatchEvent(new Event('click'));
-  assert.equal(audio.played.length, 4);
-  assert.equal(audio.src, '');
-  music.dispose();
+test('a stale play rejection cannot silence a newer track; teardown removes activation', async () => {
+  const { audio, page, music } = setup(); audio.failure = new DOMException('Old error', 'NotSupportedError');
+  music.sync(sample()); music.sync(sample(0, 2, 'b')); await Promise.resolve();
+  assert.equal(audio.src, 'b.ogg'); assert.equal(audio.paused, false);
+  music.dispose(); page.dispatchEvent(new Event('click')); audio.dispatchEvent(new Event('error'));
+  assert.equal(audio.src, ''); assert.equal(audio.played.length, 2);
 });

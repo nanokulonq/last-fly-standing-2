@@ -57,7 +57,7 @@ npm --prefix frontend run dev
 
 Open [Vite](http://localhost:5173/). It proxies `/ws` and `/api` to the backend. `BACKEND_URL` in `frontend/.env.local` changes that proxy target. Browser sockets always use the current origin and matching `ws`/`wss`. On Windows, the wrapper may use `--gradle-user-home .tools/gradle-home` with a project-local JDK.
 
-For audio discovery, supported formats and playback rules, see [music](specs/ui.md#music). Restart Vite after changing `music/`; production playlist changes require rebuilding the client and JAR or Docker image.
+For audio discovery, supported formats and playback rules, see [music](specs/ui.md#music). After changing `music/`, rebuild the frontend before rebuilding/restarting the backend so its shared duration catalog matches the audio assets; restart Vite as well when developing. Production playlist changes require rebuilding the client and JAR or Docker image.
 
 ## Local network
 

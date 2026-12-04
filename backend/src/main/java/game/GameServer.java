@@ -27,9 +27,11 @@ public class GameServer implements WebSocketHandler {
     final AtomicInteger ids = new AtomicInteger();
     final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "game-loop"));
     final SecureRandom random = new SecureRandom();
+    final List<MusicPlayback.Track> musicCatalog = MusicPlayback.loadCatalog();
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; Map<Integer, Peer> peers = new LinkedHashMap<>();
+        MusicPlayback music = new MusicPlayback(List.of(), new Random());
         Room() { this(new Engine()); }
         Room(Engine engine) { this.engine = engine; }
     }
@@ -82,7 +84,14 @@ public class GameServer implements WebSocketHandler {
         try {
             p.lastSeen = System.nanoTime();
             JsonNode m = json.readTree(text); String type = m.path("type").asText();
-            if (type.equals("ping")) { p.send(json.writeValueAsString(Map.of("type", "pong", "time", m.path("time").asDouble()))); return; }
+            if (type.equals("ping")) {
+                Map<String, Object> pong = new LinkedHashMap<>(Map.of("type", "pong", "time", m.path("time").asDouble()));
+                if (p.room != null) {
+                    long now = System.nanoTime(); updateMusic(p.room, now);
+                    pong.put("music", p.room.music.snapshot(now));
+                }
+                p.send(json.writeValueAsString(pong)); return;
+            }
             if (type.equals("leave")) {
                 leaveRoom(p);
                 p.send(json.writeValueAsString(Map.of("type", "left")));
@@ -100,6 +109,7 @@ public class GameServer implements WebSocketHandler {
                     if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
                     room = new Room(new Engine(results -> authDatabase.recordMatch(results)
                             .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
+                    room.music = new MusicPlayback(musicCatalog, new Random(random.nextLong()));
                     do { room.code = code(); } while (rooms.containsKey(room.code));
                 } else {
                     room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
@@ -147,7 +157,7 @@ public class GameServer implements WebSocketHandler {
                 }
                 case "start" -> {
                     for (Peer member : p.room.peers.values()) if (member.auth != null) e.players.get(member.id).progress = member.auth.progress;
-                    e.start(p.id); broadcast(p.room); sendFrame(p.room);
+                    e.start(p.id); p.room.music.start(System.nanoTime()); broadcast(p.room); sendFrame(p.room);
                 }
                 case "surrender" -> { e.surrender(p.id); sendFrame(p.room); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
@@ -197,6 +207,7 @@ public class GameServer implements WebSocketHandler {
                 accumulator -= Engine.DT;
             }
             if (accumulator > .1) accumulator = 0;
+            for (Room room : rooms.values()) updateMusic(room, System.nanoTime());
         } catch (Exception e) { System.err.println("Game loop failure: " + e); }
     }
     void sendFrame(Room room) {
@@ -211,10 +222,13 @@ public class GameServer implements WebSocketHandler {
     void broadcast(Room r) {
         try {
             Engine e = r.engine;
+            long now = System.nanoTime();
+            r.music.update(e.state == Engine.State.PLAYING, now);
             Map<String, Object> info = new LinkedHashMap<>(Map.of("type", "room", "code", r.code, "host", e.host,
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name(), "upgrades", e.upgrades.snapshot(e, p), "ability", p.equipped.name())).toList()));
             info.put("wave", e.wave);
+            info.put("music", r.music.snapshot(now));
             info.put("choosingUpgrades", e.upgrades.active);
             info.put("startCountdown", e.startCountdown());
             info.put("mode", e.mode.name());
@@ -225,6 +239,13 @@ public class GameServer implements WebSocketHandler {
             String message = json.writeValueAsString(info);
             r.peers.values().forEach(p -> p.send(message));
         } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+    private void updateMusic(Room room, long now) throws com.fasterxml.jackson.core.JsonProcessingException {
+        if (!room.music.update(room.engine.state == Engine.State.PLAYING, now)) return;
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("type", "music"); message.put("music", room.music.snapshot(now));
+        String text = json.writeValueAsString(message);
+        room.peers.values().forEach(peer -> peer.send(text));
     }
     void disconnect(Peer p) {
         p.closed = true;

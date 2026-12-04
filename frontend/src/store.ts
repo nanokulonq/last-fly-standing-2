@@ -12,7 +12,8 @@ import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
 export type Encounter = 'TIMUR' | 'KIRILL' | 'MENTOR' | 'VLAD';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
-export type Room = { code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; startCountdown?: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression; ability?: string }[] };
+export type MusicState = { track: string; serial: number; position: number; receivedAt?: number };
+export type Room = { music?: MusicState | null; code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; startCountdown?: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression; ability?: string }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };
 const idleTongue = (): Tongue => ({ phase: 0, time: 0, target: 0, attackId: 0, strikeX: CENTER_X + 1.2, strikeY: CENTER_Y - 26.4, tipX: CENTER_X + 1.2, tipY: CENTER_Y - 26.4 });
@@ -66,6 +67,13 @@ function clearClasses() {
 }
 type Store = { id: number; room: Room | null; error: string; connecting: boolean; connected: boolean; canEditSettings: boolean; ping: number; revision: number; debug: boolean };
 export const useGame = create<Store>(() => ({ id: 0, room: null, error: '', connecting: false, connected: false, canEditSettings: false, ping: 0, revision: 0, debug: false }));
+function musicSample(sample: MusicState | null | undefined, latency = 0): MusicState | null {
+  return sample ? { ...sample, position: sample.position + latency / 1000, receivedAt: performance.now() } : null;
+}
+function receiveMusic(sample: MusicState | null | undefined, latency = 0) {
+  const room = useGame.getState().room;
+  if (room?.state === 'PLAYING') useGame.setState({ room: { ...room, music: musicSample(sample, latency) } });
+}
 let socket: WebSocket | null = null;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
 export function send(message: object) {
@@ -179,7 +187,12 @@ export async function connect(code?: string) {
       useGame.setState({ id: message.id, canEditSettings: message.canEditSettings === true });
     }
     if (message.type === 'error') { useGame.setState({ error: message.message }); if (!useGame.getState().room) disconnect(false); }
-    if (message.type === 'pong') useGame.setState({ ping: Math.round(performance.now() - message.time) });
+    if (message.type === 'pong') {
+      const roundTrip = Math.max(0, performance.now() - message.time);
+      useGame.setState({ ping: Math.round(roundTrip) });
+      if ('music' in message) receiveMusic(message.music, Math.min(roundTrip / 2, 1000));
+    }
+    if (message.type === 'music') receiveMusic(message.music);
     if (message.type === 'room') {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
@@ -191,6 +204,7 @@ export async function connect(code?: string) {
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
       if (message.state !== 'PLAYING') { resetGameSounds(false); world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
+      message.music = musicSample(message.music);
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }

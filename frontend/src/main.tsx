@@ -284,7 +284,7 @@ function App() {
   const [volume, onVolumeChange] = useState(5);
   const [soundVolume, onSoundVolumeChange] = useState(DEFAULT_SOUND_VOLUME);
   useEffect(() => { setSoundVolume(soundVolume); }, [soundVolume]);
-  useBackgroundMusic(connected ? room?.state : undefined, volume);
+  useBackgroundMusic(connected && room?.state === 'PLAYING' ? room.music : null, volume);
   const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header>
