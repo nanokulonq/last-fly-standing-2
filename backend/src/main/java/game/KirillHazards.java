@@ -9,12 +9,15 @@ import static game.KirillSettings.ticks;
 
 /** Bounded hazard simulation with sparse flight corrections and one-shot effects. */
 final class KirillHazards implements ArenaHazards.Source {
-    enum Kind { QUESTION, RICOCHET, KEYBOARD, COCONUT, CRACKING }
+    enum Kind { QUESTION, MUMBLE, KEYBOARD, COCONUT, CRACKING }
     enum EffectKind { BAN, MOCK, MOTIVATION }
 
     static final int CAP = 64;
     private static final int STEER_INTERVAL = 12;
-    private static final double QUESTION_SPEED = 365, QUESTION_MARGIN = 165, RICOCHET_MULTIPLIER = 3;
+    private static final double QUESTION_SPEED = 365, QUESTION_MARGIN = 165;
+    /** Phrases mumbled for every question absorbed during preparation and interview. */
+    static final int MUMBLE_COUNT = 5;
+    private static final double MUMBLE_SPEED = 420, MUMBLE_JITTER = .35, MUMBLE_OFFSET = 40;
     private static final double KEYBOARD_SPEED = 880, COCONUT_SPEED = 520;
     private static final double MOTIVATION_HEAL = .08;
 
@@ -141,14 +144,14 @@ final class KirillHazards implements ArenaHazards.Source {
             Flight f = flights.get(i);
             switch (f.kind) {
                 case QUESTION -> { if (question(e, boss, f, oldBossX, oldBossY, dt, settings)) remove(i); }
-                case RICOCHET, KEYBOARD -> { if (hostile(e, f, dt, settings)) remove(i); }
+                case MUMBLE, KEYBOARD -> { if (hostile(e, f, dt, settings)) remove(i); }
                 case COCONUT -> { if (fall(e, f, oldBossX, oldBossY, dt, settings)) remove(i); }
                 case CRACKING -> { if (e.motionTick >= f.until) burst(e, i, f.mock); }
             }
         }
     }
 
-    private static boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
+    private boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         if (e.motionTick >= f.until) return true;
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
         double hit = e.targets.canAct(e.targets.primary())
@@ -157,14 +160,8 @@ final class KirillHazards implements ArenaHazards.Source {
         damageQuestion(e, f, nx, ny, settings.questionHitRadius(), hit);
         if (Double.isFinite(hit) && e.targets.canAct(e.targets.primary())) {
             boss.embarrassedUntil = e.motionTick + ticks(settings.embarrassmentDuration());
-            if (boss.phase != Kirill.Phase.INTERVIEW) return true;
-            f.x += (nx - f.x) * hit;
-            f.y += (ny - f.y) * hit;
-            f.vx *= -RICOCHET_MULTIPLIER;
-            f.vy *= -RICOCHET_MULTIPLIER;
-            f.kind = Kind.RICOCHET;
-            f.dirty = true;
-            return false;
+            if (boss.phase == Kirill.Phase.PREPARATION || boss.phase == Kirill.Phase.INTERVIEW) mumble(e);
+            return true;
         }
         f.x = nx;
         f.y = ny;
@@ -174,6 +171,31 @@ final class KirillHazards implements ArenaHazards.Source {
             if (Math.cos(angle) < .9998) aim(f, e.body().x, e.body().y, QUESTION_SPEED);
         }
         return false;
+    }
+
+    /** Fans mumbled phrases from Kirill, each aimed with jitter at a random living fly. */
+    private void mumble(Engine e) {
+        int alive = 0;
+        for (Engine.Player p : e.players.values()) if (p.alive()) alive++;
+        double bx = e.body().x, by = e.body().y;
+        for (int n = 0; n < MUMBLE_COUNT; n++) {
+            double angle = random.nextDouble(-Math.PI, Math.PI);
+            if (alive > 0) {
+                int pick = random.nextInt(alive);
+                for (Engine.Player p : e.players.values()) {
+                    if (p.alive() && pick-- == 0) {
+                        angle = Math.atan2(p.y - by, p.x - bx) + random.nextDouble(-MUMBLE_JITTER, MUMBLE_JITTER);
+                        break;
+                    }
+                }
+            }
+            double dx = Math.cos(angle), dy = Math.sin(angle);
+            Flight f = spawn(e, Kind.MUMBLE, bx + dx * MUMBLE_OFFSET, by + dy * MUMBLE_OFFSET);
+            if (f == null) return;
+            f.variant = random.nextInt(Integer.MAX_VALUE);
+            f.vx = dx * MUMBLE_SPEED;
+            f.vy = dy * MUMBLE_SPEED;
+        }
     }
 
     private static boolean hostile(Engine e, Flight f, double dt, KirillSettings settings) {
@@ -289,7 +311,7 @@ final class KirillHazards implements ArenaHazards.Source {
         if (cause != ArenaHazards.RemovalCause.DISCHARGE && cause != ArenaHazards.RemovalCause.DECOY) return;
         for (int i = flights.size() - 1; i >= 0; i--) {
             Flight f = flights.get(i);
-            boolean eligible = cause == ArenaHazards.RemovalCause.DISCHARGE || f.kind == Kind.RICOCHET || f.kind == Kind.KEYBOARD;
+            boolean eligible = cause == ArenaHazards.RemovalCause.DISCHARGE || f.kind == Kind.MUMBLE || f.kind == Kind.KEYBOARD;
             if (eligible && Math.hypot(f.x - x, f.y - y) <= radius) destroy(e, i, cause);
         }
     }

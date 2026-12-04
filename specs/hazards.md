@@ -42,7 +42,7 @@ Sticky tape damage has configurable base damage and [wave growth](waves.md#hp-an
 | --- | --- | --- | --- |
 | Flypaper rain | Any shaft segment, including shaft thickness | Remove whole arrow | Remove whole arrow |
 | Turnstiles | Solid posts/crossbar, including bar thickness | Remove whole gate | Remove whole gate |
-| Kirill flights | Flight center inside the area | Remove every flight kind | Remove reflected questions and keyboards; retain incoming questions and falling/cracking coconuts |
+| Kirill flights | Flight center inside the area | Remove every flight kind | Remove mumbled phrases and keyboards; retain incoming questions and falling/cracking coconuts |
 | Enemy projectiles | Projectile center inside the area | Remove | Remove |
 | [Mentor torpedoes and Alexander planes](mentor.md#assistant-alexander) | Flight circle intersects the area | Remove | Remove |
 

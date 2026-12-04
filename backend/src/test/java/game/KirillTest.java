@@ -118,31 +118,41 @@ class KirillTest {
         assertEquals(Math.PI, e.body().angle);
     }
 
-    @Test void questionsEmbarrassOnContactAndOnlyInterviewReflectsThem() {
-        Engine e = match();
-        slowBoss(e, 4000);
-        place(e.players.get(1), e.body().x - 112, e.body().y);
-        e.step();
-        KirillHazards.Flight question = bringQuestionToBoss(e);
-        int id = question.id;
-        e.step();
-        assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id));
-        assertTrue(kirill(e).embarrassedUntil > e.motionTick);
-        assertEquals(e.bossMaxHp(), e.body().hp);
+    private static long mumbles(Engine e) {
+        return kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).count();
+    }
 
-        e.tick = e.motionTick = ticks(DEFAULTS.preparationDuration()) - 1;
-        e.step();
-        question = bringQuestionToBoss(e);
-        int variant = question.variant;
-        e.step();
-        assertEquals(RICOCHET, question.kind);
-        assertEquals(variant, question.variant);
-        assertEquals(-1095, question.vx);
-        assertEquals(0, question.vy, 1e-9);
-        assertTrue(kirill(e).embarrassedUntil > e.motionTick);
-        assertEquals(10, e.players.get(1).hp);
-        steps(e, 3);
-        assertEquals(9, e.players.get(1).hp);
+    @Test void questionsEmbarrassOnContactAndPreparationAndInterviewAnswerWithMumbledPhrases() {
+        for (var phase : new Kirill.Phase[]{PREPARATION, INTERVIEW, FINAL}) {
+            Engine e = match();
+            slowBoss(e, 4000);
+            kirill(e).phase = phase;
+            Engine.Player fly = e.players.get(1);
+            place(fly, e.body().x - 400, e.body().y);
+            place(e.players.get(2), e.body().x - 400, e.body().y + 1);
+            e.step();
+            KirillHazards.Flight question = bringQuestionToBoss(e);
+            int id = question.id;
+            e.step();
+            assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id && f.kind == QUESTION));
+            assertTrue(kirill(e).embarrassedUntil > e.motionTick);
+            assertEquals(e.bossMaxHp(), e.body().hp);
+            if (phase == FINAL) {
+                assertEquals(0, mumbles(e));
+                continue;
+            }
+            assertEquals(KirillHazards.MUMBLE_COUNT, mumbles(e));
+            for (var f : kirill(e).hazards.flights) if (f.kind == MUMBLE) {
+                assertEquals(420, Math.hypot(f.vx, f.vy), 1e-9);
+                assertTrue(f.vx < 0, "Each phrase flies toward a fly");
+                assertTrue(Math.abs(Math.atan2(f.vy, -f.vx)) <= .35 + 1e-9);
+            }
+            assertEquals(10, fly.hp);
+            var phrase = kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).findFirst().orElseThrow();
+            place(fly, phrase.x + phrase.vx / 420 * 200, phrase.y + phrase.vy / 420 * 200);
+            steps(e, 60);
+            assertTrue(fly.hp < 10, "A phrase damages a fly in its path");
+        }
     }
 
     @Test void bookCanHitACombatantTouchingKirillButRespectsDamageImmunity() {
@@ -279,20 +289,21 @@ class KirillTest {
         }
     }
 
-    @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillReflects() {
+    @Test void incomingQuestionHitsEveryFlyBeforeItsBossIntersectionAndStillMumbles() {
         for(boolean bossFirst : new boolean[]{false,true}) {
             Engine e=match(); slowBoss(e,4000); kirill(e).phase=INTERVIEW;
             place(e.players.get(1),e.body().x + (bossFirst?210:-110),e.body().y); place(e.players.get(2),e.body().x + (bossFirst?640:-210),e.body().y); e.step();
             var question=incomingQuestion(e,e.body().x - 360,e.body().y,36000,0);
             e.step(); assertEquals(bossFirst?10:9,e.players.get(1).hp);
             assertEquals(bossFirst?10:9,e.players.get(2).hp);
-            assertEquals(RICOCHET,question.kind);
+            assertFalse(kirill(e).hazards.flights.contains(question) && question.kind==QUESTION);
+            assertEquals(KirillHazards.MUMBLE_COUNT,mumbles(e));
             assertTrue(kirill(e).embarrassedUntil>e.motionTick);
         }
     }
 
-    @Test void questionsPierceMultipleFliesOnlyOnceIncludingAfterReflectionAndPoolReuse() {
-        for(var kind : new KirillHazards.Kind[]{QUESTION,RICOCHET}) {
+    @Test void questionsAndPhrasesPierceMultipleFliesOnlyOnceIncludingAfterPoolReuse() {
+        for(var kind : new KirillHazards.Kind[]{QUESTION,MUMBLE}) {
             Engine e=match(); slowBoss(e,4000);
             place(e.players.get(1),300,800); place(e.players.get(2),500,800); e.step();
             var question=incomingQuestion(e,200,800,24000,0); question.kind=kind;
@@ -300,7 +311,7 @@ class KirillTest {
             assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
             assertEquals(600,question.x); assertEquals(2,question.hits);
             assertTrue(kirill(e).hazards.flights.contains(question));
-            question.x=200; question.kind=RICOCHET;
+            question.x=200; question.kind=MUMBLE;
             e.step();
             assertEquals(9,e.players.get(1).hp); assertEquals(9,e.players.get(2).hp);
             assertEquals(2,question.hits);
@@ -320,7 +331,7 @@ class KirillTest {
         for (var p : e.players.values()) place(p, 500, 800);
         e.step();
         var question = incomingQuestion(e, 200, 800, 24000, 0);
-        e.step(); question.x = 200; question.kind = RICOCHET; e.step();
+        e.step(); question.x = 200; question.kind = MUMBLE; e.step();
         assertEquals(Engine.MAX_PLAYERS, question.hits);
         for (var p : e.players.values()) assertEquals(9, p.hp);
     }

@@ -23,6 +23,7 @@ const headline = { fontFamily: 'system-ui, sans-serif', fontSize: 30, fontWeight
 const questionStyle = { ...headline, fontSize: 25, wordWrap: true, wordWrapWidth: 270, lineHeight: 30 };
 const codeStyle = { ...headline, fontFamily: 'monospace', fontSize: 28 };
 const effectLabels = ['LinkedIn ban', 'Mock interview', 'Motivation from Said'];
+const mumbles = ['Welllll', 'Uhhhh', 'Errrr umm', 'Hmm...', 'Because...', 'Mehhhh', 'Probably', "I don't remember"];
 const effectColors = [0xff755b, 0x78e7d0, 0xceee8d];
 const MAX_EFFECTS = 32;
 const BODY_WIDTH = 130, ART_SCALE = BODY_WIDTH / 124;
@@ -48,6 +49,7 @@ class FlightView {
   readonly label = this.root.addChild(title('', questionStyle));
   readonly ground = this.root.addChildAt(new Graphics(), 0);
   private questionKey = -1;
+  private textKind = -1;
   private english = false;
 
   constructor() { this.sprite.anchor.set(.5); }
@@ -56,18 +58,20 @@ class FlightView {
     const age = (motion - f.tick) / 60;
     this.root.position.set(f.x + age * f.vx, f.y + age * f.vy);
     this.ground.clear();
-    this.label.visible = f.kind === KirillFlight.question || f.kind === KirillFlight.ricochet;
+    const mumble = f.kind === KirillFlight.mumble;
+    this.label.visible = mumble || f.kind === KirillFlight.question;
     this.sprite.visible = !this.label.visible;
     if (this.label.visible) {
-      if (this.questionKey !== f.variant || this.english !== english) {
-        const bank = questions[Number(english)];
-        this.label.text = bank[f.variant % bank.length];
+      if (this.questionKey !== f.variant || this.textKind !== f.kind || this.english !== english) {
+        const bank = mumble ? mumbles : questions[Number(english)];
+        this.label.text = mumble ? t(bank[f.variant % bank.length]) : bank[f.variant % bank.length];
         this.label.tint = palette[Math.floor(f.variant / bank.length) % palette.length];
         this.questionKey = f.variant;
+        this.textKind = f.kind;
         this.english = english;
       }
-      const direction = f.id % 2 ? 1 : -1;
-      this.label.rotation = f.kind === KirillFlight.ricochet ? direction * (motion * .036 + f.id * 1.51) : 0;
+      // Mumbled phrases wobble upright; incoming questions stay level.
+      this.label.rotation = mumble ? Math.sin(motion * .2 + f.id * 1.7) * .16 : 0;
       return;
     }
     if (f.kind === KirillFlight.keyboard) {
