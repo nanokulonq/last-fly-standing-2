@@ -24,16 +24,16 @@ export async function loadModules(directory) {
 export function compileSchema(modules) {
   const fields = [], constraints = [], stats = [];
   for (const module of modules) {
-    fields.push(...(module.fields ?? []).map(field => ({ ...field, section: field.section ?? module.section })));
+    fields.push(...(module.fields ?? []).map(field => ({ ...field, category: field.category ?? module.category, section: field.section ?? module.section })));
     constraints.push(...(module.constraints ?? []));
     for (const stat of module.stats ?? []) {
       stats.push(stat);
       fields.push({ path: stat.base, default: stat.default, min: stat.health ? 1 : 0,
         max: stat.health ? 10_000_000 : 100_000, round: true, order: stat.order,
-        fixed: !!stat.fixed, category: 'combat', section: module.section,
+        fixed: !!stat.fixed, category: stat.category ?? module.category, section: module.section,
         label: stat.health ? 'Base HP' : 'Base damage', stat: stat.label, unit: 'HP', step: .1 });
       fields.push({ path: `scaling.${stat.key}`, default: stat.growthDefault ?? 10, min: 0, max: 1000,
-        order: stat.growthOrder, fixed: !!stat.fixed, category: 'combat', section: module.section,
+        order: stat.growthOrder, fixed: !!stat.fixed, category: stat.category ?? module.category, section: module.section,
         label: 'Growth / wave', stat: stat.label, unit: '%', step: .1 });
     }
   }

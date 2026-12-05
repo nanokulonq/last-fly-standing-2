@@ -8,7 +8,10 @@ import { send, useGame } from './store';
 export function SettingsFields({ category, values, disabled }: { category: string; values: Partial<Settings>; disabled: boolean }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const fields = settingsFields.filter(field => field.category === category && !field.fixed);
-  const sections = [...new Set(fields.map(field => field.section))];
+  // Paired base/growth fields from content `stats` form one HP and damage card per category.
+  const combat = fields.filter(field => field.stat), plain = fields.filter(field => !field.stat);
+  const stats = [...new Set(combat.map(field => field.stat))];
+  const sections = [...new Set(plain.map(field => field.section))];
   function commit(field: SettingsField, text: string) {
     setDraft(current => { const next = { ...current }; delete next[field.path]; return next; });
     if (disabled) return;
@@ -18,18 +21,21 @@ export function SettingsFields({ category, values, disabled }: { category: strin
     if (value !== settingValue(values, field.path)) send({ type: 'settings', settings: settingPatch(field.path, value) });
   }
   function input(field: SettingsField) {
-    return <label className={category === 'combat' ? undefined : 'setting'} key={field.path}><span>{t(field.label ?? "")}</span><span className="number-wrap">
+    return <label className={field.stat ? undefined : 'setting'} key={field.path}><span>{t(field.label ?? "")}</span><span className="number-wrap">
       <input type="number" aria-label={`${t(field.stat ?? field.section ?? "")} ${t(field.label ?? "")}`} min={field.min} max={field.max} step={field.step}
         disabled={disabled} value={draft[field.path] ?? settingValue(values, field.path)}
         onChange={event => setDraft(current => ({ ...current, [field.path]: event.target.value }))}
         onBlur={event => commit(field, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>
       <small>{t(field.unit ?? "")}</small></span></label>;
   }
-  return <>{sections.map(section => {
-    const members = fields.filter(field => field.section === section);
-    return <section className="settings-card" key={section}><h3>{t(section ?? "")}</h3>
-      {category === 'combat' ? [...new Set(members.map(field => field.stat))].map(stat =>
-        <div className="combat-stat" key={stat}><strong>{t(stat ?? "")}</strong>{members.filter(field => field.stat === stat).map(input)}</div>) : members.map(input)}
-    </section>;
-  })}</>;
+  return <>
+    {combat.length > 0 && <section className="settings-card combat-card">
+      <h3>{t(combat.some(field => field.label === 'Base HP') ? "HP and damage" : "Damage")}</h3>
+      <p className="combat-help">{t("Base values apply to wave 1. Growth compounds every wave: 100 → 110 → 121 at 10%. Set growth to 0% to keep a value constant.")}</p>
+      {stats.map(stat => <div className="combat-stat" key={stat}><strong>{t(stat ?? "")}</strong>{combat.filter(field => field.stat === stat).map(input)}</div>)}
+    </section>}
+    {sections.map(section => <section className="settings-card" key={section}><h3>{t(section ?? "")}</h3>
+      {plain.filter(field => field.section === section).map(input)}
+    </section>)}
+  </>;
 }

@@ -334,9 +334,7 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .pickup-status { top: 140px; }
 @media (max-width: 700px), (max-height: 500px) { .pickup-status { top: 128px; } }
 
-.combat-settings > p { padding: 0 14px 12px; color: #aab9a3; font-size: 12px; line-height: 1.6; }
-.combat-settings > section { margin: 0 14px 16px; }
-.combat-settings h3 { margin-bottom: 10px; font-size: 15px; color: #d3e2bf; }
+.combat-help { color: #aab9a3; font-size: 12px; line-height: 1.6; margin-bottom: 6px; }
 .combat-stat { display: grid; grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(0, 130px)); align-items: end; gap: 10px; margin: 10px 0; }
 .combat-stat > strong { align-self: center; font-size: 12px; font-weight: 500; color: #c1ceb5; }
 .combat-stat > label { min-width: 0; font-size: 10px; color: #9ca793; }
@@ -366,7 +364,8 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .settings-nav { display: flex; flex-direction: column; gap: 5px; padding: 18px 10px; border-right: 1px solid var(--line); }
 .settings-nav button { display: flex; align-items: center; gap: 8px; padding: 9px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; text-align: left; color: #9caa91; font-size: 12px; min-height: 43px; }
 .settings-nav button[aria-pressed="true"] { color: #e4f6c6; border-color: #566a3e; background: #2c3922; }
-.settings-nav .tiny-icon { width: 25px; height: 25px; flex: none; font-size: 10px; }
+/* Flex sizing gives tall portraits a definite 25px box, so object-fit contains them. */
+.settings-nav .tiny-icon { display: flex; align-items: center; justify-content: center; width: 25px; height: 25px; flex: none; overflow: hidden; font-size: 10px; }
 .settings-nav .tiny-icon svg,.settings-nav .tiny-icon img { width: 100%; height: 100%; object-fit: contain; }
 .settings-content { padding: 22px; min-width: 0; }
 .settings-content-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
@@ -376,8 +375,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .settings-card h3 { font-size: 15px; color: #d3e2bf; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .settings-content .setting { font-size: 12px; gap: 16px; margin-bottom: 14px; }
 .settings-content .number-wrap { width: 125px; flex: 0 0 125px; }
-.settings-content .combat-settings > p { padding: 0; margin-bottom: 20px; }
-.settings-content .combat-settings > section { margin: 0 0 24px; }
 .settings-content .combat-stat { grid-template-columns: minmax(75px,1fr) repeat(2,minmax(0,100px)); gap: 8px; }
 .settings-content .combat-stat .number-wrap { width: 100%; }
 .lobby-guide { padding: 24px; }

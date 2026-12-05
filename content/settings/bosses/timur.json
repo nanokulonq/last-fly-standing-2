@@ -1,5 +1,6 @@
 {
   "section": "Timur",
+  "category": "boss",
   "fields": [
     {"path":"bossSpeed","default":150,"min":0,"max":500,"order":6,"label":"Movement speed","unit":"u / sec","step":1,"category":"boss"},
     {"path":"tongueCooldown","default":2,"min":0,"max":60,"order":8,"label":"Tongue cooldown","unit":"sec","step":0.1,"category":"boss"},
@@ -18,7 +19,7 @@
     {"key":"timurHp","label":"Timur HP","base":"bossHp","default":150,"order":5,"growthOrder":0,"health":true},
     {"key":"tongue","label":"Tongue","base":"tongueDamage","default":1,"order":7,"growthOrder":3},
     {"key":"kick","label":"Kick","base":"damage.kick","default":1,"order":0,"growthOrder":4},
-    {"key":"rain","label":"Sticky tapes","base":"rainDamage","default":1,"order":16,"growthOrder":5},
+    {"key":"rain","label":"Sticky tapes","category":"rain","base":"rainDamage","default":1,"order":16,"growthOrder":5},
     {"key":"turnstile","label":"Turnstiles","base":"turnstileDamage","default":1,"order":25,"growthOrder":6,"fixed":true}
   ],
   "constraints": [

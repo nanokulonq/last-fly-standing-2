@@ -1,5 +1,6 @@
 {
   "section": "Kirill Zhukov",
+  "category": "kirill",
   "fields": [
     {"path":"kirill.preparationDuration","default":30,"min":0.5,"max":600,"order":0,"fixed":true},
     {"path":"kirill.interviewDuration","default":30,"min":0.5,"max":600,"order":1,"fixed":true},
