@@ -46,7 +46,8 @@ class AceEchoTest {
         assertEquals(0, copy.getFloat(32), 1e-8);
         var shot = e.bullets.getFirst();
         assertSame(Projectiles.ACE_ECHO, shot.definition);
-        assertEquals(Engine.round(Classes.damage(e, p)), shot.damage);
+        assertEquals(15, e.settings.classes().aceEchoDamagePercent());
+        assertEquals(Engine.round(Classes.damage(e, p) * .15), shot.damage);
         assertTrue(shot.vx > 0);
         assertEquals(p.id, shot.owner);
         assertEquals(1, e.statistics.accountResults().getFirst().aceDashes());
@@ -56,6 +57,22 @@ class AceEchoTest {
         assertEquals(p.x, frame(e).getFloat(24), .001);
         e.motionTick += 180;
         assertEquals(0, AceEcho.frameCount(e));
+    }
+
+    @Test void echoUsesTheRoomDamageShareOnItsOwnersUpgradedWeaponOnly() throws Exception {
+        var e = arena(KINETIC_ECHO, 1);
+        var p = e.players.get(1);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        e.settings = SettingsPatch.read(json, json.readTree("""
+                {"playerDamage":10,"classes":{"aceEchoDamagePercent":35}}
+                """), e.settings);
+        p.upgrades.stacks[Upgrades.Card.HEAVY_CALIBER.ordinal()] = 2;
+        p.kit.dash(e, p);
+        p.kit.aimWeapon(e, p);
+        e.classes.shoot(e, p);
+        assertEquals(35, e.settings.classes().aceEchoDamagePercent());
+        assertEquals(Engine.round(Classes.damage(e, p) * .35), e.bullets.getFirst().damage);
+        assertEquals(Engine.round(Classes.damage(e, p)), e.bullets.getLast().damage);
     }
 
     @Test void eachCoordinatedHitUsesOneRollAndOwnedEchoesCannotExceedTen() {

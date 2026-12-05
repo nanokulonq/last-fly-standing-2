@@ -192,6 +192,7 @@ final class SettingsSchema {
             new Field("classes.aceMaxStacks", 1.0, 30.0, true, false, 10.0),
             new Field("classes.aceStackDamagePercent", 0.0, 100.0, false, false, 4.0),
             new Field("classes.aceOverloadRate", 1.0, 20.0, false, false, 3.0),
+            new Field("classes.aceEchoDamagePercent", 0.0, 100.0, false, false, 15.0),
             new Field("classes.cryoDamageMultiplier", 0.0, 100.0, false, false, 1.0),
             new Field("classes.cryoBeamDps", 0.0, 10000.0, false, false, 3.0),
             new Field("classes.cryoQCooldown", 0.1, 600.0, false, false, 12.0),

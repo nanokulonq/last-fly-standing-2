@@ -72,7 +72,8 @@ final class AceEcho {
     void step(Engine e, Engine.Player p) {
         prune(e.motionTick);
         if (count == 0) return;
-        double interval = 1 / Classes.rate(e, p), damage = Classes.damage(e, p);
+        double interval = 1 / Classes.rate(e, p);
+        double damage = Classes.damage(e, p) * (e.settings.classes().aceEchoDamagePercent() / 100);
         for (int i = 0; i < count; i++) {
             Echo echo = slots[i];
             CombatTarget target = nearest(e, echo.x, echo.y);
