@@ -38,7 +38,7 @@ test('client validation distinguishes integer counts from decimal fields and use
   for (const text of ['', ' ', 'NaN', 'Infinity']) assert.ok(settingError(field('playerHp'), text, defaultSettings));
 });
 
-test('test-only definition generates typed defaults, UI, patches and combat fields without production registrations', async () => {
+test('test-only definition generates typed defaults, UI, patches and per-boss combat fields without production registrations', async () => {
   const destination = await mkdtemp(join(tmpdir(), 'lfs-settings-'));
   try {
     const schema = await run({ destination, fixture: join(root, 'backend/src/test/resources/settings/probe.json') });
@@ -71,8 +71,11 @@ test('test-only definition generates typed defaults, UI, patches and combat fiel
     const markup = category => renderToStaticMarkup(createElement(SettingsFields, { category, values: generated.defaultSettings, disabled: true }));
     assert.match(markup('classes'), /Resource limit/);
     assert.match(markup('classes'), /min="1" max="9" step="1" disabled="" value="5"/);
-    assert.match(markup('combat'), /Test boss HP/);
-    assert.match(markup('combat'), /Test attack/);
-    assert.doesNotMatch(markup('classes') + markup('combat'), /probeFixed/);
+    // Boss stats render in their module's own category as one HP and damage card.
+    assert.match(markup('probe'), /class="settings-card combat-card"/);
+    assert.match(markup('probe'), /Test boss HP/);
+    assert.match(markup('probe'), /Test attack/);
+    assert.doesNotMatch(markup('classes'), /Test boss HP|Test attack/);
+    assert.doesNotMatch(markup('classes') + markup('probe'), /probeFixed/);
   } finally { await rm(destination, { recursive: true, force: true }); }
 });

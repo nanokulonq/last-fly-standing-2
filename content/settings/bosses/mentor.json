@@ -1,5 +1,6 @@
 {
   "section": "IT Mentor",
+  "category": "mentor",
   "fields": [
     {"path":"mentorSpeed","default":250,"min":0,"max":1500,"category":"mentor","label":"Walk speed","unit":"units/s","step":10},
     {"path":"mentorBeamWidth","default":36,"min":14,"max":300,"category":"mentor","label":"Beam thickness","unit":"units","step":2},
