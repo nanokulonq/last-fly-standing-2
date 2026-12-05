@@ -47,7 +47,7 @@ final class VoltWeapon {
         long secondLife = second == null ? 0 : second.life();
         if (second != null) { mode = 1; chainX = Engine.clamp(second.x(), 0, ArenaBounds.WIDTH); chainY = Engine.clamp(second.y(), 0, ArenaBounds.HEIGHT); }
         else if (p.equipped == MetaProgress.Node.RETURN_CURRENT) { mode = 2; chainX = Engine.clamp(first.x(), 0, ArenaBounds.WIDTH); chainY = Engine.clamp(first.y(), 0, ArenaBounds.HEIGHT); }
-        double damage = permanentDps(e, p) * Pickups.damage(e, p) * volt.damage(e, p) * Engine.DT;
+        double damage = permanentDps(e, p) * Pickups.damage(e, p) * volt.lightningDamage(e, p) * Engine.DT;
         hit(e, p, first, firstLife, damage * (mode == 2 ? 1 + Upgrades.value(e, p, Upgrades.Card.RETURN_POWER) / 100 : 1));
         if (second != null) hit(e, p, second, secondLife, damage);
     }

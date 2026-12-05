@@ -8,7 +8,7 @@ const cryoNodes = [
 ];
 const voltNodes = [
   { id: 'CAPACITOR', parent: null, name: 'Capacitor', icon: 'capacitor', description: 'Dash stores charges. Full charge empowers your weapon. Taking damage triggers a discharge.', metric: 'voltFullTicks', target: 0, achievement: '' },
-  { id: 'ARC_CANNON', parent: 'CAPACITOR', name: 'Arc Cannon', icon: 'arc-cannon', description: 'Replace shots with aimed lightning: 3 HP/s, doubled at full charge. Jumps to one other enemy within 500 units.', metric: 'voltFullTicks', target: 18000, achievement: 'CHARGED_UP' },
+  { id: 'ARC_CANNON', parent: 'CAPACITOR', name: 'Arc Cannon', icon: 'arc-cannon', description: 'Replace shots with aimed lightning: 3 HP/s, quadrupled at full charge. Jumps to one other enemy within 500 units.', metric: 'voltFullTicks', target: 18000, achievement: 'CHARGED_UP' },
   { id: 'RETURN_CURRENT', parent: 'ARC_CANNON', name: 'Return Current', icon: 'return-current', description: 'If no second enemy is in jump range, a 50% impulse returns to the first target.', metric: 'voltFullTicks', target: 90000, achievement: 'UNLIMITED_POWER' },
   { id: 'STATIC_FIELD', parent: 'CAPACITOR', name: 'Static Field', icon: 'static-field', description: 'A dash that gains charge releases a damaging pulse without stun. Does not trigger at full charge. Base pulse damage is zero; cards can increase it.', metric: 'voltDashCharges', target: 300, achievement: 'STATIC_BUILDUP' },
   { id: 'BREAKDOWN', parent: 'STATIC_FIELD', name: 'Breakdown', icon: 'breakdown', description: 'Dash pulses also stun enemies and can trigger at full charge.', metric: 'voltDashCharges', target: 1500, achievement: 'BREAKTHROUGH' },

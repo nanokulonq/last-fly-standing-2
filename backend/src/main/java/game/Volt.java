@@ -54,6 +54,8 @@ final class Volt extends FlyClass {
     @Override double damage(Engine e, Engine.Player p) {
         return charged(e) ? Upgrades.value(e, p, Upgrades.Card.HIGH_VOLTAGE) : 1;
     }
+    /** Lightning has no cadence, so full charge folds the fire-rate multiplier into its damage. */
+    double lightningDamage(Engine e, Engine.Player p) { return charged(e) ? damage(e, p) * Upgrades.voltChargedRate(e, p) : 1; }
     @Override Projectiles.Definition projectile(Engine e, Engine.Player p) { return charged(e) ? Projectiles.EMPOWERED_VOLT : kind.projectile(); }
     @Override void resources(ByteBuffer out) { out.putInt(stacks).putInt(0).putInt(0); }
     @Override void hurt(Engine e, Engine.Player p, double actual) {

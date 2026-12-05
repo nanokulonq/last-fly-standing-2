@@ -24,7 +24,7 @@ class VoltProgressTest {
         var p = e.players.get(1);
         for (int i = 0; i < count; i++) { e.tick++; e.motionTick++; p.kit.aimWeapon(e, p); }
     }
-    @Test void arcHasIndependentThreeDpsAndOneFullStrengthJumpWithSixDpsAtFullCharge() throws Exception {
+    @Test void arcHasIndependentThreeDpsAndOneFullStrengthJumpWithTwelveDpsAtFullCharge() throws Exception {
         Engine e = arena(MetaProgress.Node.ARC_CANNON); var p = e.players.get(1); var v = (Volt)p.kit;
         var json = new com.fasterxml.jackson.databind.ObjectMapper();
         e.settings = SettingsPatch.read(json, json.readTree("{\"playerDamage\":999,\"playerRate\":100,\"classes\":{\"voltDamageMultiplier\":100}}"), e.settings);
@@ -34,9 +34,24 @@ class VoltProgressTest {
         assertEquals(997, e.targets.all().get(1).hp(), 1e-8);
         assertEquals(1000, e.targets.all().get(2).hp());
         v.stacks = e.settings.classes().voltMaxCharges(); aim(e, 60);
-        assertEquals(991, e.targets.all().get(0).hp(), 1e-8);
-        assertEquals(991, e.targets.all().get(1).hp(), 1e-8);
+        assertEquals(985, e.targets.all().get(0).hp(), 1e-8);
+        assertEquals(985, e.targets.all().get(1).hp(), 1e-8);
         assertEquals(1, v.weapon.mode);
+    }
+    @Test void fullChargeLightningMultipliesDamageByChargedDamageAndFireRateWhileShotsKeepBoth() throws Exception {
+        Engine e = arena(MetaProgress.Node.ARC_CANNON); var p = e.players.get(1); var v = (Volt)p.kit;
+        v.stacks = e.settings.classes().voltMaxCharges();
+        assertEquals(4, v.lightningDamage(e, p), 1e-8);
+        assertEquals(2, v.damage(e, p), 1e-8); assertEquals(2, v.rate(e, p), 1e-8);
+        p.upgrades.stacks[HIGH_VOLTAGE.ordinal()] = 2; assertEquals(4.6, v.lightningDamage(e, p), 1e-8);
+        p.upgrades.stacks[HIGH_VOLTAGE.ordinal()] = 0;
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        e.settings = SettingsPatch.read(json, json.readTree("{\"classes\":{\"voltChargedDamageMultiplier\":3,\"voltChargedFireRate\":1.5}}"), e.settings);
+        assertEquals(4.5, v.lightningDamage(e, p), 1e-8);
+        v.stacks = 0; assertEquals(1, v.lightningDamage(e, p));
+        p.equipped = MetaProgress.Node.CAPACITOR; v.stacks = e.settings.classes().voltMaxCharges();
+        assertEquals(e.settings.playerDamage() * 3, Classes.damage(e, p), 1e-8);
+        assertEquals(e.settings.playerRate() * 1.5, Classes.rate(e, p), 1e-8);
     }
     @Test void returnNeedsNoSecondEligibleEnemyWithinInclusiveJumpRadius() {
         Engine e = arena(MetaProgress.Node.RETURN_CURRENT); var p = e.players.get(1); var v = (Volt)p.kit;
