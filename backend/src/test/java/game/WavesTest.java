@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class WavesTest {
     private static void clear(Engine e) {
         e.body().hp = 0;
-        if ((e.encounter instanceof KirillEncounter)) kirill(e).phase = Kirill.Phase.FINAL;
+        if ((e.encounter instanceof KirillEncounter)) kirill(e).phase = Kirill.Phase.DUO;
         else if (e.encounter instanceof TimurEncounter) { timur(e).phase = TimurEncounter.Phase.FINAL; timur(e).bruno.defeat(e); timur(e).bruno.hp = 0; }
         if (e.encounter instanceof MentorEncounter m) { m.phase = MentorEncounter.Phase.FINAL; m.assistantHp = 0; }
         if (e.encounter instanceof VladEncounter v) v.phase = VladEncounter.FINAL;

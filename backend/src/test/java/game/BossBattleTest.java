@@ -21,7 +21,7 @@ class BossBattleTest {
             fight.phase = TimurEncounter.Phase.FINAL;
             fight.bruno.defeat(e); fight.bruno.hp = 0;
         } else if (e.encounter instanceof MentorEncounter m) { m.phase = MentorEncounter.Phase.FINAL; m.assistantHp = 0; }
-        else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.FINAL;
+        else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.DUO;
     }
 
     @Test void selectionIsAtomicHostOnlyAndLockedOutsideLobby() {

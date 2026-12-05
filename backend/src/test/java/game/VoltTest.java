@@ -15,6 +15,7 @@ class VoltTest {
         var json = new ObjectMapper(); ObjectNode settings = json.valueToTree(Settings.defaults());
         settings.put("playerHp",1000).put("bossHp",100000).put("bossSpeed",0).put("playerDashCost",0).put("playerRate",10);
         ((ObjectNode)settings.get("classes")).setAll((ObjectNode)json.readTree(patch));
+        ((ObjectNode)settings.get("kirill")).put("speed",0).put("obstacleCount",0);
         Engine e = new Engine(List.of(kirill ? Encounters.KIRILL : Encounters.TIMUR));
         e.settings = json.treeToValue(settings,Settings.class); e.join(1,"Volt"); e.join(2,"Peer");
         e.selectClass(1,"VOLT"); e.selectClass(2,"VOLT"); EncounterTestSupport.startPlaying(e, 1);
@@ -188,18 +189,20 @@ class VoltTest {
         Engine e=arena("{}",true); var h=kirill(e).hazards;
         var ids=new java.util.ArrayList<Integer>();
         for(var kind : KirillHazards.Kind.values()) {
+            if(kind==KirillHazards.Kind.OBSTACLE) continue;
             var f=h.spawnCoconut(e,300,300); f.kind=kind; f.y=f.oldY=300; f.until=10000; ids.add(f.id);
         }
+        var course=h.spawnCoconut(e,300,420); course.kind=KirillHazards.Kind.OBSTACLE; course.y=course.oldY=420; // Inside the discharge, clear of the Blink.
         var outside=h.spawnCoconut(e,501,300); outside.y=outside.oldY=300;
         e.frame(); double hp=e.players.get(1).hp;
         e.skill(1,e.epoch,"Q",300,300);
-        assertEquals(List.of(outside),h.flights); assertEquals(hp,e.players.get(1).hp);
+        assertEquals(java.util.Set.of(outside,course),new java.util.HashSet<>(h.flights)); assertEquals(hp,e.players.get(1).hp);
         assertEquals(0,e.players.get(1).pullUntil);
         e.snapshotFrame();
         ByteBuffer out=ByteBuffer.allocate(h.frameBytes(false,1)).order(ByteOrder.LITTLE_ENDIAN);
         h.frame(e,out,false,1); out.flip(); out.position(8+out.getInt(4)*36);
-        assertEquals(5,out.getInt()); var removed=new java.util.ArrayList<Integer>();
-        for(int i=0;i<5;i++) removed.add(out.getInt());
+        assertEquals(ids.size(),out.getInt()); var removed=new java.util.ArrayList<Integer>();
+        for(int i=0;i<ids.size();i++) removed.add(out.getInt());
         assertTrue(removed.containsAll(ids)); assertEquals(0,out.getInt()); // No coconut outcomes or extra keyboard.
     }
     @Test void reactiveClearingIsSafeWhenArrowsGatesOrKirillFlightsAreDeliveringDamage() throws Exception {
@@ -244,7 +247,7 @@ class VoltTest {
         e.pickups.apply(e,e.players.get(1),Pickups.Kind.DECOY);
         var b=e.players.get(1).buff; b.decoy.x=b.decoy.y=300;
         e.motionTick=b.decoyUntil; e.pickups.step(e);
-        assertEquals(java.util.Set.of(KirillHazards.Kind.QUESTION,KirillHazards.Kind.COCONUT,KirillHazards.Kind.CRACKING),
+        assertEquals(java.util.Set.of(KirillHazards.Kind.QUESTION,KirillHazards.Kind.COCONUT,KirillHazards.Kind.CRACKING,KirillHazards.Kind.OBSTACLE),
                 new java.util.HashSet<>(h.flights.stream().map(f->f.kind).toList()));
     }
 }

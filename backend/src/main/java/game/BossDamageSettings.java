@@ -10,6 +10,8 @@ public record BossDamageSettings(
         double keyboard,
         double coconut,
         double alexanderPlane,
+        double andreyItem,
+        double dimaItem,
         double mentorAura,
         double mentorBeam,
         double mentorEye,
@@ -21,7 +23,7 @@ public record BossDamageSettings(
         double vladKey,
         double vladMelee,
         double vladSword) {
-    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0);
+    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0);
     public static BossDamageSettings defaults() { return DEFAULTS; }
 
     public BossDamageSettings {
@@ -41,6 +43,10 @@ public record BossDamageSettings(
         coconut = Engine.round(coconut);
         Settings.check(alexanderPlane, 0.0, 100000.0);
         alexanderPlane = Engine.round(alexanderPlane);
+        Settings.check(andreyItem, 0.0, 100000.0);
+        andreyItem = Engine.round(andreyItem);
+        Settings.check(dimaItem, 0.0, 100000.0);
+        dimaItem = Engine.round(dimaItem);
         Settings.check(mentorAura, 0.0, 100000.0);
         mentorAura = Engine.round(mentorAura);
         Settings.check(mentorBeam, 0.0, 100000.0);

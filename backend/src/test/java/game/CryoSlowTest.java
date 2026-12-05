@@ -25,8 +25,8 @@ class CryoSlowTest {
         };
         Engine e = new Engine(List.of(definition));
         var mapper = new ObjectMapper();
-        e.settings = SettingsPatch.read(mapper, mapper.readTree("{\"mentorTorpedoInterval\":0.5}"), e.settings);
-        var p = e.join(1, "Cryofly"); e.selectClass(1, "CRYO"); startPlaying(e, 1);
+        e.settings = SettingsPatch.read(mapper, mapper.readTree("{\"mentorTorpedoInterval\":0.5,\"kirill\":{\"speed\":150}}"), e.settings);
+        var p = e.join(1, "Cryofly"); e.selectClass(1, "CRYO"); startPlaying(e, 1); withoutCourseObjects(e);
         p.x = p.beforeX = 3000; p.y = p.beforeY = 800; p.invulnerableUntil = 10000;
         e.body().x = 1000; e.body().y = 800;
         e.pickups.nextHeart = e.pickups.nextUpgrade = 1e9;

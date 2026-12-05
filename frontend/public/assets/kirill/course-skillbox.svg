@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+  <g stroke="#23262f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M88 90 L160 56 L233 90 L160 125 Z" fill="#59d44f"/>
+    <path d="M88 90 L88 198 L160 242 L160 125 Z" fill="#1d232b"/>
+    <path d="M160 125 L233 90 L233 198 L160 242 Z" fill="#2f3642"/>
+    <path d="M160 56 L189 39 L262 73 L233 90 Z" fill="#95ea77"/>
+    <path d="M233 90 L262 73 L262 182 L233 198 Z" fill="#434c5c"/>
+    <path d="M100 102 L147 128 L147 191 L100 164 Z" fill="#11161d" stroke="#11161d" stroke-width="3"/>
+    <path d="M173 128 L220 102 L220 164 L173 191 Z" fill="#3c4657" stroke="#3c4657" stroke-width="3"/>
+    <path d="M113 111 L160 86 L208 111 L160 137 Z" fill="#80e967" stroke="#3b8d34" stroke-width="3"/>
+    <path d="M160 86 L160 137" fill="none" stroke="#3b8d34" stroke-width="3"/>
+    <path d="M147 145 L132 153" fill="none" stroke="#59d44f" stroke-width="4"/>
+    <path d="M173 154 L204 137" fill="none" stroke="#8eea76" stroke-width="4"/>
+  </g>
+  <g transform="translate(58 250)">
+    <rect x="0" y="0" width="204" height="40" rx="16" fill="#11161d" stroke="#23262f" stroke-width="4"/>
+    <text x="102" y="27" text-anchor="middle" font-size="24" font-family="Arial, Helvetica, sans-serif" font-weight="900" fill="#ffffff" letter-spacing="1">SKILLBOX</text>
+  </g>
+</svg>

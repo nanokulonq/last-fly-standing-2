@@ -27,7 +27,7 @@ import { loadAuth, logout, useAuth } from './auth';
 applyDocumentLanguage();
 
 const KIRILL_NAME = 'Kirill Zhukov';
-const kirillPhaseLabels = ['Interview preparation', 'Interview', '', 'Joining the client'];
+const kirillPhaseLabels = ['Interview preparation', 'Interview', '', 'Joining the client', 'Mom', ''];
 function Controls() {
   return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("Move")}</span><span><b className="mouse-icon">↖</b> {t("Aim")}</span><span><b className="mouse-icon">◧</b> {t("Hold to shoot")}</span><span><kbd>Shift</kbd> {t("Dash")}</span><span><kbd>F3</kbd> {t("Diagnostics")}</span></div>;
 }
@@ -137,6 +137,7 @@ function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: n
 
 function Cutscene() {
   const { bruno, fightPhase, mentor, vlad } = world;
+  if (world.kirill?.phase === KirillPhase.angel) return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="kirill-angel"><p role="status"><small className="cutscene-speaker">{t("Angel")}</small><span lang="ru">Кирюша, мама всё решила. Держи на первое время и полетели домой.</span></p></div>;
   if (vlad && [1,3,5].includes(vlad.phase)) return <div className="bruno-cutscene bruno-cutscene--lower" data-scene="vlad-stimulant"><p role="status"><small className="cutscene-speaker">{t("Vlad Levchik")}</small><span lang="ru">{vlad.phase===1?'ААААААА, МНЕ НУЖНО ГЗТ':vlad.phase===3?'АААААААААА СИЛА ГОМЕЛЯ':vlad.revenge?'Я ОТОМЩУ':''}</span></p></div>;
   let scene, line;
   if (mentor?.phase === 1) {
@@ -189,7 +190,7 @@ function Match(audio: AudioVolumeProps) {
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const countingDown = !ended && (room.startCountdown ?? -1) >= 0;
   const countdownLabel = room.wave > 1 ? t("Next wave starts in") : t("Match starts in");
-  const kirill = room.encounter === 'KIRILL', kirillState = world.kirill;
+  const kirill = room.encounter === 'KIRILL', kirillState = world.kirill, kirillDuo = kirill && kirillState?.phase === KirillPhase.duo;
   const brunoPhase = world.bruno.phase;
   const dual = world.fightPhase === FightPhase.revival || world.fightPhase === FightPhase.final;
   const showBruno = !ended && (dual || isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
@@ -213,10 +214,11 @@ function Match(audio: AudioVolumeProps) {
 
         <div className="match-top">
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? t("Boss battle") : t`Wave ${room.wave}`}</div>
-          <div className={(dual || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={room.bossMaxHp}
+          <div className={(dual || kirillDuo || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
+            {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirillDuo ? 'Andrey' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={kirillDuo && kirillState ? kirillState.andreyMaxHp : room.bossMaxHp}
               phase={world.vlad && !ended ? t`Phase ${world.vlad.phase < 2 ? 1 : world.vlad.phase === 2 ? 2 : world.vlad.phase < 5 ? 3 : 4}` : world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
+            {kirillDuo && kirillState && <BossHealth name="Dima" hp={kirillState.dimaHp} max={kirillState.dimaMaxHp}/>}
             {!ended && world.mentor && world.mentor.phase > 0 && <BossHealth name="Assistant Alexander" hp={world.mentor.assistantHp} max={world.mentor.assistantMaxHp}/>}
           </div>
           {!ended && world.vlad && world.vlad.rageUntil > world.motionTick && <div className="spectating vlad-rage" role="status">{t`Rage · ${Math.ceil((world.vlad.rageUntil-world.motionTick)/60)}s`}</div>}

@@ -17,6 +17,10 @@ public record WaveScalingSettings(
         double coconut,
         double alexanderHp,
         double alexanderPlane,
+        double andreyHp,
+        double andreyItem,
+        double dimaHp,
+        double dimaItem,
         double mentorAura,
         double mentorBeam,
         double mentorEye,
@@ -31,7 +35,7 @@ public record WaveScalingSettings(
         double vladKey,
         double vladMelee,
         double vladSword) {
-    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
+    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
     public static WaveScalingSettings defaults() { return DEFAULTS; }
 
     public WaveScalingSettings {
@@ -51,6 +55,10 @@ public record WaveScalingSettings(
         Settings.check(coconut, 0.0, 1000.0);
         Settings.check(alexanderHp, 0.0, 1000.0);
         Settings.check(alexanderPlane, 0.0, 1000.0);
+        Settings.check(andreyHp, 0.0, 1000.0);
+        Settings.check(andreyItem, 0.0, 1000.0);
+        Settings.check(dimaHp, 0.0, 1000.0);
+        Settings.check(dimaItem, 0.0, 1000.0);
         Settings.check(mentorAura, 0.0, 1000.0);
         Settings.check(mentorBeam, 0.0, 1000.0);
         Settings.check(mentorEye, 0.0, 1000.0);

@@ -20,4 +20,12 @@ final class EncounterTestSupport {
     }
     static TimurEncounter timur(Engine e) { return (TimurEncounter)e.encounter; }
     static Kirill kirill(Engine e) { return ((KirillEncounter)e.encounter).kirill; }
+    /** Removes Kirill's random drifting course objects from fixtures that test other mechanics. */
+    static void withoutCourseObjects(Engine e) {
+        try {
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            e.settings = SettingsPatch.read(json, json.readTree("{\"kirill\":{\"obstacleCount\":0}}"), e.settings);
+        } catch (Exception failure) { throw new IllegalStateException(failure); }
+        if (e.encounter instanceof KirillEncounter fight) fight.kirill.hazards.flights.removeIf(f -> f.kind == KirillHazards.Kind.OBSTACLE);
+    }
 }

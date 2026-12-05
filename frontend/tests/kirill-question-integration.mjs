@@ -10,7 +10,7 @@ try {
   guest.send({type:'join',name:'Question observer',code:host.room.code});await guest.wait(c=>c.room);
   host.send({type:'class',class:'VOLT'});
   // Use Blink only to position the fly on the incoming path; its discharge must not clear the question.
-  host.send({type:'settings',settings:{bossSpeed:0,classes:{voltDischargeRadius:0,voltDischargeStunDuration:0}}});
+  host.send({type:'settings',settings:{bossSpeed:0,kirill:{speed:0,obstacleCount:0},classes:{voltDischargeRadius:0,voltDischargeStunDuration:0}}});
   await host.wait(c=>c.room.players.find(p=>p.id===c.id).class==='VOLT'&&c.room.settings.classes.voltDischargeRadius===0);
   await host.startEncounter('KIRILL',[guest]);
   const question=await host.wait(c=>c.frame.kirill?.flights.find(f=>f.kind===0));

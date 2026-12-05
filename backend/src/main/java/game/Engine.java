@@ -52,7 +52,7 @@ public final class Engine {
         boolean redirected;
         boolean sporeSpread;
     }
-    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD, GOTH_ONE, GOTH_TWO, GOTH_THREE }
+    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD, GOTH_ONE, GOTH_TWO, GOTH_THREE, DIMA }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
     private final ArrayList<Impact> impacts = new ArrayList<>();
     static final int PLAYER_HIT_HEADER_BYTES = 8, PLAYER_HIT_LIMIT = 256;

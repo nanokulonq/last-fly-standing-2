@@ -101,7 +101,7 @@ class EncounterLifecycleTest {
                     t.phase = TimurEncounter.Phase.FINAL; t.bruno.hp = 0; t.bruno.defeat(e);
                     t.rain.spawn(e, 100, 100, 0, 100); t.turnstiles.spawn(e, 400, 400, 0, 0, 0);
                 } else {
-                    kirill(e).phase = Kirill.Phase.FINAL; kirill(e).hazards.spawnCoconut(e, 100, 100);
+                    kirill(e).phase = Kirill.Phase.DUO; kirill(e).hazards.spawnCoconut(e, 100, 100);
                 }
                 e.body().hp = 0; e.checkWaveClear();
                 assertTrue(e.waveCleared); assertEquals(0, e.projectileCount());

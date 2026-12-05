@@ -12,17 +12,19 @@ try {
   await guest.wait(c => c.room);
   const { kirill: defaults } = host.room.settings;
   assert.equal(defaults.stunDuration, .75);
-  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, bossSpeed: 0, playerHp: 100,
+  assert.equal(defaults.speed, 400);
+  // Keep Kirill still and remove the random course objects from shot and collision checks.
+  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, andreyHp: 6, dimaHp: 6, bossSpeed: 0, kirill: { speed: 0, obstacleCount: 0 }, playerHp: 100,
     playerDamage: 5, playerRate: 12, playerBulletSpeed: 3000, pickupHeartInterval: 600,
     pickupUpgradeMinInterval: 600, pickupUpgradeMaxInterval: 600 } });
   await guest.wait(c => c.room.settings.bossHp === 12);
   host.send({ type: 'settings', settings: { kirill: { bookImpactDuration: 5.01 } } });
   const rejected = await host.wait(c => c.messages.find(m => m.type === 'error'));
   assert.match(rejected.message, /settings/i);
-  const tuned = defaults;
+  const tuned = { ...defaults, speed: 0, obstacleCount: 0 };
   host.send({ type: 'settings', settings: { kirill: { stunDuration: 1.1 } } });
   await host.wait(c => c.messages.filter(m => m.type === 'error').length === 2);
-  assert.deepEqual(guest.room.settings.kirill, defaults);
+  assert.deepEqual(guest.room.settings.kirill, tuned);
   assert.equal(guest.room.settings.bossHp, 12);
   await host.startEncounter('KIRILL', [guest]);
   await host.wait(c => c.frame?.kirill?.count >= 2);
@@ -68,9 +70,16 @@ try {
   assert.ok(burst.kirill.removed.length > 0);
 
   fire = setInterval(() => host.shootBoss(), 80);
-  const completed = await host.wait(c => c.frame?.bossHp === 0 && c.frame.impacts.some(h => h.boss === 2) && c.frame);
+  const angel = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.angel && c.frame);
+  assert.equal(angel.state, 1);
+  const duo = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.duo && c.frame, 15_000);
+  assert.equal(duo.kirill.andreyMaxHp, 12, 'Base HP scales with two players');
+  assert.equal(duo.kirill.dimaMaxHp, 12);
+  assert.ok(duo.kirill.dimaHp > 0 && duo.bossHp > 0);
+  const completed = await host.wait(c => c.room.choosingUpgrades && c.frame, 30_000);
   clearInterval(fire);
-  assert.ok(completed.impacts.some(impact => impact.boss === 2 && impact.damage > 0));
+  assert.equal(completed.bossHp, 0);
+  assert.equal(completed.kirill.dimaHp, 0);
   const epoch = completed.epoch;
   await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await spectator.wait(c => c.frame?.epoch === epoch + 1);
@@ -80,7 +89,7 @@ try {
   assert.equal(spectator.frame.kirill, null);
   assert.equal(spectator.frame.actors.length, 2);
   assert.ok(spectator.frame.actors.every(a => a.hp === spectator.room.players.find(p => p.id === a.id).upgrades.stats.playerHp));
-  console.log('Kirill integration: settings, body collision, stun, late snapshot, mumbled phrases, revival, coconut burst and next-wave cleanup passed.');
+  console.log('Kirill integration: settings, body collision, stun, late snapshot, mumbled phrases, revival, coconut burst, angel, Andrey and Dima and next-wave cleanup passed.');
 } finally {
   clearInterval(approach);
   clearInterval(fire);

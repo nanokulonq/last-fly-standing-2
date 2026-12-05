@@ -41,6 +41,8 @@ export type Settings = {
   alexanderPlaneSpeed: number;
   alexanderSpeed: number;
   alexanderVolleyInterval: number;
+  andreyHp: number;
+  dimaHp: number;
   mentorAuraInterval: number;
   mentorAuraRadius: number;
   mentorBeamCooldown: number;
@@ -166,6 +168,8 @@ export type BossDamageSettings = {
   keyboard: number;
   coconut: number;
   alexanderPlane: number;
+  andreyItem: number;
+  dimaItem: number;
   mentorAura: number;
   mentorBeam: number;
   mentorEye: number;
@@ -194,6 +198,10 @@ export type WaveScalingSettings = {
   coconut: number;
   alexanderHp: number;
   alexanderPlane: number;
+  andreyHp: number;
+  andreyItem: number;
+  dimaHp: number;
+  dimaItem: number;
   mentorAura: number;
   mentorBeam: number;
   mentorEye: number;
@@ -238,5 +246,17 @@ export type KirillSettings = {
   coconutRadius: number;
   coconutBlastRadius: number;
   coconutPullRadius: number;
+  angelDuration: number;
+  andreySpeed: number;
+  andreyThrowInterval: number;
+  boostDuration: number;
+  boostMultiplier: number;
+  dimaHitHeal: number;
+  dimaSpeed: number;
+  dimaVolleyCount: number;
+  dimaVolleyInterval: number;
+  obstacleCount: number;
+  obstacleRadius: number;
+  speed: number;
 };
 export const defaultSettings: Settings & { classes: ClassSettings; damage: BossDamageSettings; scaling: WaveScalingSettings; kirill: KirillSettings };

@@ -18,8 +18,8 @@ try {
   assert.deepEqual(host.room.matchResults, []);
   host.send({ type: 'surrender' }); await host.wait(c => c.messages.some(m => /No match/.test(m.message ?? '')));
   assert.equal(host.room.state, 'LOBBY');
-  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, kirillHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
-    mentorSpeed: 0, alexanderSpeed: 0, vladSpeed: 0, vladGothSpeed: 0, brunoHp: 1,
+  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, kirillHp: 1, andreyHp: 1, dimaHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
+    mentorSpeed: 0, alexanderSpeed: 0, vladSpeed: 0, vladGothSpeed: 0, vladRageDuration: 0, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);
   host.send({ type: 'settings', settings: { damage: { coconut: 9, laser: 3 }, scaling: { coconut: 25, rain: 0 } } });
@@ -37,7 +37,7 @@ try {
   assert.equal(observer.room.wave, 1); assert.equal(observer.room.settings.damage.coconut, 9); assert.equal(observer.room.bossMaxHp, 2); assert.equal(member(observer, observer).inRound, false);
   assert.equal(snapshot.actors.length, 2); assert.deepEqual(snapshot.impacts, []);
   const extraPeers = [];
-  for (let i = 3; i < 8; i++) {
+  for (let i = 3; i < 10; i++) {
     const c = await open(); extraPeers.push(c); c.send({ type: 'join', code, name: 'Waiting ' + i }); await c.wait(v => v.frame);
   }
   const overflow = await open(); overflow.send({ type: 'join', code, name: 'Overflow' });

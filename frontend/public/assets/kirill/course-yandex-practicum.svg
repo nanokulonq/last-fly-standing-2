@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+  <g stroke="#23262f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M100 72 L220 72 L242 100 L242 238 L78 238 L78 100 Z" fill="#f9f0e4"/>
+    <path d="M100 72 L220 72 L242 100 L78 100 Z" fill="#fff7ed"/>
+    <path d="M186 72 L220 72 L242 100 L208 100 Z" fill="#ffe1bb"/>
+    <rect x="122" y="148" width="76" height="90" rx="14" fill="#ff4a2f"/>
+    <rect x="100" y="118" width="34" height="22" rx="8" fill="#9fd6ff"/>
+    <rect x="144" y="118" width="34" height="22" rx="8" fill="#9fd6ff"/>
+    <rect x="188" y="118" width="34" height="22" rx="8" fill="#9fd6ff"/>
+    <rect x="92" y="168" width="22" height="18" rx="6" fill="#9fd6ff"/>
+    <rect x="92" y="198" width="22" height="18" rx="6" fill="#9fd6ff"/>
+    <rect x="206" y="168" width="22" height="18" rx="6" fill="#9fd6ff"/>
+    <rect x="206" y="198" width="22" height="18" rx="6" fill="#9fd6ff"/>
+    <path d="M160 148 L176 184 L160 216 L144 184 Z" fill="#11161d"/>
+    <path d="M144 148 L160 148 L160 216 Z" fill="#ffffff" stroke="#11161d" stroke-width="3"/>
+  </g>
+  <g transform="translate(20 252)">
+    <rect x="0" y="0" width="280" height="48" rx="16" fill="#ffffff" stroke="#23262f" stroke-width="4"/>
+    <text x="140" y="20" text-anchor="middle" font-size="19" font-family="Arial, Helvetica, sans-serif" font-weight="900" fill="#11161d">Яндекс</text>
+    <text x="140" y="38" text-anchor="middle" font-size="15" font-family="Arial, Helvetica, sans-serif" font-weight="800" fill="#444c5c">Практикум</text>
+  </g>
+</svg>
