@@ -196,8 +196,8 @@ class UpgradesTest {
         a.castQ(e, p, 0, 0); assertEquals(1.8, a.speed(e, p), 1e-8);
         a.stacks = 5; assertEquals(1 + 5 * (e.settings.classes().aceStackDamagePercent() + 1) / 100, a.damage(e, p), 1e-8);
         a.castE(e, p, 0, 0); assertEquals(e.motionTick + 240, a.eUntil);
-        var shot = new Engine.Bullet(); shot.definition = Projectiles.ACE;
-        for (int i = 0; i < 50; i++) a.hit(e, p, shot, e.targets.primary(), 1);
+        var shot = new Engine.Bullet(); shot.definition = Projectiles.ACE; shot.owner = p.id;
+        for (int i = 0; i < 50; i++) e.classes.hit(e, shot, e.targets.primary(), 1);
         assertEquals(a.overloadStart + 600, a.eUntil); a.step(e, p);
         assertEquals(a.eUntil + 126, a.stackUntil);
     }
@@ -271,9 +271,9 @@ class UpgradesTest {
     }
 
     @Test void extendedPoolsKeepAllSevenRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
-        assertEquals(17, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null).count());
         for (String kind : List.of("ACE", "QUEEN", "CRYO", "VOLT", "SYMBIOTE")) {
             Engine e = arena(kind); e.leave(2); e.wave = 2; var p = e.players.get(1);
+            assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
             List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner) && Upgrades.available(p, c)).toList();
             assertEquals(7, pool.size());
             for (var expected : pool) {

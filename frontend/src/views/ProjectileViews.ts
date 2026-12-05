@@ -5,6 +5,7 @@ import { SymbioteVfx, symbioteTextures } from '../SymbioteVfx';
 import { energyTextures, frostTextures } from '../EnergyTextures';
 import { projectileDefinition, projectilePool, ProjectileStyle, isContinuousImpact } from '../projectiles.mjs';
 import { ContinuousHitVfx } from '../ContinuousHitVfx';
+import { aceBolt, AceTracerVfx } from '../AceTracerVfx';
 import type { Shot, Impact } from '../store';
 import type { DisplayActor, Lifecycle, Registry, ViewFrame } from './types';
 import { viewRegistry } from './registry.mjs';
@@ -53,8 +54,9 @@ export const projectileViews: Registry<string, Application, ProjectileView> = vi
 export class ProjectileViews implements Lifecycle<ViewFrame> {
   readonly layer = new Container();
   private readonly continuousHits = new ContinuousHitVfx();
+  private readonly ace = new AceTracerVfx();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
-  private readonly unused: Container[][] = [[], [], [], [], [], [], []];
+  private readonly unused: Container[][] = [[], [], [], [], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
   private readonly modules: ProjectileView[] = [];
   private readonly hostile: ProjectileView;
@@ -89,15 +91,28 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
             .circle(1, -2, 4).fill(0xff9bdb).circle(-7, 5, 3).fill(0xd77deb).circle(6, 6, 3).fill(0xdb92e6),
           place: (sprite, _shot, age) => { sprite.scale.set(1 + .12 * Math.sin(age * 19)); sprite.rotation = age * 3; },
           update: noop, reset: noop, destroy: noop,
+        } : style === ProjectileStyle.guidedAce || style === ProjectileStyle.tracer || style === ProjectileStyle.fanTracer ? {
+          effects: session.modules[index].effects,
+          create: aceBolt,
+          place: (sprite, shot, age) => {
+            const scale = shot.kind === ProjectileStyle.tracer ? 1.55 : shot.kind === ProjectileStyle.fanTracer ? .7 : .79;
+            sprite.scale.set(scale * (1 + .075 * Math.sin(age * 36)), scale);
+          },
+          update: noop, reset: noop, destroy: noop,
         } : session.modules[index]);
       }
       return session;
     };
   }
-  mountEffects() { for (const module of this.modules) this.stage.addChild(module.effects!.layer); this.stage.addChild(this.continuousHits.layer); }
+  mountEffects() {
+    for (const module of this.modules) this.stage.addChild(module.effects!.layer);
+    this.stage.addChild(this.continuousHits.layer, this.ace.layer, this.ace.overlay);
+  }
   hit(hit: Impact, age = 0, x = hit.x, y = hit.y) {
     if (isContinuousImpact(hit)) this.continuousHits.hit(hit, age, x, y);
     else this.effects(hit.kind).hit(hit, age, x, y);
+    if (hit.kind === ProjectileStyle.tracer || hit.kind === ProjectileStyle.fanTracer || hit.kind === ProjectileStyle.tracerBurst)
+      this.ace.hit(hit, age);
   }
   get impactStats() { return this.continuousHits.stats; }
   effects(style: number): Effects {
@@ -107,9 +122,11 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
   }
   updateEffects(dt: number, actors: ReadonlyMap<number, DisplayActor>) {
     this.continuousHits.update(dt);
+    this.ace.updateBursts(dt);
     for (const module of this.modules) module.effects!.update(dt, actors);
   }
   update(c: ViewFrame) {
+    this.ace.updateMarks(c);
     for (const [id, shot] of c.world.shots) {
       let entry = this.active.get(id);
       if (!entry) {
@@ -133,11 +150,12 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
     for (const entry of this.active.values()) { entry.sprite.visible = false; this.unused[entry.pool].push(entry.sprite); }
     this.active.clear(); this.resetEffects();
   }
-  resetEffects() { for (const module of this.modules) module.reset(); this.continuousHits.reset(); }
+  resetEffects() { for (const module of this.modules) module.reset(); this.continuousHits.reset(); this.ace.reset(); }
   destroy() {
     if (this.destroyed) return; this.destroyed = true;
     this.reset(); for (const module of this.modules) module.destroy();
     this.layer.destroy({ children: true, texture: false });
     this.continuousHits.layer.destroy({ children: true, texture: false });
+    this.ace.destroy();
   }
 }

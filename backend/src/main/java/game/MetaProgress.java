@@ -8,26 +8,41 @@ final class MetaProgress {
     static final long MAX_SLOW_TICKS = 3000 * 60, MAX_SHOTS = 10_000;
     static final long MAX_HEART_HEALING = 1000 * 10, MAX_SYMBIOTE_HEALING = 5000 * 10, MAX_HEALING_HEARTS = 500;
     static final long MAX_VOLT_TICKS = 1500 * 60, MAX_VOLT_CHARGES = 1500;
+    static final long ACE_HIT_GOAL = 2000, ACE_HEAT_GOAL = 300 * 60, MAX_ACE_FULL_HITS = 10_000, MAX_ACE_TICKS = 1500 * 60;
     enum Node {
         FROST, TRAIL, BEAM, WINTER_BEAM, SNOW, SNOW_II,
         LIFE_FORCE, LEECH, INSATIABLE, NUTRIENTS, OVERGROWTH,
-        CAPACITOR, ARC_CANNON, RETURN_CURRENT, STATIC_FIELD, BREAKDOWN;
+        CAPACITOR, ARC_CANNON, RETURN_CURRENT, STATIC_FIELD, BREAKDOWN,
+        INERTIA, AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT;
+        boolean ace() { return this == INERTIA || this == AUTO_AIM || this == TRACER_BELT || this == ZEROED_TARGET || this == WIDE_FRONT; }
         boolean volt() { return this == CAPACITOR || this == ARC_CANNON || this == RETURN_CURRENT || this == STATIC_FIELD || this == BREAKDOWN; }
         boolean symbiote() { return this == LIFE_FORCE || this == LEECH || this == INSATIABLE || this == NUTRIENTS || this == OVERGROWTH; }
     }
-    record State(long slowTicks, long shots, Node selected, long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, Node selectedSymbiote, long voltFullTicks, long voltDashCharges, Node selectedVolt) {
+    record State(long slowTicks, long shots, Node selected, long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, Node selectedSymbiote,
+                 long voltFullTicks, long voltDashCharges, Node selectedVolt, long aceHits, long aceFullTicks, long aceFullHits, Node selectedAce) {
+        State(long slowTicks, long shots, Node selected, long heartHealing, long healing, long hearts, Node symbiote,
+              long voltFullTicks, long voltDashCharges, Node volt) {
+            this(slowTicks, shots, selected, heartHealing, healing, hearts, symbiote, voltFullTicks, voltDashCharges, volt, 0, 0, 0, Node.INERTIA);
+        }
         State(long slowTicks, long shots, Node selected, long heartHealing, long healing, long hearts, Node symbiote) {
             this(slowTicks, shots, selected, heartHealing, healing, hearts, symbiote, 0, 0, Node.CAPACITOR);
         }
         State(long slowTicks, long shots, Node selected) { this(slowTicks, shots, selected, 0, 0, 0, Node.LIFE_FORCE); }
         static final State EMPTY = new State(0, 0, Node.FROST);
-        Node selectedFor(ClassDefinition kind) { return kind == Volt.DEFINITION ? selectedVolt : kind == Symbiote.DEFINITION ? selectedSymbiote : kind == Cryo.DEFINITION ? selected : Node.FROST; }
+        Node selectedFor(ClassDefinition kind) { return kind == Ace.DEFINITION ? selectedAce : kind == Volt.DEFINITION ? selectedVolt : kind == Symbiote.DEFINITION ? selectedSymbiote : kind == Cryo.DEFINITION ? selected : Node.FROST; }
         State select(Node node) {
-            return new State(slowTicks, shots, node.symbiote() || node.volt() ? selected : node, symbioteHeartHealing, symbioteHealing, symbioteHearts, node.symbiote() ? node : selectedSymbiote, voltFullTicks, voltDashCharges, node.volt() ? node : selectedVolt);
+            return new State(slowTicks, shots, node.symbiote() || node.volt() || node.ace() ? selected : node,
+                    symbioteHeartHealing, symbioteHealing, symbioteHearts, node.symbiote() ? node : selectedSymbiote,
+                    voltFullTicks, voltDashCharges, node.volt() ? node : selectedVolt,
+                    aceHits, aceFullTicks, aceFullHits, node.ace() ? node : selectedAce);
         }
         boolean unlocked(Node node) {
             return switch (node) {
-                case CAPACITOR, FROST -> true;
+                case CAPACITOR, FROST, INERTIA -> true;
+                case AUTO_AIM -> aceHits >= ACE_HIT_GOAL;
+                case TRACER_BELT -> unlocked(Node.AUTO_AIM) && aceFullTicks >= ACE_HEAT_GOAL;
+                case ZEROED_TARGET -> unlocked(Node.TRACER_BELT) && aceFullHits >= MAX_ACE_FULL_HITS;
+                case WIDE_FRONT -> unlocked(Node.TRACER_BELT) && aceFullTicks >= MAX_ACE_TICKS;
                 case ARC_CANNON -> voltFullTicks >= 300 * 60;
                 case RETURN_CURRENT -> voltFullTicks >= MAX_VOLT_TICKS;
                 case STATIC_FIELD -> voltDashCharges >= 300;
@@ -61,6 +76,10 @@ final class MetaProgress {
         if (before.voltFullTicks < MAX_VOLT_TICKS && after.voltFullTicks >= MAX_VOLT_TICKS) ids.add("UNLIMITED_POWER");
         if (before.voltDashCharges < 300 && after.voltDashCharges >= 300) ids.add("STATIC_BUILDUP");
         if (before.voltDashCharges < MAX_VOLT_CHARGES && after.voltDashCharges >= MAX_VOLT_CHARGES) ids.add("BREAKTHROUGH");
+        if (before.aceHits < ACE_HIT_GOAL && after.aceHits >= ACE_HIT_GOAL) ids.add("HOLD_THE_TRIGGER");
+        if (before.aceFullTicks < ACE_HEAT_GOAL && after.aceFullTicks >= ACE_HEAT_GOAL) ids.add("OPERATING_TEMPERATURE");
+        if (before.aceFullHits < MAX_ACE_FULL_HITS && after.aceFullHits >= MAX_ACE_FULL_HITS) ids.add("PINPOINT");
+        if (before.aceFullTicks < MAX_ACE_TICKS && after.aceFullTicks >= MAX_ACE_TICKS) ids.add("CURTAIN_OF_FIRE");
         return List.copyOf(ids);
     }
     private MetaProgress() { }

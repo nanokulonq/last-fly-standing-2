@@ -27,7 +27,7 @@ class ClassRegistryTest {
         @Override void shoot(Engine e, Engine.Player p) {
             shotsAtHook = e.bullets.size(); ghostAtHook = p.buff.ghostUntil; events.add("shoot");
         }
-        @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, double actual) {
+        @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) {
             frostAtHit = target.effects.stacks; events.add("hit");
         }
         @Override void hurt(Engine e, Engine.Player p, double actual) {

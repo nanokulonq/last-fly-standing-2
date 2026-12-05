@@ -6,8 +6,27 @@ final class Ace extends FlyClass {
     static final ClassDefinition DEFINITION = new ClassDefinition("ACE", 0, Engine.MAX_PLAYERS, Projectiles.ACE, Ace::new,
             ClassSettings::aceDamageMultiplier, ClassSettings::aceQCooldown, ClassSettings::aceECooldown);
     int stacks, stackUntil, overloadStart;
+    AceTracer tracer;
     Ace() { super(DEFINITION); }
-    @Override void resetState(ClassSettings settings, int now) { stacks = stackUntil = overloadStart = 0; }
+    @Override void resetState(ClassSettings settings, int now) {
+        stacks = stackUntil = overloadStart = 0;
+        if (tracer != null) tracer.clear();
+    }
+    @Override void died(Engine e, Engine.Player p) {
+        super.died(e, p);
+        if (tracer != null) tracer.clear();
+    }
+    static boolean usesGuide(Engine.Player p) {
+        return p.kit.kind == DEFINITION && switch (p.equipped) {
+            case AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT -> true;
+            default -> false;
+        };
+    }
+    static boolean usesSingleTracer(Engine.Player p) {
+        return p.kit.kind == DEFINITION && (p.equipped == MetaProgress.Node.TRACER_BELT || p.equipped == MetaProgress.Node.ZEROED_TARGET);
+    }
+    static boolean usesFan(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped == MetaProgress.Node.WIDE_FRONT; }
+    boolean full(Engine e, Engine.Player p) { return stacks == Upgrades.inertiaCap(e, p) && e.motionTick < stackUntil; }
     boolean overload(Engine e) { return e.motionTick < eUntil; }
     private boolean afterburner(Engine e) { return e.motionTick < qUntil; }
     private void addInertia(Engine e, Engine.Player p) {
@@ -16,12 +35,30 @@ final class Ace extends FlyClass {
     @Override void step(Engine e, Engine.Player p) {
         if (overload(e)) { stacks = Upgrades.inertiaCap(e, p); stackUntil = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COASTING)); }
         else if (e.motionTick >= stackUntil) stacks = 0;
+        if (full(e, p)) e.statistics.aceFull(p.id);
+        if (tracer != null) tracer.prune(e);
     }
     @Override void dash(Engine e, Engine.Player p) { addInertia(e, p); }
-    @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, double actual) {
+    @Override boolean weapon(Engine e, Engine.Player p) {
+        if (!usesGuide(p) || !full(e, p)) return super.weapon(e, p);
+        boolean tracerShot = p.equipped != MetaProgress.Node.AUTO_AIM && e.projectileCount() < Engine.CAP
+                && e.random.nextDouble() < Upgrades.value(e, p, Upgrades.Card.HEATED_BELT) / 100;
+        return AceTracer.fire(e, p, tracerShot);
+    }
+    @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) {
         if (shot.definition.hitBehavior() != Projectiles.HitBehavior.INERTIA) return;
+        boolean full = full(e, p);
+        e.statistics.aceHit(p.id, full);
         addInertia(e, p);
         if (overload(e)) eUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
+        if (!full || target == null || !e.targets.current(target, life) || !target.eligible() || e.cinematic()) return;
+        if (shot.definition == Projectiles.TRACER && p.equipped == MetaProgress.Node.ZEROED_TARGET
+                || shot.definition == Projectiles.FAN_TRACER && p.equipped == MetaProgress.Node.WIDE_FRONT) {
+            if (tracer == null) tracer = new AceTracer();
+            tracer.attach(e, p, target, shot);
+        } else if (tracer != null && (shot.definition == Projectiles.ACE || shot.definition == Projectiles.GUIDED_ACE)) {
+            tracer.charge(e, p, target);
+        }
     }
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
         qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 240 + 60 * p.upgrades.count(Upgrades.Card.EXTRA_TANK);

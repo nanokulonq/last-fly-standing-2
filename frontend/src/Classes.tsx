@@ -1,4 +1,4 @@
-import { t } from './i18n.mjs';
+import { getLanguage, t } from './i18n.mjs';
 import { playerSettings } from './progression';
 import type { Progression } from './progression';
 import { nodes } from './metaProgress.mjs';
@@ -124,7 +124,14 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const passive = kind === 'SYMBIOTE' ? symbioteCounter : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   const node = nodes.find(n => n.class === kind && n.id === member?.ability);
   const passiveName = node?.name ?? kit.passive;
-  const nodeDescription = node?.id === 'ARC_CANNON' ? t('Lightning replaces shots and jumps to one other enemy in range.')
+  const aceReady = kind === 'ACE' && node?.parent && state.stacks >= balance.aceMaxStacks && canCast;
+  const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds } = member?.upgrades ?? {};
+  const formatAceStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
+  const nodeDescription = node?.id === 'TRACER_BELT' && aceTracerChancePercent !== undefined
+    ? t('At full Inertia, each shot has a {0}% chance to fire a bright tracer for 10× weapon damage.', formatAceStat(aceTracerChancePercent))
+    : node?.id === 'WIDE_FRONT' && aceFanMarkSeconds !== undefined
+    ? t('At full Inertia, a tracer becomes five pellets, each dealing 5% of current enemy HP. Two or more hits from one fan apply a mark for {0} s. Land three ordinary hits per pellet at full Inertia to detonate it for 15% of current enemy HP.', formatAceStat(aceFanMarkSeconds))
+    : node?.id === 'ARC_CANNON' ? t('Lightning replaces shots and jumps to one other enemy in range.')
     : node?.id === 'RETURN_CURRENT' ? t(' With no second target, return impulse deals {0}% extra damage.', member?.upgrades?.returnPercent ?? 50)
     : node?.id === 'WINTER_BEAM'
     ? t('The ray pierces the first enemy and deals {0}% damage to the next.', Math.min(100, 50 + 10 * (member?.upgrades?.stacks.STRONG_PIERCING ?? 0)))
@@ -132,7 +139,10 @@ export function SkillBar({ actor }: { actor?: Actor }) {
     : node?.id === 'OVERGROWTH' ? t('Spore impact infects every eligible enemy in the spread radius around the original target. Spread is guaranteed and non-recursive.')
     : node ? t(node.description) : '';
   return <div className={`skill-bar skill-bar--${kind.toLowerCase()}`} aria-label={t`${t(kit.name)} abilities`}>
-    <div className="skill-slot skill-passive" tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.parent && <p>{nodeDescription}</p>}</div></div>
+    <div className={`skill-slot skill-passive${aceReady ? ' skill-passive--inertia-full' : ''}`} tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.parent && <p>{nodeDescription}</p>}
+      {node?.class === 'ACE' && node.parent && aceGuideRange !== undefined && <p>{t('Auto Aim range: {0} units.', formatAceStat(aceGuideRange))}</p>}
+      {(node?.id === 'ZEROED_TARGET' || node?.id === 'WIDE_FRONT') && aceTracerChancePercent !== undefined && <p>{t('Tracer chance at full Inertia: {0}%.', formatAceStat(aceTracerChancePercent))}</p>}
+    </div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
       const symbiote = world.symbiote.states.get(actor.id);

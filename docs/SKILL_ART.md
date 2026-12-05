@@ -108,3 +108,18 @@ Four independent images were generated with the built-in imagegen tool and resiz
 | [breakdown.png](../frontend/public/assets/skills/breakdown.png) | An electric fly bursting through a bright golden shock ring with branching white lightning and stunned enemy silhouettes. |
 
 Icons identify arsenal nodes, achievements and equipped passives. Runtime lightning uses the cached procedural atlas; dash pulses reuse existing electric discharge artwork.
+
+## Ace Fly passive progression
+
+Four separate squares were generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each prompt used this shared text followed by its subject.
+
+> Use case: stylized-concept. A square combat skill icon for an original arcade bullet-hell game. Polished hand-painted game UI illustration, bold simplified silhouettes readable at 48 px, deep black-plum square background, hot orange and ember gold palette with cream-hot cores, a little crimson, centered icon filling 78 percent of the square, dramatic glow contained within the square. No text, letters, digits, borders, brand or characters. Imaginary energy projectiles, no realistic weapon.
+
+| Asset | Subject |
+| --- | --- |
+| [ace-auto-aim.png](../frontend/public/assets/skills/ace-auto-aim.png) | An amber targeting reticle with one bright orange energy bolt visibly curving into the center from lower left, a curved magenta trail and four bracket corners. |
+| [ace-tracer-belt.png](../frontend/public/assets/skills/ace-tracer-belt.png) | A diagonal gold-hot elongated energy tracer with an intense cream core and orange comet tail, flanked by a short curved ribbon of tiny glowing motes. One dominant long streak. |
+| [ace-zeroed-target.png](../frontend/public/assets/skills/ace-zeroed-target.png) | A circular orange target sigil with three bright segmented charge pips around a red center that is bursting into a compact four-point cream star and ember fragments. |
+| [ace-wide-front.png](../frontend/public/assets/skills/ace-wide-front.png) | Exactly five orange-gold energy bolts diverging into a wide fan from one point at lower left, each bold distinct with a white-hot head, across a nearly black red backdrop. |
+
+[Rendering](../specs/rendering.md#ace-passive-effects) defines the animated flight, reticles and explosions.

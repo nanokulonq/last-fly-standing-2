@@ -14,7 +14,7 @@ Stacks survive death, pickup revival, Rewind, wave recovery and kit transient re
 
 ## Stat composition
 
-For equipped [Cryofly ray branches](meta-progression.md#cryofly-extensions), Heavy Caliber increases the independently configured beam DPS and displays current/next HP/s. Frequent Frost replaces Quick Feet, increasing Frost application cadence by 8% per card and displaying pulses/s; it does not change ray DPS. Wide Ray replaces Ballistics, adding 10% of the base hit width per card. Other projectile loadouts retain their original projectile speed/fire-rate cards. Ray visuals scale to the authoritative upgraded width.
+For equipped [Cryofly ray branches](meta-progression.md#cryofly-extensions), Heavy Caliber increases the independently configured beam DPS and displays current/next HP/s. Frequent Frost replaces Quick Feet, increasing Frost application cadence by 8% per card and displaying pulses/s; it does not change ray DPS. Wide Ray replaces Ballistics, adding 10% of the base hit width per card. Ray visuals scale to the authoritative upgraded width.
 
 Common cards improve ordinary projectile damage, fire rate, movement speed, maximum HP, stamina regeneration, dash cost/speed, projectile velocity, maximum stamina, healing received or pickup collection radius. Dash speed changes travel distance without changing duration or immunity. Pickup radius changes swept collection for every drop without moving the drop. Healing received applies to hearts and abilities; it never changes revival HP, Rewind restoration, wave recovery or voluntary health costs. Positive percentage increases add against the relevant base value; flat increases add directly. Repeated cost/cooldown/growth-time reductions multiply the remaining value. Percentage-point skill bonuses add to the configured percentage. Temporary items, passive stacks and active abilities compose afterwards. Cadence retains the shared emission ceiling. Companions copy upgraded owner damage, cadence and projectile speed.
 
@@ -51,6 +51,18 @@ Symbiote's ordinary team-health fraction sums each ally's upgraded maximum HP. C
 Arc Cannon and Return Current replace ineffective Common Quick Feet/Ballistics offers with Conductive Channel (lightning hit width) and Long Arc (jump radius). Heavy Caliber displays and raises lightning HP/s. The Rare Impulse Accelerator is excluded for lightning; Arc Resonance adds a capped permanent DPS bonus and Closed Circuit is available only for Return Current, raising the return fraction to its cap. Existing High Voltage still affects full-charge lightning damage. These cards never add projectile speed or cadence scaling to continuous DPS.
 
 Static Field and Breakdown retain ordinary projectile cards and gain Rare Static Potential, adding flat dash-pulse damage from the zero base. Existing Wide Spark and Live Wire affect both dash pulses; Long Shock affects Breakdown stun and ordinary reactive/Blink stuns, while Static Field remains unable to stun. Exact increments and limits belong to [Upgrades.java](../backend/src/main/java/game/Upgrades.java). Permanent snapshots expose personal lightning DPS, pulse damage, width, jump radius and return fraction for HUD/descriptions; authoritative geometry and damage use those same values.
+
+## Ace passive branch cards
+
+The [Ace branch](meta-progression.md#ace-fly-extensions) swaps cards based on the endpoint equipped for the attempt.
+
+| Rarity | Eligible loadout | Replaces | Effect |
+| --- | --- | --- | --- |
+| Common | Auto Aim and descendants | Ballistics | **Lead Sight** adds 10% of the base guidance acquisition range per card. The turn-rate and angle caps still govern each shot. |
+| Rare | Tracer Belt and Zeroed Target | Red Bull | **Heated Belt** adds 0.5 percentage points to the full-Inertia tracer chance per card for up to six cards (2% → 5%). |
+| Rare | Wide Front | Red Bull | **Sustained Barrage** adds 0.3 seconds to fan mark duration per card for up to five cards (5 s → 6.5 s). |
+
+Lead Sight affects guided ordinary shots, tracers and fan pellets. Wide Front rolls at the base tracer chance and uses its upgraded duration from the fan's second qualifying impact. The capped Rare replacements leave future offers when fully stacked. Card values and the equipped-passive HUD display personal acquisition range, proc chance or mark duration where applicable.
 
 ## Synchronization
 

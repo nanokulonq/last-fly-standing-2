@@ -19,6 +19,10 @@ final class Projectiles {
     static final Definition SPORE = new Definition(7, HitBehavior.NONE);
     static final Definition FREEZING_RAY = new Definition(8, HitBehavior.NONE);
     static final Definition ARC = new Definition(9, HitBehavior.NONE);
+    static final Definition GUIDED_ACE = new Definition(10, HitBehavior.INERTIA);
+    static final Definition TRACER = new Definition(11, HitBehavior.INERTIA);
+    static final Definition FAN_TRACER = new Definition(12, HitBehavior.INERTIA);
+    static final Definition TRACER_BURST = new Definition(13, HitBehavior.NONE);
 
     static Definition sample(Engine e, Engine.Player p) {
         return p.kit.projectile(e, p);
