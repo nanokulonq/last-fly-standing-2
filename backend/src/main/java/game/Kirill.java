@@ -96,7 +96,9 @@ final class Kirill {
             bookCooldown = Math.max(0, bookReadyAt - e.motionTick);
             if (bookCooldown == 0) bookReadyAt = 0;
         } else if (bookCooldown > 0) bookCooldown--;
-        Engine.Player victim = e.players.get(chaseTarget);
+        // An active decoy pulls the pursuit away from the fly Kirill was chasing.
+        Engine.Player victim = decoy(e);
+        if (victim == null) victim = e.players.get(chaseTarget);
         if (victim == null || !victim.alive() || victim.stunned(e.motionTick)) {
             chaseTarget = 0;
             victim = target(e, false);
@@ -152,7 +154,15 @@ final class Kirill {
         return target(e, farthest, Set.of());
     }
 
+    /** The active decoy nearest Kirill, which draws every new pursuit, keyboard and phrase volley, or null. */
+    static Engine.Player decoy(Engine e) {
+        int id = e.pickups.decoyTarget(e, e.body().x, e.body().y);
+        return id == 0 ? null : e.pickups.target(e, id);
+    }
+
     private static Engine.Player target(Engine e, boolean farthest, Set<Integer> excluded) {
+        Engine.Player decoy = decoy(e);
+        if (decoy != null) return decoy;
         Engine.Player best = null;
         double distance = farthest ? -1 : Double.POSITIVE_INFINITY;
         for (Engine.Player p : e.players.values()) {

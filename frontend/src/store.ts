@@ -46,7 +46,7 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), timurAttacks: idleTimurAttacks(), previousTimurAttacks: idleTimurAttacks(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), arc: [] as ReturnType<typeof decodeFrame>['arc'], aceMarks: [] as ReturnType<typeof decodeFrame>['aceMarks'], cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousDimaX: 0, previousDimaY: 0, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), timurAttacks: idleTimurAttacks(), previousTimurAttacks: idleTimurAttacks(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), arc: [] as ReturnType<typeof decodeFrame>['arc'], aceMarks: [] as ReturnType<typeof decodeFrame>['aceMarks'], cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
   world.timurAttacks = idleTimurAttacks(); world.previousTimurAttacks = idleTimurAttacks();
@@ -140,6 +140,10 @@ export async function connect(code?: string) {
       for (const id of removedTurnstiles) turnstileState.delete(id);
       if (kirill) {
         const { flights, removed, effects, ...state } = kirill;
+        // Dima interpolates between frames like the primary boss so his walk cycle sees continuous motion.
+        const previous = firstFrame ? null : world.kirill;
+        world.previousDimaX = previous?.dimaX ?? state.dimaX;
+        world.previousDimaY = previous?.dimaY ?? state.dimaY;
         world.kirill = state;
         for (const flight of flights) kirillFlights.set(flight.id, flight);
         for (const id of removed) kirillFlights.delete(id);

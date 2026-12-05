@@ -405,14 +405,16 @@ final class KirillHazards implements ArenaHazards.Source {
         return nx < -QUESTION_MARGIN || nx > ArenaBounds.WIDTH + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > ArenaBounds.HEIGHT + QUESTION_MARGIN;
     }
 
-    /** Fans mumbled phrases from Kirill, each aimed with jitter at a random living fly. */
+    /** Fans mumbled phrases from Kirill, each aimed with jitter at a random living fly, or all at an active decoy. */
     private void mumble(Engine e) {
         int alive = 0;
         for (Engine.Player p : e.players.values()) if (p.alive()) alive++;
         double bx = e.body().x, by = e.body().y;
+        Engine.Player decoy = Kirill.decoy(e);
         for (int n = 0; n < MUMBLE_COUNT; n++) {
             double angle = random.nextDouble(-Math.PI, Math.PI);
-            if (alive > 0) {
+            if (decoy != null) angle = Math.atan2(decoy.y - by, decoy.x - bx) + random.nextDouble(-MUMBLE_JITTER, MUMBLE_JITTER);
+            else if (alive > 0) {
                 int pick = random.nextInt(alive);
                 for (Engine.Player p : e.players.values()) {
                     if (p.alive() && pick-- == 0) {
