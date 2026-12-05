@@ -118,8 +118,10 @@ final class MentorEncounter implements BossEncounter {
                 if (mentorEyes.phase == 0) pursue(e);
                 if (clock >= nextVolley) {
                     nextVolley = clock + ticks(e.settings.mentorTorpedoInterval());
-                    for (Engine.Player p : e.players.values()) if (p.alive())
-                        torpedoes.spawn(e, Math.atan2(p.y - body.y, p.x - body.x), p.id);
+                    Engine.Player focus = e.pickups.target(e, e.pickups.decoyTarget(e, body.x, body.y));
+                    if (focus != null && focus.id < 0) torpedoes.spawn(e, Math.atan2(focus.y - body.y, focus.x - body.x), focus.id);
+                    else for (Engine.Player p : e.players.values()) if (p.alive())
+                            torpedoes.spawn(e, Math.atan2(p.y - body.y, p.x - body.x), p.id);
                 }
                 while (pendingBursts > 0) {
                     pendingBursts--;
@@ -148,7 +150,8 @@ final class MentorEncounter implements BossEncounter {
                 }
                 if (assistantClock >= nextPlanes) {
                     nextPlanes = assistantClock + ticks(e.settings.alexanderVolleyInterval());
-                    for (Engine.Player p : e.players.values()) if (p.alive()) plane(e, p);
+                    if (target != null && target.id < 0) plane(e, target);
+                    else for (Engine.Player p : e.players.values()) if (p.alive()) plane(e, p);
                 }
                 if (assistantEyes.phase == 0) flightTime += Engine.DT;
             }

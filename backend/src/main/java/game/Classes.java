@@ -107,6 +107,12 @@ final class Classes {
     }
     static boolean hurt(Engine e, Engine.Player p, double amount) { return hurt(e, p, amount, e.body().x, e.body().y); }
     static boolean hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {
+        if (p.id < 0 && p.buff == null) {
+            double damage = Math.min(p.hp, Engine.round(amount));
+            if (!p.alive() || damage <= 0) return false;
+            p.hp -= damage;
+            return true;
+        }
         boolean alive = p.alive();
         double damage = Math.min(p.hp, Engine.round(amount));
         if (damage > 0 && p.kit.absorbDamage(e, p)) return false;

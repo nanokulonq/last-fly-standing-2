@@ -8,7 +8,7 @@ import { PlayerHitVfx } from './PlayerHitVfx';
 import { hitDefaults } from './hitStagger.mjs';
 import type { Fly } from './Fly';
 import { PlayerHealth } from './PlayerHealth';
-import { classProjectileStyle } from './projectiles.mjs';
+import { classProjectileStyle, ProjectileStyle } from './projectiles.mjs';
 import type { ProjectileViews } from './views/ProjectileViews';
 import type { EncounterView } from './views/EncounterViews';
 import type { HazardView } from './views/HazardViews';
@@ -298,7 +298,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           updateCamera(spectatorTarget.x, spectatorTarget.y, encounter);
         }
         const extrapolate = Math.min(.15, (now - world.received) / 1000);
-        for (const shot of combatEvents.shots) if (living && !cinematic && actors.has(shot.owner))
+        for (const shot of combatEvents.shots) if (living && !cinematic && shot.kind !== ProjectileStyle.aceEcho && actors.has(shot.owner))
           effectsFor(shot.kind).fire(shot.owner, shot.x, shot.y, Math.atan2(shot.vy, shot.vx), (world.tick - shot.born) / 60 + extrapolate);
         if (!clearingCombat) for (const hit of combatEvents.impacts) {
           const age = (world.tick - hit.tick) / 60 + extrapolate;

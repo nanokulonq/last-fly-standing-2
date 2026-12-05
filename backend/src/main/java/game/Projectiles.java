@@ -23,6 +23,7 @@ final class Projectiles {
     static final Definition TRACER = new Definition(11, HitBehavior.INERTIA);
     static final Definition FAN_TRACER = new Definition(12, HitBehavior.INERTIA);
     static final Definition TRACER_BURST = new Definition(13, HitBehavior.NONE);
+    static final Definition ACE_ECHO = new Definition(14, HitBehavior.NONE);
 
     static Definition sample(Engine e, Engine.Player p) {
         return p.kit.projectile(e, p);

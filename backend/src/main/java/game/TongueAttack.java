@@ -83,7 +83,7 @@ class TongueAttack {
     }
     void damageTongue(Engine e, double oldTipX, double oldTipY) {
         double mx = e.body().x + MOUTH_X, my = e.body().y + MOUTH_Y;
-        for (Player p : e.players.values()) if (e.vulnerable(p) && !tongueHits.contains(p.id)) {
+        for (Player p : e.damageTargets) if (e.vulnerable(p) && !tongueHits.contains(p.id)) {
             if (!e.targets.canAct(e.targets.primary())) break;
             // Substeps sweep both the curved shaft and the tip against a moving fly.
             double travel = Math.hypot(tipX - oldTipX, tipY - oldTipY) + Math.hypot(p.x - p.beforeX, p.y - p.beforeY);
@@ -107,7 +107,7 @@ class TongueAttack {
             if (hit) {
                 Classes.hurt(e, p, e.combat().tongue(), mx, my); p.tongueHitTick = e.tick; tongueHits.add(p.id);
                 // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
-                if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) TimurEncounter.displace(e, p, mx - p.x, my - p.y);
+                if (p.id > 0 && e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) TimurEncounter.displace(e, p, mx - p.x, my - p.y);
             }
         }
     }

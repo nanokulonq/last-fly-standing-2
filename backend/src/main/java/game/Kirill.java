@@ -117,7 +117,7 @@ final class Kirill {
         double reachX = e.body().x + Math.cos(bookAngle) * settings.bookSwingOffset();
         double reachY = e.body().y + Math.sin(bookAngle) * settings.bookSwingOffset();
         boolean hit = false;
-        for (Engine.Player victim : e.players.values()) {
+        for (Engine.Player victim : e.damageTargets) {
             if (!e.targets.canAct(e.targets.primary())) break;
             if (bookHits.contains(victim.id) || !e.vulnerable(victim)) continue;
             if (!Engine.intersects(victim.beforeX, victim.beforeY, victim.x, victim.y, reachX, reachY, settings.bookSwingRadius())
@@ -125,7 +125,7 @@ final class Kirill {
             bookHits.add(victim.id);
             if (!Classes.hurt(e, victim, e.combat().book())) continue;
             hit = true;
-            if (victim.alive()) {
+            if (victim.id > 0 && victim.alive()) {
                 victim.stunnedUntil = e.motionTick + ticks(settings.stunDuration());
                 victim.dashRequested = false;
             }
@@ -162,7 +162,7 @@ final class Kirill {
 
     private static Engine.Player target(Engine e, boolean farthest, Set<Integer> excluded) {
         Engine.Player decoy = decoy(e);
-        if (decoy != null) return decoy;
+        if (decoy != null && !excluded.contains(decoy.id)) return decoy;
         Engine.Player best = null;
         double distance = farthest ? -1 : Double.POSITIVE_INFINITY;
         for (Engine.Player p : e.players.values()) {

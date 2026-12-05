@@ -241,7 +241,7 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
         boolean kicked = false;
         double closest = Double.POSITIVE_INFINITY;
         int closestId = Integer.MAX_VALUE;
-        for (Player p : e.players.values()) {
+        for (Player p : e.damageTargets) {
             if (!e.targets.canAct(e.targets.primary())) break;
             if (!e.vulnerable(p) || e.motionTick < p.forcedUntil) continue;
             if (!intersects(p.beforeX - oldBossX, p.beforeY - oldBossY,
@@ -252,7 +252,7 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
             }
             if (distance < 1e-9) { dx = Math.cos(body().angle); dy = Math.sin(body().angle); distance = 1; }
             Classes.hurt(e, p, e.combat().kick());
-            if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
+            if (p.id > 0 && e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
             kicked = true;
         }
         if (kicked) kickCooldown = KICK_COOLDOWN;

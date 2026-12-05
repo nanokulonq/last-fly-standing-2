@@ -124,8 +124,8 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const passive = kind === 'SYMBIOTE' ? symbioteCounter : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   const node = nodes.find(n => n.class === kind && n.id === member?.ability);
   const passiveName = node?.name ?? kit.passive;
-  const aceReady = kind === 'ACE' && node?.parent && state.stacks >= balance.aceMaxStacks && canCast;
   const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds } = member?.upgrades ?? {};
+  const aceReady = kind === 'ACE' && aceGuideRange !== undefined && state.stacks >= balance.aceMaxStacks && canCast;
   const formatAceStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
   const nodeDescription = node?.id === 'TRACER_BELT' && aceTracerChancePercent !== undefined
     ? t('At full Inertia, each shot has a {0}% chance to fire a bright tracer for 10× weapon damage.', formatAceStat(aceTracerChancePercent))

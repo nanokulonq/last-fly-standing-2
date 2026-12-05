@@ -29,7 +29,7 @@ Different effects combine. Timed effects refresh rather than stack; match flags 
 
 ## Decoy targeting
 
-Timur and Bruno prefer the nearest active decoy when choosing a target for a new attack. A negative owner ID identifies a decoy to both simulation and presentation. Positive IDs identify members. Existing attacks keep their target and follow the boss-specific rule on target expiry or loss. [Kirill](kirill.md#decoys) sends his pursuit, keyboards and mumbled phrases at the nearest active decoy; Andrey and Dima target it too.
+Timur and Bruno prefer the nearest active decoy when choosing a target for a new attack. Pickup decoys use negative owner IDs, and [Parting Gift echoes](meta-progression.md#kinetic-echo) share decoy selection using their separately [reserved target IDs](networking.md#ace-echo-state). Positive IDs identify members. Existing attacks keep their target and follow the boss-specific rule on target expiry or loss. [Kirill](kirill.md#decoys) sends his pursuit, keyboards and mumbled phrases at the nearest active decoy; Andrey and Dima target it too.
 
 ## Shared contracts
 

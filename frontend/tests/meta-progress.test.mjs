@@ -118,3 +118,30 @@ test('Ace mark state rejects non-Ace owners, duplicate marks, invalid charge, ge
   new DataView(duplicate.buffer).setInt32(452, 2, true);
   assert.throws(() => decodeFrame(duplicate.buffer), /Ace mark/);
 });
+
+test('Ace echo ranks unlock along their own path and require the intermediate achievement', () => {
+  const state = { aceDashes: 1000, aceDashHits: 999, aceEchoHits: 2000 };
+  assert.ok(unlocked(state, 'KINETIC_ECHO'));
+  assert.ok(!unlocked(state, 'COORDINATED_VOLLEY_II'));
+  assert.ok(!unlocked(state, 'PARTING_GIFT'));
+  state.aceDashHits++;
+  assert.ok(unlocked(state, 'COORDINATED_VOLLEY_II'));
+  assert.ok(unlocked(state, 'PARTING_GIFT'));
+  assert.deepEqual([...activePath('PARTING_GIFT')], ['PARTING_GIFT', 'COORDINATED_VOLLEY', 'KINETIC_ECHO', 'INERTIA']);
+  assert.ok(!activePath('COORDINATED_VOLLEY_II').has('TRACER_BELT'));
+});
+
+test('Ace echo state carries autonomous muzzle timing and decoy HP in both frame formats', () => {
+  const b = aceMarksFrame(), view = new DataView(b);
+  for (const [at, n] of [[448, FrameSection.aceEchoes], [456, 8], [460, 1], [464, 230], [468, 59]]) view.setInt32(at, n, true);
+  for (const [at, n] of [[472, 100], [476, 200], [480, 1.5], [484, 4], [488, 10]]) view.setFloat32(at, n, true);
+  const expected = [{ id: 8, owner: 1, until: 230, lastShot: 59, x: 100, y: 200, angle: 1.5, hp: 4, maxHp: 10 }];
+  assert.deepEqual(decodeFrame(b).aceEchoes, expected);
+  assert.deepEqual(decodeFrame(sections(b, FrameSection.aceEchoes)).aceEchoes, expected);
+  assert.deepEqual(decodeFrame(b.slice(0, 448)).aceEchoes, []);
+  for (const [at, n, float = false] of [[456, 0], [460, 9], [464, 241], [468, 61], [472, -1, true], [484, 11, true]]) {
+    const invalid = b.slice(0), bad = new DataView(invalid);
+    bad[float ? 'setFloat32' : 'setInt32'](at, n, true);
+    assert.throws(() => decodeFrame(invalid), /Ace echo/);
+  }
+});

@@ -5,16 +5,20 @@ import java.nio.ByteBuffer;
 final class Ace extends FlyClass {
     static final ClassDefinition DEFINITION = new ClassDefinition("ACE", 0, Engine.MAX_PLAYERS, Projectiles.ACE, Ace::new,
             ClassSettings::aceDamageMultiplier, ClassSettings::aceQCooldown, ClassSettings::aceECooldown);
-    int stacks, stackUntil, overloadStart;
+    int stacks, stackUntil, overloadStart, dashHitsUntil;
     AceTracer tracer;
+    AceEcho echoes;
     Ace() { super(DEFINITION); }
     @Override void resetState(ClassSettings settings, int now) {
-        stacks = stackUntil = overloadStart = 0;
+        stacks = stackUntil = overloadStart = dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
+        if (echoes != null) echoes.clear();
     }
     @Override void died(Engine e, Engine.Player p) {
         super.died(e, p);
+        dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
+        if (echoes != null) echoes.clear();
     }
     static boolean usesGuide(Engine.Player p) {
         return p.kit.kind == DEFINITION && switch (p.equipped) {
@@ -38,7 +42,19 @@ final class Ace extends FlyClass {
         if (full(e, p)) e.statistics.aceFull(p.id);
         if (tracer != null) tracer.prune(e);
     }
-    @Override void dash(Engine e, Engine.Player p) { addInertia(e, p); }
+    @Override void aimWeapon(Engine e, Engine.Player p) {
+        if (echoes != null) echoes.step(e, p);
+    }
+    private AceEcho echoes() {
+        if (echoes == null) echoes = new AceEcho();
+        return echoes;
+    }
+    @Override void dash(Engine e, Engine.Player p) {
+        addInertia(e, p);
+        e.statistics.aceDash(p.id);
+        dashHitsUntil = e.motionTick + AceEcho.DASH_WINDOW;
+        if (p.equipped.echo()) echoes().spawn(e, p);
+    }
     @Override boolean weapon(Engine e, Engine.Player p) {
         if (!usesGuide(p) || !full(e, p)) return super.weapon(e, p);
         boolean tracerShot = p.equipped != MetaProgress.Node.AUTO_AIM && e.projectileCount() < Engine.CAP
@@ -46,9 +62,15 @@ final class Ace extends FlyClass {
         return AceTracer.fire(e, p, tracerShot);
     }
     @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) {
+        if (shot.definition == Projectiles.ACE_ECHO) {
+            e.statistics.aceEchoHit(p.id);
+            if (p.equipped == MetaProgress.Node.COORDINATED_VOLLEY_II) echoes().onHit(e, p);
+            return;
+        }
         if (shot.definition.hitBehavior() != Projectiles.HitBehavior.INERTIA) return;
         boolean full = full(e, p);
-        e.statistics.aceHit(p.id, full);
+        e.statistics.aceHit(p.id, full, e.motionTick < dashHitsUntil);
+        if (p.equipped == MetaProgress.Node.COORDINATED_VOLLEY_II) echoes().onHit(e, p);
         addInertia(e, p);
         if (overload(e)) eUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
         if (!full || target == null || !e.targets.current(target, life) || !target.eligible() || e.cinematic()) return;

@@ -109,6 +109,7 @@ The encounter supplies the attack, flight and phase wire slots. For encounters w
 | `0x53595031` | Symbiote tendril, charge and attached spores | When a current-round Symbiote equips a meta upgrade |
 | `0x56415231` | Volt lightning weapon | When a current-round Volt equips a lightning upgrade |
 | `0x41434531` | [Ace tracer marks](#ace-tracer-marks) | While at least one active mark exists |
+| `0x41434532` | [Ace echo state](#ace-echo-state) | While at least one active echo exists |
 
 The encoder emits these in version-one order, with required-to-understand flags. The decoder indexes sections without payload copies and accepts any order. It bounds frames to 2 MiB and envelopes to 32 sections; rejects duplicate/invalid IDs, unsupported versions/flags, negative/overflowing/truncated lengths, missing required sections, non-finite floats and unconsumed bytes in a known payload. Record counts and exact enums/styles remain validated inside each section; a record cannot read across a section boundary. Unknown optional sections are skipped by length without changing known state. Unknown required sections reject the entire frame; the live client closes the connection and displays an update/data error before applying any state. Version one still rejects arbitrary trailing bytes. Absence of known optional pickup, Kirill, Mentor, Vlad, Volt, Symbiote, Cryofly or parasite data clears its corresponding state; it never replays event history.
 
@@ -165,6 +166,12 @@ The optional lightning section includes every current-round Volt when at least o
 The `0x41434531` section follows Volt lightning in the legacy layout. Both formats carry magic and count, followed by 36 bytes per active mark. Each record contains six 32-bit integers (Ace actor ID, positive tracer/volley ID, boss presentation ID, expiry motion tick, ordinary hits and required hits) and three 32-bit floats (world x/y and presentation radius). Validate a living Ace owner, at most 32 records per owner and 320 per room, unique volley/boss pairs, current boss presentation IDs, finite arena geometry, a future expiry and hits from zero to one below the required multiple of three (3–15). The expiry bound is 300 motion ticks ahead for single tracers (three required hits) or 390 for fan marks (6–15 required hits), including the capped duration upgrade. Deploy matching clients to accept upgraded fan mark deadlines.
 
 Snapshots carry active marks and current guided flight. They omit pending single-pellet state and past bursts. Absence clears client marks. Guided shots reuse sparse flight records when direction changes and retain their original IDs and birth ticks, so upserts never replay muzzle/audio. Detonations use the ordinary impact stream with style 13 and a negative volley ID, retaining the usual non-replaying snapshot and final-hit rules.
+
+## Ace echo state
+
+The `0x41434532` section follows marks when both exist. Its 8-byte magic/count header precedes 36-byte records: positive echo serial, living Ace owner ID, expiry motion tick, last shot motion tick (−1 before firing), x/y, facing angle, current HP and maximum HP. HP fields are zero for ordinary echoes. The decoder bounds the section to ten records per owner and one hundred overall, rejects duplicate serials or invalid geometry, and validates active deadlines up to 180 ticks ahead. A full snapshot supplies current copies and in-flight projectile style 14. Absence clears prior copies; snapshots carry no historical effects.
+
+Parting Gift reuses the boss decoy lookup and encodes targets as `INT_MIN + echo serial` with serials below 2³⁰. Directed Mentor flight records accept that reserved range alongside nonnegative targets. Existing in-flight attacks keep their captured target until loss under their encounter rules. Deploy matching clients to handle the echo section, style and extended flight targets.
 
 ## Vlad state and flights
 

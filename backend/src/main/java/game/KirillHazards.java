@@ -396,7 +396,7 @@ final class KirillHazards implements ArenaHazards.Source {
         Engine.Player hit = firstPlayer(e, f, nx, ny, ITEM_HIT_RADIUS, Double.POSITIVE_INFINITY);
         if (hit != null) {
             boolean alive = hit.alive();
-            if (Classes.hurt(e, hit, dima ? e.combat().dimaItem() : e.combat().andreyItem(), hit.x - f.vx, hit.y - f.vy) && dima)
+            if (Classes.hurt(e, hit, dima ? e.combat().dimaItem() : e.combat().andreyItem(), hit.x - f.vx, hit.y - f.vy) && dima && hit.id > 0)
                 boss.duo.dimaHit(e, alive && !hit.alive());
             return true;
         }
@@ -438,7 +438,19 @@ final class KirillHazards implements ArenaHazards.Source {
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
         if (keyboard) {
             if (hitPlayer(e, f, nx, ny, radius, e.combat().keyboard(), Double.POSITIVE_INFINITY)) return true;
-        } else damageQuestion(e, f, nx, ny, radius, Double.POSITIVE_INFINITY, false);
+        } else {
+            Engine.Player decoy = null;
+            double entry = Double.POSITIVE_INFINITY;
+            if (e.damageTargets.size() > e.players.size()) for (Engine.Player p : e.damageTargets) if (p.id < 0 && e.vulnerable(p)) {
+                double t = circleEntry(f.x, f.y, nx, ny, p.x, p.y, p.x, p.y, radius);
+                if (t < entry) { entry = t; decoy = p; }
+            }
+            damageQuestion(e, f, nx, ny, radius, entry, decoy != null);
+            if (decoy != null) {
+                Classes.hurt(e, decoy, e.combat().question());
+                return true;
+            }
+        }
         f.x = nx;
         f.y = ny;
         return nx < -QUESTION_MARGIN || nx > ArenaBounds.WIDTH + QUESTION_MARGIN || ny < -QUESTION_MARGIN || ny > ArenaBounds.HEIGHT + QUESTION_MARGIN;
@@ -469,7 +481,7 @@ final class KirillHazards implements ArenaHazards.Source {
 
     private static Engine.Player firstPlayer(Engine e, Flight f, double nx, double ny, double radius, double first) {
         Engine.Player hit = null;
-        for (Engine.Player p : e.players.values()) {
+        for (Engine.Player p : e.damageTargets) {
             if (!e.vulnerable(p)) continue;
             double t = circleEntry(f.x, f.y, nx, ny, p.beforeX, p.beforeY, p.x, p.y, radius);
             if (t < first) { first = t; hit = p; }
