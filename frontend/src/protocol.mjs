@@ -487,11 +487,13 @@ export function decodeFrame(buffer) {
     for (let i = 0; i < count; i++) {
       const echo = { id: int(), owner: int(), until: int(), lastShot: int(), x: float(), y: float(), angle: float(), hp: float(), maxHp: float() };
       const actor = actors.find(a => a.id === echo.owner), owned = (ownerCounts.get(echo.owner) ?? 0) + 1;
+      const decoy = echo.maxHp > 0;
       if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || owned > 10 || seen.has(echo.id) || echo.id <= 0 || echo.id >= 2 ** 30
-          || echo.until <= motionTick || echo.until > motionTick + 180
-          || echo.lastShot < -1 || echo.lastShot > motionTick || echo.lastShot !== -1 && echo.lastShot < echo.until - 180
+          || (decoy ? echo.until !== 0 : echo.until <= motionTick || echo.until > motionTick + 180)
+          || echo.lastShot < -1 || echo.lastShot > motionTick
+          || !decoy && echo.lastShot !== -1 && echo.lastShot < echo.until - 180
           || echo.x < 0 || echo.x > ARENA_WIDTH || echo.y < 0 || echo.y > ARENA_HEIGHT || Math.abs(echo.angle) > Math.PI + .000001
-          || echo.maxHp < 0 || echo.maxHp > 100000000 || echo.hp < 0 || echo.hp > echo.maxHp || echo.maxHp > 0 && echo.hp === 0)
+          || echo.maxHp < 0 || echo.maxHp > 100000000 || echo.hp < 0 || echo.hp > echo.maxHp || decoy && echo.hp === 0)
         throw new Error('Invalid Ace echo state');
       ownerCounts.set(echo.owner, owned); seen.add(echo.id); aceEchoes.push(echo);
     }

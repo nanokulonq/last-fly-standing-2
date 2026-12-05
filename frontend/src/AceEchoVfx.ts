@@ -17,7 +17,7 @@ function rig(art: Art) {
   bar.addChild(new Graphics().roundRect(-2, -2, 46, 8, 3).fill(0x211d38), fill);
   root.addChild(ring, fly, flare, bar);
   root.eventMode = 'none';
-  return { root, fly, ring, flare, bar, fill, seen: false, removedAt: -1 };
+  return { root, fly, ring, flare, bar, fill, seen: false, removedAt: -1, firstSeenAt: 0 };
 }
 
 export class AceEchoVfx {
@@ -31,7 +31,8 @@ export class AceEchoVfx {
     const now = c.displayMotion;
     for (const view of this.active.values()) view.seen = false;
     for (const echo of c.world.aceEchoes ?? []) {
-      if (echo.until <= now || !c.actors.has(echo.owner)) continue;
+      const timed = echo.until !== 0;
+      if ((timed && echo.until <= now) || !c.actors.has(echo.owner)) continue;
       let view = this.active.get(echo.id);
       if (!view) {
         view = this.free.pop();
@@ -41,15 +42,16 @@ export class AceEchoVfx {
           this.layer.addChild(view.root);
         }
         view.fly.reset();
+        view.firstSeenAt = now;
         this.active.set(echo.id, view);
       }
       view.seen = true;
       view.removedAt = -1;
       view.root.visible = true;
       view.root.position.set(echo.x, echo.y);
-      const age = Math.max(0, now + LIFETIME - echo.until), life = echo.until - now;
+      const age = Math.max(0, now - (timed ? echo.until - LIFETIME : view.firstSeenAt));
       const appear = Math.min(1, (age + 2) / 10), shotAge = now - echo.lastShot;
-      view.root.alpha = .75 * appear * Math.min(1, life / FADE);
+      view.root.alpha = .75 * appear * (timed ? Math.min(1, (echo.until - now) / FADE) : 1);
       view.ring.scale.set(1 + .12 * Math.sin(now * .2) + (1 - appear) * .8);
       view.fly.update(c.cinematic ? 0 : c.dt, echo.angle, true, 0, 0, 0, 0x89e2ff);
       view.flare.rotation = echo.angle;

@@ -36,7 +36,7 @@ Snapshots display current guided flight and mark charge without replaying impact
 
 ### Ace echo effects
 
-[AceEchoVfx.ts](../frontend/src/AceEchoVfx.ts) reuses the Ace fly textures for cyan translucent, animated silhouettes with expanding rings at birth and disappearance. Shot flashes use the echo's authoritative last-shot tick and angle. Echo bolts have a violet-blue trail and use their own compatible projectile pool. Parting Gift echoes show their confirmed HP in a compact bar. Flight, motion and fades follow the arena clock; resets hide and recycle the bounded rigs. The echo style routes muzzle presentation to the silhouette via echo state rather than to the owning player's fly. The [generated icons](../docs/SKILL_ART.md#ace-kinetic-echo) identify the nodes, HUD and rewards.
+[AceEchoVfx.ts](../frontend/src/AceEchoVfx.ts) reuses the Ace fly textures for cyan translucent, animated silhouettes with expanding rings at birth and disappearance. Shot flashes use the echo's authoritative last-shot tick and angle. Echo bolts have a violet-blue trail and use their own compatible projectile pool. Parting Gift echoes fade in when first observed, show their confirmed HP in a compact bar and fade out when the server removes them. Flight, motion and fades follow the arena clock. Resets hide and recycle the bounded rigs. The echo style routes muzzle presentation to the silhouette via echo state rather than to the owning player's fly. The [generated icons](../docs/SKILL_ART.md#ace-kinetic-echo) identify the nodes, HUD and rewards.
 
 ## Flies
 

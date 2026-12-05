@@ -13,7 +13,7 @@ final class AceEcho {
         int id, until, lastShot;
         double x, y, angle, cooldown, maxHp;
         Engine.Player decoy;
-        boolean active(int now) { return until > now && (decoy == null || decoy.alive()); }
+        boolean active(int now) { return decoy == null ? until > now : decoy.alive(); }
         void clear() {
             until = 0;
             if (decoy != null) decoy.inRound = false;
@@ -39,19 +39,21 @@ final class AceEcho {
     void spawn(Engine e, Engine.Player p) {
         prune(e.motionTick);
         if (p.equipped == MetaProgress.Node.KINETIC_ECHO) clear();
-        if (count == LIMIT) return;
+        int limit = p.equipped == MetaProgress.Node.COORDINATED_VOLLEY_II ? LIMIT : 4;
+        if (count >= limit) return;
         Echo echo = slots[count];
         if (echo == null) slots[count] = echo = new Echo();
         count++;
+        boolean partingGift = p.equipped == MetaProgress.Node.PARTING_GIFT;
         echo.id = ++e.nextEcho;
-        echo.until = e.motionTick + DURATION;
+        echo.until = partingGift ? 0 : e.motionTick + DURATION;
         echo.lastShot = -1;
         echo.x = p.x;
         echo.y = p.y;
         echo.angle = p.angle;
         echo.cooldown = 0;
         echo.maxHp = 0;
-        if (p.equipped == MetaProgress.Node.PARTING_GIFT) {
+        if (partingGift) {
             var decoy = new Engine.Player(targetId(echo.id), "Echo", false);
             decoy.x = decoy.beforeX = echo.x;
             decoy.y = decoy.beforeY = echo.y;

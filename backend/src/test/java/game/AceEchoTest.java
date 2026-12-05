@@ -87,15 +87,19 @@ class AceEchoTest {
             assertEquals(roll < .10 ? 1 : 0, AceEcho.frameCount(e));
             e.classes.hit(e, echo, e.targets.primary(), 1);
             assertEquals(roll < .10 ? 2 : 0, AceEcho.frameCount(e));
+            for (int i = 0; i < 5; i++) p.kit.dash(e, p);
+            assertEquals(roll < .10 ? 7 : 5, AceEcho.frameCount(e));
             for (int i = 0; i < 20; i++) e.classes.hit(e, echo, e.targets.primary(), 1);
-            assertEquals(roll < .10 ? 10 : 0, AceEcho.frameCount(e));
+            assertEquals(roll < .10 ? 10 : 5, AceEcho.frameCount(e));
+            for (int i = 0; i < 10; i++) p.kit.dash(e, p);
+            assertEquals(10, AceEcho.frameCount(e));
             var stats = e.statistics.accountResults().getFirst();
             assertEquals(1, stats.aceHits());
             assertEquals(21, stats.aceEchoHits());
         }
     }
 
-    @Test void bothMultiEchoTiersKeepEarlierDashEchoesAndDirectHitsUseTheMotionWindow() {
+    @Test void coordinatedVolleyOneKeepsUpToFourDashEchoesAndDirectHitsUseTheMotionWindow() {
         var e = arena(COORDINATED_VOLLEY, 0);
         var p = e.players.get(1);
         p.kit.dash(e, p);
@@ -110,9 +114,15 @@ class AceEchoTest {
         e.classes.hit(e, direct, e.targets.primary(), 1);
         assertEquals(1, e.statistics.accountResults().getFirst().aceDashHits());
         assertEquals(2, AceEcho.frameCount(e));
+        for (int i = 0; i < 5; i++) p.kit.dash(e, p);
+        assertEquals(4, AceEcho.frameCount(e));
+        assertEquals(100, frame(e).getFloat(24));
+        e.motionTick += 60;
+        p.kit.dash(e, p);
+        assertEquals(3, AceEcho.frameCount(e));
     }
 
-    @Test void tauntUsesTenPercentMaxHpCanBeHitByHomingFireAndDetachesOnOwnerDeparture() {
+    @Test void partingGiftKeepsFourDecoysUntilDestroyedAndFreesTheirSlots() {
         var e = arena(PARTING_GIFT, 1);
         var p = e.players.get(1);
         p.kit.dash(e, p);
@@ -120,8 +130,16 @@ class AceEchoTest {
         var copy = e.pickups.target(e, id);
         assertNotNull(copy);
         assertEquals(AceEcho.targetId(frame(e).getInt(8)), id);
+        assertEquals(0, frame(e).getInt(16));
         assertEquals(Upgrades.maxHp(e, p) * .1, copy.hp);
         p.x = 200;
+        for (int i = 0; i < 5; i++) p.kit.dash(e, p);
+        e.motionTick += 600;
+        p.kit.dash(e, p);
+        assertEquals(4, AceEcho.frameCount(e));
+        assertEquals(id, e.pickups.decoyTarget(e, 125, 500));
+        p.kit.aimWeapon(e, p);
+        assertEquals(e.motionTick, frame(e).getInt(20));
         var flights = new MentorTorpedoes();
         flights.spawn(e, copy.x, copy.y, 0, id);
         flights.step(e);
@@ -129,8 +147,9 @@ class AceEchoTest {
         assertTrue(copy.hp < Upgrades.maxHp(e, p) * .1);
         Classes.hurt(e, copy, 1000);
         assertNull(e.pickups.target(e, id));
-        assertEquals(0, AceEcho.frameCount(e));
+        assertEquals(3, AceEcho.frameCount(e));
         p.kit.dash(e, p);
+        assertEquals(4, AceEcho.frameCount(e));
         e.join(2, "Waiting");
         e.leave(p.id);
         assertEquals(0, e.pickups.decoyTarget(e, 200, 500));
