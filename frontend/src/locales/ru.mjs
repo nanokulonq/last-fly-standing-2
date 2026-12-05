@@ -363,7 +363,7 @@ export default {
   'Bonuses survive death and revival. Values include permanent bonuses, before temporary buffs and passive stacks. Percentage increases add to the base; cost and cooldown reductions multiply.': 'Бонусы сохраняются после смерти и воскрешения. Значения учитывают постоянные бонусы, но не временные усиления и уровни пассивных способностей. Процентные прибавки складываются относительно базы; уменьшения стоимости и перезарядки перемножаются.',
   'Settings categories': 'Категории настроек',
   'Classes': 'Классы',
-  'Boss combat': 'Здоровье и урон боссов',
+  'HP and damage': 'Здоровье и урон',
   'Arrow rain': 'Дождь из лент',
   'Drops': 'Предметы',
   'VIEW ONLY': 'ТОЛЬКО ПРОСМОТР',
