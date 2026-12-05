@@ -33,6 +33,15 @@ function cameraCue(cue: CameraCue, key: string, age: number, duration: number, x
   return true;
 }
 /** Status rigs are owned by the encounter view, with independent target positions. */
+const dimaShown = { x: 0, y: 0 };
+/** Dima's displayed position, interpolated between the last two frames with the primary boss's alpha. */
+function dimaPosition(c: ViewFrame) {
+  const k = c.world.kirill;
+  dimaShown.x = k ? c.world.previousDimaX + (k.dimaX - c.world.previousDimaX) * c.alpha : 0;
+  dimaShown.y = k ? c.world.previousDimaY + (k.dimaY - c.world.previousDimaY) * c.alpha : 0;
+  return dimaShown;
+}
+
 function status(art: VoltArt, overlay: Container) {
   const frost = new BossFrostVfx(), stun = new BossStunVfx(art);
   overlay.addChild(frost.root, stun.root);
@@ -140,17 +149,19 @@ const kirillModule = {
         }
         return contact;
       },
-      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age,
-        hit.boss === DIMA_BOSS ? c.world.kirill?.dimaX ?? c.bossX : c.bossX,
-        hit.boss === DIMA_BOSS ? c.world.kirill?.dimaY ?? c.bossY : c.bossY),
+      hit: (hit, age, c, projectiles) => {
+        const at = hit.boss === DIMA_BOSS && c.world.kirill ? dimaPosition(c) : null;
+        return projectiles.hit(hit, age, at?.x ?? c.bossX, at?.y ?? c.bossY);
+      },
       update: c => {
         const w = c.world;
         view.background.visible = view.body.visible = view.overlay.visible = w.tick >= 0;
+        const at = dimaPosition(c);
         kirill.update(c.living ? w.kirill : null, c.room.settings.kirill, kirillFlights, kirillEffects, c.bossX, c.bossY, w.bossAngle,
-          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt, w.bossHp);
+          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt, w.bossHp, at);
         const k = w.kirill, dimaActive = c.living && !c.cinematic && k?.phase === KirillPhase.duo && k.dimaHp > 0;
-        dima.frost.update(k?.dimaFrost ?? w.frost.bruno, w.motionTick, k?.dimaX ?? 0, k?.dimaY ?? 0, dimaActive, (k?.dimaStunUntil ?? 0) > w.motionTick);
-        dima.stun.update(k?.dimaStunUntil ?? 0, c.displayMotion, k?.dimaX ?? 0, k?.dimaY ?? 0, dimaActive);
+        dima.frost.update(k?.dimaFrost ?? w.frost.bruno, w.motionTick, at.x, at.y, dimaActive, (k?.dimaStunUntil ?? 0) > w.motionTick);
+        dima.stun.update(k?.dimaStunUntil ?? 0, c.displayMotion, at.x, at.y, dimaActive);
         const fighting = c.living && !c.cinematic && w.bossHp > 0;
         primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living);

@@ -265,7 +265,7 @@ export class KirillView {
   }
 
   update(state: KirillState | null, settings: KirillSettings | undefined, flights: ReadonlyMap<number, KirillFlightSample>, events: KirillEffectSample[],
-         x: number, y: number, angle: number, motion: number, tick: number, bossScale: number, flightLead: number, dt: number, bossHp = 1) {
+         x: number, y: number, angle: number, motion: number, tick: number, bossScale: number, flightLead: number, dt: number, bossHp = 1, dima?: { x: number; y: number }) {
     const active = !!state && !!settings;
     this.flights.visible = this.fighter.visible = this.effects.visible = this.cast.visible = active;
     if (!state || !settings) {
@@ -277,7 +277,7 @@ export class KirillView {
     const english = state.phase === KirillPhase.final;
     const transforming = state.phase === KirillPhase.transformation || state.phase === KirillPhase.angel;
     this.pose(state, settings, x, y, angle, motion, tick, bossScale, flightLead, dt);
-    this.stage(state, settings, x, y, motion, tick, dt, bossHp);
+    this.stage(state, settings, x, y, motion, tick, dt, bossHp, dima?.x ?? state.dimaX, dima?.y ?? state.dimaY);
     for (const [id, view] of this.flightViews) if (!flights.has(id)) {
       view.root.visible = false;
       this.flightPool.push(view);
@@ -311,7 +311,7 @@ export class KirillView {
   }
 
   /** Angel cutscene and the Andrey/Dima duo; Kirill's own rig is hidden once he has left. */
-  private stage(state: KirillState, settings: KirillSettings, x: number, y: number, motion: number, tick: number, dt: number, bossHp: number) {
+  private stage(state: KirillState, settings: KirillSettings, x: number, y: number, motion: number, tick: number, dt: number, bossHp: number, shownDimaX: number, shownDimaY: number) {
     const angel = state.phase === KirillPhase.angel, duo = state.phase === KirillPhase.duo;
     const progress = angel ? Math.max(0, tick - state.started) / ticks(settings.angelDuration) : -1;
     this.angel.update(progress, x, y, motion);
@@ -319,13 +319,13 @@ export class KirillView {
     if (angel) this.fighter.y += this.angel.rise;
     const entering = angel && progress >= ANGEL_BEATS.leave;
     const andreyX = entering ? entrance(progress, -160, x) : x;
-    const dimaX = entering ? entrance(progress, ARENA_WIDTH + 160, state.dimaX) : state.dimaX;
+    const dimaX = entering ? entrance(progress, ARENA_WIDTH + 160, shownDimaX) : shownDimaX;
     const throwing = (at: number) => { const t = (motion - at) / 20; return at > 0 && t >= 0 && t < 1 ? t : 0; };
     this.andrey.root.visible = entering || duo && bossHp > 0;
     this.dima.root.visible = entering || duo && state.dimaHp > 0;
     if (this.andrey.root.visible) this.andrey.update(andreyX, y, dt, entering ? 1 : state.andreyFacing, duo ? throwing(state.andreyThrowTick) : 0, settings.bodyRadiusX, settings.bodyRadiusY);
     else this.andrey.reset();
-    if (this.dima.root.visible) this.dima.update(dimaX, state.dimaY, dt, entering ? -1 : state.dimaFacing, duo ? throwing(state.dimaThrowTick) : 0, settings.bodyRadiusX, settings.bodyRadiusY);
+    if (this.dima.root.visible) this.dima.update(dimaX, shownDimaY, dt, entering ? -1 : state.dimaFacing, duo ? throwing(state.dimaThrowTick) : 0, settings.bodyRadiusX, settings.bodyRadiusY);
     else this.dima.reset();
   }
 
