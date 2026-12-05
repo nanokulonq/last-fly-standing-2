@@ -39,7 +39,7 @@ Class-selection buttons show static portraits composed from each class's in-game
 | Q / E or HUD buttons | Immediate class abilities; aimed abilities use the last arena cursor point |
 | F3 | Toggle diagnostics |
 
-During a match the arena, HUD and overlay text are not selectable; only editable fields keep selection. Arena mouse presses, including simultaneous left and right buttons, never start a selection or drag and clear any existing selection. Focus loss clears gameplay input; action eligibility belongs to [player](player.md). Tooltips must work on hover/focus, and labels/controls must remain accessible.
+During a match the arena, HUD and overlay text are not selectable; only editable fields keep selection. Arena mouse presses, including simultaneous left and right buttons, never start a selection or drag and clear any existing selection. While the arena is mounted, right-click never opens the browser context menu anywhere on the page except in editable fields, so gameplay input keeps working. Focus loss clears gameplay input; action eligibility belongs to [player](player.md). Tooltips must work on hover/focus, and labels/controls must remain accessible.
 
 ## Match and results
 

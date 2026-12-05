@@ -88,6 +88,11 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
       window.getSelection()?.removeAllRanges();
     };
+    // The native menu would capture input (stuck keys, lost pointerup); editable fields keep it.
+    const suppressContextMenu = (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) e.preventDefault();
+    };
     const visibility = () => { if (document.hidden) reset(); };
     function cast(slot: string) {
       if (blocked.current) return;
@@ -158,7 +163,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       }
       app.canvas.addEventListener('pointermove', aim); app.canvas.addEventListener('pointerdown', down); app.canvas.addEventListener('mousedown', suppressSelection);
       window.addEventListener('pointerup', up); window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', reset); document.addEventListener('visibilitychange', visibility);
-      window.addEventListener('cast-skill', castEvent);
+      window.addEventListener('cast-skill', castEvent); window.addEventListener('contextmenu', suppressContextMenu);
       app.ticker.add(() => {
         const now = performance.now(), frameMs = now - previousFrame, dt = Math.min(.05, frameMs / 1000); previousFrame = now;
         metrics.frameMs = frameMs; frames++; if (now - fpsAt >= 500) { metrics.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
@@ -314,7 +319,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
     initialize().catch(error => { if (!disposed) useGame.setState({ error: `WebGL could not start: ${String(error)}` }); });
     return () => {
       disposed = true; clearInterval(interval); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', reset); document.removeEventListener('visibilitychange', visibility);
-      window.removeEventListener('cast-skill', castEvent);
+      window.removeEventListener('cast-skill', castEvent); window.removeEventListener('contextmenu', suppressContextMenu);
       projectiles?.destroy();
       for (const view of encounters.values()) view.destroy();
       for (const view of hazards) view.destroy();
