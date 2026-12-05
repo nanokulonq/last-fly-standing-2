@@ -21,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 final class AuthDatabase {
+    private static final String LOCAL_ISSUER = "urn:last-fly-standing:local";
+    private static final String LOCAL_USERNAME = "Test Fly";
     record User(long id, String username, String role) {}
     record Login(String token, AuthSession session) {}
     record Statistics(int maxWave, long totalWaves, double damage, long deaths, long kills) {}
@@ -66,6 +68,12 @@ final class AuthDatabase {
         return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
     Mono<Login> login(String issuer, String subject, String previousToken) {
+        return login(issuer, subject, previousToken, null);
+    }
+    Mono<Login> loginLocal(String previousToken) {
+        return login(LOCAL_ISSUER, "test", previousToken, LOCAL_USERNAME);
+    }
+    private Mono<Login> login(String issuer, String subject, String previousToken, String initialUsername) {
         return execute(() -> {
             long now = Instant.now().getEpochSecond();
             String token = randomToken(), csrf = randomToken(), tokenHash = hash(token);
@@ -74,6 +82,17 @@ final class AuthDatabase {
                 try {
                     try (PreparedStatement p = c.prepareStatement("INSERT INTO users(telegram_issuer,telegram_sub,created_at,last_login_at) VALUES(?,?,?,?) ON CONFLICT(telegram_issuer,telegram_sub) DO UPDATE SET last_login_at=excluded.last_login_at")) {
                         p.setString(1, issuer); p.setString(2, subject); p.setLong(3, now); p.setLong(4, now); p.executeUpdate();
+                    }
+                    if (initialUsername != null) {
+                        String key = usernameKey(initialUsername);
+                        try (PreparedStatement p = c.prepareStatement("""
+                                UPDATE users SET username=?,username_normalized=?
+                                WHERE telegram_issuer=? AND telegram_sub=? AND username IS NULL
+                                AND NOT EXISTS (SELECT 1 FROM users WHERE username_normalized=?)
+                                """)) {
+                            p.setString(1, initialUsername); p.setString(2, key); p.setString(3, issuer); p.setString(4, subject);
+                            p.setString(5, key); p.executeUpdate();
+                        }
                     }
                     User user;
                     try (PreparedStatement p = c.prepareStatement("SELECT id,username,role FROM users WHERE telegram_issuer=? AND telegram_sub=?")) {
@@ -94,14 +113,22 @@ final class AuthDatabase {
         });
     }
     Mono<AuthSession> authenticate(String token, boolean socket) {
-        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) return Mono.empty();
-        return authenticateHash(hash(token), socket);
+        return authenticate(token, socket, true);
     }
-    Mono<AuthSession> attachSocket(AuthSession verified) { return authenticateHash(verified.tokenHash, true); }
-    private Mono<AuthSession> authenticateHash(String tokenHash, boolean socket) {
+    Mono<AuthSession> authenticate(String token, boolean socket, boolean allowLocal) {
+        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) return Mono.empty();
+        return authenticateHash(hash(token), socket, allowLocal);
+    }
+    Mono<AuthSession> attachSocket(AuthSession verified) { return authenticateHash(verified.tokenHash, true, true); }
+    private Mono<AuthSession> authenticateHash(String tokenHash, boolean socket, boolean allowLocal) {
         return execute(() -> {
-            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("SELECT u.id,u.username,u.role,s.csrf_token,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")) {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
+                    SELECT u.id,u.username,u.role,s.csrf_token,s.expires_at
+                    FROM sessions s JOIN users u ON u.id=s.user_id
+                    WHERE s.token_hash=? AND s.expires_at>? AND (? OR u.telegram_issuer<>?)
+                    """)) {
                 p.setString(1, tokenHash); p.setLong(2, Instant.now().getEpochSecond());
+                p.setBoolean(3, allowLocal); p.setString(4, LOCAL_ISSUER);
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) return null;
                     AuthSession auth = new AuthSession(tokenHash, r.getString(4), r.getLong(1), r.getString(2), r.getString(3), r.getLong(5));
@@ -158,7 +185,7 @@ final class AuthDatabase {
         return execute(() -> {
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("UPDATE users SET username=?,username_normalized=? WHERE id=? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?)")) {
                 p.setString(1, username); p.setString(2, usernameKey(username)); p.setLong(3, auth.userId); p.setString(4, auth.tokenHash); p.setLong(5, Instant.now().getEpochSecond());
-                try { if (p.executeUpdate() != 1) throw new AuthFailure(401, "Please sign in with Telegram."); }
+                try { if (p.executeUpdate() != 1) throw new AuthFailure(401, "Please sign in."); }
                 catch (SQLException ex) { if (ex.getErrorCode() == 19) throw new AuthFailure(409, "This username is already taken."); throw ex; }
                 return new User(auth.userId, username, auth.role);
             }

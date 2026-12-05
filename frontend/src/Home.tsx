@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlyArt } from './Art';
 import { Arsenal } from './Arsenal';
-import { chooseUsername, loadAuth, request, useAuth } from './auth';
+import { chooseUsername, loadAuth, loginLocal, request, useAuth } from './auth';
 import { connect, useGame } from './store';
 import { t } from './i18n.mjs';
 import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
@@ -131,13 +131,29 @@ function PlayerName({ username }: { username: string }) {
     <button type="button" className="text-button rename-button" onClick={() => setEditing(true)} aria-label={t('Change username')}><span aria-hidden="true">✎</span> {t('Change')}</button></div>;
 }
 
+function SignIn({ invite }: { invite: string }) {
+  const { loginAvailable, localLoginAvailable } = useAuth();
+  const [signingIn, setSigningIn] = useState(false);
+  async function signIn() {
+    setSigningIn(true);
+    try { await loginLocal(); }
+    catch { useAuth.setState({ error: 'Test account sign-in failed. Please try again.' }); }
+    finally { setSigningIn(false); }
+  }
+  return <div className="entry-form">
+    {localLoginAvailable && <button type="button" className="primary large" disabled={signingIn} onClick={() => void signIn()}>{t(signingIn ? 'Signing in…' : 'Sign in as test user')}</button>}
+    {loginAvailable && <a className={`${localLoginAvailable ? 'secondary' : 'primary'} large telegram-login`} href={`/api/auth/telegram${invite ? `?room=${encodeURIComponent(invite)}` : ''}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a>}
+    {!loginAvailable && !localLoginAvailable && <p role="status">{t('Telegram login is not configured.')}</p>}
+  </div>;
+}
+
 export function Entry() {
   const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-  const { user, status, loginAvailable } = useAuth();
+  const { user, status } = useAuth();
   if (status === 'ready' && user?.username) return <Dashboard key={user.id} userId={user.id} username={user.username} invite={invite}/>;
   return <main className="entry entry--auth"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
     {status === 'loading' ? <p role="status">{t('Loading profile…')}</p> : status === 'error' ? <button className="secondary large" onClick={() => { useAuth.setState({ status: 'loading', error: '' }); void loadAuth(); }}>{t('Try again')}</button> : !user ?
-      <div className="entry-form"><p>{t('Sign in with Telegram to play.')}</p>{loginAvailable ? <a className="primary large telegram-login" href={`/api/auth/telegram${invite ? `?room=${encodeURIComponent(invite)}` : ''}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a> : <p role="status">{t('Telegram login is not configured.')}</p>}</div> :
+      <SignIn invite={invite}/> :
       <UsernameForm label={t('Choose your username')}/>}
   </section><section className="encounter-art" aria-label={t('A squad of flies faces Timur')}><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt={t('Timur')}/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/></section></main>;
 }

@@ -14,6 +14,7 @@ final class AuthSettings {
     static final long LOGIN_SECONDS = 600;
     final String publicOrigin, clientId, clientSecret, issuer, authorizationUri, tokenUri, jwksUri;
     final boolean secure;
+    final String localAuthority;
     final Path database;
 
     AuthSettings(Environment env) {
@@ -24,8 +25,10 @@ final class AuthSettings {
                 || !origin.getScheme().equals("https") && !origin.getScheme().equals("http"))
             throw new IllegalArgumentException("GAME_PUBLIC_URL must be an HTTP(S) origin without a trailing slash.");
         secure = origin.getScheme().equals("https");
-        if (!secure && !origin.getHost().equals("localhost") && !origin.getHost().equals("127.0.0.1"))
+        boolean loopback = origin.getHost().equals("localhost") || origin.getHost().equals("127.0.0.1");
+        if (!secure && !loopback)
             throw new IllegalArgumentException("Telegram login requires HTTPS outside localhost.");
+        localAuthority = !secure && loopback ? origin.getRawAuthority() : null;
         clientId = env.getProperty("game.telegram.client-id", "");
         clientSecret = env.getProperty("game.telegram.client-secret", "");
         issuer = env.getProperty("game.telegram.issuer", "https://oauth.telegram.org");

@@ -7,8 +7,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpCookie;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.reactive.function.server.*;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -17,11 +19,14 @@ import reactor.core.publisher.Mono;
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Configuration
 class AuthWeb {
     static final String ATTRIBUTE = AuthSession.class.getName();
+    private static final Set<String> LOOPBACK_PEERS = Set.of("127.0.0.1", "::1", "::ffff:127.0.0.1");
     private final AuthSettings settings;
     private final AuthDatabase database;
     private final TelegramLogin telegram;
@@ -32,15 +37,27 @@ class AuthWeb {
         return ResponseCookie.from(name, value).httpOnly(true).secure(settings.secure).sameSite("Lax").path("/").maxAge(Duration.ofSeconds(seconds)).build();
     }
     private String cookie(ServerRequest request, String name) { HttpCookie cookie = request.cookies().getFirst(name); return cookie == null ? null : cookie.getValue(); }
-    private Map<String, Object> profile(AuthSession auth) {
+    private boolean localRequest(ServerHttpRequest request) {
+        var peer = request.getRemoteAddress();
+        var headers = request.getHeaders();
+        List<String> forwardedFor = headers.get("X-Forwarded-For");
+        // Vite appends the client address to this header. Require a single loopback hop.
+        return settings.localAuthority != null && peer != null && peer.getAddress() != null && peer.getAddress().isLoopbackAddress()
+                && List.of(settings.localAuthority).equals(headers.get(HttpHeaders.HOST)) && !headers.containsHeader("Forwarded")
+                && (forwardedFor == null || forwardedFor.size() == 1 && LOOPBACK_PEERS.contains(forwardedFor.getFirst()));
+    }
+    private Map<String, Object> profile(AuthSession auth, boolean localLoginAvailable) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("user", auth == null ? null : new AuthDatabase.User(auth.userId, auth.username, auth.role));
         body.put("csrfToken", auth == null ? null : auth.csrfToken);
-        body.put("loginAvailable", settings.configured()); return body;
+        body.put("loginAvailable", settings.configured());
+        body.put("localLoginAvailable", localLoginAvailable);
+        return body;
     }
     @Bean RouterFunction<ServerResponse> authRoutes() {
         return RouterFunctions.route()
-                .GET("/api/auth/me", request -> ServerResponse.ok().bodyValue(profile((AuthSession) request.attributes().get(ATTRIBUTE))))
+                .GET("/api/auth/me", request -> ServerResponse.ok().bodyValue(profile((AuthSession) request.attributes().get(ATTRIBUTE),
+                        localRequest(request.exchange().getRequest()))))
                 .GET("/api/progression/me", request -> database.progress(((AuthSession) request.attributes().get(ATTRIBUTE)).userId)
                         .flatMap(progress -> ServerResponse.ok().bodyValue(progress)))
                 .PUT("/api/progression/me", request -> request.bodyToMono(String.class).defaultIfEmpty("").flatMap(body -> {
@@ -64,6 +81,7 @@ class AuthWeb {
                     return ServerResponse.temporaryRedirect(URI.create(start.location())).cookie(cookie(settings.flowCookieName(), start.cookie(), AuthSettings.LOGIN_SECONDS)).build();
                 }))
                 .GET("/api/auth/callback", this::callback)
+                .POST("/api/auth/local", this::localLogin)
                 .POST("/api/auth/logout", request -> database.logout((AuthSession) request.attributes().get(ATTRIBUTE))
                         .flatMap(done -> ServerResponse.noContent().cookie(cookie(settings.cookieName(), "", 0)).build()))
                 .PUT("/api/profile", request -> request.bodyToMono(String.class).defaultIfEmpty("").flatMap(body -> {
@@ -75,6 +93,14 @@ class AuthWeb {
                 }))
                 .build().filter((request, next) -> next.handle(request)
                         .onErrorResume(AuthFailure.class, ex -> ServerResponse.status(ex.status).bodyValue(Map.of("error", ex.getMessage()))));
+    }
+    private Mono<ServerResponse> localLogin(ServerRequest request) {
+        if (!localRequest(request.exchange().getRequest())) return ServerResponse.notFound().build();
+        if (!List.of(settings.publicOrigin).equals(request.headers().header(HttpHeaders.ORIGIN)))
+            return Mono.error(new AuthFailure(403, "Request origin is not allowed."));
+        return database.loginLocal(cookie(request, settings.cookieName()))
+                .flatMap(login -> ServerResponse.ok().cookie(cookie(settings.cookieName(), login.token(), AuthSettings.SESSION_SECONDS))
+                        .bodyValue(profile(login.session(), true)));
     }
     private Mono<ServerResponse> callback(ServerRequest request) {
         return Mono.defer(() -> {
@@ -105,7 +131,7 @@ class AuthWeb {
             if (!socket && !me && !mutation && !statistics) return chain.filter(exchange);
             if ((socket || mutation) && !settings.publicOrigin.equals(exchange.getRequest().getHeaders().getOrigin())) return reject(exchange, 403, "Request origin is not allowed.");
             HttpCookie cookie = exchange.getRequest().getCookies().getFirst(settings.cookieName());
-            return database.authenticate(cookie == null ? null : cookie.getValue(), false)
+            return database.authenticate(cookie == null ? null : cookie.getValue(), false, localRequest(exchange.getRequest()))
                     .map(auth -> {
                         exchange.getAttributes().put(ATTRIBUTE, auth);
                         Mono<Void> response;
@@ -115,7 +141,7 @@ class AuthWeb {
                         else response = chain.filter(exchange.mutate().principal(Mono.just(auth)).build());
                         return response;
                     })
-                    .defaultIfEmpty(me ? chain.filter(exchange) : reject(exchange, 401, "Please sign in with Telegram."))
+                    .defaultIfEmpty(me ? chain.filter(exchange) : reject(exchange, 401, "Please sign in."))
                     .flatMap(response -> response);
         };
     }

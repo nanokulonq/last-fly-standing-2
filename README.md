@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-Cooperative top-down browser bullet hell for 1–10 players. Sign in with Telegram, choose a unique game username and survive endless shuffled boss waves together, or choose a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes), [waves](specs/waves.md) and [accounts/persistence](specs/authentication.md). Rooms live in memory; profiles and sessions use local SQLite.
+Cooperative top-down browser bullet hell for 1–10 players. Survive endless shuffled boss waves together or choose a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes), [waves](specs/waves.md) and [accounts/persistence](specs/authentication.md). Rooms live in memory; profiles and sessions use local SQLite.
 
 ## Documentation
 
@@ -23,7 +23,7 @@ Requires **JDK 25**, **Node.js 22.12+ or 24 LTS**, and internet access for initi
 
 Content parameter records and client controls are generated from [canonical definitions](specs/content-settings.md) automatically by Gradle and npm builds. Node.js is required for server builds too.
 
-Configure [Telegram login](#telegram-login-setup), then open [the local game](http://localhost:8090/), sign in and choose a game username on first entry. Create a room and share its invite link; the host selects the mode and starts; admin members can edit balance. For controls, see [UI](specs/ui.md) and [game loop](specs/game-loop.md).
+Open [the local game](http://localhost:8090/) and select **Sign in as test user**. [Telegram login](#telegram-login-setup) is optional on localhost. Create a room, select a mode and start a match. For controls, see [UI](specs/ui.md) and [game loop](specs/game-loop.md).
 
 If a JAR has already been built, `.\start.ps1 -SkipBuild` launches it. Rebuild after source changes. Use `Ctrl+C` to stop; `.\start.ps1 -Port 9000` selects another port. If script policy blocks launch, use `powershell -ExecutionPolicy Bypass -File .\start.ps1` for that process.
 
@@ -55,7 +55,7 @@ Run in separate terminals:
 npm --prefix frontend run dev
 ```
 
-Open [Vite](http://localhost:5173/). It proxies `/ws` and `/api` to the backend. `BACKEND_URL` in `frontend/.env.local` changes that proxy target. Browser sockets always use the current origin and matching `ws`/`wss`. On Windows, the wrapper may use `--gradle-user-home .tools/gradle-home` with a project-local JDK.
+Set `GAME_PUBLIC_URL=http://localhost:5173` in the backend process, then open [Vite](http://localhost:5173/). It proxies `/ws` and `/api` to the backend. `BACKEND_URL` in `frontend/.env.local` changes that proxy target. Browser sockets always use the current origin and matching `ws`/`wss`. On Windows, the wrapper may use `--gradle-user-home .tools/gradle-home` with a project-local JDK.
 
 For audio discovery, supported formats and playback rules, see [music](specs/ui.md#music). After changing `music/`, rebuild the frontend before rebuilding/restarting the backend so its shared duration catalog matches the audio assets; restart Vite as well when developing. Production playlist changes require rebuilding the client and JAR or Docker image.
 
@@ -76,9 +76,9 @@ Configure a bot in BotFather's **Login Widget** section using [Telegram OIDC](ht
 
 Export variables in the parent shell for `start.ps1` or manual Java/Gradle launches; they do not automatically load `.env`. Compose reads ignored root `.env` using [.env.example](.env.example) and derives its HTTPS origin from `PUBLIC_HOST`. Never put credentials into frontend `VITE_*` variables or Git.
 
-For Vite development, set `GAME_PUBLIC_URL=http://localhost:5173` in the backend process and register that origin and its `/api/auth/callback` in BotFather. Localhost HTTP depends on Telegram allowing the registered development URL; otherwise use a registered HTTPS development origin. API mutations and WebSocket handshakes check the exact public Origin.
+For Telegram sign-in through Vite, register the Vite origin and its `/api/auth/callback` in BotFather. Localhost HTTP depends on Telegram allowing the registered development URL; otherwise use a registered HTTPS development origin. API mutations and WebSocket handshakes check the exact public Origin.
 
-Without credentials the homepage/health checks still work and the UI reports login unavailable. There is no guest or development-login bypass. No real Telegram credentials are needed for the [isolated OIDC test fixture](specs/verification.md#authentication-checks).
+Public play requires Telegram credentials. For loopback HTTP development, see the [local test account contract](specs/authentication.md#local-test-account). No real Telegram credentials are needed for the [isolated OIDC test fixture](specs/verification.md#authentication-checks).
 
 ## Checks
 
@@ -95,4 +95,4 @@ See [verification](specs/verification.md) for focused suites, rendering harnesse
 
 Use [the container deployment guide](docs/DEPLOYMENT.md) for `./build.sh`, Compose, HTTPS, rollback and persistence. Deployment replaces in-memory rooms; schedule it between matches. Use one game replica.
 
-Keyboard and mouse are required; touch controls are outside the current scope. Room invites require a completed Telegram-authenticated profile. Remote devices, multiple saturated rooms, impaired networks and long-duration heap behavior need separate measurements.
+Keyboard and mouse are required; touch controls are outside the current scope. Room invites require a completed profile. Remote devices, multiple saturated rooms, impaired networks and long-duration heap behavior need separate measurements.
