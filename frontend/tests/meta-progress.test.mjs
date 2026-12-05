@@ -92,16 +92,26 @@ test('Ace mark snapshots preserve per-volley charge and expiry in both formats',
   assert.deepEqual(decodeFrame(b).aceMarks, expected);
   assert.deepEqual(decodeFrame(sections(b, FrameSection.aceMarks)).aceMarks, expected);
   assert.deepEqual(decodeFrame(b.slice(0, 448)).aceMarks, []);
+  new DataView(b).setInt32(468, 450, true);
+  expected[0].until = 450;
+  assert.deepEqual(decodeFrame(b).aceMarks, expected);
+  assert.deepEqual(decodeFrame(sections(b, FrameSection.aceMarks)).aceMarks, expected);
 });
 
 test('Ace mark state rejects non-Ace owners, duplicate marks, invalid charge, geometry and deadlines', () => {
-  for (const [at, value, float = false] of [[288, 2], [452, 321], [456, 9], [460, 0], [464, 10], [468, 361],
+  for (const [at, value, float = false] of [[288, 2], [452, 321], [456, 9], [460, 0], [464, 10], [468, 451],
     [472, 15], [476, 14], [480, -1, true], [488, 0, true]]) {
     const b = aceMarksFrame();
     new DataView(b)[float ? 'setFloat32' : 'setInt32'](at, value, true);
     assert.throws(() => decodeFrame(b));
     assert.throws(() => decodeFrame(sections(b, FrameSection.aceMarks)));
   }
+  const single = aceMarksFrame(), view = new DataView(single);
+  view.setInt32(472, 2, true);
+  view.setInt32(476, 3, true);
+  assert.equal(decodeFrame(single).aceMarks[0].until, 360);
+  view.setInt32(468, 361, true);
+  assert.throws(() => decodeFrame(single), /Ace mark/);
   const b = aceMarksFrame(), duplicate = new Uint8Array(528);
   duplicate.set(new Uint8Array(b));
   duplicate.set(new Uint8Array(b, 456), 492);

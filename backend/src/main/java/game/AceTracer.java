@@ -5,9 +5,8 @@ import java.nio.ByteBuffer;
 /** Full-Inertia weapon extensions and bounded, life-bound tracer marks. */
 final class AceTracer {
     static final int MAGIC = 0x41434531, RECORD_BYTES = 36, LIMIT = 32, DURATION = 5 * 60, PELLETS = 5, HITS_PER_STACK = 3;
-    static final double CHANCE = .02, PELLET_FRACTION = .05, BURST_FRACTION = .15;
+    static final double BASE_CHANCE_PERCENT = 2, GUIDE_RANGE = 720, PELLET_FRACTION = .05, BURST_FRACTION = .15;
     private static final double FAN_STEP = Math.toRadians(8), CONE = Math.toRadians(18), TURN = Math.toRadians(120) * Engine.DT;
-    private static final double RANGE_SQUARED = 720 * 720;
 
     private static final class Mark {
         CombatTarget target;
@@ -51,6 +50,8 @@ final class AceTracer {
         if (!fan && shot.definition != Projectiles.GUIDED_ACE && shot.definition != Projectiles.TRACER) return false;
         Engine.Player owner = e.players.get(shot.owner);
         if (owner == null || !owner.alive() || !(owner.kit instanceof Ace ace) || !ace.full(e, owner)) return false;
+        double range = Upgrades.aceGuideRange(owner.upgrades.count(Upgrades.Card.LEAD_SIGHT));
+        double rangeSquared = range * range;
         double heading = Math.atan2(shot.vy, shot.vx), offset = angleDelta(heading, shot.launchAngle);
         double desired = offset, smallest = CONE;
         var targets = e.targets.all();
@@ -58,7 +59,7 @@ final class AceTracer {
             CombatTarget target = targets.get(i);
             if (!target.eligible()) continue;
             double dx = target.x() - shot.x, dy = target.y() - shot.y;
-            if (dx * dx + dy * dy > RANGE_SQUARED || dx * shot.vx + dy * shot.vy <= 0) continue;
+            if (dx * dx + dy * dy > rangeSquared || dx * shot.vx + dy * shot.vy <= 0) continue;
             double direction = angleDelta(Math.atan2(dy, dx), shot.launchAngle);
             if (Math.abs(direction) < smallest) {
                 smallest = Math.abs(direction);
@@ -78,7 +79,7 @@ final class AceTracer {
         return Math.IEEEremainder(angle - reference, Math.TAU);
     }
 
-    void attach(Engine e, CombatTarget target, Engine.Bullet shot) {
+    void attach(Engine e, Engine.Player owner, CombatTarget target, Engine.Bullet shot) {
         boolean fan = shot.definition == Projectiles.FAN_TRACER;
         int volley = fan ? shot.fanVolley : shot.id;
         Mark free = null;
@@ -86,7 +87,7 @@ final class AceTracer {
             if (mark.target == target && mark.life == target.life() && mark.volley == volley) {
                 if (fan && mark.hits >= 0) {
                     if (mark.pellets == 1) {
-                        mark.until = e.motionTick + DURATION;
+                        mark.until = e.motionTick + Upgrades.aceFanMarkTicks(owner.upgrades.count(Upgrades.Card.SUSTAINED_BARRAGE));
                         mark.keepUntil = Math.max(mark.keepUntil, mark.until);
                         mark.pellets++;
                     } else if (e.motionTick < mark.until) mark.pellets++;

@@ -472,7 +472,7 @@ export function decodeFrame(buffer) {
       const actor = actors.find(a => a.id === mark.id), key = `${mark.volley}:${mark.boss}`;
       const owned = (ownerCounts.get(mark.id) ?? 0) + 1;
       if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || owned > 32 || seen.has(key) || mark.volley <= 0 || mark.boss < 0 || mark.boss > DIMA_BOSS
-          || mark.until <= motionTick || mark.until > motionTick + 300 || mark.hits < 0 || mark.hits >= mark.required
+          || mark.until <= motionTick || mark.until > motionTick + (mark.required === 3 ? 300 : 390) || mark.hits < 0 || mark.hits >= mark.required
           || mark.required < 3 || mark.required > 15 || mark.required % 3 !== 0
           || mark.x < 0 || mark.x > ARENA_WIDTH || mark.y < 0 || mark.y > ARENA_HEIGHT || mark.radius <= 0 || mark.radius > ARENA_WIDTH)
         throw new Error('Invalid Ace mark state');

@@ -16,6 +16,16 @@ final class Ace extends FlyClass {
         super.died(e, p);
         if (tracer != null) tracer.clear();
     }
+    static boolean usesGuide(Engine.Player p) {
+        return p.kit.kind == DEFINITION && switch (p.equipped) {
+            case AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT -> true;
+            default -> false;
+        };
+    }
+    static boolean usesSingleTracer(Engine.Player p) {
+        return p.kit.kind == DEFINITION && (p.equipped == MetaProgress.Node.TRACER_BELT || p.equipped == MetaProgress.Node.ZEROED_TARGET);
+    }
+    static boolean usesFan(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped == MetaProgress.Node.WIDE_FRONT; }
     boolean full(Engine e, Engine.Player p) { return stacks == Upgrades.inertiaCap(e, p) && e.motionTick < stackUntil; }
     boolean overload(Engine e) { return e.motionTick < eUntil; }
     private boolean afterburner(Engine e) { return e.motionTick < qUntil; }
@@ -30,9 +40,9 @@ final class Ace extends FlyClass {
     }
     @Override void dash(Engine e, Engine.Player p) { addInertia(e, p); }
     @Override boolean weapon(Engine e, Engine.Player p) {
-        if (p.equipped == MetaProgress.Node.INERTIA || !full(e, p)) return super.weapon(e, p);
+        if (!usesGuide(p) || !full(e, p)) return super.weapon(e, p);
         boolean tracerShot = p.equipped != MetaProgress.Node.AUTO_AIM && e.projectileCount() < Engine.CAP
-                && e.random.nextDouble() < AceTracer.CHANCE;
+                && e.random.nextDouble() < Upgrades.value(e, p, Upgrades.Card.HEATED_BELT) / 100;
         return AceTracer.fire(e, p, tracerShot);
     }
     @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) {
@@ -45,7 +55,7 @@ final class Ace extends FlyClass {
         if (shot.definition == Projectiles.TRACER && p.equipped == MetaProgress.Node.ZEROED_TARGET
                 || shot.definition == Projectiles.FAN_TRACER && p.equipped == MetaProgress.Node.WIDE_FRONT) {
             if (tracer == null) tracer = new AceTracer();
-            tracer.attach(e, target, shot);
+            tracer.attach(e, p, target, shot);
         } else if (tracer != null && (shot.definition == Projectiles.ACE || shot.definition == Projectiles.GUIDED_ACE)) {
             tracer.charge(e, p, target);
         }

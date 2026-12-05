@@ -1,12 +1,15 @@
 package game;
 
 import static game.MetaProgress.Node.*;
+import static game.Upgrades.Card.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Map;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -73,6 +76,79 @@ class AceProgressTest {
             assertEquals(1, e.bullets.size());
             assertSame(roll < .02 ? Projectiles.TRACER : Projectiles.GUIDED_ACE, e.bullets.getFirst().definition);
             assertEquals(Engine.round(Classes.damage(e, p) * (roll < .02 ? 10 : 1)), e.bullets.getFirst().damage);
+        }
+    }
+
+    @Test void cardPoolsReplaceOnlyTheIntendedAceCards() {
+        var e = arena(INERTIA, 0);
+        var p = e.players.get(1);
+        for (var node : List.of(INERTIA, AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT)) {
+            p.equipped = node;
+            boolean singleTracer = node == TRACER_BELT || node == ZEROED_TARGET;
+            assertEquals(node == INERTIA, Upgrades.available(p, BALLISTICS));
+            assertEquals(node != INERTIA, Upgrades.available(p, LEAD_SIGHT));
+            assertEquals(node == INERTIA || node == AUTO_AIM, Upgrades.available(p, RED_BULL));
+            assertEquals(singleTracer, Upgrades.available(p, HEATED_BELT));
+            assertEquals(node == WIDE_FRONT, Upgrades.available(p, SUSTAINED_BARRAGE));
+            assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
+            assertEquals(7, Arrays.stream(Upgrades.Card.values()).filter(c -> "ACE".equals(c.owner) && Upgrades.available(p, c)).count());
+        }
+        var queen = e.join(2, "Broodmother");
+        queen.kit = new Queen();
+        assertTrue(Upgrades.available(queen, BALLISTICS));
+        assertFalse(Upgrades.available(queen, LEAD_SIGHT));
+    }
+
+    @Test void rareCardsPreviewRealStackedValuesAndLeaveOffersAtTheirCaps() {
+        for (var card : List.of(HEATED_BELT, SUSTAINED_BARRAGE)) {
+            boolean heated = card == HEATED_BELT;
+            var e = arena(heated ? ZEROED_TARGET : WIDE_FRONT, 0);
+            e.wave = 2;
+            var p = e.players.get(1);
+            for (var other : Upgrades.Card.values()) if (other != card && "ACE".equals(other.owner))
+                p.upgrades.stacks[other.ordinal()] = other.limit();
+            p.upgrades.stacks[card.ordinal()] = heated ? 5 : 4;
+            e.upgrades.open(e);
+            var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+            var offer = (Map<?, ?>)((List<?>)snapshot.get("rare")).getFirst();
+            assertEquals(card.name(), offer.get("id"));
+            assertEquals(heated ? 4.5 : 6.2, (double)offer.get("current"), 1e-8);
+            assertEquals(heated ? 5 : 6.5, (double)offer.get("next"), 1e-8);
+            e.upgrades.choose(e, p.id, e.epoch, e.wave, card.name());
+            assertEquals(heated ? 6 : 5, p.upgrades.count(card));
+            e.upgrades.open(e);
+            assertTrue(p.upgrades.rare.isEmpty());
+        }
+    }
+
+    @Test void leadSightExtendsAcquisitionWithoutChangingSpeedOrFullInertiaGate() {
+        var e = arena(AUTO_AIM, 0);
+        var p = e.players.get(1);
+        p.x = 100; p.y = 420;
+        var targets = e.targets.all();
+        ((MetaProgressTest.Target)targets.getFirst()).x = 875;
+        ((MetaProgressTest.Target)targets.get(1)).enabled = false;
+        ((MetaProgressTest.Target)targets.get(2)).enabled = false;
+        full(e); e.classes.shoot(e, p);
+        var shot = e.bullets.getLast();
+        assertFalse(AceTracer.guide(e, shot));
+        p.upgrades.stacks[LEAD_SIGHT.ordinal()] = 1;
+        assertTrue(AceTracer.guide(e, shot));
+        assertEquals(e.settings.playerBulletSpeed(), Math.hypot(shot.vx, shot.vy), 1e-8);
+        ((Ace)p.kit).stacks--;
+        assertFalse(AceTracer.guide(e, shot));
+    }
+
+    @Test void upgradedTracerRollCapsAtFivePercentAndAppliesOnlyToSingleTracers() {
+        for (double roll : List.of(.04999, .05)) {
+            var e = arena(ZEROED_TARGET, roll);
+            var p = e.players.get(1);
+            p.upgrades.stacks[HEATED_BELT.ordinal()] = 6;
+            full(e); e.classes.shoot(e, p);
+            assertSame(roll < .05 ? Projectiles.TRACER : Projectiles.GUIDED_ACE, e.bullets.getLast().definition);
+            p.equipped = WIDE_FRONT;
+            e.classes.shoot(e, p);
+            assertSame(Projectiles.GUIDED_ACE, e.bullets.getLast().definition);
         }
     }
 
@@ -154,6 +230,19 @@ class AceProgressTest {
         e.classes.shoot(e, p); step(e, 6);
         assertEquals(1, AceTracer.frameCount(e));
         Classes.hurt(e, p, p.hp);
+        assertEquals(0, AceTracer.frameCount(e));
+    }
+
+    @Test void cappedSustainedBarrageKeepsTheFanMarkForSixAndAHalfSeconds() {
+        var e = arena(WIDE_FRONT, 0);
+        var p = e.players.get(1);
+        p.upgrades.stacks[SUSTAINED_BARRAGE.ordinal()] = 5;
+        full(e); e.classes.shoot(e, p);
+        for (int i = 0; i < 9 && AceTracer.frameCount(e) == 0; i++) e.step();
+        assertEquals(1, AceTracer.frameCount(e));
+        step(e, 389);
+        assertEquals(1, AceTracer.frameCount(e));
+        step(e, 1);
         assertEquals(0, AceTracer.frameCount(e));
     }
 
