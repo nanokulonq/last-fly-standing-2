@@ -44,21 +44,20 @@ function useResource<T>(path: string) {
   return { data: result.path === path ? result.data : undefined, failed: result.path === path && result.failed, retry: () => retry(value => value + 1) };
 }
 
-function MetricNumber({ stats, metric, compact = true }: { stats: Statistics; metric: StatisticMetric; compact?: boolean }) {
+function MetricNumber({ stats, metric }: { stats: Statistics; metric: StatisticMetric }) {
   const value = statisticValue(stats, metric);
   const full = formatStatistic(value, metric, false);
-  return <span className="metric-number" title={full} aria-label={full}>{formatStatistic(value, metric, compact)}</span>;
+  return <span className="metric-number" title={full} aria-label={full}>{formatStatistic(value, metric)}</span>;
 }
 
 export function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; userId: number }) {
   const [metric, setMetric] = useState<StatisticMetric>('maxWave');
-  const [compact, setCompact] = useState(true);
   const path = leaderboard ? `/api/leaderboard?metric=${metric}` : '/api/statistics/me';
   const { data, failed, retry } = useResource<Statistics | { entries: Leader[] }>(path);
   const entries = data && 'entries' in data ? data.entries : undefined;
   const columns = [metric, ...metrics.filter(key => key !== metric)];
   return <>
-    <div className="statistics-intro"><p>{leaderboard ? t('Top 100 players · Choose a ranking') : t('Your lifetime results across all completed matches.')}</p><div className="statistics-actions"><label><input type="checkbox" checked={!compact} onChange={event => setCompact(!event.target.checked)}/>{t('Full numbers')}</label><button className="text-button" onClick={retry}>{t('Refresh')}</button></div></div>
+    <div className="statistics-intro"><p>{leaderboard ? t('Top 100 players · Choose a ranking') : t('Your lifetime results across all completed matches.')}</p></div>
     {leaderboard && <div className="ranking-filters" role="group" aria-label={t('Rank by')}>{metrics.map(key => <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>{metricLabel(key)}</button>)}</div>}
     <p className="statistics-note">{t('Statistics update after a match ends. K/D = kills / max(deaths, 1).')}</p>
     {failed ? <div className="home-status panel" role="alert"><p>{t('Could not load statistics. Please try again.')}</p><button className="secondary" onClick={retry}>{t('Try again')}</button></div> : !data ? <div className="home-status panel" role="status">{t('Loading statistics…')}</div> : entries ? entries.length === 0 ?
@@ -67,9 +66,9 @@ export function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; 
         // Competition ranks share a place for equal values; the server orders ties by account ID.
         const value = statisticValue(entry.statistics, metric);
         const rank = entries.findIndex(item => statisticValue(item.statistics, metric) === value) + 1;
-        return <tr key={entry.id} className={entry.id === userId ? 'is-you' : ''}><td><span className={`rank-place${rank <= 3 ? ' podium' : ''}`}>{rank}</span></td><th scope="row"><span className="rank-name"><span title={entry.username}>{entry.username}</span>{entry.id === userId && <small>{t('(you)')}</small>}</span></th>{columns.map(key => <td key={key} className={key === metric ? 'sorted' : ''}><MetricNumber stats={entry.statistics} metric={key} compact={compact}/></td>)}</tr>;
+        return <tr key={entry.id} className={entry.id === userId ? 'is-you' : ''}><td><span className={`rank-place${rank <= 3 ? ' podium' : ''}`}>{rank}</span></td><th scope="row"><span className="rank-name"><span title={entry.username}>{entry.username}</span>{entry.id === userId && <small>{t('(you)')}</small>}</span></th>{columns.map(key => <td key={key} className={key === metric ? 'sorted' : ''}><MetricNumber stats={entry.statistics} metric={key}/></td>)}</tr>;
       })}</tbody></table></div> :
-      <div className="personal-stats">{metrics.map(key => <article className={`stat-card panel stat-card--${key}`} key={key}><span>{metricLabel(key)}</span><strong><MetricNumber stats={data as Statistics} metric={key} compact={compact}/></strong><small>{key === 'maxWave' ? t('Highest wave cleared') : key === 'totalWaves' ? t('All cleared waves') : key === 'damage' ? t('Damage dealt to bosses') : key === 'deaths' ? t('All recorded deaths') : key === 'kills' ? t('Waves cleared while alive') : t('Kills per death')}</small>{key === 'damage' && compact && (data as Statistics).damage >= 1_000_000 && <small className="exact-stat">{formatStatistic((data as Statistics).damage, 'damage', false)}</small>}</article>)}</div>}
+      <div className="personal-stats">{metrics.map(key => <article className={`stat-card panel stat-card--${key}`} key={key}><span>{metricLabel(key)}</span><strong><MetricNumber stats={data as Statistics} metric={key}/></strong><small>{key === 'maxWave' ? t('Highest wave cleared') : key === 'totalWaves' ? t('All cleared waves') : key === 'damage' ? t('Damage dealt to bosses') : key === 'deaths' ? t('All recorded deaths') : key === 'kills' ? t('Waves cleared while alive') : t('Kills per death')}</small>{key === 'damage' && (data as Statistics).damage >= 1_000_000 && <small className="exact-stat">{formatStatistic((data as Statistics).damage, 'damage', false)}</small>}</article>)}</div>}
   </>;
 }
 

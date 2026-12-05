@@ -50,9 +50,6 @@
 .play-option > small { color: #a8b69d; font-size: 12px; margin: 9px 0 24px; min-height: 18px; }
 .play-option > button { margin-top: auto; justify-content: space-between; white-space: normal; }
 .statistics-intro { display: flex; align-items: center; gap: 20px; justify-content: space-between; flex-wrap: wrap; color: #b6c2ac; line-height: 1.5; }
-.statistics-actions { display: flex; gap: 22px; align-items: center; }
-.statistics-actions label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.statistics-actions input { accent-color: var(--lime); width: 16px; height: 16px; }
 .statistics-note { color: #98a58f; font-size: 13px; line-height: 1.65; margin: 18px 0 24px; }
 .ranking-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
 .ranking-filters button { border: 1px solid #3c4934; color: #b9c5b0; background: #1b2419; border-radius: 9px; padding: 11px 16px; font-size: 14px; min-height: 44px; }
@@ -117,7 +114,7 @@
   .play-options { grid-template-columns: 1fr; gap: 16px; }.play-option { padding: 24px; }.option-symbol { margin-bottom: 15px; }
   .play-option > p { margin-bottom: 24px; }.personal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .stat-card { padding: 20px 16px; }.stat-card > strong { font-size: 29px; margin: 16px 0 12px; }.stat-card > span { font-size: 13px; }
-  .statistics-intro { gap: 12px; }.statistics-actions { width: 100%; justify-content: space-between; }.statistics-note { font-size: 12px; margin: 16px 0 20px; }
+  .statistics-intro { gap: 12px; }.statistics-note { font-size: 12px; margin: 16px 0 20px; }
   .ranking-filters { gap: 7px; margin-top: 20px; }.ranking-filters button { font-size: 13px; padding: 10px 12px; }
   .leaderboard-table th, .leaderboard-table td { padding: 15px 14px; }.home-status { padding: 28px 20px; }.home-status h2 { font-size: 21px; }
   .rank-name > span { max-width: 100px; }.leaderboard-table .sorted { text-align: left; }

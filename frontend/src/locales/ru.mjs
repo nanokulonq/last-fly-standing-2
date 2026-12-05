@@ -71,8 +71,6 @@ export default {
   'K/D': 'К/Д',
   'Top 100 players · Choose a ranking': 'Топ-100 игроков · Выберите категорию',
   'Your lifetime results across all completed matches.': 'Ваши результаты за все завершённые матчи.',
-  'Full numbers': 'Полные числа',
-  'Refresh': 'Обновить',
   'Rank by': 'Категория рейтинга',
   'Statistics update after a match ends. K/D = kills / max(deaths, 1).': 'Статистика обновляется после завершения матча. К/Д = убийства / смерти; при нуле смертей делим на 1.',
   'Could not load statistics. Please try again.': 'Не удалось загрузить статистику. Попробуйте ещё раз.',
