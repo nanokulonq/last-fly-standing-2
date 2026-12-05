@@ -120,6 +120,45 @@ class KirillTest {
         assertEquals(Math.PI, e.body().angle);
     }
 
+    private static Engine.Player decoy(Engine e, Engine.Player owner, double x, double y) {
+        owner.buff.decoyUntil = e.motionTick + 100_000;
+        owner.buff.decoy.inRound = true;
+        owner.buff.decoy.hp = 1;
+        place(owner.buff.decoy, x, y);
+        return owner.buff.decoy;
+    }
+
+    @Test void anActiveDecoyDrawsKirillsPursuitKeyboardsAndMumbledPhrases() {
+        Engine e = match();
+        Engine.Player host = e.players.get(1), guest = e.players.get(2);
+        host.invulnerableUntil = guest.invulnerableUntil = 1 << 30;
+        place(host, e.body().x + 300, e.body().y);
+        place(guest, e.body().x + 320, e.body().y + 40);
+        Engine.Player decoy = decoy(e, host, e.body().x - 900, e.body().y - 300);
+        double startX = e.body().x;
+        e.step();
+        assertTrue(e.body().x < startX, "Kirill turns from the nearby flies toward the decoy");
+        assertEquals(Math.atan2(decoy.y - e.body().y, decoy.x - e.body().x), e.body().angle, 1e-6);
+
+        kirill(e).hazards.throwKeyboard(e, Kirill.target(e, true));
+        KirillHazards.Flight keyboard = kirill(e).hazards.flights.stream().filter(f -> f.kind == KEYBOARD).findFirst().orElseThrow();
+        assertTrue(keyboard.vx < 0 && keyboard.vy < 0, "Keyboards fly at the decoy instead of the farthest fly");
+
+        slowBoss(e, 4000);
+        bringQuestionToBoss(e);
+        e.step();
+        assertEquals(KirillHazards.MUMBLE_COUNT, mumbles(e));
+        double toDecoy = Math.atan2(decoy.y - e.body().y, decoy.x - e.body().x);
+        for (var f : kirill(e).hazards.flights) if (f.kind == MUMBLE)
+            assertTrue(Math.abs(Math.atan2(Math.sin(Math.atan2(f.vy, f.vx) - toDecoy), Math.cos(Math.atan2(f.vy, f.vx) - toDecoy))) <= .35 + 1e-9);
+
+        kirill(e).phase = FINAL;
+        e.targets.primary().effects.resetFrost();
+        double finalX = e.body().x;
+        e.step();
+        assertTrue(e.body().x < finalX, "The final pursuit follows the decoy too");
+    }
+
     private static long mumbles(Engine e) {
         return kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).count();
     }

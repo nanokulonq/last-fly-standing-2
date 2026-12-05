@@ -12,6 +12,10 @@ Randomly colored Java Core questions fly toward Kirill without rotating througho
 
 While stunned, Kirill neither consumes questions, mumbles phrases nor becomes embarrassed by their contact; they continue flying and damaging players through him. He cannot throw keyboards, including extra throws triggered by coconut outcomes. Existing questions, phrases, keyboards and coconuts keep their independent spawn, flight, damage, cracking and burst/pull simulation; falling-coconut healing remains an arena interaction. Volt's separate area cleanup can still retire these objects.
 
+## Decoys
+
+While a decoy is active, the decoy nearest Kirill replaces every fly he would otherwise choose: his preparation and final-phase pursuit (including the next target after a book hit), interview and coconut keyboard throws and every phrase of a mumbled fan, still with the usual angular jitter. A book swing already in progress keeps its locked direction, and the decoy itself takes no damage. Andrey's group target and Dima's chase follow the same nearest-decoy rule in the [duo](#andrey-and-dima).
+
 ## Body contact
 
 Kirill's upright ellipse is solid in every combat phase, including while stunned. Sweep it against the flies' movement with fly-radius padding. Resolve the contact on the outside so flies can slide along the body, including during a dash. The body deals its configured, [wave-scaled](waves.md#hp-and-damage-scaling) damage per fly on contact, with the configured interval between damage ticks. Damage protection and the shared stun gate preserve HP while the body continues to block movement. Kirill leaves clearance between the body and the arena edges.
