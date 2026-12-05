@@ -191,6 +191,13 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .settings-turnstile .tiny-icon { background: #45382e; }
 .settings-turnstile .section-label { color: #e1b990; }
 .boss-status-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 4vw, 32px); }
+.boss-status-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 2vw, 22px); }
+.boss-status-trio .boss-label strong { font-size: clamp(10px, 1.3vw, 14px); }
+@media (max-width: 600px) {
+  .boss-status-trio .boss-heading { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .boss-status-trio .boss-health-value { font-size: 12px; }
+  .boss-status-trio .boss-health-value small { font-size: 10px; }
+}
 .boss-status--bruno .boss-label, .boss-status--bruno .boss-health-value { color: #a5eaff; }
 .boss-status--bruno .boss-bar { background: #20343c; }
 .boss-status--bruno .boss-bar i { background: #54c9ed; }

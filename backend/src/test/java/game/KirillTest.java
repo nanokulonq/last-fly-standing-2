@@ -457,7 +457,7 @@ class KirillTest {
         assertEquals(ANGEL, kirill(e).phase);
         assertEquals(motion, e.motionTick);
         e.step();
-        assertEquals(DUO, kirill(e).phase);
+        assertEquals(FINALE, kirill(e).phase);
         assertEquals(e.combat().andreyHp(), e.bossMaxHp());
         assertEquals(e.bossMaxHp(), e.body().hp);
         assertEquals(e.combat().dimaHp(), kirill(e).duo.dimaHp);
@@ -467,6 +467,11 @@ class KirillTest {
         assertFalse(e.waveCleared, "Dima still stands");
         kirill(e).duo.dimaHp = 1;
         e.spawn(0, kirill(e).duo.dimaX, kirill(e).duo.dimaY, 0, 3000, 5, 0);
+        e.step();
+        assertEquals(0, kirill(e).duo.dimaHp);
+        assertFalse(e.waveCleared, "Yaroslav still stands");
+        var car = kirill(e).car;
+        e.spawn(0, car.x, car.y, 0, 3000, e.combat().yaroslavHp(), 0);
         e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         assertEquals(0, kirill(e).hazards.size());

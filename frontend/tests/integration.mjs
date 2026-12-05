@@ -18,7 +18,7 @@ try {
   assert.deepEqual(host.room.matchResults, []);
   host.send({ type: 'surrender' }); await host.wait(c => c.messages.some(m => /No match/.test(m.message ?? '')));
   assert.equal(host.room.state, 'LOBBY');
-  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, kirillHp: 1, andreyHp: 1, dimaHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
+  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, kirillHp: 1, andreyHp: 1, dimaHp: 1, yaroslavHp: 1, mentorHp: 1, alexanderHp: 1, vladHp: 1, vladGothHp: 1,
     mentorSpeed: 0, alexanderSpeed: 0, vladSpeed: 0, vladGothSpeed: 0, vladRageDuration: 0, brunoHp: 1,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.bossHp === 1);

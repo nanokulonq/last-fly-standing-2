@@ -2,6 +2,8 @@ import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { Timur, timurTextures } from '../Timur';
 import { Bruno, brunoTexture } from '../Bruno';
 import { KirillView, kirillTextures } from '../Kirill';
+import { kirillBossCoordinate } from '../KirillDuo';
+import { YaroslavView, yaroslavTextures } from '../Yaroslav';
 import { MentorView, mentorTextures } from '../Mentor';
 import { VladView, vladTextures } from '../Vlad';
 import { gothTextures, gothCoordinate } from '../VladGoths';
@@ -9,7 +11,7 @@ import { vladCameraCue } from '../vladScene.mjs';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
-import { BrunoPhase, DIMA_BOSS, FightPhase, KirillFlight, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import { BrunoPhase, DIMA_BOSS, YAROSLAV_BOSS, FightPhase, KirillFlight, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT, type CameraCue } from '../arenaGeometry.mjs';
 import { kirillEffects, kirillFlights, type Impact } from '../store';
 import type { Lifecycle, Registry, ViewFrame } from './types';
@@ -32,16 +34,6 @@ function cameraCue(cue: CameraCue, key: string, age: number, duration: number, x
   cue.key = key; cue.age = age; cue.duration = duration; cue.x = x; cue.y = y; cue.hold = hold;
   return true;
 }
-/** Status rigs are owned by the encounter view, with independent target positions. */
-const dimaShown = { x: 0, y: 0 };
-/** Dima's displayed position, interpolated between the last two frames with the primary boss's alpha. */
-function dimaPosition(c: ViewFrame) {
-  const k = c.world.kirill;
-  dimaShown.x = k ? c.world.previousDimaX + (k.dimaX - c.world.previousDimaX) * c.alpha : 0;
-  dimaShown.y = k ? c.world.previousDimaY + (k.dimaY - c.world.previousDimaY) * c.alpha : 0;
-  return dimaShown;
-}
-
 function status(art: VoltArt, overlay: Container) {
   const frost = new BossFrostVfx(), stun = new BossStunVfx(art);
   overlay.addChild(frost.root, stun.root);
@@ -113,21 +105,30 @@ const timurModule = {
     };
   },
 };
-type KirillArt = [Awaited<ReturnType<typeof kirillTextures>>, VoltArt, Texture];
+type KirillArt = [Awaited<ReturnType<typeof kirillTextures>>, VoltArt, Texture, Awaited<ReturnType<typeof yaroslavTextures>>];
 const kirillModule = {
-  id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/kirill_background.webp')]),
-  create: ([art, volt, background]: KirillArt): EncounterView => {
-    const view = layers(background), kirill = new KirillView(art);
-    view.body.addChild(kirill.flights, kirill.fighter, kirill.cast);
-    const primary = status(volt, view.overlay), dima = status(volt, view.overlay);
+  id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/kirill_background.webp'), yaroslavTextures()]),
+  create: ([art, volt, background, carArt]: KirillArt): EncounterView => {
+    const view = layers(background), kirill = new KirillView(art), car = new YaroslavView(carArt);
+    view.body.addChild(car.route, kirill.flights, kirill.fighter, kirill.cast, car.root);
+    const primary = status(volt, view.overlay), dima = status(volt, view.overlay), yaroslav = status(volt, view.overlay);
     view.overlay.addChild(kirill.effects);
+    const dimaShown = { x: 0, y: 0 };
     let destroyed = false;
     const reset = () => {
       kirill.reset();
+      car.reset();
       view.background.visible = view.body.visible = view.afterActors.visible = view.overlay.visible = false;
     };
     reset();
-    return { ...view, reset, spectate: primaryCameraTarget,
+    return { ...view, reset, spectate: (c, target) => {
+      const k = c.world.kirill;
+      if (c.world.bossHp > 0 || k?.phase !== KirillPhase.finale || k.dimaHp <= 0 && k.car.hp <= 0)
+        return primaryCameraTarget(c, target);
+      const boss = k.dimaHp > 0 ? DIMA_BOSS : YAROSLAV_BOSS;
+      target.x = kirillBossCoordinate(c, boss, 'x');
+      target.y = kirillBossCoordinate(c, boss, 'y');
+    },
       camera: (c, cue) => {
         const k = c.world.kirill, settings = c.room.settings.kirill;
         if (!settings || !k) return false;
@@ -138,8 +139,8 @@ const kirillModule = {
       clip: (x, y, nx, ny, c) => {
         const settings = c.world.kirill ? c.room.settings.kirill : undefined;
         if (!settings) return null;
-        // Andrey and Dima are not solid; only Kirill's body blocks flies.
-        let contact = c.world.kirill?.phase === KirillPhase.duo ? null
+        // Only Kirill's body blocks flies.
+        let contact = c.world.kirill?.phase === KirillPhase.finale ? null
           : clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY);
         // Course objects are solid too; predict against their extrapolated drift.
         for (const f of kirillFlights.values()) if (f.kind === KirillFlight.obstacle) {
@@ -149,19 +150,23 @@ const kirillModule = {
         }
         return contact;
       },
-      hit: (hit, age, c, projectiles) => {
-        const at = hit.boss === DIMA_BOSS && c.world.kirill ? dimaPosition(c) : null;
-        return projectiles.hit(hit, age, at?.x ?? c.bossX, at?.y ?? c.bossY);
-      },
+      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age,
+        kirillBossCoordinate(c, hit.boss, 'x'), kirillBossCoordinate(c, hit.boss, 'y')),
       update: c => {
         const w = c.world;
         view.background.visible = view.body.visible = view.overlay.visible = w.tick >= 0;
-        const at = dimaPosition(c);
+        dimaShown.x = kirillBossCoordinate(c, DIMA_BOSS, 'x');
+        dimaShown.y = kirillBossCoordinate(c, DIMA_BOSS, 'y');
         kirill.update(c.living ? w.kirill : null, c.room.settings.kirill, kirillFlights, kirillEffects, c.bossX, c.bossY, w.bossAngle,
-          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt, w.bossHp, at);
-        const k = w.kirill, dimaActive = c.living && !c.cinematic && k?.phase === KirillPhase.duo && k.dimaHp > 0;
-        dima.frost.update(k?.dimaFrost ?? w.frost.bruno, w.motionTick, at.x, at.y, dimaActive, (k?.dimaStunUntil ?? 0) > w.motionTick);
-        dima.stun.update(k?.dimaStunUntil ?? 0, c.displayMotion, at.x, at.y, dimaActive);
+          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt, w.bossHp, dimaShown);
+        const k = w.kirill, dimaActive = c.living && !c.cinematic && k?.phase === KirillPhase.finale && k.dimaHp > 0;
+        const carX = kirillBossCoordinate(c, YAROSLAV_BOSS, 'x'), carY = kirillBossCoordinate(c, YAROSLAV_BOSS, 'y');
+        const carState = k?.car, carActive = c.living && !!carState && carState.hp > 0;
+        car.update(c.living ? k : null, c.room.settings.kirill, carX, carY, w.tick + c.extrapolate * 60, c.displayMotion, c.dt);
+        yaroslav.frost.update(carState?.frost ?? w.frost.bruno, w.motionTick, carX, carY, carActive, (carState?.stunUntil ?? 0) > w.motionTick);
+        yaroslav.stun.update(carState?.stunUntil ?? 0, c.displayMotion, carX, carY, carActive);
+        dima.frost.update(k?.dimaFrost ?? w.frost.bruno, w.motionTick, dimaShown.x, dimaShown.y, dimaActive, (k?.dimaStunUntil ?? 0) > w.motionTick);
+        dima.stun.update(k?.dimaStunUntil ?? 0, c.displayMotion, dimaShown.x, dimaShown.y, dimaActive);
         const fighting = c.living && !c.cinematic && w.bossHp > 0;
         primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living);

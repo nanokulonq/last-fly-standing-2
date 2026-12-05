@@ -94,7 +94,7 @@ class WaveScalingTest {
             e.leave(2);
             e.body().hp = 0;
             if (e.encounter instanceof TimurEncounter fight) { fight.phase = TimurEncounter.Phase.FINAL; fight.bruno.hp = 0; }
-            else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.DUO;
+            else if (e.encounter instanceof KirillEncounter) kirill(e).phase = Kirill.Phase.FINALE;
             else if (e.encounter instanceof MentorEncounter m) { m.phase = MentorEncounter.Phase.FINAL; m.assistantHp = 0; }
             if (e.encounter instanceof VladEncounter v) v.phase = VladEncounter.FINAL;
             e.checkWaveClear(); e.frame(); chooseUpgrades(e); e.step(); finishCountdown(e);

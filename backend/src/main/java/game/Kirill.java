@@ -8,13 +8,14 @@ import static game.KirillSettings.ticks;
 
 /** Kirill's phase clock is independent of the clock for movement and book attacks. */
 final class Kirill {
-    enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL, ANGEL, DUO }
+    enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL, ANGEL, FINALE }
 
-    static final int MAGIC = 0x4b495232;
+    static final int MAGIC = FrameSections.KIRILL;
     private static final double BODY_CLEARANCE = .01;
 
     final KirillHazards hazards = new KirillHazards();
     final KirillDuo duo = new KirillDuo();
+    final YaroslavCar car = new YaroslavCar();
     Phase phase = Phase.PREPARATION;
     private final Set<Integer> bookHits = new HashSet<>();
     int started, embarrassedUntil, bookTick, bookCooldown, chaseTarget;
@@ -28,13 +29,14 @@ final class Kirill {
         bookAngle = 0;
         hazards.reset();
         duo.reset();
+        car.reset();
     }
 
     void step(Engine e, double oldX, double oldY) {
         KirillSettings settings = e.settings.kirill();
-        if (phase == Phase.DUO) {
-            // Kirill has left: Andrey and Dima act on their own target clocks while arena hazards keep flying.
+        if (phase == Phase.FINALE) {
             duo.step(e, hazards, e.targets.get(Engine.HitBoss.DIMA));
+            car.step(e, e.targets.get(Engine.HitBoss.YAROSLAV));
             hazards.step(e, this, oldX, oldY);
             hazards.separatePlayers(e);
             return;
@@ -198,6 +200,7 @@ final class Kirill {
         boostUntil = 0;
         hazards.clearCombat();
         duo.place(e);
+        car.place(e);
     }
 
     /** Fraction of the angel cutscene by which Kirill's health bar starts and finishes refilling. */
@@ -209,11 +212,12 @@ final class Kirill {
             double heal = Engine.clamp((age / (double) duration - ANGEL_HEAL_START) / (ANGEL_HEAL_END - ANGEL_HEAL_START), 0, 1);
             e.body().hp = Engine.round(e.bossMaxHp() * heal);
             if (age < duration) return;
-            phase = Phase.DUO;
+            phase = Phase.FINALE;
             started = e.tick;
             e.targets.nextStage();
             e.targets.resetEffects();
             duo.begin(e);
+            car.begin(e);
             hazards.beginDuo(e.motionTick);
             return;
         }
@@ -264,7 +268,7 @@ final class Kirill {
     }
 
     int frameBytes(int actors, boolean snapshot, double scale) {
-        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale) + KirillDuo.BYTES;
+        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale) + KirillDuo.BYTES + YaroslavCar.BYTES;
     }
 
     void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
@@ -275,5 +279,6 @@ final class Kirill {
         }
         hazards.frame(e, out, snapshot, scale);
         duo.frame(e, out, e.targets.get(Engine.HitBoss.DIMA));
+        car.frame(e, out, e.targets.get(Engine.HitBoss.YAROSLAV));
     }
 }

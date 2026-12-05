@@ -107,7 +107,7 @@ class TongueAttack {
             if (hit) {
                 Classes.hurt(e, p, e.combat().tongue(), mx, my); p.tongueHitTick = e.tick; tongueHits.add(p.id);
                 // Rewind and lethal hits must not drag a rescued/dead fly back into danger.
-                if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) TimurEncounter.displace(e, p, mx - p.x, my - p.y);
+                if (e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) e.displace(p, mx - p.x, my - p.y, TimurEncounter.DISPLACE_TICKS);
             }
         }
     }

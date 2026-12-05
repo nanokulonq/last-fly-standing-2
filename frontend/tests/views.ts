@@ -10,7 +10,7 @@ import { flyTextures } from '../src/Fly';
 import { timurTextures } from '../src/Timur';
 import { voltTextures } from '../src/VoltVfx';
 import { symbioteTextures } from '../src/SymbioteVfx';
-import { idleVladExtras, idleKit, idleKirillDuo, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
+import { idleVladExtras, idleKit, idleKirillFinale, BrunoPhase, FightPhase, KirillPhase, BRUNO_Y } from '../src/protocol.mjs';
 import type { CameraCue } from '../src/arenaGeometry.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
 import { PassiveMeter } from '../src/PassiveMeter';
@@ -35,7 +35,7 @@ async function run() {
     mentorEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},assistantEyes:{phase:0,time:0,target:0,left:0,right:0,strikeX:0,strikeY:0,locked:0},
     planes:{count:0,flights:[],removed:[]}, beamPhase: 2, beamAxis: 0, beamTime: 1, facing: 1, walkTime: 1, count: 128, flights: [], removed: [], money: [] };
   world.vlad = { ...idleVladExtras(), phase: 0, started: 0, facing: 1, walkTime: 1, strikeTime: -1, size: 1, keys: {count:0,flights:[],removed:[]}, combines: {count:0,flights:[],removed:[]} };
-  world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1, ...idleKirillDuo() };
+  world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 1, ...idleKirillFinale() };
   for (let i = 1; i <= 128; i++) {
     arrowState.set(i, { id: i, mode: 0, tick: 0, speed: 500, vx: 0, vy: 500,
       points: Array.from({ length: 18 }, (_, n) => n % 2 ? 40 + i * 5 + Math.floor(n / 2) * 10 : 80 + i * 10) });

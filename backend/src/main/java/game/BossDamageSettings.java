@@ -22,8 +22,9 @@ public record BossDamageSettings(
         double vladGothKiss,
         double vladKey,
         double vladMelee,
-        double vladSword) {
-    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0);
+        double vladSword,
+        double yaroslavRunover) {
+    private static final BossDamageSettings DEFAULTS = new BossDamageSettings(1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 4.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0);
     public static BossDamageSettings defaults() { return DEFAULTS; }
 
     public BossDamageSettings {
@@ -69,5 +70,7 @@ public record BossDamageSettings(
         vladMelee = Engine.round(vladMelee);
         Settings.check(vladSword, 0.0, 100000.0);
         vladSword = Engine.round(vladSword);
+        Settings.check(yaroslavRunover, 0.0, 100000.0);
+        yaroslavRunover = Engine.round(yaroslavRunover);
     }
 }

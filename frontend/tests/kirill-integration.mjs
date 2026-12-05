@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
-import { BrunoPhase, KirillEffect, KirillFlight, KirillPhase } from '../src/protocol.mjs';
+import { BrunoPhase, CarPhase, KirillEffect, KirillFlight, KirillPhase, YAROSLAV_BOSS } from '../src/protocol.mjs';
 
 const host = await new Client().open(), guest = await new Client().open(), spectator = await new Client().open();
 let fire, approach;
@@ -14,7 +14,7 @@ try {
   assert.equal(defaults.stunDuration, .75);
   assert.equal(defaults.speed, 400);
   // Keep Kirill still and remove the random course objects from shot and collision checks.
-  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, andreyHp: 6, dimaHp: 6, bossSpeed: 0, kirill: { speed: 0, obstacleCount: 0 }, playerHp: 100,
+  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, andreyHp: 6, dimaHp: 6, yaroslavHp: 6, bossSpeed: 0, kirill: { speed: 0, obstacleCount: 0 }, playerHp: 100,
     playerDamage: 5, playerRate: 12, playerBulletSpeed: 3000, pickupHeartInterval: 600,
     pickupUpgradeMinInterval: 600, pickupUpgradeMaxInterval: 600 } });
   await guest.wait(c => c.room.settings.bossHp === 12);
@@ -71,15 +71,33 @@ try {
 
   fire = setInterval(() => host.shootBoss(), 80);
   const angel = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.angel && c.frame);
+  clearInterval(fire);
+  host.input(0, 0, angel.bossX, angel.bossY, false);
   assert.equal(angel.state, 1);
-  const duo = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.duo && c.frame, 15_000);
-  assert.equal(duo.kirill.andreyMaxHp, 12, 'Base HP scales with two players');
-  assert.equal(duo.kirill.dimaMaxHp, 12);
-  assert.ok(duo.kirill.dimaHp > 0 && duo.bossHp > 0);
-  const completed = await host.wait(c => c.room.choosingUpgrades && c.frame, 30_000);
+  assert.ok(angel.kirill.car.x > 0 && angel.kirill.car.hp === 0, 'The entrance point is available during the cutscene');
+  const finale = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.finale && c.frame, 15_000);
+  assert.equal(finale.kirill.andreyMaxHp, 12, 'Base HP scales with two players');
+  assert.equal(finale.kirill.dimaMaxHp, 12);
+  assert.equal(finale.kirill.car.hp, 12);
+  assert.equal(finale.kirill.car.maxHp, 12);
+  assert.ok(finale.kirill.dimaHp > 0 && finale.bossHp > 0);
+  const warned = await host.wait(c => c.frame?.kirill?.car.phase === CarPhase.warning && c.frame);
+  const drove = await host.wait(c => {
+    const car = c.frame?.kirill?.car;
+    return car?.phase === CarPhase.driving && (car.x !== warned.kirill.car.x || car.y !== warned.kirill.car.y) && c.frame;
+  });
+  assert.equal(drove.kirill.car.endX, warned.kirill.car.endX, 'The locked route survives across frames');
+  fire = setInterval(() => host.shootBoss(), 80);
+  let hitYaroslav = false;
+  const completed = await host.wait(c => {
+    hitYaroslav ||= c.frame?.impacts.some(hit => hit.boss === YAROSLAV_BOSS);
+    return c.room.choosingUpgrades && c.frame?.kirill?.car.hp === 0 && c.frame;
+  }, 30_000);
   clearInterval(fire);
   assert.equal(completed.bossHp, 0);
   assert.equal(completed.kirill.dimaHp, 0);
+  assert.equal(completed.kirill.car.hp, 0);
+  assert.ok(hitYaroslav);
   const epoch = completed.epoch;
   await Promise.all([host, guest].map(c => c.chooseUpgrades()));
   await spectator.wait(c => c.frame?.epoch === epoch + 1);
@@ -89,7 +107,7 @@ try {
   assert.equal(spectator.frame.kirill, null);
   assert.equal(spectator.frame.actors.length, 2);
   assert.ok(spectator.frame.actors.every(a => a.hp === spectator.room.players.find(p => p.id === a.id).upgrades.stats.playerHp));
-  console.log('Kirill integration: settings, body collision, stun, late snapshot, mumbled phrases, revival, coconut burst, angel, Andrey and Dima and next-wave cleanup passed.');
+  console.log('Kirill integration: settings, body collision, stun, late snapshot, mumbled phrases, revival, coconut burst, angel, three-boss finale, and next-wave cleanup passed.');
 } finally {
   clearInterval(approach);
   clearInterval(fire);

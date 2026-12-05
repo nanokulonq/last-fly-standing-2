@@ -234,11 +234,12 @@ final class KirillHazards implements ArenaHazards.Source {
         f.oldY = f.y;
         f.x += f.vx * dt;
         f.y += f.vy * dt;
-        if (boss.phase == Kirill.Phase.DUO) {
-            // Andrey and Dima deflect course objects, but only Kirill gets the boost and labels.
-            if (boss.duo.andreyAlive(e)) bounceOffBody(f, e.body().x, e.body().y, r, settings);
-            if (boss.duo.dimaAlive()) bounceOffBody(f, boss.duo.dimaX, boss.duo.dimaY, r, settings);
-        } else if (bounceOffBody(f, e.body().x, e.body().y, r, settings)) {
+        double rx = settings.bodyRadiusX() + r, ry = settings.bodyRadiusY() + r;
+        if (boss.phase == Kirill.Phase.FINALE) {
+            if (boss.duo.andreyAlive(e)) bounceOffBody(f, e.body().x, e.body().y, rx, ry);
+            if (boss.duo.dimaAlive()) bounceOffBody(f, boss.duo.dimaX, boss.duo.dimaY, rx, ry);
+            if (boss.car.alive()) bounceOffBody(f, boss.car.x, boss.car.y, settings.yaroslavRadiusX() + r, settings.yaroslavRadiusY() + r);
+        } else if (bounceOffBody(f, e.body().x, e.body().y, rx, ry)) {
             if (e.targets.canAct(e.targets.primary()) && e.motionTick >= f.until) {
                 f.until = e.motionTick + ticks(OBSTACLE_LABEL_COOLDOWN);
                 boss.boostUntil = e.motionTick + ticks(settings.boostDuration());
@@ -259,8 +260,7 @@ final class KirillHazards implements ArenaHazards.Source {
     }
 
     /** Pushes a course object out of a boss ellipse and reflects its velocity; true on contact. */
-    private static boolean bounceOffBody(Flight f, double bx, double by, double r, KirillSettings settings) {
-        double rx = settings.bodyRadiusX() + r, ry = settings.bodyRadiusY() + r;
+    private static boolean bounceOffBody(Flight f, double bx, double by, double rx, double ry) {
         double u = (f.x - bx) / rx, v = (f.y - by) / ry, distance = Math.hypot(u, v);
         if (distance >= 1) return false;
         if (distance == 0) { u = 1; distance = 1; }
@@ -338,16 +338,18 @@ final class KirillHazards implements ArenaHazards.Source {
         return first;
     }
 
-    /** Questions home on Kirill, then on Andrey while he stands and on Dima after him. */
+    /** Questions home on the first surviving boss in cast order. */
     private static double[] questionTarget(Engine e, Kirill boss) {
-        if (boss.phase == Kirill.Phase.DUO && !boss.duo.andreyAlive(e) && boss.duo.dimaAlive())
-            return new double[] { boss.duo.dimaX, boss.duo.dimaY };
+        if (boss.phase == Kirill.Phase.FINALE && !boss.duo.andreyAlive(e)) {
+            if (boss.duo.dimaAlive()) return new double[] { boss.duo.dimaX, boss.duo.dimaY };
+            if (boss.car.alive()) return new double[] { boss.car.x, boss.car.y };
+        }
         return new double[] { e.body().x, e.body().y };
     }
 
     private boolean question(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         if (e.motionTick >= f.until) return true;
-        if (boss.phase == Kirill.Phase.DUO) return duoQuestion(e, boss, f, oldX, oldY, dt, settings);
+        if (boss.phase == Kirill.Phase.FINALE) return finaleQuestion(e, boss, f, oldX, oldY, dt, settings);
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
         double hit = e.targets.canAct(e.targets.primary())
                 ? Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.body().x, e.body().y, settings.questionBossPadding())
@@ -368,8 +370,8 @@ final class KirillHazards implements ArenaHazards.Source {
         return false;
     }
 
-    /** Without Kirill, a question that reaches Andrey or Dima is simply consumed: nobody mumbles an answer. */
-    private boolean duoQuestion(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
+    /** The remaining bosses consume questions without answering them. */
+    private boolean finaleQuestion(Engine e, Kirill boss, Flight f, double oldX, double oldY, double dt, KirillSettings settings) {
         double nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
         KirillDuo duo = boss.duo;
         double hit = Double.POSITIVE_INFINITY;
@@ -377,6 +379,8 @@ final class KirillHazards implements ArenaHazards.Source {
             hit = Kirill.entry(settings, f.x, f.y, nx, ny, oldX, oldY, e.body().x, e.body().y, settings.questionBossPadding());
         if (duo.dimaAlive() && e.targets.canAct(e.targets.get(Engine.HitBoss.DIMA)))
             hit = Math.min(hit, Kirill.entry(settings, f.x, f.y, nx, ny, duo.dimaOldX, duo.dimaOldY, duo.dimaX, duo.dimaY, settings.questionBossPadding()));
+        if (boss.car.alive() && e.targets.canAct(e.targets.get(Engine.HitBoss.YAROSLAV)))
+            hit = Math.min(hit, boss.car.entry(settings, f.x, f.y, nx, ny, settings.questionBossPadding()));
         damageQuestion(e, f, nx, ny, settings.questionHitRadius(), hit, true);
         if (Double.isFinite(hit)) return true;
         f.x = nx;

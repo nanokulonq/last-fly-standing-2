@@ -190,7 +190,7 @@ function Match(audio: AudioVolumeProps) {
   const ended = room.state === 'VICTORY' || room.state === 'DEFEAT';
   const countingDown = !ended && (room.startCountdown ?? -1) >= 0;
   const countdownLabel = room.wave > 1 ? t("Next wave starts in") : t("Match starts in");
-  const kirill = room.encounter === 'KIRILL', kirillState = world.kirill, kirillDuo = kirill && kirillState?.phase === KirillPhase.duo;
+  const kirill = room.encounter === 'KIRILL', kirillState = world.kirill, kirillFinale = kirill && kirillState?.phase === KirillPhase.finale;
   const brunoPhase = world.bruno.phase;
   const dual = world.fightPhase === FightPhase.revival || world.fightPhase === FightPhase.final;
   const showBruno = !ended && (dual || isBrunoActive(brunoPhase) || brunoPhase === BrunoPhase.outro);
@@ -214,11 +214,12 @@ function Match(audio: AudioVolumeProps) {
 
         <div className="match-top">
           <div className="wave-counter" role="status">{room.mode === 'BOSS' ? t("Boss battle") : t`Wave ${room.wave}`}</div>
-          <div className={(dual || kirillDuo || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
-            {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirillDuo ? 'Andrey' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={kirillDuo && kirillState ? kirillState.andreyMaxHp : room.bossMaxHp}
+          <div className={kirillFinale && !!kirillState?.car.x ? 'boss-status-trio' : (dual || kirillFinale || !!world.mentor && world.mentor.phase > 0) && !ended ? 'boss-status-pair' : undefined}>
+            {(!showBruno || dual) && <BossHealth name={room.encounter === 'VLAD' ? 'Vlad Levchik' : room.encounter === 'MENTOR' ? 'IT Mentor' : kirillFinale ? 'Andrey' : kirill ? KIRILL_NAME : 'Timur'} hp={world.bossHp} max={kirillFinale && kirillState ? kirillState.andreyMaxHp : room.bossMaxHp}
               phase={world.vlad && !ended ? t`Phase ${world.vlad.phase < 2 ? 1 : world.vlad.phase === 2 ? 2 : world.vlad.phase < 5 ? 3 : 4}` : world.mentor && !ended ? t`Phase ${world.mentor.phase < 2 ? 1 : world.mentor.phase < 4 ? 2 : 3}` : kirill && !ended ? t(kirillPhaseLabels[kirillState?.phase ?? KirillPhase.preparation]) : undefined}/>}
             {showBruno && <BossHealth name="Bruno" hp={world.bruno.hp} max={room.brunoMaxHp}/>}
-            {kirillDuo && kirillState && <BossHealth name="Dima" hp={kirillState.dimaHp} max={kirillState.dimaMaxHp}/>}
+            {kirillFinale && kirillState && <BossHealth name="Dima" hp={kirillState.dimaHp} max={kirillState.dimaMaxHp}/>}
+            {kirillFinale && !!kirillState?.car.x && <BossHealth name="Yaroslav" hp={kirillState.car.hp} max={kirillState.car.maxHp}/>}
             {!ended && world.mentor && world.mentor.phase > 0 && <BossHealth name="Assistant Alexander" hp={world.mentor.assistantHp} max={world.mentor.assistantMaxHp}/>}
           </div>
           {!ended && world.vlad && world.vlad.rageUntil > world.motionTick && <div className="spectating vlad-rage" role="status">{t`Rage · ${Math.ceil((world.vlad.rageUntil-world.motionTick)/60)}s`}</div>}

@@ -34,8 +34,10 @@ public record WaveScalingSettings(
         double vladHp,
         double vladKey,
         double vladMelee,
-        double vladSword) {
-    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
+        double vladSword,
+        double yaroslavHp,
+        double yaroslavRunover) {
+    private static final WaveScalingSettings DEFAULTS = new WaveScalingSettings(10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0);
     public static WaveScalingSettings defaults() { return DEFAULTS; }
 
     public WaveScalingSettings {
@@ -73,5 +75,7 @@ public record WaveScalingSettings(
         Settings.check(vladKey, 0.0, 1000.0);
         Settings.check(vladMelee, 0.0, 1000.0);
         Settings.check(vladSword, 0.0, 1000.0);
+        Settings.check(yaroslavHp, 0.0, 1000.0);
+        Settings.check(yaroslavRunover, 0.0, 1000.0);
     }
 }

@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { Arena } from '../src/Arena';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
-import { BrunoPhase, FightPhase, KirillPhase, idleKit, idleFrost, idleKirillDuo } from '../src/protocol.mjs';
+import { BrunoPhase, FightPhase, KirillPhase, idleKit, idleFrost, idleKirillFinale } from '../src/protocol.mjs';
 import { arrowState, useGame, world, type Room } from '../src/store';
 import '../src/style.css';
 
@@ -62,7 +62,7 @@ function cutscene(kind: string) {
   world.bruno.time = world.fightTime = 0;
   if (kind === 'kirill') {
     room.encounter = 'KIRILL';
-    world.kirill = { phase: KirillPhase.transformation, started: world.tick, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 0, ...idleKirillDuo() };
+    world.kirill = { phase: KirillPhase.transformation, started: world.tick, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 0, ...idleKirillFinale() };
   } else if (kind === 'absorption') world.fightPhase = FightPhase.absorption;
   else world.bruno.phase = BrunoPhase.intro;
 }
