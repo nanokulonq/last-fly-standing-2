@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
-import { BrunoPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
+import { BrunoPhase, DIMA_BOSS, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
   const buffer = new ArrayBuffer(549), v = new DataView(buffer); let p = 0;
@@ -96,7 +96,7 @@ test('invalid truncated and trailing frames are rejected', () => {
 
 const KIRILL_SECTION_OFFSET = 340;
 function kirillFrame(withNuke = false) {
-  const size = KIRILL_SECTION_OFFSET + (withNuke ? 40 : 0) + 44 + 12 + 36 + 4 + 16;
+  const size = KIRILL_SECTION_OFFSET + (withNuke ? 40 : 0) + 44 + 12 + 36 + 4 + 16 + 56;
   const data = new ArrayBuffer(size), v = new DataView(data);
   v.setInt32(76, 1, true); v.setInt32(80, 7, true);
   v.setInt32(216, 0x434c5331, true); v.setInt32(220, 1, true); v.setInt32(224, 7, true);
@@ -115,6 +115,8 @@ function kirillFrame(withNuke = false) {
   i(81); i(KirillFlight.cracking); i(4); i(424); f(1300); f(670); f(0); f(0); i(477);
   i(1); i(80);
   i(1); i(KirillEffect.mock); i(438); f(700); f(670);
+  // Andrey and Dima: Dima's position and health, both maxima, facings, throw ticks, Dima's Frost and stun.
+  f(2200); f(900); f(60); f(100); f(120); i(-1); i(1); i(400); i(410); i(3); i(500); f(.25); f(.8); i(0);
   assert.equal(at, size);
   return data;
 }
@@ -131,7 +133,12 @@ test('Kirill section decodes actor controls, hazard deltas and effects with or w
     assert.deepEqual(kirill.removed, [80]);
     assert.deepEqual(kirill.effects, [{ kind: KirillEffect.mock, tick: 438, x: 700, y: 670 }]);
     assert.equal(pickups.nukes[0]?.boss, withNuke ? 2 : undefined);
+    assert.deepEqual([kirill.dimaX, kirill.dimaY, kirill.dimaHp, kirill.dimaMaxHp, kirill.andreyMaxHp], [2200, 900, 60, 100, 120]);
+    assert.deepEqual([kirill.andreyFacing, kirill.dimaFacing, kirill.andreyThrowTick, kirill.dimaThrowTick, kirill.dimaStunUntil], [-1, 1, 400, 410, 0]);
+    assert.deepEqual(kirill.dimaFrost, { stacks: 3, freezeUntil: 500, freezePower: .25, scale: Math.fround(.8) });
   }
+  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.angel), true);
+  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.duo), false);
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.transformation), true);
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.final), false);
 });
@@ -159,11 +166,29 @@ test('confirmed player hits coexist with Kirill controls, hazards and optional p
 });
 
 test('Kirill section rejects corrupt state, mismatched actors and out-of-range hazard records', () => {
-  for (const [relativeOffset, value] of [[4, 4], [16, 1501], [24, 0], [28, 8], [40, 65], [52, 5], [56, 6], [84, 2049], [92, 129], [96, 3]]) {
+  for (const [relativeOffset, value] of [[4, 6], [16, 1501], [24, 0], [28, 8], [40, 129], [52, 8], [56, 6], [84, 2049], [92, 129], [96, 7],
+    [124, 0], [128, 0], [132, 0], [136, 0], [140, -1], [144, -1], [148, -1], [148, 31], [152, -1], [164, -1]]) {
     const data = kirillFrame();
     new DataView(data).setInt32(KIRILL_SECTION_OFFSET + relativeOffset, value, true);
     assert.throws(() => decodeFrame(data), /Kirill/, `relative offset ${relativeOffset}`);
   }
+  const course = kirillFrame(), view = new DataView(course);
+  view.setInt32(KIRILL_SECTION_OFFSET + 52, KirillFlight.obstacle, true);
+  view.setInt32(KIRILL_SECTION_OFFSET + 56, 4, true);
+  assert.equal(decodeFrame(course).kirill.flights[0].kind, KirillFlight.obstacle);
+  view.setInt32(KIRILL_SECTION_OFFSET + 56, 5, true);
+  assert.throws(() => decodeFrame(course), /Kirill/, 'unknown course object');
+  view.setInt32(KIRILL_SECTION_OFFSET + 56, 4, true);
+  for (const [kind, variants] of [[KirillFlight.andreyItem, 6], [KirillFlight.dimaItem, 3]]) {
+    const items = kirillFrame(), itemView = new DataView(items);
+    itemView.setInt32(KIRILL_SECTION_OFFSET + 52, kind, true);
+    itemView.setInt32(KIRILL_SECTION_OFFSET + 56, variants - 1, true);
+    assert.equal(decodeFrame(items).kirill.flights[0].kind, kind);
+    itemView.setInt32(KIRILL_SECTION_OFFSET + 56, variants, true);
+    assert.throws(() => decodeFrame(items), /Kirill/, `unknown item ${kind}`);
+  }
+  view.setInt32(KIRILL_SECTION_OFFSET + 96, KirillEffect.review, true);
+  assert.equal(decodeFrame(course).kirill.effects[0].kind, KirillEffect.review);
   const data = kirillFrame();
   new DataView(data).setInt32(KIRILL_SECTION_OFFSET + 16, 90, true);
   assert.equal(decodeFrame(data).kirill.bookTick, 90);

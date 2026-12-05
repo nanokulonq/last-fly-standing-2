@@ -12,7 +12,7 @@ try {
   guest.send({ type: 'match', mode: 'BOSS', boss: 'KIRILL' });
   await guest.wait(c => c.messages.some(m => m.type === 'error' && /host/.test(m.message)));
   assert.equal(guest.room.mode, 'WAVES');
-  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, brunoHp: 1, kirillHp: 1, mentorHp: 1, vladHp: 1, vladSpeed: 0,
+  host.send({ type: 'settings', settings: { playerHp: 1000, bossHp: 1, brunoHp: 1, kirillHp: 1, andreyHp: 1, dimaHp: 1, mentorHp: 1, vladHp: 1, vladSpeed: 0,
     playerDamage: 100, playerRate: 10, playerBulletSpeed: 3000, bossSpeed: 0 } });
   await guest.wait(c => c.room.settings.playerHp === 1000);
   for (const boss of ['TIMUR', 'KIRILL', 'MENTOR', 'VLAD']) {

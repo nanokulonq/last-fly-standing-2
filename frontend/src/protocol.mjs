@@ -6,9 +6,20 @@ import { isProjectileStyle } from './projectiles.mjs';
 export const MAX_PLAYERS = 10;
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
 export const FightPhase = Object.freeze({ opening: 0, turnstiles: 1, absorption: 2, revival: 3, final: 4 });
-export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3 });
-export const KirillFlight = Object.freeze({ question: 0, mumble: 1, keyboard: 2, coconut: 3, cracking: 4 });
-export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2 });
+export const KirillPhase = Object.freeze({ preparation: 0, interview: 1, transformation: 2, final: 3, angel: 4, duo: 5 });
+export const KirillFlight = Object.freeze({ question: 0, mumble: 1, keyboard: 2, coconut: 3, cracking: 4, obstacle: 5, andreyItem: 6, dimaItem: 7 });
+export const KirillEffect = Object.freeze({ ban: 0, mock: 1, motivation: 2, preparation: 3, learning: 4, petProjects: 5, review: 6 });
+/** Course object variants in wire order. */
+export const KIRILL_COURSE_OBJECTS = 5;
+/** Andrey's PR icon, cap, resume, question marks, red diploma and red pipeline; Dima's two figurines and vodka bottle. */
+export const KIRILL_ANDREY_ITEMS = 6, KIRILL_DIMA_ITEMS = 3;
+/** Bounded Kirill hazard flights (KirillHazards.CAP). */
+export const KIRILL_FLIGHT_CAP = 128;
+/** Presentation ID of Dima, Andrey's partner after the angel carries Kirill away. */
+export const DIMA_BOSS = 9;
+/** Neutral Andrey/Dima fields of the Kirill section before the duo appears. */
+export const idleKirillDuo = () => ({ dimaX: 0, dimaY: 0, dimaHp: 0, dimaMaxHp: 1, andreyMaxHp: 1, andreyFacing: 1, dimaFacing: 1,
+  andreyThrowTick: 0, dimaThrowTick: 0, dimaFrost: idleFrost(), dimaStunUntil: 0 });
 const idleEyes = () => ({ phase: 0, time: 0, target: 0, left: 0, right: 0, strikeX: 0, strikeY: 0, locked: 0 });
 export const idleVladExtras = () => ({ rageUntil: 0, revenge: false, rate: 1,
   goths: /** @type {Array<{x:number,y:number,hp:number,maxHp:number,facing:number,walkTime:number,frost:ReturnType<typeof idleFrost>,stun:number}>} */ ([]),
@@ -20,7 +31,7 @@ export const idleTimurAttacks = () => ({ spin: { phase: 0, time: 0, left: 0, rig
   tongues: /** @type {Array<{phase:number,time:number,target:number,attackId:number,strikeX:number,strikeY:number,tipX:number,tipY:number}>} */ ([]) });
 export const isBrunoCutscene = phase => phase === BrunoPhase.intro || phase === BrunoPhase.outro || phase === BrunoPhase.reviving;
 export const isCutscene = (bruno, fight, kirill = -1, mentor = -1, vlad = -1) =>
-  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || mentor === 1 || mentor === 3 || vlad === 1 || vlad === 3 || vlad === 5;
+  isBrunoCutscene(bruno) || fight === FightPhase.absorption || kirill === KirillPhase.transformation || kirill === KirillPhase.angel || mentor === 1 || mentor === 3 || vlad === 1 || vlad === 3 || vlad === 5;
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
@@ -35,7 +46,7 @@ export const idlePickups = () => ({ slowUntil: 0,
 
 function readKirill(int, float, actors) {
   const phase = int(), started = int(), embarrassedUntil = int(), bookTick = int(), bookAngle = float();
-  if (phase < 0 || phase > KirillPhase.final || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick > 1500
+  if (phase < 0 || phase > KirillPhase.duo || started < 0 || embarrassedUntil < 0 || bookTick < 0 || bookTick > 1500
     || !Number.isFinite(bookAngle) || int() !== actors.length) throw new Error('Invalid Kirill state');
   /** @type {Map<number, {stunnedUntil:number,pullUntil:number}>} */
   const statuses = new Map();
@@ -46,11 +57,14 @@ function readKirill(int, float, actors) {
     statuses.set(id, { stunnedUntil, pullUntil });
   }
   const count = int(), updates = int(), flights = [], ids = new Set();
-  if (count < 0 || count > 64 || updates < 0 || updates > count) throw new Error('Invalid Kirill flight count');
+  if (count < 0 || count > KIRILL_FLIGHT_CAP || updates < 0 || updates > count) throw new Error('Invalid Kirill flight count');
   for (let i = 0; i < updates; i++) {
     const f = { id: int(), kind: int(), variant: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), until: int() };
-    if (f.id <= 0 || ids.has(f.id) || f.kind < 0 || f.kind > KirillFlight.cracking || f.variant < 0 || f.tick < 0 || f.until < 0
-      || f.kind >= KirillFlight.coconut && (f.variant < 1 || f.variant > 5)
+    if (f.id <= 0 || ids.has(f.id) || f.kind < 0 || f.kind > KirillFlight.dimaItem || f.variant < 0 || f.tick < 0 || f.until < 0
+      || (f.kind === KirillFlight.coconut || f.kind === KirillFlight.cracking) && (f.variant < 1 || f.variant > 5)
+      || f.kind === KirillFlight.obstacle && f.variant >= KIRILL_COURSE_OBJECTS
+      || f.kind === KirillFlight.andreyItem && f.variant >= KIRILL_ANDREY_ITEMS
+      || f.kind === KirillFlight.dimaItem && f.variant >= KIRILL_DIMA_ITEMS
       || ![f.x, f.y, f.vx, f.vy].every(Number.isFinite)) throw new Error('Invalid Kirill flight');
     ids.add(f.id);
     flights.push(f);
@@ -62,11 +76,20 @@ function readKirill(int, float, actors) {
   if (effectCount < 0 || effectCount > 128) throw new Error('Invalid Kirill effect count');
   for (let i = 0; i < effectCount; i++) {
     const effect = { kind: int(), tick: int(), x: float(), y: float() };
-    if (effect.kind < 0 || effect.kind > KirillEffect.motivation || effect.tick < 0
+    if (effect.kind < 0 || effect.kind > KirillEffect.review || effect.tick < 0
       || !Number.isFinite(effect.x) || !Number.isFinite(effect.y)) throw new Error('Invalid Kirill effect');
     effects.push(effect);
   }
-  return { phase, started, embarrassedUntil, bookTick, bookAngle, statuses, count, flights, removed, effects };
+  const duo = { dimaX: float(), dimaY: float(), dimaHp: float(), dimaMaxHp: float(), andreyMaxHp: float(),
+    andreyFacing: int(), dimaFacing: int(), andreyThrowTick: int(), dimaThrowTick: int(),
+    dimaFrost: { stacks: int(), freezeUntil: int(), freezePower: float(), scale: float() }, dimaStunUntil: int() };
+  const frost = duo.dimaFrost;
+  if (![duo.dimaX, duo.dimaY, duo.dimaHp, duo.dimaMaxHp, duo.andreyMaxHp].every(Number.isFinite) || duo.dimaX < 0 || duo.dimaX > ARENA_WIDTH || duo.dimaY < 0 || duo.dimaY > ARENA_HEIGHT || duo.dimaMaxHp <= 0 || duo.andreyMaxHp <= 0
+    || duo.dimaHp < 0 || duo.dimaHp > duo.dimaMaxHp || ![-1, 1].includes(duo.andreyFacing) || ![-1, 1].includes(duo.dimaFacing)
+    || duo.andreyThrowTick < 0 || duo.dimaThrowTick < 0 || duo.dimaStunUntil < 0 || frost.stacks < 0 || frost.stacks > 30 || frost.freezeUntil < 0
+    || !Number.isFinite(frost.freezePower) || frost.freezePower < 0 || frost.freezePower > 1 || !Number.isFinite(frost.scale) || frost.scale < 0 || frost.scale > 1)
+    throw new Error('Invalid Kirill duo state');
+  return { phase, started, embarrassedUntil, bookTick, bookAngle, statuses, count, flights, removed, effects, ...duo };
 }
 
 export function decodeFrame(buffer) {
@@ -131,7 +154,7 @@ export function decodeFrame(buffer) {
   for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
   for (const hit of impacts) {
     hit.kind = int();
-    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > 8) throw new Error('Invalid impact style or boss');
+    if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > DIMA_BOSS) throw new Error('Invalid impact style or boss');
   }
   reader.select(FrameSection.phase);
   const fightPhase = int(), fightTime = float(), turnstileCount = int(), turnstileUpdates = int();
@@ -181,7 +204,7 @@ export function decodeFrame(buffer) {
     const nukes = int(); if (nukes < 0 || nukes > 16) throw new Error('Invalid nuke count');
     for (let n=0;n<nukes;n++) {
       const bomb = { id:int(),boss:int(),x:float(),y:float(),land:int() };
-      if (bomb.boss < 0 || bomb.boss > 8 || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
+      if (bomb.boss < 0 || bomb.boss > DIMA_BOSS || !Number.isFinite(bomb.x+bomb.y)) throw new Error('Invalid nuke');
       pickups.nukes.push(bomb);
     }
   }
@@ -324,9 +347,9 @@ export function decodeFrame(buffer) {
       }
     }
   }
-  if (Number(!!kirill) + Number(!!mentor) + Number(!!vlad) > 1 || !kirill && pickups.nukes.some(nuke => nuke.boss === 2)
+  if (Number(!!kirill) + Number(!!mentor) + Number(!!vlad) > 1 || !kirill && pickups.nukes.some(nuke => nuke.boss === 2 || nuke.boss === DIMA_BOSS)
     || !mentor && pickups.nukes.some(nuke => (nuke.boss === 3 || nuke.boss === 4))
-    || !vlad && pickups.nukes.some(nuke => nuke.boss >= 5)) throw new Error('Invalid encounter target');
+    || !vlad && pickups.nukes.some(nuke => nuke.boss >= 5 && nuke.boss <= 8)) throw new Error('Invalid encounter target');
   const volt = { primaryStunUntil: 0, brunoStunUntil: 0, effects: /** @type {Array<{owner:number,kind:number,tick:number,x:number,y:number,fromX:number,fromY:number,radius:number}>} */ ([]) };
   if (reader.optional(0x564c5431)) {
     if (int() !== FrameSection.volt) throw new Error('Invalid Volt section');
@@ -359,7 +382,7 @@ export function decodeFrame(buffer) {
       const state = { id: int(), bonus: float(), boss: int(), markUntil: int(), x: float(), y: float(), rx: float(), ry: float(), ally: int(), linkUntil: int() };
       const actor = actors.find(a => a.id === state.id), ally = actors.find(a => a.id === state.ally);
       if (!actor || actor.kit.kind !== 4 || symbiote.states.has(state.id) || !Number.isFinite(state.bonus) || state.bonus < 0 || state.bonus > 2010
-        || state.boss < -1 || state.boss > 8 || state.markUntil < 0 || state.linkUntil < 0
+        || state.boss < -1 || state.boss > DIMA_BOSS || state.markUntil < 0 || state.linkUntil < 0
         || ![state.x, state.y, state.rx, state.ry].every(Number.isFinite)
         || state.x < 0 || state.x > ARENA_WIDTH || state.y < 0 || state.y > ARENA_HEIGHT || state.rx < 0 || state.ry < 0 || state.rx > ARENA_WIDTH || state.ry > ARENA_HEIGHT
         || (state.boss === -1 ? state.markUntil !== 0 || state.rx !== 0 || state.ry !== 0 : actor.hp <= 0 || state.markUntil <= motionTick || state.rx <= 0 || state.ry <= 0)
@@ -409,12 +432,12 @@ export function decodeFrame(buffer) {
       const size = int(), actor = actors.find(a => a.id === state.id);
       if (!actor || actor.kit.kind !== 4 || seen.has(state.id) || state.until < 0 || state.until > motionTick + 3
           || state.until !== 0 && (state.until <= motionTick || actor.hp <= 0) || !point(state.x, state.y) || !point(state.endX, state.endY)
-          || state.growth < 0 || state.growth > 10 || state.charged < 0 || state.charged > 1 || state.boss < -1 || state.boss > 8
+          || state.growth < 0 || state.growth > 10 || state.charged < 0 || state.charged > 1 || state.boss < -1 || state.boss > DIMA_BOSS
           || state.until === 0 && (state.boss !== -1 || state.growth !== 0) || size < 0 || size > 16 || size * 24 > reader.remaining()) throw new Error('Invalid parasite state');
       seen.add(state.id); const bosses = new Set();
       for (let j = 0; j < size; j++) {
         const spore = { boss: int(), until: int(), x: float(), y: float(), rx: float(), ry: float() };
-        if (spore.boss < 0 || spore.boss > 8 || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 900
+        if (spore.boss < 0 || spore.boss > DIMA_BOSS || bosses.has(spore.boss) || spore.until <= motionTick || spore.until > motionTick + 900
             || !point(spore.x, spore.y) || spore.rx <= 0 || spore.ry <= 0 || spore.rx > ARENA_WIDTH || spore.ry > ARENA_HEIGHT) throw new Error('Invalid attached spore');
         bosses.add(spore.boss); state.spores.push(spore);
       }

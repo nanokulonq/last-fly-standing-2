@@ -79,10 +79,10 @@ export function generate(schema, compatibility) {
       : `    private static final ${name} DEFAULTS = new ${name}(${defaults});\n    public static ${name} defaults() { return DEFAULTS; }\n`;
     code += `\n    public ${name} {\n`;
     for (const m of members) {
-      if (!m.field) code += m.name === 'kirill' ? '        kirill = KirillSettings.defaults();\n' : `        if (${m.name} == null) ${m.name} = ${m.type}.defaults();\n`;
+      if (!m.field) code += `        if (${m.name} == null) ${m.name} = ${m.type}.defaults();\n`;
       else {
         const f = m.field;
-        if (f.fixed && group !== 'kirill') code += `        ${m.name} = ${f.integer ? f.default : number(f.default)};\n`;
+        if (f.fixed) code += `        ${m.name} = ${f.integer ? f.default : number(f.default)};\n`;
         code += `        Settings.check(${m.name}, ${number(f.min)}, ${number(f.max)});\n`;
         if (f.round) code += `        ${m.name} = Engine.round(${m.name});\n`;
       }

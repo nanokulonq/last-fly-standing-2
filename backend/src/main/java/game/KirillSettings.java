@@ -29,39 +29,92 @@ public record KirillSettings(
         double keyboardHitRadius,
         double coconutRadius,
         double coconutBlastRadius,
-        double coconutPullRadius) {
-    private static final KirillSettings DEFAULTS = new KirillSettings(30.0, 30.0, 1.0, 0.35, 0.1, 0.32, 0.9, 0.75, 0.5, 0.65, 10.0, 0.5, 1.37, 1.5, 0.5, 51.0, 91.0, 86.0, 140.0, 88.0, 64.0, 48.0, 12.0, 29.0, 46.0, 32.0, 175.0, 255.0);
+        double coconutPullRadius,
+        double angelDuration,
+        double andreySpeed,
+        double andreyThrowInterval,
+        double boostDuration,
+        double boostMultiplier,
+        double dimaHitHeal,
+        double dimaSpeed,
+        int dimaVolleyCount,
+        double dimaVolleyInterval,
+        int obstacleCount,
+        double obstacleRadius,
+        double speed) {
+    private static final KirillSettings DEFAULTS = new KirillSettings(30.0, 30.0, 1.0, 0.35, 0.1, 0.32, 0.9, 0.75, 0.5, 0.65, 10.0, 0.5, 1.37, 1.5, 0.5, 51.0, 91.0, 86.0, 140.0, 88.0, 64.0, 48.0, 12.0, 29.0, 46.0, 32.0, 175.0, 255.0, 7.0, 260.0, 0.8, 2.0, 1.35, 3.0, 330.0, 8, 1.6, 5, 58.0, 400.0);
     public static KirillSettings defaults() { return DEFAULTS; }
 
     public KirillSettings {
+        preparationDuration = 30.0;
         Settings.check(preparationDuration, 0.5, 600.0);
+        interviewDuration = 30.0;
         Settings.check(interviewDuration, 0.5, 600.0);
+        transformationDuration = 1.0;
         Settings.check(transformationDuration, 0.1, 30.0);
+        bookWindup = 0.35;
         Settings.check(bookWindup, 0.05, 10.0);
+        bookImpactDuration = 0.1;
         Settings.check(bookImpactDuration, 0.05, 5.0);
+        bookRecovery = 0.32;
         Settings.check(bookRecovery, 0.05, 10.0);
+        bookCooldown = 0.9;
         Settings.check(bookCooldown, 0.0, 60.0);
+        stunDuration = 0.75;
         Settings.check(stunDuration, 0.05, 10.0);
+        bodyContactInterval = 0.5;
         Settings.check(bodyContactInterval, 0.05, 30.0);
+        questionInterval = 0.65;
         Settings.check(questionInterval, 0.05, 60.0);
+        questionLifetime = 10.0;
         Settings.check(questionLifetime, 0.25, 60.0);
+        embarrassmentDuration = 0.5;
         Settings.check(embarrassmentDuration, 0.05, 10.0);
+        coconutInterval = 1.37;
         Settings.check(coconutInterval, 0.05, 60.0);
+        coconutCrackDuration = 1.5;
         Settings.check(coconutCrackDuration, 0.05, 30.0);
+        coconutPullDuration = 0.5;
         Settings.check(coconutPullDuration, 0.05, 10.0);
+        bodyRadiusX = 51.0;
         Settings.check(bodyRadiusX, 10.0, 200.0);
+        bodyRadiusY = 91.0;
         Settings.check(bodyRadiusY, 10.0, 250.0);
+        finalChaseRadius = 86.0;
         Settings.check(finalChaseRadius, 0.0, 500.0);
+        bookTriggerRadius = 140.0;
         Settings.check(bookTriggerRadius, 10.0, 500.0);
+        bookSwingOffset = 88.0;
         Settings.check(bookSwingOffset, 0.0, 400.0);
+        bookSwingRadius = 64.0;
         Settings.check(bookSwingRadius, 10.0, 400.0);
+        bookCloseRadius = 48.0;
         Settings.check(bookCloseRadius, 0.0, 300.0);
+        questionBossPadding = 12.0;
         Settings.check(questionBossPadding, 0.0, 100.0);
+        questionHitRadius = 29.0;
         Settings.check(questionHitRadius, 5.0, 150.0);
+        keyboardHitRadius = 46.0;
         Settings.check(keyboardHitRadius, 5.0, 150.0);
+        coconutRadius = 32.0;
         Settings.check(coconutRadius, 10.0, 150.0);
+        coconutBlastRadius = 175.0;
         Settings.check(coconutBlastRadius, 10.0, 600.0);
+        coconutPullRadius = 255.0;
         Settings.check(coconutPullRadius, 10.0, 600.0);
+        angelDuration = 7.0;
+        Settings.check(angelDuration, 3.0, 30.0);
+        Settings.check(andreySpeed, 0.0, 1500.0);
+        Settings.check(andreyThrowInterval, 0.1, 30.0);
+        Settings.check(boostDuration, 0.0, 30.0);
+        Settings.check(boostMultiplier, 1.0, 5.0);
+        Settings.check(dimaHitHeal, 0.0, 100.0);
+        Settings.check(dimaSpeed, 0.0, 1500.0);
+        Settings.check(dimaVolleyCount, 1.0, 24.0);
+        Settings.check(dimaVolleyInterval, 0.1, 30.0);
+        Settings.check(obstacleCount, 0.0, 5.0);
+        Settings.check(obstacleRadius, 20.0, 200.0);
+        Settings.check(speed, 0.0, 1500.0);
     }
 
     static int ticks(double seconds) { return (int) Math.round(seconds / Engine.DT); }

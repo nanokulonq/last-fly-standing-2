@@ -2,7 +2,7 @@ import { Application, Container } from 'pixi.js';
 import { loadGameAssets } from '../src/GameAssets';
 import { defaultSettings } from '../src/generated/settings.mjs';
 import { world, combatEvents, type Actor, type Room } from '../src/store';
-import { idleKit, idleSymbiote, BrunoPhase, FightPhase } from '../src/protocol.mjs';
+import { idleKit, idleSymbiote, idleKirillDuo, BrunoPhase, FightPhase } from '../src/protocol.mjs';
 import { SymbioteSkillVfx, symbioteSkillTextures } from '../src/SymbioteSkillVfx';
 import { flyTextures, Fly } from '../src/Fly';
 import type { ViewFrame } from '../src/views/types';
@@ -24,7 +24,7 @@ world.tick = world.motionTick = 60; world.bossHp = 150; world.bossX = 550; world
 world.actors = [{ id: 1, hp: 5, kit: { ...idleKit(), kind: 4 } }, { id: 2, hp: 5, kit: { ...idleKit(), kind: 2 } }] as Actor[];
 world.bruno = { ...world.bruno, phase: BrunoPhase.dormant, hp: 0 };
 world.fightPhase = FightPhase.opening;
-world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 2 };
+world.kirill = { phase: 0, started: 0, embarrassedUntil: 0, bookTick: 0, bookAngle: 0, statuses: new Map(), count: 2, ...idleKirillDuo() };
 world.symbiote = idleSymbiote();
 world.symbiote.states.set(1, { id: 1, bonus: 1, boss: 0, markUntil: 999999, x: 550, y: 260, rx: 53, ry: 105, ally: 2, linkUntil: 999999 });
 let boss = 0, time = 0;

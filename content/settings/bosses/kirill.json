@@ -28,7 +28,19 @@
     {"path":"kirill.keyboardHitRadius","default":46,"min":5,"max":150,"order":24,"fixed":true},
     {"path":"kirill.coconutRadius","default":32,"min":10,"max":150,"order":25,"fixed":true},
     {"path":"kirill.coconutBlastRadius","default":175,"min":10,"max":600,"order":26,"fixed":true},
-    {"path":"kirill.coconutPullRadius","default":255,"min":10,"max":600,"order":27,"fixed":true}
+    {"path":"kirill.coconutPullRadius","default":255,"min":10,"max":600,"order":27,"fixed":true},
+    {"path":"kirill.speed","default":400,"min":0,"max":1500,"label":"Movement speed","unit":"u / sec","step":1,"category":"kirill"},
+    {"path":"kirill.obstacleCount","default":5,"min":0,"max":5,"integer":true,"label":"Course objects","unit":"units","step":1,"category":"kirill"},
+    {"path":"kirill.obstacleRadius","default":58,"min":20,"max":200,"label":"Course object radius","unit":"u","step":1,"category":"kirill"},
+    {"path":"kirill.boostMultiplier","default":1.35,"min":1,"max":5,"label":"Collision speed boost","unit":"×","step":0.05,"category":"kirill"},
+    {"path":"kirill.boostDuration","default":2,"min":0,"max":30,"label":"Collision boost duration","unit":"sec","step":0.1,"category":"kirill"},
+    {"path":"kirill.angelDuration","default":7,"min":3,"max":30,"order":28,"fixed":true},
+    {"path":"kirill.andreySpeed","default":260,"min":0,"max":1500,"label":"Andrey speed","unit":"u / sec","step":10,"category":"kirill"},
+    {"path":"kirill.andreyThrowInterval","default":0.8,"min":0.1,"max":30,"label":"Andrey throw interval","unit":"sec","step":0.1,"category":"kirill"},
+    {"path":"kirill.dimaSpeed","default":330,"min":0,"max":1500,"label":"Dima speed","unit":"u / sec","step":10,"category":"kirill"},
+    {"path":"kirill.dimaVolleyInterval","default":1.6,"min":0.1,"max":30,"label":"Dima volley interval","unit":"sec","step":0.1,"category":"kirill"},
+    {"path":"kirill.dimaVolleyCount","default":8,"min":1,"max":24,"integer":true,"label":"Dima items per volley","unit":"units","step":1,"category":"kirill"},
+    {"path":"kirill.dimaHitHeal","default":3,"min":0,"max":100,"label":"Dima healing per hit","unit":"% max HP","step":0.5,"category":"kirill"}
   ],
   "stats": [
     {"key":"kirillHp","label":"Kirill HP","base":"kirillHp","default":150,"order":32,"growthOrder":1,"health":true},
@@ -36,6 +48,10 @@
     {"key":"contact","label":"Body contact","base":"damage.contact","default":1,"order":3,"growthOrder":9},
     {"key":"question","label":"Flying questions","base":"damage.question","default":1,"order":4,"growthOrder":10},
     {"key":"keyboard","label":"Keyboards","base":"damage.keyboard","default":2,"order":5,"growthOrder":11},
-    {"key":"coconut","label":"Coconut blast","base":"damage.coconut","default":4,"order":6,"growthOrder":12}
+    {"key":"coconut","label":"Coconut blast","base":"damage.coconut","default":4,"order":6,"growthOrder":12},
+    {"key":"andreyHp","label":"Andrey HP","base":"andreyHp","default":100,"health":true},
+    {"key":"dimaHp","label":"Dima HP","base":"dimaHp","default":100,"health":true},
+    {"key":"andreyItem","label":"Andrey thrown items","base":"damage.andreyItem","default":2},
+    {"key":"dimaItem","label":"Dima figurines and bottles","base":"damage.dimaItem","default":1}
   ]
 }

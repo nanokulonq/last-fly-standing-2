@@ -47,7 +47,7 @@ try {
   await timur.close(); await timurPeer.close();
 
   // Keep the caster able to use Q during the active book window; player stun is tested separately.
-  const [kirill, kirillPeer] = await arena('KIRILL', { damage: { book: 0, contact: 0 } });
+  const [kirill, kirillPeer] = await arena('KIRILL', { damage: { book: 0, contact: 0 }, kirill: { speed: 0, obstacleCount: 0 } });
   await blink(kirill, kirill.frame.bossX + 100, kirill.frame.bossY);
   const windup = Math.round(kirill.room.settings.kirill.bookWindup * 60);
   for (const active of [false, true]) {

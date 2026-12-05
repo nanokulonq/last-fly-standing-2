@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+  <g stroke="#23262f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M68 82 L124 62 L178 86 L236 62 L252 232 L196 254 L142 230 L84 254 Z" fill="#fff0c5"/>
+    <path d="M68 82 L124 62 L142 230 L84 254 Z" fill="#ffefc2"/>
+    <path d="M124 62 L178 86 L196 254 L142 230 Z" fill="#fff6d8"/>
+    <path d="M178 86 L236 62 L252 232 L196 254 Z" fill="#f8e4a8"/>
+    <path d="M124 62 L142 230 M178 86 L196 254" fill="none" stroke="#d2b878" stroke-width="3"/>
+    <path d="M112 201 Q132 184 154 194 T198 181 T232 188" fill="none" stroke="#49a8ff" stroke-width="7" stroke-dasharray="10 12"/>
+    <path d="M102 182 q18-20 34-4 q-8 7-17 25 q-17-9-17-21z" fill="#ff7a59"/>
+    <circle cx="220" cy="176" r="12" fill="#38c56a"/>
+    <path d="M145 116 c8-8 20-16 28-20 c-8 10-11 17-12 24 c7-4 14-8 20-14 c-4 10-10 18-18 24 c-7 5-18 7-27 4 c1-7 4-13 9-18z" fill="#ff8f52" stroke="#b74e21" stroke-width="3"/>
+    <path d="M148 144 c6-6 14-10 22-13 c-4 6-6 11-6 16 c6-3 11-6 16-10 c-4 8-10 14-17 18 c-6 3-14 5-21 3 c0-5 2-10 6-14z" fill="#ffd25d" stroke="#c58718" stroke-width="3"/>
+  </g>
+  <g transform="translate(44 254)">
+    <rect x="0" y="0" width="232" height="40" rx="16" fill="#ffffff" stroke="#23262f" stroke-width="4"/>
+    <text x="116" y="26" text-anchor="middle" font-size="22" font-family="Arial, Helvetica, sans-serif" font-weight="900" fill="#2c3948">JAVA ROADMAP</text>
+  </g>
+</svg>

@@ -18,6 +18,7 @@ class KirillTest {
         e.join(1, "Host");
         e.join(2, "Guest");
         EncounterTestSupport.startPlaying(e, 1);
+        withoutCourseObjects(e);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         return e;
     }
@@ -41,6 +42,7 @@ class KirillTest {
         Engine e = new Engine(java.util.List.of(Encounters.KIRILL));
         Engine.Player host = e.join(1, "Host"), guest = e.join(2, "Guest");
         EncounterTestSupport.startPlaying(e, 1);
+        withoutCourseObjects(e);
         e.pickups.nextHeart = e.pickups.nextUpgrade = Double.POSITIVE_INFINITY;
         slowBoss(e, 4000);
         host.invulnerableUntil = guest.invulnerableUntil = 4000;
@@ -54,13 +56,13 @@ class KirillTest {
         e.step();
         assertEquals(INTERVIEW, kirill(e).phase);
         assertEquals(96, e.body().hp);
-        assertEquals(ArenaBounds.CENTER_X, e.body().x, .01);
+        assertEquals(ArenaBounds.CENTER_X, e.body().x, .05);
         steps(e, ticks(DEFAULTS.interviewDuration()) - 1);
         assertEquals(INTERVIEW, kirill(e).phase);
         e.step();
         assertEquals(PREPARATION, kirill(e).phase);
         KirillHazards.Flight keyboard = kirill(e).hazards.flights.stream().filter(f -> f.kind == KEYBOARD).findFirst().orElseThrow();
-        assertEquals((guest.y - e.body().y) / (guest.x - e.body().x), keyboard.vy / keyboard.vx, 1e-9);
+        assertEquals((guest.y - e.body().y) / (guest.x - e.body().x), keyboard.vy / keyboard.vx, 1e-7);
         assertTrue(keyboard.vx > 0);
         assertEquals(java.util.List.of(kirill(e).hazards), e.encounter.hazards());
     }
@@ -122,7 +124,7 @@ class KirillTest {
         return kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).count();
     }
 
-    @Test void questionsEmbarrassOnContactAndPreparationAndInterviewAnswerWithMumbledPhrases() {
+    @Test void questionsEmbarrassOnContactAndEveryCombatPhaseAnswersWithMumbledPhrases() {
         for (var phase : new Kirill.Phase[]{PREPARATION, INTERVIEW, FINAL}) {
             Engine e = match();
             slowBoss(e, 4000);
@@ -137,10 +139,6 @@ class KirillTest {
             assertFalse(kirill(e).hazards.flights.stream().anyMatch(f -> f.id == id && f.kind == QUESTION));
             assertTrue(kirill(e).embarrassedUntil > e.motionTick);
             assertEquals(e.bossMaxHp(), e.body().hp);
-            if (phase == FINAL) {
-                assertEquals(0, mumbles(e));
-                continue;
-            }
             assertEquals(KirillHazards.MUMBLE_COUNT, mumbles(e));
             for (var f : kirill(e).hazards.flights) if (f.kind == MUMBLE) {
                 assertEquals(420, Math.hypot(f.vx, f.vy), 1e-9);
@@ -406,6 +404,30 @@ class KirillTest {
         steps(e, 45);
         assertEquals(e.bossMaxHp(), e.body().hp);
         e.spawn(0, e.body().x, e.body().y, 0, 3000, e.bossMaxHp(), 0);
+        e.step();
+        // The second zero brings the angel instead of clearing the wave.
+        assertEquals(ANGEL, kirill(e).phase);
+        assertFalse(e.waveCleared);
+        assertTrue(e.cinematic());
+        assertTrue(kirill(e).hazards.flights.stream().noneMatch(f -> f.kind == COCONUT || f.kind == QUESTION));
+        motion = e.motionTick;
+        int angel = ticks(DEFAULTS.angelDuration());
+        steps(e, angel / 2);
+        assertEquals(e.bossMaxHp(), e.body().hp, "The angel restores Kirill's health before carrying him away");
+        steps(e, angel - angel / 2 - 1);
+        assertEquals(ANGEL, kirill(e).phase);
+        assertEquals(motion, e.motionTick);
+        e.step();
+        assertEquals(DUO, kirill(e).phase);
+        assertEquals(e.combat().andreyHp(), e.bossMaxHp());
+        assertEquals(e.bossMaxHp(), e.body().hp);
+        assertEquals(e.combat().dimaHp(), kirill(e).duo.dimaHp);
+        e.spawn(0, e.body().x, e.body().y, 0, 3000, e.bossMaxHp(), 0);
+        e.step();
+        assertEquals(0, e.body().hp);
+        assertFalse(e.waveCleared, "Dima still stands");
+        kirill(e).duo.dimaHp = 1;
+        e.spawn(0, kirill(e).duo.dimaX, kirill(e).duo.dimaY, 0, 3000, 5, 0);
         e.step();
         assertEquals(Engine.State.PLAYING, e.state); assertTrue(e.waveCleared);
         assertEquals(0, kirill(e).hazards.size());

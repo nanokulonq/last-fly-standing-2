@@ -2,7 +2,7 @@
 package game;
 
 /** Immutable, cached effective values; computed only when settings, wave or starting player count changes. */
-record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut, double alexanderHp, double alexanderPlane, double mentorAura, double mentorBeam, double mentorEye, double mentorHp, double mentorTorpedo, double vladCombine, double vladGhost, double vladGothAura, double vladGothHp, double vladGothKiss, double vladHp, double vladKey, double vladMelee, double vladSword) {
+record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue, double kick, double rain, double turnstile, double laser, double book, double contact, double question, double keyboard, double coconut, double alexanderHp, double alexanderPlane, double andreyHp, double andreyItem, double dimaHp, double dimaItem, double mentorAura, double mentorBeam, double mentorEye, double mentorHp, double mentorTorpedo, double vladCombine, double vladGhost, double vladGothAura, double vladGothHp, double vladGothKiss, double vladHp, double vladKey, double vladMelee, double vladSword) {
     static final double LIMIT = 1_000_000_000_000d;
     static double scale(double base, double percent, int wave) {
         if (base == 0) return 0;
@@ -28,6 +28,10 @@ record WaveCombat(double timurHp, double kirillHp, double brunoHp, double tongue
                 scale(s.damage().coconut(), s.scaling().coconut(), wave),
                 scale(s.alexanderHp() * players, s.scaling().alexanderHp(), wave),
                 scale(s.damage().alexanderPlane(), s.scaling().alexanderPlane(), wave),
+                scale(s.andreyHp() * players, s.scaling().andreyHp(), wave),
+                scale(s.damage().andreyItem(), s.scaling().andreyItem(), wave),
+                scale(s.dimaHp() * players, s.scaling().dimaHp(), wave),
+                scale(s.damage().dimaItem(), s.scaling().dimaItem(), wave),
                 scale(s.damage().mentorAura(), s.scaling().mentorAura(), wave),
                 scale(s.damage().mentorBeam(), s.scaling().mentorBeam(), wave),
                 scale(s.damage().mentorEye(), s.scaling().mentorEye(), wave),

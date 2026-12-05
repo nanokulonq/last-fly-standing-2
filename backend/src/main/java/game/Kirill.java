@@ -8,32 +8,42 @@ import static game.KirillSettings.ticks;
 
 /** Kirill's phase clock is independent of the clock for movement and book attacks. */
 final class Kirill {
-    enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL }
+    enum Phase { PREPARATION, INTERVIEW, TRANSFORMATION, FINAL, ANGEL, DUO }
 
     static final int MAGIC = 0x4b495232;
     private static final double BODY_CLEARANCE = .01;
 
     final KirillHazards hazards = new KirillHazards();
+    final KirillDuo duo = new KirillDuo();
     Phase phase = Phase.PREPARATION;
     private final Set<Integer> bookHits = new HashSet<>();
     int started, embarrassedUntil, bookTick, bookCooldown, chaseTarget;
-    int bookReadyAt;
+    int bookReadyAt, boostUntil;
     double bookAngle;
 
     void reset() {
         phase = Phase.PREPARATION;
-        started = embarrassedUntil = 0;
+        started = embarrassedUntil = boostUntil = 0;
         resetBook();
         bookAngle = 0;
         hazards.reset();
+        duo.reset();
     }
 
     void step(Engine e, double oldX, double oldY) {
         KirillSettings settings = e.settings.kirill();
+        if (phase == Phase.DUO) {
+            // Kirill has left: Andrey and Dima act on their own target clocks while arena hazards keep flying.
+            duo.step(e, hazards, e.targets.get(Engine.HitBoss.DIMA));
+            hazards.step(e, this, oldX, oldY);
+            hazards.separatePlayers(e);
+            return;
+        }
         if (!e.targets.canAct(e.targets.primary())) {
             started++; // A stun pauses the phase/AI clock, while existing arena hazards keep flying.
             bodyContact(e, oldX, oldY, settings);
             hazards.step(e, this, oldX, oldY);
+            hazards.separatePlayers(e);
             return;
         }
         double duration = phase == Phase.PREPARATION ? settings.preparationDuration() : settings.interviewDuration();
@@ -58,6 +68,7 @@ final class Kirill {
         }
         bodyContact(e, oldX, oldY, settings);
         hazards.step(e, this, oldX, oldY);
+        hazards.separatePlayers(e);
     }
 
     private void resetBook() {
@@ -123,12 +134,13 @@ final class Kirill {
         if (next != null) e.body().angle = Math.atan2(next.y - e.body().y, next.x - e.body().x);
     }
 
-    private static void chase(Engine e, Engine.Player victim, double gap, KirillSettings settings) {
+    private void chase(Engine e, Engine.Player victim, double gap, KirillSettings settings) {
         if (victim == null) return;
         double dx = victim.x - e.body().x, dy = victim.y - e.body().y, distance = Math.hypot(dx, dy);
         if (distance == 0) return;
         e.body().angle = Math.atan2(dy, dx);
-        double move = Math.min(e.settings.bossSpeed() * Engine.DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, distance - gap));
+        double speed = settings.speed() * (e.motionTick < boostUntil ? settings.boostMultiplier() : 1);
+        double move = Math.min(speed * Engine.DT * e.classes.movementScale(e, e.targets.primary()), Math.max(0, distance - gap));
         // Leave enough room to separate a fly on every side of the ellipse.
         double marginX = settings.bodyRadiusX() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
         double marginY = settings.bodyRadiusY() + 2 * Engine.PLAYER_RADIUS + BODY_CLEARANCE;
@@ -162,10 +174,39 @@ final class Kirill {
         started = e.tick;
         embarrassedUntil = 0;
         resetBook();
-        hazards.clear();
+        boostUntil = 0;
+        hazards.clearCombat();
     }
 
+    /** Defeating «Выход на ВУ» brings the angel: she heals Kirill, hands him the money bag and carries him away. */
+    void beginAngel(Engine e) {
+        e.targets.primary().nextStage();
+        phase = Phase.ANGEL;
+        started = e.tick;
+        embarrassedUntil = 0;
+        resetBook();
+        boostUntil = 0;
+        hazards.clearCombat();
+        duo.place(e);
+    }
+
+    /** Fraction of the angel cutscene by which Kirill's health bar starts and finishes refilling. */
+    static final double ANGEL_HEAL_START = .25, ANGEL_HEAL_END = .45;
+
     void advanceCutscene(Engine e) {
+        if (phase == Phase.ANGEL) {
+            int duration = ticks(e.settings.kirill().angelDuration()), age = e.tick - started;
+            double heal = Engine.clamp((age / (double) duration - ANGEL_HEAL_START) / (ANGEL_HEAL_END - ANGEL_HEAL_START), 0, 1);
+            e.body().hp = Engine.round(e.bossMaxHp() * heal);
+            if (age < duration) return;
+            phase = Phase.DUO;
+            started = e.tick;
+            e.targets.nextStage();
+            e.targets.resetEffects();
+            duo.begin(e);
+            hazards.beginDuo(e.motionTick);
+            return;
+        }
         if (e.tick - started < ticks(e.settings.kirill().transformationDuration())) return;
         phase = Phase.FINAL;
         started = e.tick;
@@ -190,10 +231,14 @@ final class Kirill {
     }
 
     static boolean separateFromBody(Engine e, Engine.Player p, double oldX, double oldY) {
-        double rx = e.settings.kirill().bodyRadiusX() + Engine.PLAYER_RADIUS;
-        double ry = e.settings.kirill().bodyRadiusY() + Engine.PLAYER_RADIUS;
+        return separate(p, oldX, oldY, e.body().x, e.body().y,
+                e.settings.kirill().bodyRadiusX() + Engine.PLAYER_RADIUS, e.settings.kirill().bodyRadiusY() + Engine.PLAYER_RADIUS);
+    }
+
+    /** Sweeps a fly against a moving solid ellipse and resolves contact on its outside. */
+    static boolean separate(Engine.Player p, double oldX, double oldY, double x, double y, double rx, double ry) {
         double sx = (p.beforeX - oldX) / rx, sy = (p.beforeY - oldY) / ry;
-        double nx = (p.x - e.body().x) / rx, ny = (p.y - e.body().y) / ry;
+        double nx = (p.x - x) / rx, ny = (p.y - y) / ry;
         double t = Engine.ellipseEntry(sx, sy, nx, ny);
         if (!Double.isFinite(t)) return false;
         double cx = sx + (nx - sx) * t, cy = sy + (ny - sy) * t;
@@ -203,13 +248,13 @@ final class Kirill {
         cx /= length;
         cy /= length;
         double push = Math.max(0, 1 + BODY_CLEARANCE / Math.min(rx, ry) - cx * nx - cy * ny);
-        p.x = Engine.clamp(e.body().x + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, ArenaBounds.WIDTH - Engine.PLAYER_RADIUS);
-        p.y = Engine.clamp(e.body().y + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, ArenaBounds.HEIGHT - Engine.PLAYER_RADIUS);
+        p.x = Engine.clamp(x + (nx + cx * push) * rx, Engine.PLAYER_RADIUS, ArenaBounds.WIDTH - Engine.PLAYER_RADIUS);
+        p.y = Engine.clamp(y + (ny + cy * push) * ry, Engine.PLAYER_RADIUS, ArenaBounds.HEIGHT - Engine.PLAYER_RADIUS);
         return true;
     }
 
     int frameBytes(int actors, boolean snapshot, double scale) {
-        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale);
+        return 28 + actors * 12 + hazards.frameBytes(snapshot, scale) + KirillDuo.BYTES;
     }
 
     void frame(Engine e, ByteBuffer out, int actors, boolean snapshot, double scale) {
@@ -219,5 +264,6 @@ final class Kirill {
             out.putInt(p.id).putInt(p.stunnedUntil).putInt(p.pullUntil);
         }
         hazards.frame(e, out, snapshot, scale);
+        duo.frame(e, out, e.targets.get(Engine.HitBoss.DIMA));
     }
 }

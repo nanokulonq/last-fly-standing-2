@@ -9,7 +9,7 @@ import { vladCameraCue } from '../vladScene.mjs';
 import { BossFrostVfx } from '../ClassVfx';
 import { BossStunVfx } from '../VoltSkillVfx';
 import { voltTextures } from '../VoltVfx';
-import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
+import { BrunoPhase, DIMA_BOSS, FightPhase, KirillFlight, KirillPhase, isBrunoActive, clipKirillMovement } from '../protocol.mjs';
 import { ARENA_WIDTH, ARENA_HEIGHT, type CameraCue } from '../arenaGeometry.mjs';
 import { kirillEffects, kirillFlights, type Impact } from '../store';
 import type { Lifecycle, Registry, ViewFrame } from './types';
@@ -109,8 +109,8 @@ const kirillModule = {
   id: 'KIRILL', load: () => Promise.all([kirillTextures(), voltTextures(), Assets.load<Texture>('/assets/arenas/kirill_background.webp')]),
   create: ([art, volt, background]: KirillArt): EncounterView => {
     const view = layers(background), kirill = new KirillView(art);
-    view.body.addChild(kirill.flights, kirill.fighter);
-    const primary = status(volt, view.overlay);
+    view.body.addChild(kirill.flights, kirill.fighter, kirill.cast);
+    const primary = status(volt, view.overlay), dima = status(volt, view.overlay);
     view.overlay.addChild(kirill.effects);
     let destroyed = false;
     const reset = () => {
@@ -121,19 +121,36 @@ const kirillModule = {
     return { ...view, reset, spectate: primaryCameraTarget,
       camera: (c, cue) => {
         const k = c.world.kirill, settings = c.room.settings.kirill;
-        return !!settings && k?.phase === KirillPhase.transformation && cameraCue(cue, 'transformation',
-          (c.world.tick - k.started) / 60 + c.extrapolate, settings.transformationDuration, c.bossX, c.bossY);
+        if (!settings || !k) return false;
+        const age = (c.world.tick - k.started) / 60 + c.extrapolate;
+        if (k.phase === KirillPhase.angel) return cameraCue(cue, 'kirill-angel', age, settings.angelDuration, c.bossX, c.bossY);
+        return k.phase === KirillPhase.transformation && cameraCue(cue, 'transformation', age, settings.transformationDuration, c.bossX, c.bossY);
       },
       clip: (x, y, nx, ny, c) => {
         const settings = c.world.kirill ? c.room.settings.kirill : undefined;
-        return settings ? clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY) : null;
+        if (!settings) return null;
+        // Andrey and Dima are not solid; only Kirill's body blocks flies.
+        let contact = c.world.kirill?.phase === KirillPhase.duo ? null
+          : clipKirillMovement(x, y, nx, ny, c.bossX, c.bossY, settings.bodyRadiusX, settings.bodyRadiusY);
+        // Course objects are solid too; predict against their extrapolated drift.
+        for (const f of kirillFlights.values()) if (f.kind === KirillFlight.obstacle) {
+          const age = (c.displayMotion - f.tick) / 60, end = contact ?? { x: nx, y: ny };
+          const hit = clipKirillMovement(x, y, end.x, end.y, f.x + age * f.vx, f.y + age * f.vy, settings.obstacleRadius, settings.obstacleRadius);
+          if (hit) contact = hit;
+        }
+        return contact;
       },
-      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age, c.bossX, c.bossY),
+      hit: (hit, age, c, projectiles) => projectiles.hit(hit, age,
+        hit.boss === DIMA_BOSS ? c.world.kirill?.dimaX ?? c.bossX : c.bossX,
+        hit.boss === DIMA_BOSS ? c.world.kirill?.dimaY ?? c.bossY : c.bossY),
       update: c => {
         const w = c.world;
         view.background.visible = view.body.visible = view.overlay.visible = w.tick >= 0;
         kirill.update(c.living ? w.kirill : null, c.room.settings.kirill, kirillFlights, kirillEffects, c.bossX, c.bossY, w.bossAngle,
-          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt);
+          c.displayMotion, w.tick + c.extrapolate * 60, bossActionScale(w.frost.timur.scale, w.pickups.slowUntil, w.motionTick), c.flightExtrapolation * 60, c.dt, w.bossHp);
+        const k = w.kirill, dimaActive = c.living && !c.cinematic && k?.phase === KirillPhase.duo && k.dimaHp > 0;
+        dima.frost.update(k?.dimaFrost ?? w.frost.bruno, w.motionTick, k?.dimaX ?? 0, k?.dimaY ?? 0, dimaActive, (k?.dimaStunUntil ?? 0) > w.motionTick);
+        dima.stun.update(k?.dimaStunUntil ?? 0, c.displayMotion, k?.dimaX ?? 0, k?.dimaY ?? 0, dimaActive);
         const fighting = c.living && !c.cinematic && w.bossHp > 0;
         primary.frost.update(w.frost.timur, w.motionTick, c.bossX, c.bossY, fighting, w.volt.primaryStunUntil > w.motionTick);
         primary.stun.update(w.volt.primaryStunUntil, c.displayMotion, c.bossX, c.bossY, c.living);
