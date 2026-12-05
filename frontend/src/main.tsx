@@ -12,9 +12,10 @@ import { MatchResults } from './MatchResults';
 import { GameSettings } from './GameSettings';
 import { PickupGuide, PickupStatus } from './Pickups';
 import { FlyArt } from './Art';
-import { Entry } from './Home';
-import { AchievementToast } from './Arsenal';
-import { useBackgroundMusic } from './useBackgroundMusic';
+import { Entry, StatisticsView } from './Home';
+import { AchievementToast, Arsenal } from './Arsenal';
+import { DEFAULT_MUSIC_VOLUME, useBackgroundMusic } from './useBackgroundMusic';
+import { loadVolume, MUSIC_VOLUME_KEY, saveVolume, SOUND_VOLUME_KEY } from './audioPreferences.mjs';
 import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
 import { disconnect, metrics, send, useGame, world } from './store';
@@ -76,9 +77,14 @@ function MatchPicker() {
   </section>;
 }
 
+const lobbySections = [['class', 'Your class'], ['arsenal', 'Arsenal'], ['statistics', 'Statistics'], ['leaderboard', 'Leaderboard'],
+  ['settings', 'Match settings'], ['guide', 'How to play']] as const;
+type LobbySection = typeof lobbySections[number][0];
+
 function Lobby(audio: AudioVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
-  const [section, setSection] = useState('class');
+  const [section, setSection] = useState<LobbySection>('class');
+  const userId = useAuth(state => state.user?.id ?? 0);
   useEffect(() => {
     // Keep the lobby usable; Arena awaits the same load and retries a failed preload.
     void loadGameAssets().catch(() => {});
@@ -103,12 +109,15 @@ function Lobby(audio: AudioVolumeProps) {
     <div className="invite-section"><label>{t("ROOM CODE")}</label><div className="room-code">{room.code}<span>{t("PRIVATE")}</span></div><label htmlFor="invite">{t("INVITE LINK")}</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? t("✓ Link copied") : t("▣ Copy invite link")}</button></div></aside>
       <section className="setup-panel panel">
         <MatchPicker/>
-        <nav className="lobby-nav" aria-label={t("Lobby sections")}>{[['class', 'Your class'], ['settings', 'Match settings'], ['guide', 'How to play']].map(([key, label]) =>
+        <nav className="lobby-nav" aria-label={t("Lobby sections")}>{lobbySections.map(([key, label]) =>
           <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{t(label)}</button>)}</nav>
         <div hidden={section !== 'class'}><ClassPicker/></div>
+        {/* Account views load only when opened; arsenal changes re-equip this lobby member through the server. */}
+        {section === 'arsenal' && <div className="lobby-account"><Arsenal/></div>}
+        {(section === 'statistics' || section === 'leaderboard') && <div className="lobby-account"><StatisticsView key={section} leaderboard={section === 'leaderboard'} userId={userId}/></div>}
         <div hidden={section !== 'settings'}><GameSettings/></div>
         <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>{t("Controls")}</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> {t("Cast class abilities. Aimed abilities use your cursor.")}</p><p>{t("Each heart represents 2 HP. Half a heart represents 1 HP.")}</p></section><PickupGuide/></div>
-        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–10 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span>✦</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
+        <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–10 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span aria-hidden="true">{'▶\uFE0E'}</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
   const format = (value: number) => value.toLocaleString(getLanguage() === 'ru' ? 'ru-RU' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -281,9 +290,10 @@ function App() {
   const auth = useAuth();
   useEffect(mountGameSounds, []);
   const { room, error, connected, ping } = useGame();
-  const [volume, onVolumeChange] = useState(5);
-  const [soundVolume, onSoundVolumeChange] = useState(DEFAULT_SOUND_VOLUME);
-  useEffect(() => { setSoundVolume(soundVolume); }, [soundVolume]);
+  const [volume, onVolumeChange] = useState(() => loadVolume(MUSIC_VOLUME_KEY, DEFAULT_MUSIC_VOLUME));
+  const [soundVolume, onSoundVolumeChange] = useState(() => loadVolume(SOUND_VOLUME_KEY, DEFAULT_SOUND_VOLUME));
+  useEffect(() => { saveVolume(MUSIC_VOLUME_KEY, volume); }, [volume]);
+  useEffect(() => { setSoundVolume(soundVolume); saveVolume(SOUND_VOLUME_KEY, soundVolume); }, [soundVolume]);
   useBackgroundMusic(connected && room?.state === 'PLAYING' ? room.music : null, volume);
   const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';

@@ -106,7 +106,7 @@ Reuse the Pixi heart atlas across remounts. Only change clipped sprite UVs/text 
 
 [Turnstiles.ts](../frontend/src/Turnstiles.ts) uses the cached [overhead texture](../frontend/public/assets/turnstile-arena.svg) at 144 × 130 logical units, aligning its three bars with collision geometry. Extrapolate free gates; interpolate previous pull samples during absorption. Both hazard renderers respect their server caps.
 
-Kirill's flight views reuse upright incoming question labels, gently wobbling localized phrase labels and animated prop sprites, with question/phrase text and palette tint drawn from the shared flight seed. Reuse intact/cracked coconut textures and align warning rings to burst radii. Layer coconut result labels over the arena. Pool view objects and release them on arena teardown while retaining the shared SVG textures.
+Kirill's flight views reuse upright incoming question labels, gently wobbling phrase labels in the phase language from [Kirill](kirill.md#preparation-and-interview) and animated prop sprites, with question/phrase text and palette tint drawn from the shared flight seed. Reuse intact/cracked coconut textures and align warning rings to burst radii. Layer coconut result labels over the arena. Pool view objects and release them on arena teardown while retaining the shared SVG textures.
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 

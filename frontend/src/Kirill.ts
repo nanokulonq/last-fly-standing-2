@@ -1,4 +1,4 @@
-import { getLanguage, t } from './i18n.mjs';
+import { t, translate } from './i18n.mjs';
 import { Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import questionsRu from './assets/java-core-questions.txt?raw';
 import questionsEn from './assets/java-core-questions-en.txt?raw';
@@ -64,7 +64,7 @@ class FlightView {
     if (this.label.visible) {
       if (this.questionKey !== f.variant || this.textKind !== f.kind || this.english !== english) {
         const bank = mumble ? mumbles : questions[Number(english)];
-        this.label.text = mumble ? t(bank[f.variant % bank.length]) : bank[f.variant % bank.length];
+        this.label.text = mumble ? translate(english ? 'en' : 'ru', bank[f.variant % bank.length]) : bank[f.variant % bank.length];
         this.label.tint = palette[Math.floor(f.variant / bank.length) % palette.length];
         this.questionKey = f.variant;
         this.textKind = f.kind;
@@ -228,7 +228,8 @@ export class KirillView {
       events.length = 0;
       return;
     }
-    const english = getLanguage() === 'en';
+    // Questions and mumbled answers follow the fight, not the interface: Russian before the client, English at «Выход на ВУ».
+    const english = state.phase === KirillPhase.final;
     const transforming = state.phase === KirillPhase.transformation;
     this.pose(state, settings, x, y, angle, motion, tick, bossScale, flightLead, dt);
     for (const [id, view] of this.flightViews) if (!flights.has(id)) {

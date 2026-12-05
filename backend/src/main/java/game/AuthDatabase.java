@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.*;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -35,6 +36,8 @@ final class AuthDatabase {
     private final SecureRandom random = new SecureRandom();
     private final Scheduler io = Schedulers.newBoundedElastic(1, 128, "auth-database");
     private final Map<String, Set<AuthSession>> sockets = new ConcurrentHashMap<>();
+    /** Notified on the database worker after a committed arsenal selection refreshed the attached sockets. */
+    volatile java.util.function.LongConsumer selectionListener;
 
     @org.springframework.beans.factory.annotation.Autowired
     AuthDatabase(AuthSettings settings) { this(settings.database); }
@@ -122,13 +125,40 @@ final class AuthDatabase {
         Set<AuthSession> active = sockets.remove(tokenHash);
         if (active != null) active.forEach(auth -> auth.revoked = true);
     }
+    static final int USERNAME_MIN = 2, USERNAME_MAX = 20;
+    static final String USERNAME_ERROR = "Username must be 2–20 characters without invisible characters or repeated spaces.";
+
+    /** Returns the NFC display spelling, or null when the name is empty, too long or contains invisible/unsafe code points. */
+    static String username(String value) {
+        if (value == null) return null;
+        String name = Normalizer.normalize(value, Normalizer.Form.NFC).strip();
+        int length = name.codePointCount(0, name.length());
+        if (length < USERNAME_MIN || length > USERNAME_MAX || name.contains("  ")) return null;
+        for (int i = 0; i < name.length(); ) {
+            int point = name.codePointAt(i); i += Character.charCount(point);
+            switch (Character.getType(point)) {
+                case Character.CONTROL, Character.SURROGATE, Character.PRIVATE_USE, Character.UNASSIGNED,
+                     Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> { return null; }
+                // Zero-width joiner composes emoji; other format characters hide or reorder text.
+                case Character.FORMAT -> { if (point != 0x200D) return null; }
+                case Character.SPACE_SEPARATOR -> { if (point != ' ') return null; }
+                default -> { }
+            }
+        }
+        return name;
+    }
+    /** Uniqueness key: compatibility-folded and lowercased, so `Fly`, `fLY` and full-width `Ｆｌｙ` collide. */
+    static String usernameKey(String username) {
+        return Normalizer.normalize(username, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+    }
+    /** Sets the first username or renames a completed profile. Live room members keep their name until they rejoin. */
     Mono<User> chooseUsername(AuthSession auth, String value) {
-        String username = value.strip();
-        if (!username.matches("[A-Za-z0-9_]{2,20}")) return Mono.error(new AuthFailure(400, "Username must contain 2–20 Latin letters, digits or underscores."));
+        String username = username(value);
+        if (username == null) return Mono.error(new AuthFailure(400, USERNAME_ERROR));
         return execute(() -> {
-            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("UPDATE users SET username=?,username_normalized=? WHERE id=? AND username IS NULL AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?)")) {
-                p.setString(1, username); p.setString(2, username.toLowerCase(Locale.ROOT)); p.setLong(3, auth.userId); p.setString(4, auth.tokenHash); p.setLong(5, Instant.now().getEpochSecond());
-                try { if (p.executeUpdate() != 1) throw new AuthFailure(409, "Username has already been chosen or the session has expired."); }
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("UPDATE users SET username=?,username_normalized=? WHERE id=? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?)")) {
+                p.setString(1, username); p.setString(2, usernameKey(username)); p.setLong(3, auth.userId); p.setString(4, auth.tokenHash); p.setLong(5, Instant.now().getEpochSecond());
+                try { if (p.executeUpdate() != 1) throw new AuthFailure(401, "Please sign in with Telegram."); }
                 catch (SQLException ex) { if (ex.getErrorCode() == 19) throw new AuthFailure(409, "This username is already taken."); throw ex; }
                 return new User(auth.userId, username, auth.role);
             }
@@ -184,9 +214,9 @@ final class AuthDatabase {
                 try {
                     MetaProgress.State old = progress(c, userId);
                     if (!old.unlocked(node)) throw new AuthFailure(409, "This ability upgrade is locked.");
-                    // Freeze the loadout while any authenticated socket is attached to a room.
-                    if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid() && a.inRoom))
-                        throw new AuthFailure(409, "Leave the room before changing abilities.");
+                    // Lobbies may change the loadout; a running match or its results keep the captured one.
+                    if (sockets.values().stream().flatMap(Set::stream).anyMatch(a -> a.userId == userId && a.valid() && a.inRoom && a.inMatch))
+                        throw new AuthFailure(409, "Return to the lobby before changing abilities.");
                     String column = node.volt() ? "selected_volt" : node.symbiote() ? "selected_symbiote" : "selected";
                     try (PreparedStatement p = c.prepareStatement("INSERT INTO meta_progress(user_id," + column + ") VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET " + column + "=excluded." + column)) {
                         p.setLong(1, userId); p.setString(2, node.name()); p.executeUpdate();
@@ -194,6 +224,8 @@ final class AuthDatabase {
                     c.commit();
                     var state = old.select(node);
                     refreshProgress(userId, state);
+                    var listener = selectionListener;
+                    if (listener != null) listener.accept(userId);
                     return state;
                 } catch (Exception ex) { c.rollback(); throw ex; }
             }

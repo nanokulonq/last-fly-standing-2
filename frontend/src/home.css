@@ -2,6 +2,10 @@
 .home-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 30px; }
 .home-heading h1 { font-size: clamp(30px, 3.2vw, 46px); letter-spacing: -1.6px; line-height: 1.15; margin-top: 10px; outline: none; }
 .home-player { display: flex; align-items: center; gap: 9px; font-size: 14px; color: #b7c5ad; overflow-wrap: anywhere; }
+.home-player-name { min-width: 0; }
+.rename-button { padding: 2px 0; margin-left: 6px; }
+.rename-form { margin-top: 0; max-width: 420px; }
+.rename-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .online-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px #c8ed8333; flex: none; }
 .home-party-size { color: var(--muted); font-size: 13px; padding-bottom: 4px; }
 .home-back { flex-basis: 100%; text-align: left; padding: 0 0 4px; }
