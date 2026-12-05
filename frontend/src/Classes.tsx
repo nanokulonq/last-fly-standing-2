@@ -38,7 +38,7 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
   const cryoWeapon = ability === 'BEAM' || ability === 'WINTER_BEAM'
     ? t(' Ray damage: {0} HP/s before temporary effects and target modifiers.', displayStat(c.cryoBeamDps)) : weapon(c.cryoDamageMultiplier);
   const arc = ability === 'ARC_CANNON' || ability === 'RETURN_CURRENT';
-  const voltWeapon = arc ? t(' Lightning: {0} HP/s, jump radius {1}. Full charge multiplies damage by {2}.', displayStat(c.voltArcDps), progress?.arcReach ?? 500, displayStat(c.voltChargedDamageMultiplier)) + t(' Lightning DPS does not scale with fire rate.')
+  const voltWeapon = arc ? t(' Lightning: {0} HP/s, jump radius {1}. Full charge multiplies damage by {2}.', displayStat(c.voltArcDps), progress?.arcReach ?? 500, displayStat(c.voltChargedDamageMultiplier * c.voltChargedFireRate)) + t(' Lightning has no fire rate, so the full-charge fire-rate multiplier applies to its damage instead.')
     + (ability === 'RETURN_CURRENT' ? t(' With no second target, return impulse deals {0}% extra damage.', progress?.returnPercent ?? 50) : '')
     : weapon(c.voltDamageMultiplier) + (ability === 'STATIC_FIELD' || ability === 'BREAKDOWN' ? t(' Dash pulse: {0} HP; {1}', displayStat(c.voltStaticDamage), ability === 'BREAKDOWN' ? t('stuns and works at full charge.') : t('no stun; requires charge gain.')) : '');
   const leech = ability === 'LEECH' || ability === 'INSATIABLE';

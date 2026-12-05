@@ -1,7 +1,7 @@
 /** English source text is the key; placeholders are substituted after translation. */
 export default {
   "Lightning replaces shots and jumps to one other enemy in range.": "Молния заменяет выстрелы и перескакивает на ещё одного врага в радиусе действия.",
-  " Lightning DPS does not scale with fire rate.": " Урон молнии в секунду не зависит от скорострельности.",
+  " Lightning has no fire rate, so the full-charge fire-rate multiplier applies to its damage instead.": " У молнии нет скорострельности, поэтому множитель скорострельности полного заряда применяется к её урону.",
   "Phantom sword": "Меч призрака",
   "Vlad sword": "Меч Влада",
   "Goth love aura": "Аура любви альтушек",
@@ -785,7 +785,7 @@ export default {
   "Static Buildup": "Накопление статики",
   "Breakthrough": "Электрический прорыв",
   "Dash stores charges. Full charge empowers your weapon. Taking damage triggers a discharge.": "Рывки накапливают заряды. Полный заряд усиливает оружие. Получение урона вызывает разряд.",
-  "Replace shots with aimed lightning: 3 HP/s, doubled at full charge. Jumps to one other enemy within 500 units.": "Заменяет выстрелы направленной молнией: 3 HP/с, вдвое больше при полном заряде. Перескакивает на ещё одного врага в радиусе 500 ед.",
+  "Replace shots with aimed lightning: 3 HP/s, quadrupled at full charge. Jumps to one other enemy within 500 units.": "Заменяет выстрелы направленной молнией: 3 HP/с, вчетверо больше при полном заряде. Перескакивает на ещё одного врага в радиусе 500 ед.",
   "If no second enemy is in jump range, a 50% impulse returns to the first target.": "Если в радиусе перескока нет второго врага, в первую цель возвращается импульс с 50% силы.",
   "A dash that gains charge releases a damaging pulse without stun. Does not trigger at full charge. Base pulse damage is zero; cards can increase it.": "Рывок, получающий заряд, выпускает повреждающий импульс без оглушения. Не срабатывает при полном заряде. Базовый урон импульса нулевой; карточки могут его увеличить.",
   "Dash pulses also stun enemies and can trigger at full charge.": "Импульсы от рывков также оглушают врагов и срабатывают даже при полном заряде.",
