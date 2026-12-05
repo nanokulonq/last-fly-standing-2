@@ -54,7 +54,7 @@ class AuthDatabaseTest {
             assertNotEquals(existing.userId, reopened.login("https://another.example", "subject", null).block().session().userId);
         } finally { reopened.close(); }
     }
-    @Test void usernamesAreCaseInsensitiveAtomicAndCannotBeChangedAfterOnboarding() {
+    @Test void usernamesAreCaseInsensitiveAtomicAndRenameable() {
         Path file = temp.resolve("game.sqlite");
         AuthDatabase a = new AuthDatabase(file), b = new AuthDatabase(file);
         try {
@@ -65,14 +65,54 @@ class AuthDatabaseTest {
                     b.chooseUsername(two, "fLY").map(user -> true).onErrorReturn(AuthFailure.class, false)
             ).map(pair -> List.of(pair.getT1(), pair.getT2())).block();
             assertEquals(1, results.stream().filter(Boolean::booleanValue).count());
-            AuthSession winner = a.authenticate(results.getFirst() ? first.token() : second.token(), false).block();
+            String winnerToken = results.getFirst() ? first.token() : second.token();
+            AuthSession winner = a.authenticate(winnerToken, false).block();
+            AuthSession loser = results.getFirst() ? two : one;
             // Both the display spelling and normalized uniqueness survive separate DB connections.
             assertNotNull(winner);
-            assertThrows(AuthFailure.class, () -> a.chooseUsername(winner, "Different").block());
-            for (String invalid : List.of("x", "has spaces", "имя", "<script>", "a".repeat(21))) {
-                AuthFailure ex = assertThrows(AuthFailure.class, () -> a.chooseUsername(one, invalid).block()); assertEquals(400, ex.status);
+            assertEquals("Муха Кирилл", a.chooseUsername(winner, "  Муха Кирилл ").block().username());
+            assertEquals("Муха Кирилл", a.authenticate(winnerToken, false).block().username);
+            // Renaming frees the old name; Unicode case and compatibility forms still collide.
+            assertEquals("fly", a.chooseUsername(loser, "fly").block().username());
+            for (String taken : List.of("МУХА кирилл", "ＦＬＹ")) {
+                AuthSession other = taken.startsWith("М") ? loser : winner;
+                AuthFailure ex = assertThrows(AuthFailure.class, () -> b.chooseUsername(other, taken).block()); assertEquals(409, ex.status);
             }
+            assertEquals("Муха кирилл", a.chooseUsername(winner, "Муха кирилл").block().username(), "Own name may change case");
+            assertEquals("🪰 飞 é", a.chooseUsername(winner, "🪰 飞 e\u0301").block().username(), "Display spelling is NFC");
+            assertEquals("👨\u200D👩\u200D👧", a.chooseUsername(winner, "👨\u200D👩\u200D👧").block().username(), "Zero-width joiners compose emoji");
+            for (String invalid : List.of("x", "a".repeat(21), "two  spaces", "zero\u200Bwidth", "nul\u0000x", "\u202Eevil", "nbsp\u00A0x",
+                    "\uD800x", "line\nbreak", "private\uE000", "   ")) {
+                AuthFailure ex = assertThrows(AuthFailure.class, () -> a.chooseUsername(loser, invalid).block()); assertEquals(400, ex.status);
+            }
+            a.logout(loser).block();
+            assertEquals(401, assertThrows(AuthFailure.class, () -> a.chooseUsername(loser, "Expired").block()).status);
         } finally { a.close(); b.close(); }
+    }
+    @Test void unicodeUsernameMigrationPreservesAccountsAndDependentRows() throws Exception {
+        Path file = temp.resolve("v5.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration")
+                .target("5").load().migrate();
+        try (var c = DriverManager.getConnection(url); var s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO users(id,telegram_issuer,telegram_sub,username,username_normalized,role,created_at,last_login_at) VALUES(7,'issuer','old','OldFly','oldfly','admin',1,1)");
+            s.executeUpdate("INSERT INTO sessions VALUES('hash',7,'csrf',1," + Long.MAX_VALUE / 2 + ")");
+            s.executeUpdate("INSERT INTO player_statistics(user_id,max_wave) VALUES(7,3)");
+            s.executeUpdate("INSERT INTO meta_progress(user_id,slow_ticks) VALUES(7,60)");
+        }
+        AuthDatabase db = new AuthDatabase(file);
+        try {
+            var login = db.login("issuer", "old", null).block().session();
+            assertEquals(7, login.userId); assertEquals("OldFly", login.username); assertEquals("admin", login.role);
+            assertEquals(3, db.statistics(7).block().maxWave()); assertEquals(60, db.progress(7).block().slowTicks());
+            assertEquals("Старая муха", db.chooseUsername(login, "Старая муха").block().username());
+        } finally { db.close(); }
+        try (var c = DriverManager.getConnection(url); var s = c.createStatement()) {
+            try (var r = s.executeQuery("SELECT COUNT(*) FROM sessions WHERE token_hash='hash' AND user_id=7")) { assertTrue(r.next()); assertEquals(1, r.getInt(1)); }
+            s.execute("PRAGMA foreign_keys=ON");
+            assertThrows(java.sql.SQLException.class, () -> s.executeUpdate("INSERT INTO sessions VALUES('orphan',999,'csrf',1,2)"));
+            assertThrows(java.sql.SQLException.class, () -> s.executeUpdate("UPDATE users SET username='x' WHERE id=7"));
+        }
     }
     @Test void logoutRevokesEverySocketOfThatSessionAndExpiryIsEnforced() throws Exception {
         Path file = temp.resolve("game.sqlite");

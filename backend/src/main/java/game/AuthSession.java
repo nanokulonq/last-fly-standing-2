@@ -9,6 +9,8 @@ final class AuthSession implements Principal {
     final long userId, expiresAt;
     volatile boolean revoked;
     volatile boolean inRoom;
+    /** The socket's room is outside its lobby (countdown, play or results), which locks arsenal changes. */
+    volatile boolean inMatch;
     volatile MetaProgress.State progress = MetaProgress.State.EMPTY;
 
     AuthSession(String tokenHash, String csrfToken, long userId, String username, String role, long expiresAt) {

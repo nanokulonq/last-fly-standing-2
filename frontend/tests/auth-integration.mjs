@@ -39,10 +39,13 @@ try {
   assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake' }, { 'X-CSRF-Token': '' })).status, 403);
   assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake' }, { Origin: 'https://evil.example' })).status, 403);
   assert.equal((await api('/api/profile', pending, 'PUT', { username: 'Fake', role: 'admin' })).status, 400);
-  for (const username of ['a', 'русский', 'has spaces', 'a'.repeat(21)]) assert.equal((await api('/api/profile', pending, 'PUT', { username })).status, 400);
+  for (const username of ['a', 'two  spaces', 'zero\u200Bwidth', '\u202Eevil', 'a'.repeat(21)]) assert.equal((await api('/api/profile', pending, 'PUT', { username })).status, 400);
   const name = `Case_${suffix}`;
   assert.equal((await api('/api/profile', pending, 'PUT', { username: ` ${name} ` })).status, 200);
-  assert.equal((await api('/api/profile', pending, 'PUT', { username: `Other_${suffix}` })).status, 409);
+  // Completed profiles may rename, including to Unicode spellings, and then take the name back.
+  const renamed = await api('/api/profile', pending, 'PUT', { username: `Муха ${suffix}` });
+  assert.equal(renamed.status, 200); assert.equal((await renamed.json()).user.username, `Муха ${suffix}`);
+  assert.equal((await api('/api/profile', pending, 'PUT', { username: name })).status, 200);
   const second = await login(`second-${suffix}`, { pending: '1' });
   assert.equal((await api('/api/profile', second, 'PUT', { username: name.toUpperCase() })).status, 409);
   const again = await login(`pending-${suffix}`, { pending: '1' });

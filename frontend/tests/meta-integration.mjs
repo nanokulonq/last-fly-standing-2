@@ -48,6 +48,10 @@ try {
   await host.wait(c => c.messages.some(m => m.type === 'achievements' && m.completed.includes('FIRST_FROST') && m.completed.includes('SNOW_THROWER')));
   const saved = await (await api(auth)).json(); assert.ok(saved.slowTicks >= 30000); assert.ok(saved.shots >= 2000);
   assert.equal(host.messages.filter(m => m.type === 'achievements' && m.completed.length).length, 1);
+  assert.equal((await api(auth, 'PUT', { selected: 'TRAIL' })).status, 409, 'Results keep the captured loadout');
+  host.send({ type: 'lobby' }); await host.wait(c => c.room.state === 'LOBBY');
+  assert.equal((await api(auth, 'PUT', { selected: 'TRAIL' })).status, 200, 'Lobby members may change abilities');
+  await host.wait(c => c.room.players.find(p => p.id === c.id)?.ability === 'TRAIL');
   const oldCode = host.room.code;
   host.send({ type: 'leave' }); await host.wait(c => c.messages.some(m => m.type === 'left'));
   const choice = await api(auth, 'PUT', { selected: 'SNOW' });
@@ -83,5 +87,5 @@ try {
   }
   assert.ok(ray.frames > sweepStart + 20); assert.equal(ray.ws.readyState, 1);
   ray.send({ type: 'surrender' }); await ray.wait(c => c.room.state === 'DEFEAT');
-  console.log('Meta progression: protected API, match-only writes, multiple unlocks, immediate leave/unlock, room deletion, snow/ray loadouts, independent 3 DPS and full-circle ray frames passed');
+  console.log('Meta progression: protected API, match-only writes, multiple unlocks, lobby re-equip, immediate leave/unlock, room deletion, snow/ray loadouts, independent 3 DPS and full-circle ray frames passed');
 } finally { await Promise.all(peers.map(c => c.close())); }

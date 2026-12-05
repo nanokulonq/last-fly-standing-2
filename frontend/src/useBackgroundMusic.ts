@@ -12,6 +12,8 @@ const tracks = Object.fromEntries(Object.entries(import.meta.glob<string>([
   '../../music/**/*.{[mM]4[aA],[aA][aA][cC]}',
 ], { eager: true, query: '?url&no-inline', import: 'default' })).map(([path, url]) => [path.slice('../../music/'.length), url]));
 
+export const DEFAULT_MUSIC_VOLUME = 5;
+
 export function useBackgroundMusic(state: MusicState | null | undefined, volume: number) {
   const player = useRef<ReturnType<typeof createMusicPlayer>>(undefined);
   useEffect(() => {

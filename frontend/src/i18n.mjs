@@ -22,9 +22,12 @@ export function applyDocumentLanguage() {
 }
 
 /** English source keys with positional placeholders; values never become translation keys. */
-export function t(source, ...values) {
+export function t(source, ...values) { return translate(language, source, ...values); }
+
+/** Translates into a fixed language, for in-world text whose language follows gameplay rather than the interface. */
+export function translate(target, source, ...values) {
   const key = typeof source === 'string' ? source : source.reduce((key, part, index) => key + (index ? `{${index - 1}}` : '') + part, '');
-  const text = language === 'ru' && Object.hasOwn(ru, key) ? ru[key] : key;
+  const text = target === 'ru' && Object.hasOwn(ru, key) ? ru[key] : key;
   return text.replace(/\{(\d+)\}/g, (match, index) => index < values.length ? String(values[index]) : match);
 }
 

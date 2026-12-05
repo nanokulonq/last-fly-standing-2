@@ -6,6 +6,7 @@ import { connect, useGame } from './store';
 import { t } from './i18n.mjs';
 import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
 import type { Statistics, StatisticMetric } from './statistics.mjs';
+import { cleanUsername, USERNAME_MAX, usernameLength, validUsername } from './username.mjs';
 
 type Screen = 'home' | 'play' | 'statistics' | 'leaderboard' | 'arsenal';
 type Leader = { id: number; username: string; statistics: Statistics };
@@ -49,7 +50,7 @@ function MetricNumber({ stats, metric, compact = true }: { stats: Statistics; me
   return <span className="metric-number" title={full} aria-label={full}>{formatStatistic(value, metric, compact)}</span>;
 }
 
-function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; userId: number }) {
+export function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; userId: number }) {
   const [metric, setMetric] = useState<StatisticMetric>('maxWave');
   const [compact, setCompact] = useState(true);
   const path = leaderboard ? `/api/leaderboard?metric=${metric}` : '/api/statistics/me';
@@ -89,7 +90,7 @@ function Dashboard({ username, userId, invite }: { username: string; userId: num
   function navigate(next: Screen) { setScreen(next); }
   useEffect(() => { heading.current?.focus(); }, [screen]);
   return <main className="home-shell">
-    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><div className="home-player"><span className="online-dot"/>{username}</div><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–10 players')}</span>}</div>
+    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><PlayerName key={username} username={username}/><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–10 players')}</span>}</div>
     {screen === 'home' ? <nav className="home-grid" aria-label={t('Main menu')}>
       <button className="menu-card menu-card--play" onClick={() => navigate('play')}><div className="menu-card-copy"><span className="menu-icon"><MenuIcon kind="play"/></span><h2>{t('Play')}</h2><p>{t('Create a room or join your squad')}</p><span className="card-action">{t('Choose a room')} <span aria-hidden="true">→</span></span></div><div className="menu-fly-scene" aria-hidden="true"><div className="menu-orbit"/><FlyArt className="menu-fly"/><span className="scene-shot scene-shot--one"/><span className="scene-shot scene-shot--two"/><span className="scene-shot scene-shot--three"/></div></button>
       <button className="menu-card menu-card--locked" onClick={() => navigate('arsenal')}><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span aria-hidden="true">→</span></button>
@@ -100,24 +101,44 @@ function Dashboard({ username, userId, invite }: { username: string; userId: num
   </main>;
 }
 
-export function Entry() {
-  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-  const { user, status, loginAvailable } = useAuth();
-  const [name, setName] = useState('');
+/** Onboarding and rename share one validated form; the server owns the final normalization and uniqueness. */
+function UsernameForm({ initial = '', label, onDone, onCancel }: { initial?: string; label: string; onDone?: () => void; onCancel?: () => void }) {
+  const [name, setName] = useState(initial);
   const [saving, setSaving] = useState(false);
-  const nickname = name.trim();
-  const disabled = saving || !/^[A-Za-z0-9_]{2,20}$/.test(nickname);
+  const nickname = cleanUsername(name);
+  const valid = validUsername(name), unchanged = initial !== '' && nickname === initial;
+  const disabled = saving || !valid || unchanged;
   async function saveName() {
     if (disabled) return;
     setSaving(true);
-    try { await chooseUsername(nickname); }
+    try { await chooseUsername(nickname); onDone?.(); }
     catch (error) { useAuth.setState({ error: (error as Error).message }); }
     finally { setSaving(false); }
   }
+  const rename = !!onCancel;
+  return <form className={`entry-form${rename ? ' rename-form' : ''}`} onSubmit={event => { event.preventDefault(); void saveName(); }} onKeyDown={event => { if (rename && event.key === 'Escape') onCancel(); }}>
+    <label htmlFor="username">{label}</label>
+    <p id="username-help">{t('2–20 characters: letters of any alphabet, digits, symbols or emoji. Your username must be unique.')}</p>
+    <div className="entry-input"><span aria-hidden="true">✦</span><input id="username" autoComplete="username" aria-describedby="username-help" aria-invalid={name.trim() !== '' && !valid} required value={name} onChange={event => setName(event.target.value)} autoCapitalize="none" spellCheck={false} autoFocus={rename}/><small>{usernameLength(nickname)}/{USERNAME_MAX}</small></div>
+    {rename ? <div className="rename-actions"><button type="button" className="secondary" onClick={onCancel}>{t('Cancel')}</button><button type="submit" className="primary" disabled={disabled}>{saving ? t('Saving…') : t('Save username')}</button></div>
+      : <button type="submit" className="primary large" disabled={disabled}>{saving ? t('Saving…') : t('Save username')}</button>}
+  </form>;
+}
+
+function PlayerName({ username }: { username: string }) {
+  const [editing, setEditing] = useState(false);
+  if (editing) return <UsernameForm initial={username} label={t('Change username')} onDone={() => setEditing(false)} onCancel={() => setEditing(false)}/>;
+  return <div className="home-player"><span className="online-dot"/><span className="home-player-name">{username}</span>
+    <button type="button" className="text-button rename-button" onClick={() => setEditing(true)} aria-label={t('Change username')}><span aria-hidden="true">✎</span> {t('Change')}</button></div>;
+}
+
+export function Entry() {
+  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+  const { user, status, loginAvailable } = useAuth();
   if (status === 'ready' && user?.username) return <Dashboard key={user.id} userId={user.id} username={user.username} invite={invite}/>;
   return <main className="entry entry--auth"><section className="entry-content"><h1>Last Fly<br/>Standing</h1>
     {status === 'loading' ? <p role="status">{t('Loading profile…')}</p> : status === 'error' ? <button className="secondary large" onClick={() => { useAuth.setState({ status: 'loading', error: '' }); void loadAuth(); }}>{t('Try again')}</button> : !user ?
       <div className="entry-form"><p>{t('Sign in with Telegram to play.')}</p>{loginAvailable ? <a className="primary large telegram-login" href={`/api/auth/telegram${invite ? `?room=${encodeURIComponent(invite)}` : ''}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a> : <p role="status">{t('Telegram login is not configured.')}</p>}</div> :
-      <form className="entry-form" onSubmit={event => { event.preventDefault(); void saveName(); }}><label htmlFor="username">{t('Choose your username')}</label><p id="username-help">{t('2–20 Latin letters, digits or underscores. Your username must be unique.')}</p><div className="entry-input"><span aria-hidden="true">✦</span><input id="username" autoComplete="username" aria-describedby="username-help" minLength={2} maxLength={20} pattern="[A-Za-z0-9_]{2,20}" required value={name} onChange={event => setName(event.target.value)} autoCapitalize="none" spellCheck={false}/><small>{name.length}/20</small></div><button type="submit" className="primary large" disabled={disabled}>{saving ? t('Saving…') : t('Save username')}</button></form>}
+      <UsernameForm label={t('Choose your username')}/>}
   </section><section className="encounter-art" aria-label={t('A squad of flies faces Timur')}><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="crosshair">＋</div><img className="hero-boss hero-timur" src="/assets/timur/character_idle.svg" alt={t('Timur')}/><FlyArt className="hero-fly fly-one"/><FlyArt className="hero-fly fly-two"/><FlyArt className="hero-fly fly-three"/></section></main>;
 }

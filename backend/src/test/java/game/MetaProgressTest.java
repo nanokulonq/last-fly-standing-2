@@ -33,11 +33,51 @@ class MetaProgressTest {
             assertEquals(MetaProgress.Node.BEAM, db.value.selectProgress(id, "BEAM").block().selected());
             assertEquals(MetaProgress.Node.BEAM, socket.progress.selected());
             socket.inRoom = true;
+            assertEquals(MetaProgress.Node.TRAIL, db.value.selectProgress(id, "TRAIL").block().selected(), "Lobby members may change abilities");
+            socket.inMatch = true;
             assertThrows(AuthFailure.class, () -> db.value.selectProgress(id, "BEAM").block());
-            socket.inRoom = false;
+            socket.inRoom = false; socket.inMatch = false;
             assertEquals(MetaProgress.Node.SNOW, db.value.selectProgress(id, "SNOW").block().selected());
             db.value.release(socket);
             assertEquals(MetaProgress.Node.BEAM, db.value.selectProgress(id, "BEAM").block().selected());
+        }
+    }
+    @Test void lobbyMembersChangeTheirLoadoutUntilTheMatchStarts() throws Exception {
+        try (var db = new Database(temp.resolve("lobby.sqlite"))) {
+            GameServer server = new GameServer(db.value); server.shutdown();
+            assertTrue(server.loop.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS));
+            server.commands.clear();
+            var login = db.value.login("issuer", "fly", null).block();
+            db.value.chooseUsername(login.session(), "Host").block();
+            long id = login.session().userId;
+            db.value.recordMatch(List.of(new MatchStatistics.AccountResult(id, 1, 1, 10, 0, 1, 180000, 10000))).block();
+            GameServer.Peer host = new GameServer.Peer(); host.id = 3;
+            var output = host.output.asFlux().subscribe();
+            try {
+                host.auth = db.value.attachSocket(login.session()).block();
+                server.peers.put(host.id, host);
+                server.command(host, "{\"type\":\"create\"}");
+                server.command(host, "{\"type\":\"class\",\"class\":\"CRYO\"}");
+                var player = host.room.engine.players.get(host.id);
+                assertEquals(MetaProgress.Node.FROST, player.equipped);
+                assertFalse(host.auth.inMatch);
+                db.value.selectProgress(id, "SNOW_II").block();
+                server.commands.poll().run();
+                assertEquals(MetaProgress.Node.SNOW_II, player.equipped, "The lobby roster follows the new loadout");
+                server.command(host, "{\"type\":\"start\"}");
+                assertTrue(host.auth.inMatch);
+                assertThrows(AuthFailure.class, () -> db.value.selectProgress(id, "FROST").block());
+                server.command(host, "{\"type\":\"surrender\"}");
+                assertTrue(host.auth.inMatch, "Results keep the loadout locked");
+                server.command(host, "{\"type\":\"lobby\"}");
+                assertFalse(host.auth.inMatch);
+                assertEquals(MetaProgress.Node.BEAM, db.value.selectProgress(id, "BEAM").block().selected());
+                // The finished match also queues its statistics notification ahead of the refresh.
+                for (Runnable command; (command = server.commands.poll()) != null; ) command.run();
+                assertEquals(MetaProgress.Node.BEAM, player.equipped);
+                server.disconnect(host);
+                assertFalse(host.auth.inRoom); assertFalse(host.auth.inMatch);
+            } finally { output.dispose(); }
         }
     }
     private static class Database implements AutoCloseable {

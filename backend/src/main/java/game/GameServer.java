@@ -48,7 +48,20 @@ public class GameServer implements WebSocketHandler {
     @org.springframework.beans.factory.annotation.Autowired
     public GameServer(AuthDatabase authDatabase) {
         this.authDatabase = authDatabase;
+        if (authDatabase != null) authDatabase.selectionListener = this::loadoutChanged;
         loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS);
+    }
+    /** Re-equips a lobby member after an arsenal change so the roster and class descriptions follow it. */
+    private void loadoutChanged(long userId) {
+        if (!commands.offer(() -> {
+            for (Peer peer : peers.values()) {
+                if (peer.auth == null || peer.auth.userId != userId || peer.room == null) continue;
+                Engine e = peer.room.engine; Engine.Player player = e.players.get(peer.id);
+                if (e.state != Engine.State.LOBBY || player == null) continue;
+                player.progress = peer.auth.progress; player.equipped = player.progress.selectedFor(player.kit.kind);
+                broadcast(peer.room);
+            }
+        })) System.err.println("Could not enqueue a loadout refresh.");
     }
     @Bean SimpleUrlHandlerMapping socketMapping() { return new SimpleUrlHandlerMapping(Map.of("/ws", this), -1); }
     @Bean WebSocketHandlerAdapter socketAdapter() { return new WebSocketHandlerAdapter(); }
@@ -237,7 +250,8 @@ public class GameServer implements WebSocketHandler {
             info.put("bossMaxHp", e.bossMaxHp());
             info.put("brunoMaxHp", e.combat().brunoHp());
             String message = json.writeValueAsString(info);
-            r.peers.values().forEach(p -> p.send(message));
+            boolean inMatch = e.state != Engine.State.LOBBY;
+            r.peers.values().forEach(p -> { if (p.auth != null) p.auth.inMatch = inMatch; p.send(message); });
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
     private void updateMusic(Room room, long now) throws com.fasterxml.jackson.core.JsonProcessingException {
@@ -253,7 +267,7 @@ public class GameServer implements WebSocketHandler {
         leaveRoom(p);
     }
     private void leaveRoom(Peer p) {
-        if (p.auth != null) p.auth.inRoom = false;
+        if (p.auth != null) { p.auth.inRoom = false; p.auth.inMatch = false; }
         if (p.room != null) {
             Room room = p.room; room.peers.remove(p.id); room.engine.leave(p.id); p.room = null;
             if (room.peers.isEmpty()) rooms.remove(room.code); else broadcast(room);
