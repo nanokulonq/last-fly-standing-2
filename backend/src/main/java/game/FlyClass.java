@@ -17,7 +17,7 @@ abstract class FlyClass {
     void resetState(ClassSettings settings, int now) { }
     void step(Engine e, Engine.Player p) { }
     void dash(Engine e, Engine.Player p) { }
-    void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, double actual) { }
+    void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) { }
     // Called for positive rounded incoming damage before Rewind or HP loss.
     boolean absorbDamage(Engine e, Engine.Player p) { return false; }
     // Called after positive rounded HP loss, including lethal damage, before death cleanup.

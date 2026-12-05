@@ -13,7 +13,14 @@ const voltNodes = [
   { id: 'STATIC_FIELD', parent: 'CAPACITOR', name: 'Static Field', icon: 'static-field', description: 'A dash that gains charge releases a damaging pulse without stun. Does not trigger at full charge. Base pulse damage is zero; cards can increase it.', metric: 'voltDashCharges', target: 300, achievement: 'STATIC_BUILDUP' },
   { id: 'BREAKDOWN', parent: 'STATIC_FIELD', name: 'Breakdown', icon: 'breakdown', description: 'Dash pulses also stun enemies and can trigger at full charge.', metric: 'voltDashCharges', target: 1500, achievement: 'BREAKTHROUGH' },
 ];
-export const nodes = [...voltNodes.map(node => ({ ...node, class: 'VOLT' })),...cryoNodes.map(node => ({ ...node, class: 'CRYO' })),
+const aceNodes = [
+  { id: 'INERTIA', parent: null, name: 'Inertia', icon: 'inertia', description: 'Hits and dashes build Inertia, increasing fire rate and damage.', metric: 'aceHits', target: 0, achievement: '' },
+  { id: 'AUTO_AIM', parent: 'INERTIA', name: 'Auto Aim', icon: 'ace-auto-aim', description: 'At full Inertia, shots gently turn toward nearby enemies close to their flight path.', metric: 'aceHits', target: 2000, achievement: 'HOLD_THE_TRIGGER' },
+  { id: 'TRACER_BELT', parent: 'AUTO_AIM', name: 'Tracer Belt', icon: 'ace-tracer-belt', description: 'At full Inertia, each shot has a 2% chance to fire a bright tracer for 10× weapon damage.', metric: 'aceFullTicks', target: 300 * 60, achievement: 'OPERATING_TEMPERATURE' },
+  { id: 'ZEROED_TARGET', parent: 'TRACER_BELT', name: 'Zeroed Target', icon: 'ace-zeroed-target', description: 'At full Inertia, tracers apply separate 5-second marks. Three ordinary hits at full Inertia detonate each mark for 15% of current enemy HP.', metric: 'aceFullHits', target: 10000, achievement: 'PINPOINT' },
+  { id: 'WIDE_FRONT', parent: 'TRACER_BELT', name: 'Wide Front', icon: 'ace-wide-front', description: 'At full Inertia, a tracer becomes five pellets, each dealing 5% of current enemy HP. Two or more hits from one fan apply a 5-second mark. Land three ordinary hits per pellet at full Inertia to detonate it for 15% of current enemy HP.', metric: 'aceFullTicks', target: 1500 * 60, achievement: 'CURTAIN_OF_FIRE' },
+];
+export const nodes = [...aceNodes.map(node => ({ ...node, class: 'ACE' })), ...voltNodes.map(node => ({ ...node, class: 'VOLT' })),...cryoNodes.map(node => ({ ...node, class: 'CRYO' })),
   { id: 'LIFE_FORCE', parent: null, class: 'SYMBIOTE', name: 'Life Force', icon: 'lifeforce', description: 'Gain weapon damage as allies lose health. Hearts heal you and nearby allies.', metric: 'symbioteHealing', target: 0, achievement: '' },
   { id: 'LEECH', parent: 'LIFE_FORCE', class: 'SYMBIOTE', name: 'Leech', icon: 'leech', description: 'Replace shots with a short organic tendril. Hold an enemy in range to damage it and heal yourself. Retains Life Force.', metric: 'symbioteHeartHealing', target: 10000, achievement: 'SELF_NOURISHMENT' },
   { id: 'INSATIABLE', parent: 'LEECH', class: 'SYMBIOTE', name: 'Insatiable', icon: 'insatiable', description: 'Sustained contact with the same enemy increases tendril damage and healing. Breaking contact resets the bonus.', metric: 'symbioteHealing', target: 50000, achievement: 'INSATIABLE_APPETITE' },
@@ -21,6 +28,10 @@ export const nodes = [...voltNodes.map(node => ({ ...node, class: 'VOLT' })),...
   { id: 'OVERGROWTH', parent: 'NUTRIENTS', class: 'SYMBIOTE', name: 'Overgrowth', icon: 'overgrowth', description: 'Spore impact infects every eligible enemy within 400 units of the original target.', metric: 'symbioteHearts', target: 500, achievement: 'THRIVING_COLONY' },
 ];
 export const achievements = [
+  { id: 'HOLD_THE_TRIGGER', name: 'Hold the Trigger', node: 'AUTO_AIM' },
+  { id: 'OPERATING_TEMPERATURE', name: 'Operating Temperature', node: 'TRACER_BELT' },
+  { id: 'PINPOINT', name: 'Pinpoint', node: 'ZEROED_TARGET' },
+  { id: 'CURTAIN_OF_FIRE', name: 'Curtain of Fire', node: 'WIDE_FRONT' },
   { id: 'CHARGED_UP', name: 'Charged Up', node: 'ARC_CANNON' },
   { id: 'UNLIMITED_POWER', name: 'Unlimited Power', node: 'RETURN_CURRENT' },
   { id: 'STATIC_BUILDUP', name: 'Static Buildup', node: 'STATIC_FIELD' },

@@ -52,6 +52,18 @@ Arc Cannon and Return Current replace ineffective Common Quick Feet/Ballistics o
 
 Static Field and Breakdown retain ordinary projectile cards and gain Rare Static Potential, adding flat dash-pulse damage from the zero base. Existing Wide Spark and Live Wire affect both dash pulses; Long Shock affects Breakdown stun and ordinary reactive/Blink stuns, while Static Field remains unable to stun. Exact increments and limits belong to [Upgrades.java](../backend/src/main/java/game/Upgrades.java). Permanent snapshots expose personal lightning DPS, pulse damage, width, jump radius and return fraction for HUD/descriptions; authoritative geometry and damage use those same values.
 
+## Ace passive card proposals
+
+These are balance proposals for the [Ace branch](meta-progression.md#ace-fly-extensions). The shipped loadouts use the existing Common and Rare Ace pools.
+
+| Rarity | Eligible loadout | Replace | Proposed effect |
+| --- | --- | --- | --- |
+| Common | Auto Aim and descendants | Ballistics | **Lead Sight** adds 10% of the base guidance acquisition range per card. The turn-rate and angle caps still govern each shot. |
+| Rare | Tracer Belt and Zeroed Target | Red Bull | **Heated Belt** adds 0.25 percentage points to the full-Inertia tracer chance per card for up to four cards (2% → 3%). |
+| Rare | Wide Front | Red Bull | **Sustained Barrage** adds 0.3 seconds to fan mark duration per card for up to five cards (5 s → 6.5 s). |
+
+Both proposed Rare replacements trade higher base Inertia capacity for a direct branch improvement. Common fire rate and weapon damage still support ordinary Ace shots; the ordinary-shot cadence also drives the number of proc rolls.
+
 ## Synchronization
 
 The [JSON contract](networking.md#between-wave-progression) carries choices, stacks and personal permanent values. No additional combat records are required. The server alone rolls and commits choices; clients send only a card ID with epoch and cleared wave. The pause does not repeatedly send the frozen final frame. A new-wave room message precedes its immediate tick-zero frame, preserving epoch cleanup and final-hit delivery.

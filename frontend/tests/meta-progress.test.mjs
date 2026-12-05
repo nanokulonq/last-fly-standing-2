@@ -29,8 +29,8 @@ function fixture() {
   v.setInt32(480, 1, true); v.setInt32(492, 180, true);
   return b;
 }
-function sections(buffer) {
-  const parts = [[1, 0, 212], [2, 212, 276], [FrameSection.classes, 276, 412], [3, 412, 440], [FrameSection.hits, 440, 448], [FrameSection.cryo, 448, buffer.byteLength]];
+function sections(buffer, extension = FrameSection.cryo) {
+  const parts = [[1, 0, 212], [2, 212, 276], [FrameSection.classes, 276, 412], [3, 412, 440], [FrameSection.hits, 440, 448], [extension, 448, buffer.byteLength]];
   const out = new ArrayBuffer(buffer.byteLength + 12 + parts.length * 12), v = new DataView(out); let at = 0;
   for (const n of [FRAME_MAGIC, 2, parts.length]) { v.setInt32(at, n, true); at += 4; }
   for (const [id, start, end] of parts.reverse()) {
@@ -59,4 +59,52 @@ test('Symbiote has two direct mutually exclusive branches with independent heali
   assert.deepEqual([...activePath('INSATIABLE')], ['INSATIABLE', 'LEECH', 'LIFE_FORCE']);
   assert.deepEqual([...activePath('OVERGROWTH')], ['OVERGROWTH', 'NUTRIENTS', 'LIFE_FORCE']);
   assert.equal(activePath('INSATIABLE').has('NUTRIENTS'), false);
+});
+
+test('Ace milestones can accrue before prerequisites, then equip one terminal path', () => {
+  const state = { aceHits: 1999, aceFullTicks: 90000, aceFullHits: 10000 };
+  assert.ok(unlocked(state, 'INERTIA'));
+  for (const id of ['AUTO_AIM', 'TRACER_BELT', 'WIDE_FRONT', 'ZEROED_TARGET']) assert.equal(unlocked(state, id), false);
+  state.aceHits++;
+  state.aceFullTicks = 17999;
+  assert.ok(unlocked(state, 'AUTO_AIM'));
+  assert.equal(unlocked(state, 'ZEROED_TARGET'), false);
+  state.aceFullTicks++;
+  assert.ok(unlocked(state, 'ZEROED_TARGET'));
+  assert.equal(unlocked(state, 'WIDE_FRONT'), false);
+  state.aceFullTicks = 90000;
+  assert.ok(unlocked(state, 'WIDE_FRONT'));
+  assert.deepEqual([...activePath('WIDE_FRONT')], ['WIDE_FRONT', 'TRACER_BELT', 'AUTO_AIM', 'INERTIA']);
+  assert.deepEqual([...activePath('ZEROED_TARGET')], ['ZEROED_TARGET', 'TRACER_BELT', 'AUTO_AIM', 'INERTIA']);
+});
+
+function aceMarksFrame() {
+  const b = fixture().slice(0, 492), v = new DataView(b);
+  v.setInt32(288, 0, true);
+  for (const [at, n] of [[448, FrameSection.aceMarks], [452, 1], [456, 1], [460, 28], [464, 0], [468, 360], [472, 8], [476, 15]])
+    v.setInt32(at, n, true);
+  for (const [at, n] of [[480, 100], [484, 200], [488, 65]]) v.setFloat32(at, n, true);
+  return b;
+}
+
+test('Ace mark snapshots preserve per-volley charge and expiry in both formats', () => {
+  const b = aceMarksFrame(), expected = [{ id: 1, volley: 28, boss: 0, until: 360, hits: 8, required: 15, x: 100, y: 200, radius: 65 }];
+  assert.deepEqual(decodeFrame(b).aceMarks, expected);
+  assert.deepEqual(decodeFrame(sections(b, FrameSection.aceMarks)).aceMarks, expected);
+  assert.deepEqual(decodeFrame(b.slice(0, 448)).aceMarks, []);
+});
+
+test('Ace mark state rejects non-Ace owners, duplicate marks, invalid charge, geometry and deadlines', () => {
+  for (const [at, value, float = false] of [[288, 2], [452, 321], [456, 9], [460, 0], [464, 10], [468, 361],
+    [472, 15], [476, 14], [480, -1, true], [488, 0, true]]) {
+    const b = aceMarksFrame();
+    new DataView(b)[float ? 'setFloat32' : 'setInt32'](at, value, true);
+    assert.throws(() => decodeFrame(b));
+    assert.throws(() => decodeFrame(sections(b, FrameSection.aceMarks)));
+  }
+  const b = aceMarksFrame(), duplicate = new Uint8Array(528);
+  duplicate.set(new Uint8Array(b));
+  duplicate.set(new Uint8Array(b, 456), 492);
+  new DataView(duplicate.buffer).setInt32(452, 2, true);
+  assert.throws(() => decodeFrame(duplicate.buffer), /Ace mark/);
 });

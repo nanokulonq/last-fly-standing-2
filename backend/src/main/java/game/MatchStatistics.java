@@ -9,7 +9,12 @@ import java.util.Map;
 final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
     record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
-                         long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, long voltFullTicks, long voltDashCharges) {
+                         long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, long voltFullTicks, long voltDashCharges,
+                         long aceHits, long aceFullTicks, long aceFullHits) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
+                      long heartHealing, long healing, long hearts, long voltTicks, long voltCharges) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, voltTicks, voltCharges, 0, 0, 0);
+        }
         AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots, long heartHealing, long healing, long hearts) {
             this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, 0, 0);
         }
@@ -30,11 +35,17 @@ final class MatchStatistics {
         long totalWaves, deaths, kills;
         long slowTicks, cryoShots;
         long heartHealing, healing, healingHearts, voltFullTicks, voltDashCharges;
+        long aceHits, aceFullTicks, aceFullHits;
+        final long aceHitsLimit, aceTicksLimit, aceFullHitsLimit;
         final long voltFullLimit, voltChargesLimit;
         final long slowLimit, shotLimit;
         final long heartHealingLimit, healingLimit, heartsLimit;
         Entry(Engine.Player player) {
             id = player.id; name = player.name; userId = player.userId;
+            boolean ace = player.kit.kind == Ace.DEFINITION;
+            aceHitsLimit = ace ? MetaProgress.ACE_HIT_GOAL - player.progress.aceHits() : 0;
+            aceTicksLimit = ace ? MetaProgress.MAX_ACE_TICKS - player.progress.aceFullTicks() : 0;
+            aceFullHitsLimit = ace ? MetaProgress.MAX_ACE_FULL_HITS - player.progress.aceFullHits() : 0;
             boolean volt = player.kit.kind == Volt.DEFINITION;
             voltFullLimit = volt ? MetaProgress.MAX_VOLT_TICKS - player.progress.voltFullTicks() : 0;
             voltChargesLimit = volt ? MetaProgress.MAX_VOLT_CHARGES - player.progress.voltDashCharges() : 0;
@@ -104,6 +115,16 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null && entry.voltFullTicks < entry.voltFullLimit) entry.voltFullTicks++;
     }
+    void aceFull(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceFullTicks < entry.aceTicksLimit) entry.aceFullTicks++;
+    }
+    void aceHit(int id, boolean full) {
+        Entry entry = entries.get(id);
+        if (entry == null) return;
+        if (entry.aceHits < entry.aceHitsLimit) entry.aceHits++;
+        if (full && entry.aceFullHits < entry.aceFullHitsLimit) entry.aceFullHits++;
+    }
     void voltCharges(int id, int actual) {
         Entry entry = entries.get(id);
         if (entry != null) entry.voltDashCharges = Math.min(entry.voltChargesLimit, entry.voltDashCharges + Math.max(0, actual));
@@ -115,6 +136,7 @@ final class MatchStatistics {
     List<Result> results() { return results; }
     List<AccountResult> accountResults() {
         return entries.values().stream().filter(e -> e.userId > 0)
-                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots, e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges)).toList();
+                .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots,
+                        e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges, e.aceHits, e.aceFullTicks, e.aceFullHits)).toList();
     }
 }

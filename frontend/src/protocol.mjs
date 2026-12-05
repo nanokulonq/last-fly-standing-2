@@ -462,8 +462,25 @@ export function decodeFrame(buffer) {
     }
     if (count !== actors.filter(a => a.kit.kind === 3).length) throw new Error('Invalid arc owner count');
   }
+  const aceMarks = /** @type {Array<{id:number,volley:number,boss:number,until:number,hits:number,required:number,x:number,y:number,radius:number}>} */ ([]);
+  if (reader.optional(FrameSection.aceMarks)) {
+    if (int() !== FrameSection.aceMarks) throw new Error('Invalid Ace mark section');
+    const count = int(), seen = new Set(), ownerCounts = new Map();
+    if (count < 1 || count > MAX_PLAYERS * 32 || count * 36 > reader.remaining()) throw new Error('Invalid Ace mark count');
+    for (let i = 0; i < count; i++) {
+      const mark = { id: int(), volley: int(), boss: int(), until: int(), hits: int(), required: int(), x: float(), y: float(), radius: float() };
+      const actor = actors.find(a => a.id === mark.id), key = `${mark.volley}:${mark.boss}`;
+      const owned = (ownerCounts.get(mark.id) ?? 0) + 1;
+      if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || owned > 32 || seen.has(key) || mark.volley <= 0 || mark.boss < 0 || mark.boss > DIMA_BOSS
+          || mark.until <= motionTick || mark.until > motionTick + 300 || mark.hits < 0 || mark.hits >= mark.required
+          || mark.required < 3 || mark.required > 15 || mark.required % 3 !== 0
+          || mark.x < 0 || mark.x > ARENA_WIDTH || mark.y < 0 || mark.y > ARENA_HEIGHT || mark.radius <= 0 || mark.radius > ARENA_WIDTH)
+        throw new Error('Invalid Ace mark state');
+      ownerCounts.set(mark.id, owned); seen.add(key); aceMarks.push(mark);
+    }
+  }
   reader.finish();
-  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

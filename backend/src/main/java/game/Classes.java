@@ -91,6 +91,9 @@ final class Classes {
         Cryo.collectSlowing(e);
     }
     void hit(Engine e, Engine.Bullet shot, CombatTarget target, double actual) {
+        hit(e, shot, target, target == null ? 0 : target.life(), actual);
+    }
+    void hit(Engine e, Engine.Bullet shot, CombatTarget target, long life, double actual) {
         if (actual <= 0) return;
         // Birth behavior survives class changes and owner departure; owner callbacks follow it.
         shot.definition.hitBehavior().hitTarget(e, target);
@@ -100,7 +103,7 @@ final class Classes {
             target.effects.meltAt = e.motionTick + shot.frostMeltTicks;
         }
         Engine.Player p = e.players.get(shot.owner);
-        if (p != null && p.alive()) p.kit.hit(e, p, shot, target, actual);
+        if (p != null && p.alive()) p.kit.hit(e, p, shot, target, life, actual);
     }
     static boolean hurt(Engine e, Engine.Player p, double amount) { return hurt(e, p, amount, e.body().x, e.body().y); }
     static boolean hurt(Engine e, Engine.Player p, double amount, double sourceX, double sourceY) {

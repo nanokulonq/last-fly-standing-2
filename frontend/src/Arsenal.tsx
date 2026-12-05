@@ -9,6 +9,9 @@ import './arsenal.css';
 const number = (value: number) => new Intl.NumberFormat(getLanguage() === 'ru' ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 }).format(value);
 function objective(node: MetaNode) {
   switch (node.metric) {
+    case 'aceHits': return t('Land {0} hits as Ace Fly.', number(node.target));
+    case 'aceFullTicks': return t('Spend {0} seconds at full Inertia.', number(node.target / 60));
+    case 'aceFullHits': return t('Land {0} hits at full Inertia.', number(node.target));
     case 'voltFullTicks': return t('Spend {0} seconds at full Capacitor charge.', number(node.target / 60));
     case 'voltDashCharges': return t('Gain {0} Capacitor charges through dashes.', number(node.target));
     case 'slowTicks': return t('Slow enemies for {0} seconds in total.', number(node.target / 60));
@@ -21,13 +24,25 @@ function objective(node: MetaNode) {
 function ProgressBar({ progress, node }: { progress: MetaState; node: MetaNode }) {
   const value = Math.min(node.target, progress[node.metric] ?? 0);
   const healing = node.metric === 'symbioteHeartHealing' || node.metric === 'symbioteHealing';
-  const divisor = (node.metric === 'slowTicks' || node.metric === 'voltFullTicks') ? 60 : healing ? 10 : 1;
-  const unit = (node.metric === 'slowTicks' || node.metric === 'voltFullTicks') ? t('seconds') : node.metric === 'voltDashCharges' ? t('charges') : healing ? t('HP') : node.metric === 'symbioteHearts' ? t('hearts') : t('Frost stacks');
+  const timed = node.metric === 'slowTicks' || node.metric === 'voltFullTicks' || node.metric === 'aceFullTicks';
+  const divisor = timed ? 60 : healing ? 10 : 1;
+  const unit = timed ? t('seconds') : node.metric === 'voltDashCharges' ? t('charges') : healing ? t('HP')
+    : node.metric === 'symbioteHearts' ? t('hearts') : node.metric === 'shots' ? t('Frost stacks') : t('hits');
   return <div className="achievement-progress"><progress max={node.target} value={value} aria-label={objective(node)}/><small>{number(value / divisor)} / {number(node.target / divisor)} {unit}</small></div>;
 }
+const treeSettings = {
+  ACE: { selection: 'selectedAce', title: 'Inertia upgrade tree', layout: ' ability-tree--ace' },
+  CRYO: { selection: 'selected', title: 'Frost upgrade tree', layout: '' },
+  SYMBIOTE: { selection: 'selectedSymbiote', title: 'Life Force upgrade tree', layout: ' ability-tree--symbiote' },
+  VOLT: { selection: 'selectedVolt', title: 'Capacitor upgrade tree', layout: ' ability-tree--symbiote ability-tree--volt' },
+} as const;
+const horizontalFork = "M190 270H310M430 270H530M675 270H725Q747 270 747 135H800M725 270Q747 270 747 405H800";
+const cryoFork = "M190 270H310M430 270H485Q510 270 510 135H570M485 270Q510 270 510 405H570M690 135H810M690 405H810";
+const rootFork = "M280 270H320Q345 270 345 135H390M320 270Q345 270 345 405H390M620 135H730M620 405H730";
+
 export function Arsenal() {
   const [tab, setTab] = useState<'abilities' | 'achievements'>('abilities');
-  const [kind, setKind] = useState<'CRYO' | 'SYMBIOTE' | 'VOLT'>('CRYO');
+  const [kind, setKind] = useState<keyof typeof treeSettings>('CRYO');
   const [progress, setProgress] = useState<MetaState>();
   const [failed, setFailed] = useState(false), [attempt, retry] = useState(0), [saving, setSaving] = useState(false), [error, setError] = useState('');
   useEffect(() => {
@@ -38,13 +53,13 @@ export function Arsenal() {
   async function select(node: MetaNode) {
     if (!progress || saving || !unlocked(progress, node.id)) return;
     setSaving(true); setError('');
-    const selected = node.class === 'VOLT' ? progress.selectedVolt : node.class === 'SYMBIOTE' ? progress.selectedSymbiote : progress.selected;
+    const selected = progress[treeSettings[node.class].selection];
     try { setProgress(await request('/api/progression/me', 'PUT', { selected: selected === node.id ? node.parent ?? node.id : node.id })); }
     catch (ex) { setError((ex as Error).message); }
     finally { setSaving(false); }
   }
-  const path = activePath(kind === 'VOLT' ? progress?.selectedVolt ?? 'CAPACITOR' : kind === 'SYMBIOTE' ? progress?.selectedSymbiote ?? 'LIFE_FORCE' : progress?.selected ?? 'FROST');
   const tree = nodes.filter(node => node.class === kind), root = tree[0];
+  const settings = treeSettings[kind], path = activePath(progress?.[settings.selection] ?? root.id);
   return <section className="arsenal">
     <nav className="arsenal-tabs" aria-label={t('Arsenal sections')}>
       <button aria-pressed={tab === 'abilities'} onClick={() => setTab('abilities')}>{t('Abilities')}</button>
@@ -53,17 +68,18 @@ export function Arsenal() {
     </nav>
     {failed ? <div className="home-status panel" role="alert"><p>{t('Could not load progression.')}</p><button className="secondary" onClick={() => retry(n => n + 1)}>{t('Try again')}</button></div> : !progress ? <p role="status">{t('Loading progression…')}</p> : <>
       {tab === 'abilities' ? <>
-        <div className="arsenal-classes" aria-label={t('Choose a fly')}>{classNames.map(fly => <button key={fly} aria-pressed={fly === kind} disabled={fly !== 'CRYO' && fly !== 'SYMBIOTE' && fly !== 'VOLT'} onClick={() => { if (fly === 'CRYO' || fly === 'SYMBIOTE' || fly === 'VOLT') setKind(fly); }}><ClassPortrait kind={fly}/><span>{t(kits[fly].name)}</span>{fly !== 'CRYO' && fly !== 'SYMBIOTE' && fly !== 'VOLT' && <small>🔒 {t('Coming soon')}</small>}</button>)}</div>
+        <div className="arsenal-classes" aria-label={t('Choose a fly')}>{classNames.map(fly => <button key={fly} aria-pressed={fly === kind} disabled={fly === 'QUEEN'} onClick={() => { if (fly !== 'QUEEN') setKind(fly); }}><ClassPortrait kind={fly}/><span>{t(kits[fly].name)}</span>{fly === 'QUEEN' && <small>🔒 {t('Coming soon')}</small>}</button>)}</div>
         <div className="arsenal-skills" aria-label={t('Choose an ability')}><button aria-pressed="true"><img src={`/assets/skills/${root.icon}.png`} alt=""/>{t('Passive')} · {t(root.name)}</button>{(['q', 'e'] as const).map(slot => <button disabled key={slot}><img src={`/assets/skills/${kits[kind][slot].icon}.png`} alt=""/>{slot.toUpperCase()} · {t(kits[kind][slot].name)} <span>🔒</span></button>)}</div>
         <p className="arsenal-help">{t('Complete achievements to unlock upgrades. Select one path; change it freely here between matches.')}</p>
         {error && <p role="alert" className="arsenal-error">{errorText(error)}</p>}
-        <div className="ability-tree-scroll" tabIndex={0} role="region" aria-label={kind === 'CRYO' ? t('Frost upgrade tree') : kind === 'VOLT' ? t('Capacitor upgrade tree') : t('Life Force upgrade tree')} aria-busy={saving}><div className={`ability-tree${kind === 'CRYO' ? '' : kind === 'VOLT' ? ' ability-tree--symbiote ability-tree--volt' : ' ability-tree--symbiote'}`}>
-          <svg className="tree-lines" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true"><path d={kind === 'CRYO' ? "M190 270H310M430 270H485Q510 270 510 135H570M485 270Q510 270 510 405H570M690 135H810M690 405H810" : "M280 270H320Q345 270 345 135H390M320 270Q345 270 345 405H390M620 135H730M620 405H730"}/></svg>
+        <div className="ability-tree-scroll" tabIndex={0} role="region" aria-label={t(settings.title)} aria-busy={saving}><div className={`ability-tree${settings.layout}`}>
+          <svg className="tree-lines" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true"><path d={kind === 'ACE' ? horizontalFork : kind === 'CRYO' ? cryoFork : rootFork}/></svg>
           {tree.map(node => {
             const available = unlocked(progress, node.id), active = path.has(node.id), achievement = achievements.find(a => a.id === node.achievement);
+            const prerequisite = node.class === 'ACE' && node.parent && !unlocked(progress, node.parent) ? tree.find(parent => parent.id === node.parent) : undefined;
             return <button key={node.id} className={`ability-node node-${node.id}${active ? ' is-active' : ''}${!available ? ' is-locked' : ''}`} disabled={!available || saving} aria-pressed={active} onClick={() => void select(node)}>
               <span className="node-check" aria-hidden="true">{!available ? '🔒' : active ? '✓' : ''}</span><img src={`/assets/skills/${node.icon}.png`} alt=""/><strong>{t(node.name)}</strong><span className="node-description">{t(node.description)}</span>
-              {node.target === 0 ? <small>{t('Available by default')}</small> : <><small className="node-achievement">{achievement && t(achievement.name)}</small>{available ? <small>{active ? t('Equipped') : t('Unlocked')}</small> : <><small>{objective(node)}</small><ProgressBar progress={progress} node={node}/>{node.metric === 'shots' && progress.slowTicks < 500 * 60 && <small>{t('Requires Ice Trail')}</small>}</>}</>}
+              {node.target === 0 ? <small>{t('Available by default')}</small> : <><small className="node-achievement">{achievement && t(achievement.name)}</small>{available ? <small>{active ? t('Equipped') : t('Unlocked')}</small> : <><small>{objective(node)}</small><ProgressBar progress={progress} node={node}/>{node.metric === 'shots' && progress.slowTicks < 500 * 60 && <small>{t('Requires Ice Trail')}</small>}{prerequisite && <small>{t('Requires {0}', t(prerequisite.name))}</small>}</>}</>}
             </button>;
           })}
         </div></div>
@@ -72,7 +88,7 @@ export function Arsenal() {
         <p className="arsenal-help">{t('Progress is recorded only for your selected class and saved after a match ends. Completed counters stop at their final milestone.')}</p>
         <div className="achievement-list">{achievements.map(achievement => {
           const node = nodes.find(n => n.id === achievement.node)!, complete = progress[node.metric] >= node.target;
-          return <article className={`achievement-card panel${complete ? ' is-complete' : ''}`} key={achievement.id}><img src={`/assets/skills/${node.icon}.png`} alt=""/><div><small>{t(kits[node.class].name)} · {t(node.class === 'VOLT' ? 'Capacitor' : node.class === 'CRYO' ? 'Frost' : 'Life Force')}</small><h2>{t(achievement.name)}</h2><p>{objective(node)}</p><ProgressBar progress={progress} node={node}/><small>{t('Reward: {0}', t(node.name))}{node.metric === 'shots' && <span> · {t('Requires Ice Trail')}</span>}{node.id === 'INSATIABLE' && <span> · {t('Requires Leech')}</span>}</small></div><span className="achievement-state">{complete ? `✓ ${t('Completed')}` : t('In progress')}</span></article>;
+          return <article className={`achievement-card panel${complete ? ' is-complete' : ''}`} key={achievement.id}><img src={`/assets/skills/${node.icon}.png`} alt=""/><div><small>{t(kits[node.class].name)} · {t(kits[node.class].passive)}</small><h2>{t(achievement.name)}</h2><p>{objective(node)}</p><ProgressBar progress={progress} node={node}/><small>{t('Reward: {0}', t(node.name))}{node.metric === 'shots' && <span> · {t('Requires Ice Trail')}</span>}{node.id === 'INSATIABLE' && <span> · {t('Requires Leech')}</span>}</small></div><span className="achievement-state">{complete ? `✓ ${t('Completed')}` : t('In progress')}</span></article>;
         })}</div>
       </>}
     </>}
