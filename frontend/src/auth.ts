@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 export type User = { id: number; username: string | null; role: 'user' | 'admin' };
-type Auth = { user: User | null; csrfToken: string | null; loginAvailable: boolean; status: 'loading' | 'ready' | 'error'; error: string };
-export const useAuth = create<Auth>(() => ({ user: null, csrfToken: null, loginAvailable: false, status: 'loading', error: '' }));
+type Auth = { user: User | null; csrfToken: string | null; loginAvailable: boolean; localLoginAvailable: boolean; status: 'loading' | 'ready' | 'error'; error: string };
+export const useAuth = create<Auth>(() => ({ user: null, csrfToken: null, loginAvailable: false, localLoginAvailable: false, status: 'loading', error: '' }));
 
 export async function request(path: string, method = 'GET', body?: object, signal?: AbortSignal) {
   const response = await fetch(path, {
@@ -39,6 +39,10 @@ export async function loadAuth() {
 export async function chooseUsername(username: string) {
   const value = await request('/api/profile', 'PUT', { username });
   useAuth.setState({ user: value.user, error: '' });
+}
+export async function loginLocal() {
+  const value = await request('/api/auth/local', 'POST');
+  useAuth.setState({ ...value, error: '' });
 }
 export async function logout() {
   await request('/api/auth/logout', 'POST');

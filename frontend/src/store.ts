@@ -85,7 +85,7 @@ export async function connect(code?: string) {
   useGame.setState({ connecting: true, error: '' });
   try {
     const user = await refreshAuth();
-    if (!user?.username) { useGame.setState({ connecting: false, error: 'Please sign in with Telegram.' }); return; }
+    if (!user?.username) { useGame.setState({ connecting: false, error: 'Please sign in.' }); return; }
   } catch { useGame.setState({ connecting: false, error: 'Could not load your profile. Please try again.' }); return; }
   if (!useGame.getState().connecting) return;
   const url = new URL('/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';

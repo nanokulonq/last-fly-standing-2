@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
     server: {
       host: '0.0.0.0',
       fs: { allow: ['.', '../music'] },
-      proxy: { '/ws': { target, ws: true }, '/api': target },
+      proxy: { '/ws': { target, ws: true, xfwd: true }, '/api': { target, changeOrigin: false, xfwd: true } },
     },
   };
 });

@@ -111,7 +111,7 @@ public class GameServer implements WebSocketHandler {
                 disconnect(p); return;
             }
             if (type.equals("create") || type.equals("join")) {
-                if (p.auth == null || !p.auth.valid() || p.auth.username == null) throw new IllegalArgumentException("Please sign in with Telegram.");
+                if (p.auth == null || !p.auth.valid() || p.auth.username == null) throw new IllegalArgumentException("Please sign in.");
                 if (p.room != null) throw new IllegalArgumentException("Already connected to a room.");
                 int version = m.has("binaryVersion") ? m.path("binaryVersion").asInt(-1) : 1;
                 if (m.has("binaryVersion") && (!m.path("binaryVersion").isIntegralNumber() || !m.path("binaryVersion").canConvertToInt())
