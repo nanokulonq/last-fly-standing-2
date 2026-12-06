@@ -30,7 +30,7 @@ An [admin member](authentication.md#roles) edits class balance in Match settings
 
 Inertia gains a stack on actual vulnerable-boss projectile damage or a successful dash, refreshing its expiry. Each stack adds 8% fire rate and the configured projectile damage percentage, up to the configured cap. Stacks expire after 90 motion ticks without a refresh.
 
-[Ace Fly progression](meta-progression.md#ace-fly-extensions) adds Auto Aim, Tracer Belt and two exclusive terminal choices. Weapon extensions use the effective stack cap, including capacity cards.
+[Ace Fly progression](meta-progression.md#ace-fly-extensions) branches into guided weapon fire, dash echoes and orbiting discs. Guided weapon extensions use the effective stack cap, including capacity cards. Room balance exposes the [disc orbit radius](../content/settings/classes/ace.json).
 
 - **Q / Afterburner:** four seconds of ×1.6 movement, half dash cost and ×1.5 stamina regeneration; configured Q cooldown.
 - **E / Overload:** four seconds of the configured fire-rate multiplier and pinned stacks at the configured cap; hits extend duration by 12 ticks up to eight seconds from casting; configured E cooldown. Pinned stacks retain their expiry window after Overload.

@@ -14,6 +14,7 @@ const otherClassDefaults = {
   symbioteHeartHealing: 0, symbioteHealing: 0, symbioteHearts: 0, selectedSymbiote: 'LIFE_FORCE',
   voltFullTicks: 0, voltDashCharges: 0, selectedVolt: 'CAPACITOR',
   aceHits: 0, aceFullTicks: 0, aceFullHits: 0, selectedAce: 'INERTIA', aceDashes: 0, aceDashHits: 0, aceEchoHits: 0,
+  aceOrbitHits: 0, aceLaunchHits: 0, aceFullSalvos: 0,
   queenCompanionHits: 0, queenEmptyHits: 0, queenFullTicks: 0, queenSurvivedHits: 0, selectedQueen: 'BROOD',
 };
 async function login() { return fetch(new URL('/fixture/login?role=admin', provider)).then(r => r.json()); }

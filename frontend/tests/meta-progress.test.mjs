@@ -171,3 +171,41 @@ test('Ace echo state validates timed echoes and untimed decoys in both frame for
   }
   assert.deepEqual(decodeFrame(b.slice(0, 448)).aceEchoes, []);
 });
+
+test('Ace discs have independent goals with a shared launch prerequisite', () => {
+  const state = { aceHits: 1000, aceOrbitHits: 499, aceLaunchHits: 1000, aceFullSalvos: 150 };
+  assert.ok(unlocked(state, 'KINETIC_DISCS'));
+  assert.ok(!unlocked(state, 'AUTO_AIM'));
+  assert.ok(!unlocked(state, 'RETURN_TRAJECTORY'));
+  assert.ok(!unlocked(state, 'CIRCULAR_SAW'));
+  state.aceOrbitHits++;
+  assert.ok(unlocked(state, 'RETURN_TRAJECTORY'));
+  assert.ok(unlocked(state, 'CIRCULAR_SAW'));
+  assert.deepEqual([...activePath('CIRCULAR_SAW')], ['CIRCULAR_SAW', 'LAUNCH_CIRCUIT', 'KINETIC_DISCS', 'INERTIA']);
+  assert.deepEqual([...activePath('RETURN_TRAJECTORY')], ['RETURN_TRAJECTORY', 'LAUNCH_CIRCUIT', 'KINETIC_DISCS', 'INERTIA']);
+});
+
+test('Ace disc records validate slots, modes and living Ace owners in both frame formats', () => {
+  const b = new ArrayBuffer(504), v = new DataView(b);
+  new Uint8Array(b).set(new Uint8Array(aceMarksFrame().slice(0, 448)));
+  v.setInt32(448, FrameSection.aceDiscs, true); v.setInt32(452, 2, true);
+  const expected = [
+    { owner: 1, slot: 0, mode: 1, x: 100, y: 200, angle: .5 },
+    { owner: 1, slot: 2, mode: 4, x: 300, y: 400, angle: -.5 },
+  ];
+  for (const [i, disc] of expected.entries()) {
+    const at = 456 + i * 24;
+    for (const [j, value] of [disc.owner, disc.slot, disc.mode].entries()) v.setInt32(at + j * 4, value, true);
+    for (const [j, value] of [disc.x, disc.y, disc.angle].entries()) v.setFloat32(at + 12 + j * 4, value, true);
+  }
+  for (const encode of [b => b, b => sections(b, FrameSection.aceDiscs)]) {
+    assert.deepEqual(decodeFrame(encode(b)).aceDiscs, expected);
+    for (const [at, n, float = false] of [[452, 31], [460, 3], [464, 0], [464, 5], [484, 0], [468, -1, true], [476, NaN, true], [288, 1], [96, 0, true]]) {
+      const invalid = b.slice(0), bad = new DataView(invalid);
+      bad[float ? 'setFloat32' : 'setInt32'](at, n, true);
+      assert.throws(() => decodeFrame(encode(invalid)), /Ace disc|non-finite/);
+    }
+    assert.throws(() => decodeFrame(encode(b.slice(0, -1))), /Ace disc/);
+  }
+  assert.deepEqual(decodeFrame(b.slice(0, 448)).aceDiscs, []);
+});

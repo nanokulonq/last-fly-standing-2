@@ -1,0 +1,160 @@
+package game;
+
+import static game.MetaProgress.Node.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class AceDiscsTest {
+    @TempDir Path temp;
+
+    private Engine arena(MetaProgress.Node node) {
+        var e = new Engine(List.of(new Encounters.Definition("META", MetaProgressTest.Encounter::new)));
+        var p = e.join(1, "Ace Fly", 101);
+        p.progress = new MetaProgress.State(0, 0, FROST, 0, 0, 0, LIFE_FORCE, 0, 0, CAPACITOR, 0, 0, 0, node);
+        EncounterTestSupport.startPlaying(e, 1);
+        p.x = 100; p.y = 500; p.aimX = 300; p.aimY = 500;
+        return e;
+    }
+
+    private void hit(Engine e, int count) {
+        var shot = new Engine.Bullet();
+        shot.owner = 1;
+        for (int i = 0; i < count; i++) e.classes.hit(e, shot, e.targets.primary(), 1);
+    }
+
+    private void advance(Engine e, int ticks) {
+        var p = e.players.get(1);
+        for (int i = 0; i < ticks; i++) { e.motionTick++; p.kit.aimWeapon(e, p); }
+    }
+
+    private record Disc(int mode, float x, float y, float angle) { }
+    private List<Disc> discs(Engine e) {
+        int count = AceDiscs.frameCount(e);
+        var out = ByteBuffer.allocate(8 + AceDiscs.RECORD_BYTES * count).order(ByteOrder.LITTLE_ENDIAN);
+        AceDiscs.frame(e, out, count);
+        out.position(8);
+        var active = new ArrayList<Disc>();
+        for (int i = 0; i < count; i++) {
+            assertEquals(1, out.getInt());
+            assertEquals(i, out.getInt());
+            active.add(new Disc(out.getInt(), out.getFloat(), out.getFloat(), out.getFloat()));
+        }
+        return active;
+    }
+
+    @Test void fiveHitsAddOneDiskAndOrbitalContactOnlyDamagesOnEntry() {
+        var e = arena(KINETIC_DISCS);
+        var p = e.players.get(1);
+        var target = (MetaProgressTest.Target)e.targets.primary();
+        target.x = 200;
+        hit(e, 4);
+        assertTrue(discs(e).isEmpty());
+        hit(e, 1);
+        assertEquals(200, discs(e).getFirst().x, .001);
+        advance(e, 3);
+        assertEquals(998, target.hp());
+        assertEquals(1, e.statistics.accountResults().getFirst().aceOrbitHits());
+        hit(e, 30);
+        p.kit.dash(e, p);
+        assertEquals(List.of(1, 1, 1), discs(e).stream().map(Disc::mode).toList());
+        assertArrayEquals(e.snapshotFrame(), FrameSections.legacy(e.snapshotFrame(true)));
+        p.kit.died(e, p);
+        assertTrue(discs(e).isEmpty());
+    }
+
+    @Test void actualDashAimsIndependentlyAndPiercesEveryTargetWhileChargeIsBlocked() {
+        var e = arena(LAUNCH_CIRCUIT);
+        var p = e.players.get(1);
+        p.aimX = 900;
+        hit(e, 5);
+        e.input(p.id, e.epoch, 1, 0, 1, p.aimX, p.aimY, false, true);
+        e.step();
+        assertTrue(p.y > 500);
+        assertEquals(0, discs(e).getFirst().angle, .001);
+        assertTrue(discs(e).getFirst().x > 200);
+        hit(e, 25);
+        advance(e, 40);
+        assertEquals(List.of(990.0, 990.0, 990.0), e.targets.all().stream().map(CombatTarget::hp).toList());
+        assertEquals(3, e.statistics.accountResults().getFirst().aceLaunchHits());
+        advance(e, 300);
+        assertTrue(discs(e).isEmpty());
+        hit(e, 4);
+        assertTrue(discs(e).isEmpty());
+        hit(e, 1);
+        assertEquals(1, discs(e).size());
+    }
+
+    @Test void returnsAtRangeDamagesTheSameEnemyAgainAndCatchesAtTheCurrentOwner() {
+        var e = arena(RETURN_TRAJECTORY);
+        var p = e.players.get(1);
+        hit(e, 5);
+        p.kit.dash(e, p);
+        advance(e, 63);
+        assertEquals(AceDiscs.RETURNING, discs(e).getFirst().mode);
+        assertEquals(1200, discs(e).getFirst().x, .001);
+        p.x = 450;
+        advance(e, 38);
+        assertEquals(AceDiscs.ORBIT, discs(e).getFirst().mode);
+        assertEquals(100, Math.hypot(discs(e).getFirst().x - p.x, discs(e).getFirst().y - p.y), .001);
+        assertEquals(980, e.targets.all().get(1).hp());
+        assertEquals(5, e.statistics.accountResults().getFirst().aceLaunchHits());
+    }
+
+    @Test void threeSawDiscsCountOneSalvoAndFinishSixHalfSecondTicksEach() {
+        var e = arena(CIRCULAR_SAW);
+        var p = e.players.get(1);
+        hit(e, 15);
+        p.kit.dash(e, p);
+        advance(e, 17);
+        assertEquals(List.of(4, 4, 4), discs(e).stream().map(Disc::mode).toList());
+        assertEquals(970, e.targets.primary().hp());
+        hit(e, 15);
+        advance(e, 181);
+        assertTrue(discs(e).isEmpty());
+        assertEquals(907, e.targets.primary().hp());
+        assertEquals(1000, e.targets.all().get(1).hp());
+        var result = e.statistics.accountResults().getFirst();
+        assertEquals(1, result.aceFullSalvos());
+        assertEquals(3, result.aceLaunchHits());
+    }
+
+    @Test void existingHitsUnlockFlywheelAndMigrationPreservesQueenAndEchoSelection() throws Exception {
+        Path file = temp.resolve("discs.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration").target("9").load().migrate();
+        try (var connection = DriverManager.getConnection(url); var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO users(id,telegram_issuer,telegram_sub,created_at,last_login_at) VALUES(7,'issuer','player',1,1)");
+            statement.executeUpdate("""
+                    INSERT INTO meta_progress(user_id,ace_hits,selected_ace,ace_echo_hits,selected_queen,queen_full_ticks)
+                    VALUES(7,1000,'KINETIC_ECHO',201,'IMMORTALITY',90000)
+                    """);
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var before = db.progress(7).block();
+            assertEquals(KINETIC_ECHO, before.selectedAce());
+            assertEquals(201, before.aceEchoHits());
+            assertEquals(IMMORTALITY, before.selectedQueen());
+            assertEquals(90000, before.queenFullTicks());
+            assertTrue(before.unlocked(KINETIC_DISCS));
+            assertFalse(before.unlocked(LAUNCH_CIRCUIT));
+            var result = new MatchStatistics.AccountResult(7, 1, 1, 0, 0, 1, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 1100, 160);
+            var commit = db.recordMatch(List.of(result)).block().getFirst();
+            assertEquals(List.of("SPIN_UP", "RETURN_TRIP", "FULL_LOADOUT"), commit.achievements());
+            assertEquals(500, commit.progress().aceOrbitHits());
+            assertEquals(1000, commit.progress().aceLaunchHits());
+            assertEquals(150, commit.progress().aceFullSalvos());
+            assertEquals(RETURN_TRAJECTORY, db.selectProgress(7, "RETURN_TRAJECTORY").block().selectedAce());
+            assertEquals(CIRCULAR_SAW, db.selectProgress(7, "CIRCULAR_SAW").block().selectedAce());
+        } finally { db.close(); }
+    }
+}

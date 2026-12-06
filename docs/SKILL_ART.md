@@ -163,3 +163,17 @@ Four separate skill icons were generated with the built-in imagegen tool and res
 | [ace-coordinated-volley.png](../frontend/public/assets/skills/ace-coordinated-volley.png) | Three distinct cyan translucent fly silhouettes at staggered positions with small parallel blue energy trails heading right. |
 | [ace-coordinated-volley-ii.png](../frontend/public/assets/skills/ace-coordinated-volley-ii.png) | A bright violet hit spark splits into several turquoise fly holograms with swept trails, strong radial silhouette. |
 | [ace-parting-gift.png](../frontend/public/assets/skills/ace-parting-gift.png) | A bright cyan fly hologram within a cracked luminous purple shield with an orange targeting reticle centered around it. |
+
+
+## Ace kinetic discs
+
+Four independent images were generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each prompt used the following shared text followed by its subject.
+
+> Use case: stylized-concept. A square hand-painted icon for a cartoon fly arcade bullet-hell game. High contrast, readable at 48 px, deep black-purple full bleed square, vivid luminous chartreuse and mint with violet metallic shadows and ivory-hot highlights. One bold focal silhouette, graphic energy and motion, no words, lettering, digits, UI frame or marks. Stylized fantasy discs.
+
+| Asset | Subject |
+| --- | --- |
+| [ace-kinetic-discs.png](../frontend/public/assets/skills/ace-kinetic-discs.png) | Three glowing lime metallic discs orbit a small dark cartoon fly silhouette on a tilted circular track. |
+| [ace-launch-circuit.png](../frontend/public/assets/skills/ace-launch-circuit.png) | A luminous energy disc launches forward from a bright broken ring, with pointed elongated mint streaks and a violet wake. |
+| [ace-return-trajectory.png](../frontend/public/assets/skills/ace-return-trajectory.png) | One luminous metallic disc arcs back around through a clear green U-shaped return trail, dynamic clean figure. |
+| [ace-circular-saw.png](../frontend/public/assets/skills/ace-circular-saw.png) | One spinning bright chartreuse toothed circular disc cuts into the surface of an abstract purple target, with a bright shower of yellow-green cartoon sparks. |

@@ -1,7 +1,7 @@
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { frameReader, FrameSection } from './frameSections.mjs';
 import { isClassId } from './classDefinitions.mjs';
-import { isProjectileStyle } from './projectiles.mjs';
+import { isProjectileStyle, ProjectileStyle } from './projectiles.mjs';
 
 export const MAX_PLAYERS = 10;
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
@@ -168,7 +168,10 @@ export function decodeFrame(buffer) {
     return f;
   };
   const frost = { timur: frostState(), bruno: frostState() };
-  for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
+  for (const shot of shots) {
+    shot.kind = int();
+    if (!isProjectileStyle(shot.kind) || shot.kind === ProjectileStyle.aceDisc) throw new Error('Invalid projectile style');
+  }
   for (const hit of impacts) {
     hit.kind = int();
     if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > YAROSLAV_BOSS) throw new Error('Invalid impact style or boss');
@@ -545,8 +548,22 @@ export function decodeFrame(buffer) {
       queen.shells.push(shell);
     }
   }
+  const aceDiscs = /** @type {Array<{owner:number,slot:number,mode:number,x:number,y:number,angle:number}>} */ ([]);
+  if (reader.optional(FrameSection.aceDiscs)) {
+    if (int() !== FrameSection.aceDiscs) throw new Error('Invalid Ace disc section');
+    const count = int(), seen = new Set();
+    if (count < 1 || count > MAX_PLAYERS * 3 || count * 24 > reader.remaining()) throw new Error('Invalid Ace disc count');
+    for (let i = 0; i < count; i++) {
+      const disc = { owner: int(), slot: int(), mode: int(), x: float(), y: float(), angle: float() };
+      const actor = actors.find(a => a.id === disc.owner), key = `${disc.owner}:${disc.slot}`;
+      if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || seen.has(key) || disc.slot < 0 || disc.slot > 2
+          || disc.mode < 1 || disc.mode > 4 || disc.x < 0 || disc.x > ARENA_WIDTH || disc.y < 0 || disc.y > ARENA_HEIGHT
+          || Math.abs(disc.angle) > Math.PI + .000001) throw new Error('Invalid Ace disc state');
+      seen.add(key); aceDiscs.push(disc);
+    }
+  }
   reader.finish();
-  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks, aceEchoes, queen };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks, aceEchoes, queen, aceDiscs };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

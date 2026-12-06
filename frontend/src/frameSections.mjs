@@ -1,5 +1,5 @@
 export const FrameSection = Object.freeze({ core: 1, flight: 2, phase: 3, vlad: 0x564c4431, vladFinal: 0x564c4432,
-  classes: 0x434c5331, hits: 0x48555231, pickups: 0x50555031, kirill: 0x4b495232, kirillFinale: 0x4b495233, mentor: 0x4d4e5431, mentorFinal: 0x4d4e5432, volt: 0x564c5431, brunoPosition: 0x42525031, timurAttacks: 0x544d5231, symbiote: 0x53594d31, cryo: 0x43525931, arc: 0x56415231, parasites: 0x53595031, aceMarks: 0x41434531, aceEchoes: 0x41434532, queen: 0x51554531 });
+  classes: 0x434c5331, hits: 0x48555231, pickups: 0x50555031, kirill: 0x4b495232, kirillFinale: 0x4b495233, mentor: 0x4d4e5431, mentorFinal: 0x4d4e5432, volt: 0x564c5431, brunoPosition: 0x42525031, timurAttacks: 0x544d5231, symbiote: 0x53594d31, cryo: 0x43525931, arc: 0x56415231, parasites: 0x53595031, aceMarks: 0x41434531, aceEchoes: 0x41434532, queen: 0x51554531, aceDiscs: 0x41434533 });
 export const FRAME_MAGIC = 0x4c465332;
 const known = new Set(Object.values(FrameSection));
 

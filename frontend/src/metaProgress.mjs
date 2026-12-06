@@ -23,6 +23,10 @@ const aceNodes = [
   { id: 'COORDINATED_VOLLEY', parent: 'KINETIC_ECHO', name: 'Coordinated Volley I', icon: 'ace-coordinated-volley', description: 'Dashes leave new echoes while earlier echoes remain active. You can have up to 4 echoes at once.', metric: 'aceDashHits', target: 1000, achievement: 'FLYBY_FIRE' },
   { id: 'COORDINATED_VOLLEY_II', parent: 'COORDINATED_VOLLEY', name: 'Coordinated Volley II', icon: 'ace-coordinated-volley-ii', description: 'Each damaging hit by you or your echo has a 10% chance to create an echo at your position. Up to 10 echoes at once.', metric: 'aceEchoHits', target: 2000, achievement: 'TWO_POSITIONS' },
   { id: 'PARTING_GIFT', parent: 'COORDINATED_VOLLEY', name: 'Parting Gift', icon: 'ace-parting-gift', description: 'Your echoes draw boss attacks like decoys. Each has 10% of your maximum HP and lasts until destroyed. Up to 4 echoes at once.', metric: 'aceDashes', target: 1000, achievement: 'CHANGE_POSITION' },
+  { id: 'KINETIC_DISCS', parent: 'INERTIA', name: 'Kinetic Discs', icon: 'ace-kinetic-discs', description: 'Every 5 weapon hits create an orbiting disc, up to 3. Each deals 2 HP on contact and spins faster with more Inertia.', metric: 'aceHits', target: 1000, achievement: 'FLYWHEEL' },
+  { id: 'LAUNCH_CIRCUIT', parent: 'KINETIC_DISCS', name: 'Launch Circuit', icon: 'ace-launch-circuit', description: 'Dashing launches orbiting discs toward your aim. They pierce enemies for 10 HP each. New discs can form once every launched disc is gone or back on orbit.', metric: 'aceOrbitHits', target: 500, achievement: 'SPIN_UP' },
+  { id: 'RETURN_TRAJECTORY', parent: 'LAUNCH_CIRCUIT', name: 'Return Trajectory', icon: 'ace-return-trajectory', description: 'After 1,000 units or reaching the arena edge, launched discs fly back to your current position, hit enemies again and rejoin your orbit.', metric: 'aceLaunchHits', target: 1000, achievement: 'RETURN_TRIP' },
+  { id: 'CIRCULAR_SAW', parent: 'LAUNCH_CIRCUIT', name: 'Circular Saw', icon: 'ace-circular-saw', description: 'Each launched disc embeds in the first enemy it hits and deals 7 HP per second for 3 seconds, then breaks. Multiple discs can cut the same enemy.', metric: 'aceFullSalvos', target: 150, achievement: 'FULL_LOADOUT' },
 ];
 const queenNodes = [
   { id: 'BROOD', parent: null, name: 'Brood', icon: 'brood', description: 'Grow a brood of orbiting companions that copy your shots. Taking damage restarts growth and costs one companion.', metric: 'queenFullTicks', target: 0, achievement: '' },
@@ -49,6 +53,10 @@ export const achievements = [
   { id: 'FLYBY_FIRE', name: 'Flyby Fire', node: 'COORDINATED_VOLLEY' },
   { id: 'TWO_POSITIONS', name: 'From Two Positions', node: 'COORDINATED_VOLLEY_II' },
   { id: 'CHANGE_POSITION', name: 'Change Position', node: 'PARTING_GIFT' },
+  { id: 'FLYWHEEL', name: 'Flywheel', node: 'KINETIC_DISCS' },
+  { id: 'SPIN_UP', name: 'Spin Up', node: 'LAUNCH_CIRCUIT' },
+  { id: 'RETURN_TRIP', name: 'Return Trip', node: 'RETURN_TRAJECTORY' },
+  { id: 'FULL_LOADOUT', name: 'Full Loadout', node: 'CIRCULAR_SAW' },
   { id: 'SWARM_VOLLEY', name: 'Swarm Volley', node: 'FOCUS_FIRE' },
   { id: 'RELENTLESS_SWARM', name: 'Relentless Swarm', node: 'LOCKED_IN' },
   { id: 'QUEEN_ALONE', name: 'Queen Alone', node: 'REPLACEMENT' },

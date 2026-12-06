@@ -259,7 +259,7 @@ class AceProgressTest {
             assertThrows(AuthFailure.class, () -> db.selectProgress(id, "WIDE_FRONT").block());
             var hits = new MatchStatistics.AccountResult(id, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3000, 0, 11000);
             var commit = db.recordMatch(List.of(hits)).block().getFirst();
-            assertEquals(List.of("HOLD_THE_TRIGGER", "PINPOINT"), commit.achievements());
+            assertEquals(List.of("HOLD_THE_TRIGGER", "PINPOINT", "FLYWHEEL"), commit.achievements());
             assertEquals(2000, commit.progress().aceHits());
             assertEquals(90000, commit.progress().aceFullTicks());
             assertEquals(10000, commit.progress().aceFullHits());

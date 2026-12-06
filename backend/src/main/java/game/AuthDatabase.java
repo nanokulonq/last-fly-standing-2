@@ -223,7 +223,8 @@ final class AuthDatabase {
         try (PreparedStatement p = c.prepareStatement("""
                 SELECT slow_ticks,shots,selected,symbiote_heart_healing,symbiote_healing,symbiote_hearts,selected_symbiote,volt_full_ticks,
                        volt_dash_charges,selected_volt,ace_hits,ace_full_ticks,ace_full_hits,selected_ace,ace_dashes,ace_dash_hits,ace_echo_hits,
-                       queen_companion_hits,queen_empty_hits,queen_full_ticks,queen_survived_hits,selected_queen
+                       queen_companion_hits,queen_empty_hits,queen_full_ticks,queen_survived_hits,selected_queen,
+                       ace_orbit_hits,ace_launch_hits,ace_full_salvos
                 FROM meta_progress WHERE user_id=?
                 """)) {
             p.setLong(1, userId);
@@ -233,7 +234,7 @@ final class AuthDatabase {
                         r.getLong(8), r.getLong(9), MetaProgress.Node.valueOf(r.getString(10)),
                         r.getLong(11), r.getLong(12), r.getLong(13), MetaProgress.Node.valueOf(r.getString(14)),
                         r.getLong(15), r.getLong(16), r.getLong(17), r.getLong(18), r.getLong(19), r.getLong(20), r.getLong(21),
-                        MetaProgress.Node.valueOf(r.getString(22))) : MetaProgress.State.EMPTY;
+                        MetaProgress.Node.valueOf(r.getString(22)), r.getLong(23), r.getLong(24), r.getLong(25)) : MetaProgress.State.EMPTY;
             }
         }
     }
@@ -297,7 +298,8 @@ final class AuthDatabase {
                             INSERT INTO meta_progress(user_id,slow_ticks,shots,symbiote_heart_healing,symbiote_healing,symbiote_hearts,
                                                       volt_full_ticks,volt_dash_charges,ace_hits,ace_full_ticks,ace_full_hits,
                                                       ace_dashes,ace_dash_hits,ace_echo_hits,queen_companion_hits,queen_empty_hits,queen_full_ticks,
-                                                      queen_survived_hits) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                                      queen_survived_hits,ace_orbit_hits,ace_launch_hits,ace_full_salvos)
+                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                             ON CONFLICT(user_id) DO UPDATE SET slow_ticks=MIN(180000,slow_ticks+excluded.slow_ticks),shots=MIN(10000,shots+excluded.shots),
                                 symbiote_heart_healing=MIN(10000,symbiote_heart_healing+excluded.symbiote_heart_healing),
                                 symbiote_healing=MIN(50000,symbiote_healing+excluded.symbiote_healing),
@@ -313,7 +315,10 @@ final class AuthDatabase {
                                 queen_companion_hits=MIN(10000,queen_companion_hits+excluded.queen_companion_hits),
                                 queen_empty_hits=MIN(100,queen_empty_hits+excluded.queen_empty_hits),
                                 queen_full_ticks=MIN(90000,queen_full_ticks+excluded.queen_full_ticks),
-                                queen_survived_hits=MIN(250,queen_survived_hits+excluded.queen_survived_hits)
+                                queen_survived_hits=MIN(250,queen_survived_hits+excluded.queen_survived_hits),
+                                ace_orbit_hits=MIN(500,ace_orbit_hits+excluded.ace_orbit_hits),
+                                ace_launch_hits=MIN(1000,ace_launch_hits+excluded.ace_launch_hits),
+                                ace_full_salvos=MIN(150,ace_full_salvos+excluded.ace_full_salvos)
                             """)) {
                         for (MatchStatistics.AccountResult result : results) {
                             if (result.slowTicks() <= 0 && result.cryoShots() <= 0 && result.symbioteHeartHealing() <= 0
@@ -321,7 +326,8 @@ final class AuthDatabase {
                                     && result.voltDashCharges() <= 0 && result.aceHits() <= 0 && result.aceFullTicks() <= 0 && result.aceFullHits() <= 0
                                     && result.aceDashes() <= 0 && result.aceDashHits() <= 0 && result.aceEchoHits() <= 0
                                     && result.queenCompanionHits() <= 0 && result.queenEmptyHits() <= 0 && result.queenFullTicks() <= 0
-                                    && result.queenSurvivedHits() <= 0) continue;
+                                    && result.queenSurvivedHits() <= 0
+                                    && result.aceOrbitHits() <= 0 && result.aceLaunchHits() <= 0 && result.aceFullSalvos() <= 0) continue;
                             MetaProgress.State before = progress(c, result.userId());
                             meta.setLong(1, result.userId()); meta.setLong(2, Math.clamp(result.slowTicks(), 0, MetaProgress.MAX_SLOW_TICKS));
                             meta.setLong(3, Math.clamp(result.cryoShots(), 0, MetaProgress.MAX_SHOTS));
@@ -340,6 +346,9 @@ final class AuthDatabase {
                             meta.setLong(16, Math.clamp(result.queenEmptyHits(), 0, MetaProgress.MAX_QUEEN_EMPTY_HITS));
                             meta.setLong(17, Math.clamp(result.queenFullTicks(), 0, MetaProgress.MAX_QUEEN_FULL_TICKS));
                             meta.setLong(18, Math.clamp(result.queenSurvivedHits(), 0, MetaProgress.MAX_QUEEN_SURVIVED_HITS));
+                            meta.setLong(19, Math.clamp(result.aceOrbitHits(), 0, MetaProgress.MAX_ACE_ORBIT_HITS));
+                            meta.setLong(20, Math.clamp(result.aceLaunchHits(), 0, MetaProgress.MAX_ACE_LAUNCH_HITS));
+                            meta.setLong(21, Math.clamp(result.aceFullSalvos(), 0, MetaProgress.MAX_ACE_FULL_SALVOS));
                             meta.executeUpdate();
                             MetaProgress.State after = progress(c, result.userId());
                             commits.add(new MetaProgress.Commit(result.userId(), after, MetaProgress.completed(before, after)));

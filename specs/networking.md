@@ -113,6 +113,7 @@ The encounter supplies the attack, flight and phase wire slots. For encounters w
 | `0x41434531` | [Ace tracer marks](#ace-tracer-marks) | While at least one active mark exists |
 | `0x41434532` | [Ace echo state](#ace-echo-state) | While at least one active echo exists |
 | `0x51554531` | [Queen ability state](#queen-ability-state) | While at least one dive, poison or shell exists |
+| `0x41434533` | [Ace disc state](#ace-disc-state) | While at least one disc exists |
 
 The encoder emits these in version-one order, with required-to-understand flags. The decoder indexes sections without payload copies and accepts any order. It bounds frames to 2 MiB and envelopes to 32 sections; rejects duplicate/invalid IDs, unsupported versions/flags, negative/overflowing/truncated lengths, missing required sections, non-finite floats and unconsumed bytes in a known payload. Record counts and exact enums/styles remain validated inside each section; a record cannot read across a section boundary. Unknown optional sections are skipped by length without changing known state. Unknown required sections reject the entire frame; the live client closes the connection and displays an update/data error before applying any state. Version one still rejects arbitrary trailing bytes. Absence of known optional pickup, Kirill, Mentor, Vlad, Volt, Symbiote, Cryofly or parasite data clears its corresponding state; it never replays event history.
 
@@ -179,6 +180,10 @@ Snapshots carry active marks and current guided flight. They omit pending single
 The `0x41434532` section follows marks when both exist. Its 8-byte magic/count header precedes 36-byte records containing the positive echo serial, living Ace owner ID, expiry motion tick, last shot motion tick (−1 before firing), x/y, facing angle, current HP and maximum HP. Timed echoes have zero HP fields and a deadline up to 180 ticks ahead. Parting Gift echoes carry positive HP fields and a zero deadline. The decoder bounds the section to ten records per owner and one hundred overall and rejects duplicate serials or invalid geometry. A full snapshot supplies current copies and in-flight projectile style 14. Absence clears prior copies and snapshots carry no historical effects.
 
 Parting Gift reuses the boss decoy lookup and encodes targets as `INT_MIN + echo serial` with serials below 2³⁰. Directed Mentor flight records accept that reserved range alongside nonnegative targets. Existing in-flight attacks keep their captured target until loss under their encounter rules. Deploy matching clients to handle the echo section, style and extended flight targets.
+
+## Ace disc state
+
+The `0x41434533` section follows Queen ability state when both exist. An 8-byte magic/count header precedes 24-byte records with three integers (living Ace owner ID, slot 0–2, mode) and three floats (arena x/y, heading in radians). Modes are orbit (1), outbound (2), returning (3) and embedded (4). Validate at most three unique slots per owner and thirty records per room, a living Ace owner, valid mode and finite arena geometry. Snapshots carry only current records. Section absence clears discs. Disc contacts and saw ticks use impact-only style 15 and the ordinary impact stream, with a negative slot-based ID and the contact position. Deploy matching clients for the section and impact style.
 
 ## Vlad state and flights
 

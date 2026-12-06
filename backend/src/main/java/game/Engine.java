@@ -490,15 +490,20 @@ public final class Engine {
     }
 
     double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
-        return damageBossFinal(target, amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target), id, style, owner);
+        return damageBoss(target, amount, id, style, owner, target.x(), target.y(), 0);
+    }
+    double damageBoss(CombatTarget target, double amount, int id, int style, int owner, double x, double y, double angle) {
+        return damageBossFinal(target, amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target), id, style, owner, x, y, angle);
     }
     /** Amount already includes owner/target multipliers; encounter protections and actual HP loss still apply. */
     double damageBossFinal(CombatTarget target, double amount, int id, int style, int owner) {
-        double x = target.x(), y = target.y();
+        return damageBossFinal(target, amount, id, style, owner, target.x(), target.y(), 0);
+    }
+    private double damageBossFinal(CombatTarget target, double amount, int id, int style, int owner, double x, double y, double angle) {
         double damage = round(target.damage(amount));
         if (state == State.PLAYING) statistics.damage(owner, damage);
         classes.dealtDamage(this, owner, damage);
-        impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));
+        impacts.add(new Impact(id, x, y, angle, damage, tick, target.presentation, style));
         return damage;
     }
 
@@ -600,14 +605,15 @@ public final class Engine {
         int arcBytes = VoltWeapon.frameBytes(this);
         int tracerMarks = AceTracer.frameCount(this), tracerBytes = tracerMarks == 0 ? 0 : 8 + tracerMarks * AceTracer.RECORD_BYTES;
         int echoCount = AceEcho.frameCount(this), echoBytes = echoCount == 0 ? 0 : 8 + echoCount * AceEcho.RECORD_BYTES;
+        int discCount = AceDiscs.frameCount(this), discBytes = discCount == 0 ? 0 : 8 + discCount * AceDiscs.RECORD_BYTES;
         int queenBytes = Queen.frameBytes(this);
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0) + (echoCount > 0 ? 1 : 0) + (queenBytes > 0 ? 1 : 0);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0) + (echoCount > 0 ? 1 : 0) + (queenBytes > 0 ? 1 : 0) + (discCount > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes + echoBytes + queenBytes
+                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes + echoBytes + queenBytes + discBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -689,6 +695,9 @@ public final class Engine {
         }
         if (queenBytes > 0) {
             section = FrameSections.begin(b, sections, Queen.MAGIC); Queen.frame(this, b); FrameSections.end(b, section);
+        }
+        if (discCount > 0) {
+            section = FrameSections.begin(b, sections, AceDiscs.MAGIC); AceDiscs.frame(this, b, discCount); FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;

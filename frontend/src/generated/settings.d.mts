@@ -112,7 +112,9 @@ export type ClassSettings = {
   aceMaxStacks: number;
   aceStackDamagePercent: number;
   aceOverloadRate: number;
+  aceEchoDamagePercent: number;
   queenDamageMultiplier: number;
+  aceDiscRadius: number;
   queenQCooldown: number;
   queenECooldown: number;
   queenMaxBrood: number;
@@ -138,7 +140,6 @@ export type ClassSettings = {
   voltOvervoltageQCooldown: number;
   voltArcDps: number;
   voltStaticDamage: number;
-  aceEchoDamagePercent: number;
   cryoBeamDps: number;
   symbioteAllyHeartHeal: number;
   symbioteDamageMultiplier: number;

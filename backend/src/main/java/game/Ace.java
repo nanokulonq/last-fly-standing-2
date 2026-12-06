@@ -8,6 +8,7 @@ final class Ace extends FlyClass {
     int stacks, stackUntil, overloadStart, dashHitsUntil;
     AceTracer tracer;
     AceEcho echoes;
+    AceDiscs discs;
     Ace() { super(DEFINITION); }
     @Override void resetState(ClassSettings settings, int now) {
         stacks = stackUntil = overloadStart = dashHitsUntil = 0;
@@ -20,7 +21,10 @@ final class Ace extends FlyClass {
         if (tracer != null) tracer.clear();
         clearDeployables();
     }
-    @Override void clearDeployables() { if (echoes != null) echoes.clear(); }
+    @Override void clearDeployables() {
+        if (echoes != null) echoes.clear();
+        if (discs != null) discs.clear();
+    }
     static boolean usesGuide(Engine.Player p) {
         return p.kit.kind == DEFINITION && switch (p.equipped) {
             case AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT -> true;
@@ -45,6 +49,7 @@ final class Ace extends FlyClass {
     }
     @Override void aimWeapon(Engine e, Engine.Player p) {
         if (echoes != null) echoes.step(e, p);
+        if (discs != null) discs.step(e, p, stacks);
     }
     private AceEcho echoes() {
         if (echoes == null) echoes = new AceEcho();
@@ -55,6 +60,7 @@ final class Ace extends FlyClass {
         e.statistics.aceDash(p.id);
         dashHitsUntil = e.motionTick + AceEcho.DASH_WINDOW;
         if (p.equipped.echo()) echoes().spawn(e, p);
+        if (discs != null) discs.launch(p);
     }
     @Override boolean weapon(Engine e, Engine.Player p) {
         if (!usesGuide(p) || !full(e, p)) return super.weapon(e, p);
@@ -73,6 +79,10 @@ final class Ace extends FlyClass {
         e.statistics.aceHit(p.id, full, e.motionTick < dashHitsUntil);
         if (p.equipped == MetaProgress.Node.COORDINATED_VOLLEY_II) echoes().onHit(e, p);
         addInertia(e, p);
+        if (p.equipped.discs() && actual > 0 && !e.cinematic()) {
+            if (discs == null) discs = new AceDiscs();
+            discs.charge(e, p);
+        }
         if (overload(e)) eUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
         if (!full || target == null || !e.targets.current(target, life) || !target.eligible() || e.cinematic()) return;
         if (shot.definition == Projectiles.TRACER && p.equipped == MetaProgress.Node.ZEROED_TARGET

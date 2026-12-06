@@ -26,6 +26,7 @@ final class Projectiles {
     static final Definition FAN_TRACER = new Definition(12, HitBehavior.INERTIA);
     static final Definition TRACER_BURST = new Definition(13, HitBehavior.NONE);
     static final Definition ACE_ECHO = new Definition(14, HitBehavior.NONE);
+    static final Definition ACE_DISC = new Definition(15, HitBehavior.NONE);
     // Distinct birth identities for gameplay, with the same Queen style on the wire.
     static final Definition COMPANION = new Definition(QUEEN.styleId(), HitBehavior.NONE);
     static final Definition GUIDED_COMPANION = new Definition(QUEEN.styleId(), HitBehavior.NONE);

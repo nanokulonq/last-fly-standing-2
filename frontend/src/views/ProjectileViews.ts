@@ -6,6 +6,7 @@ import { energyTextures, frostTextures } from '../EnergyTextures';
 import { projectileDefinition, projectilePool, ProjectileStyle, isContinuousImpact } from '../projectiles.mjs';
 import { ContinuousHitVfx } from '../ContinuousHitVfx';
 import { aceBolt, AceTracerVfx } from '../AceTracerVfx';
+import { AceDiscVfx } from '../AceDiscVfx';
 import type { Shot, Impact } from '../store';
 import type { DisplayActor, Lifecycle, Registry, ViewFrame } from './types';
 import { viewRegistry } from './registry.mjs';
@@ -55,6 +56,7 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
   readonly layer = new Container();
   private readonly continuousHits = new ContinuousHitVfx();
   private readonly ace = new AceTracerVfx();
+  private readonly discs = new AceDiscVfx();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
   private readonly unused: Container[][] = [[], [], [], [], [], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
@@ -112,11 +114,12 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
   }
   mountEffects() {
     for (const module of this.modules) this.stage.addChild(module.effects!.layer);
-    this.stage.addChild(this.continuousHits.layer, this.ace.layer, this.ace.overlay);
+    this.stage.addChild(this.continuousHits.layer, this.ace.layer, this.discs.layer, this.ace.overlay);
   }
   hit(hit: Impact, age = 0, x = hit.x, y = hit.y) {
     if (isContinuousImpact(hit)) this.continuousHits.hit(hit, age, x, y);
     else this.effects(hit.kind).hit(hit, age, x, y);
+    if (hit.kind === ProjectileStyle.aceDisc) this.discs.hit(hit, age);
     if (hit.kind === ProjectileStyle.tracer || hit.kind === ProjectileStyle.fanTracer || hit.kind === ProjectileStyle.tracerBurst)
       this.ace.hit(hit, age);
   }
@@ -133,6 +136,7 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
   }
   update(c: ViewFrame) {
     this.ace.updateMarks(c);
+    this.discs.update(c);
     for (const [id, shot] of c.world.shots) {
       let entry = this.active.get(id);
       if (!entry) {
@@ -156,12 +160,13 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
     for (const entry of this.active.values()) { entry.sprite.visible = false; this.unused[entry.pool].push(entry.sprite); }
     this.active.clear(); this.resetEffects();
   }
-  resetEffects() { for (const module of this.modules) module.reset(); this.continuousHits.reset(); this.ace.reset(); }
+  resetEffects() { for (const module of this.modules) module.reset(); this.continuousHits.reset(); this.ace.reset(); this.discs.reset(); }
   destroy() {
     if (this.destroyed) return; this.destroyed = true;
     this.reset(); for (const module of this.modules) module.destroy();
     this.layer.destroy({ children: true, texture: false });
     this.continuousHits.layer.destroy({ children: true, texture: false });
     this.ace.destroy();
+    this.discs.layer.destroy({ children: true });
   }
 }

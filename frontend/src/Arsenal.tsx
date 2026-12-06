@@ -15,6 +15,9 @@ function objective(node: MetaNode) {
     case 'aceDashes': return t('Dash {0} times in combat as Ace Fly.', number(node.target));
     case 'aceDashHits': return t('Land {0} hits within two seconds of a dash.', number(node.target));
     case 'aceEchoHits': return t('Land {0} hits with echoes.', number(node.target));
+    case 'aceOrbitHits': return t('Land {0} hits with orbiting discs.', number(node.target));
+    case 'aceLaunchHits': return t('Land {0} hits with launched discs.', number(node.target));
+    case 'aceFullSalvos': return t('Hit the same enemy with all three discs in a launch {0} times.', number(node.target));
     case 'queenCompanionHits': return t('Land {0} shots on bosses with companions.', number(node.target));
     case 'queenEmptyHits': return t('Land {0} of your own shots on bosses while you have no companions.', number(node.target));
     case 'queenFullTicks': return t('Spend {0} seconds with a full brood.', number(node.target / 60));
@@ -34,7 +37,8 @@ function ProgressBar({ progress, node }: { progress: MetaState; node: MetaNode }
   const timed = node.metric === 'slowTicks' || node.metric === 'voltFullTicks' || node.metric === 'aceFullTicks' || node.metric === 'queenFullTicks';
   const divisor = timed ? 60 : healing ? 10 : 1;
   const unit = timed ? t('seconds') : node.metric === 'voltDashCharges' ? t('charges') : healing ? t('HP')
-    : node.metric === 'symbioteHearts' ? t('hearts') : node.metric === 'shots' ? t('Frost stacks') : node.metric === 'aceDashes' ? t('dashes') : t('hits');
+    : node.metric === 'symbioteHearts' ? t('hearts') : node.metric === 'shots' ? t('Frost stacks')
+    : node.metric === 'aceDashes' ? t('dashes') : node.metric === 'aceFullSalvos' ? t('salvos') : t('hits');
   return <div className="achievement-progress"><progress max={node.target} value={value} aria-label={objective(node)}/><small>{number(value / divisor)} / {number(node.target / divisor)} {unit}</small></div>;
 }
 const treeSettings = {
@@ -44,7 +48,7 @@ const treeSettings = {
   SYMBIOTE: { selection: 'selectedSymbiote', title: 'Life Force upgrade tree', layout: ' ability-tree--symbiote' },
   VOLT: { selection: 'selectedVolt', title: 'Capacitor upgrade tree', layout: ' ability-tree--symbiote ability-tree--volt' },
 } as const;
-const aceFork = "M190 270H250V135H310M250 270V405H310M430 135H555M430 405H555M675 135H748V74H813M748 135V205H813M675 405H748V335H813M748 405V466H813";
+const aceFork = "M190 270H250V90H310M250 270H310M250 270V450H310M430 90H555M430 270H555M430 450H555M675 90H748V49H813M748 90V136H813M675 270H748V225H813M748 270V315H813M675 450H748V404H813M748 450V491H813";
 const queenFork = "M280 270H330V135H390M330 270V405H390M610 135H670V74H730M670 135V205H730M610 405H670V335H730M670 405V466H730";
 const cryoFork = "M190 270H310M430 270H485Q510 270 510 135H570M485 270Q510 270 510 405H570M690 135H810M690 405H810";
 const rootFork = "M280 270H320Q345 270 345 135H390M320 270Q345 270 345 405H390M620 135H730M620 405H730";
@@ -97,7 +101,7 @@ export function Arsenal() {
         <p className="arsenal-help">{t('Progress is recorded only for your selected class and saved after a match ends. Completed counters stop at their final milestone.')}</p>
         <div className="achievement-list">{achievements.map(achievement => {
           const node = nodes.find(n => n.id === achievement.node)!, complete = progress[node.metric] >= node.target;
-          const prerequisite = node.class === 'QUEEN' && nodes.find(parent => parent.id === node.parent && parent.target > 0);
+          const prerequisite = (node.class === 'QUEEN' || node.class === 'ACE') && nodes.find(parent => parent.id === node.parent && parent.target > 0);
           return <article className={`achievement-card panel${complete ? ' is-complete' : ''}`} key={achievement.id}><img src={`/assets/skills/${node.icon}.png`} alt=""/><div><small>{t(kits[node.class].name)} · {t(kits[node.class].passive)}</small><h2>{t(achievement.name)}</h2><p>{objective(node)}</p><ProgressBar progress={progress} node={node}/><small>{t('Reward: {0}', t(node.name))}{node.metric === 'shots' && <span> · {t('Requires Ice Trail')}</span>}{node.id === 'INSATIABLE' && <span> · {t('Requires Leech')}</span>}{prerequisite && <span> · {t('Requires {0}', t(prerequisite.name))}</span>}</small></div><span className="achievement-state">{complete ? `✓ ${t('Completed')}` : t('In progress')}</span></article>;
         })}</div>
       </>}

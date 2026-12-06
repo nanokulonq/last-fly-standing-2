@@ -74,6 +74,17 @@ The [Kinetic Echo path](meta-progression.md#kinetic-echo) currently uses the ord
 | Rare | Coordinated Volley II | Red Bull | **Resonance** adds 1 percentage point to the on-hit echo chance per selection, up to 15%. |
 | Rare | Parting Gift | Red Bull | **Reinforced Decoy** adds 2 percentage points of owner maximum HP per echo per selection, up to 20%. |
 
+## Ace disc card proposals
+
+The [Kinetic Discs path](meta-progression.md#kinetic-discs) uses the ordinary Ace cards. The following replacements are proposals.
+
+| Rarity | Eligible loadout | Replaces | Proposed effect |
+| --- | --- | --- | --- |
+| Common | Kinetic Discs and descendants | Ballistics | **Balanced Rim** adds 10% of the configured orbit radius per selection, up to 50%. |
+| Rare | Launch Circuit without a terminal | Red Bull | **Heavy Rim** adds 2 HP to launched contact damage per selection, up to 20 HP per hit. |
+| Rare | Return Trajectory | Red Bull | **Extended Circuit** adds 100 units to outbound range per selection, up to 1,500 units. |
+| Rare | Circular Saw | Red Bull | **Reinforced Teeth** adds 1 HP/s to embedded damage per selection, up to 12 HP/s per disc. |
+
 ## Synchronization
 
 The [JSON contract](networking.md#between-wave-progression) carries choices, stacks and personal permanent values. No additional combat records are required. The server alone rolls and commits choices; clients send only a card ID with epoch and cleared wave. The pause does not repeatedly send the frozen final frame. A new-wave room message precedes its immediate tick-zero frame, preserving epoch cleanup and final-hit delivery.

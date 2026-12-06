@@ -11,7 +11,15 @@ final class MatchStatistics {
     record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
                          long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, long voltFullTicks, long voltDashCharges,
                          long aceHits, long aceFullTicks, long aceFullHits, long aceDashes, long aceDashHits, long aceEchoHits,
-                         long queenCompanionHits, long queenEmptyHits, long queenFullTicks, long queenSurvivedHits) {
+                         long queenCompanionHits, long queenEmptyHits, long queenFullTicks, long queenSurvivedHits,
+                         long aceOrbitHits, long aceLaunchHits, long aceFullSalvos) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
+                      long heartHealing, long healing, long hearts, long voltTicks, long voltCharges, long aceHits, long aceTicks, long aceFullHits,
+                      long aceDashes, long aceDashHits, long aceEchoHits, long queenCompanionHits, long queenEmptyHits, long queenFullTicks, long queenSurvivedHits) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, voltTicks, voltCharges,
+                    aceHits, aceTicks, aceFullHits, aceDashes, aceDashHits, aceEchoHits, queenCompanionHits, queenEmptyHits,
+                    queenFullTicks, queenSurvivedHits, 0, 0, 0);
+        }
         AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
                       long heartHealing, long healing, long hearts, long voltTicks, long voltCharges, long aceHits, long aceTicks, long aceFullHits,
                       long aceDashes, long aceDashHits, long aceEchoHits) {
@@ -49,6 +57,8 @@ final class MatchStatistics {
         long heartHealing, healing, healingHearts, voltFullTicks, voltDashCharges;
         long aceHits, aceFullTicks, aceFullHits;
         long aceDashes, aceDashHits, aceEchoHits;
+        long aceOrbitHits, aceLaunchHits, aceFullSalvos;
+        final long aceOrbitLimit, aceLaunchLimit, aceFullSalvoLimit;
         long queenCompanionHits, queenEmptyHits, queenFullTicks, queenSurvivedHits;
         final long queenCompanionLimit, queenEmptyLimit, queenFullLimit, queenSurvivedLimit;
         final long aceDashesLimit, aceDashHitsLimit, aceEchoHitsLimit;
@@ -64,6 +74,9 @@ final class MatchStatistics {
             queenFullLimit = queen ? MetaProgress.MAX_QUEEN_FULL_TICKS - player.progress.queenFullTicks() : 0;
             queenSurvivedLimit = queen ? MetaProgress.MAX_QUEEN_SURVIVED_HITS - player.progress.queenSurvivedHits() : 0;
             boolean ace = player.kit.kind == Ace.DEFINITION;
+            aceOrbitLimit = ace ? MetaProgress.MAX_ACE_ORBIT_HITS - player.progress.aceOrbitHits() : 0;
+            aceLaunchLimit = ace ? MetaProgress.MAX_ACE_LAUNCH_HITS - player.progress.aceLaunchHits() : 0;
+            aceFullSalvoLimit = ace ? MetaProgress.MAX_ACE_FULL_SALVOS - player.progress.aceFullSalvos() : 0;
             aceDashesLimit = ace ? MetaProgress.MAX_ACE_DASHES - player.progress.aceDashes() : 0;
             aceDashHitsLimit = ace ? MetaProgress.MAX_ACE_DASH_HITS - player.progress.aceDashHits() : 0;
             aceEchoHitsLimit = ace ? MetaProgress.MAX_ACE_ECHO_HITS - player.progress.aceEchoHits() : 0;
@@ -158,6 +171,18 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null && entry.aceEchoHits < entry.aceEchoHitsLimit) entry.aceEchoHits++;
     }
+    void aceOrbitHit(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceOrbitHits < entry.aceOrbitLimit) entry.aceOrbitHits++;
+    }
+    void aceLaunchHit(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceLaunchHits < entry.aceLaunchLimit) entry.aceLaunchHits++;
+    }
+    void aceFullSalvo(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceFullSalvos < entry.aceFullSalvoLimit) entry.aceFullSalvos++;
+    }
     void queenHit(int id, boolean companion, boolean empty) {
         Entry entry = entries.get(id);
         if (entry == null) return;
@@ -186,6 +211,6 @@ final class MatchStatistics {
                 .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots,
                         e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges, e.aceHits, e.aceFullTicks, e.aceFullHits,
                         e.aceDashes, e.aceDashHits, e.aceEchoHits, e.queenCompanionHits, e.queenEmptyHits,
-                        e.queenFullTicks, e.queenSurvivedHits)).toList();
+                        e.queenFullTicks, e.queenSurvivedHits, e.aceOrbitHits, e.aceLaunchHits, e.aceFullSalvos)).toList();
     }
 }

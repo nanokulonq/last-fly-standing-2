@@ -56,6 +56,10 @@ final class CombatTargets {
         if (!current(target, life) || engine.cinematic() || !target.eligible()) return 0;
         return engine.damageBoss(target, amount, id, style, owner);
     }
+    double damage(CombatTarget target, long life, double amount, int id, int style, int owner, double x, double y, double angle) {
+        if (!current(target, life) || engine.cinematic() || !target.eligible()) return 0;
+        return engine.damageBoss(target, amount, id, style, owner, x, y, angle);
+    }
 
     /** Coalesce by identity and life; never transfer deferred hits to a replacement or revived target. */
     static final class DamageBatch {
