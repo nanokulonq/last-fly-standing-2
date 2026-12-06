@@ -12,7 +12,7 @@ test('achievement thresholds unlock both exclusive paths and retain their ancest
   state.slowTicks = 180000; assert.ok(nodes.filter(n => n.class === 'CRYO').every(n => unlocked(state, n.id)));
   assert.deepEqual([...activePath('WINTER_BEAM')], ['WINTER_BEAM', 'BEAM', 'TRAIL', 'FROST']);
   assert.deepEqual([...activePath('SNOW_II')], ['SNOW_II', 'SNOW', 'TRAIL', 'FROST']);
-  for (const node of nodes) for (const key of [node.name, node.description]) assert.ok(Object.hasOwn(ru, key), key);
+  for (const node of nodes) for (const key of [node.name, node.description, node.branch].filter(Boolean)) assert.ok(Object.hasOwn(ru, key), key);
   for (const achievement of achievements) assert.ok(Object.hasOwn(ru, achievement.name));
 });
 
@@ -129,6 +129,23 @@ test('Ace echo ranks unlock along their own path and require the intermediate ac
   assert.ok(unlocked(state, 'PARTING_GIFT'));
   assert.deepEqual([...activePath('PARTING_GIFT')], ['PARTING_GIFT', 'COORDINATED_VOLLEY', 'KINETIC_ECHO', 'INERTIA']);
   assert.ok(!activePath('COORDINATED_VOLLEY_II').has('TRACER_BELT'));
+});
+
+test('Brood terminals require their own branch parent and equip mutually exclusive paths', () => {
+  const state = { queenCompanionHits: 1999, queenEmptyHits: 100, queenFullTicks: 17999, queenSurvivedHits: 250 };
+  assert.ok(unlocked({}, 'BROOD'));
+  assert.ok(!unlocked(state, 'REPLACEMENT'));
+  assert.ok(!unlocked(state, 'LAST_STAND'));
+  state.queenCompanionHits++;
+  state.queenFullTicks++;
+  assert.ok(unlocked(state, 'REPLACEMENT'));
+  assert.ok(unlocked(state, 'LAST_STAND'));
+  assert.ok(!unlocked(state, 'LOCKED_IN'));
+  assert.ok(!unlocked(state, 'IMMORTALITY'));
+  assert.deepEqual([...activePath('REPLACEMENT')], ['REPLACEMENT', 'FOCUS_FIRE', 'BROOD']);
+  assert.deepEqual([...activePath('LOCKED_IN')], ['LOCKED_IN', 'FOCUS_FIRE', 'BROOD']);
+  assert.deepEqual([...activePath('LAST_STAND')], ['LAST_STAND', 'LIVING_ARMOR', 'BROOD']);
+  assert.deepEqual([...activePath('IMMORTALITY')], ['IMMORTALITY', 'LIVING_ARMOR', 'BROOD']);
 });
 
 test('Ace echo state validates timed echoes and untimed decoys in both frame formats', () => {

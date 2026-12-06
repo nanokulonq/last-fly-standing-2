@@ -117,17 +117,18 @@ final class Classes {
             p.hp -= damage;
             return true;
         }
-        boolean alive = p.alive();
-        double damage = Math.min(p.hp, Engine.round(amount));
-        if (p.kit.damageImmune(e)) return false;
+        if (!p.alive() || p.kit.damageImmune(e)) return false;
+        double damage = Math.min(p.hp, Engine.round(amount * p.kit.receivedDamageMultiplier(e, p)));
+        if (damage <= 0) return false;
         if (Pickups.rewind(e, p, damage)) return false;
+        if (damage >= p.hp && p.kit.surviveLethal(e, p)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
-        if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
+        e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage);
         if (!p.alive()) {
-            if (alive && e.state == Engine.State.PLAYING) e.statistics.death(p.id);
+            if (e.state == Engine.State.PLAYING) e.statistics.death(p.id);
             p.kit.died(e, p); e.classes.memberLost(e, p.id); Engine.clearDisplacement(p);
         }
-        return damage > 0;
+        return true;
     }
     void cast(Engine e, Engine.Player p, String slot, double x, double y) {
         if (slot.equals("Q") && e.motionTick >= p.kit.qReady) p.kit.castQ(e, p, x, y);
@@ -161,8 +162,16 @@ final class Classes {
     }
     void shoot(Engine e, Engine.Player p) {
         if (!p.kit.weapon(e, p)) return;
-        if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick, p.buff.ghostUntil - 15);
+        spendGhost(e, p);
         p.kit.shoot(e, p);
+    }
+    void autoShoot(Engine e, Engine.Player p) {
+        int before = e.bullets.size();
+        p.kit.autoShoot(e, p);
+        if (e.bullets.size() > before) spendGhost(e, p);
+    }
+    private static void spendGhost(Engine e, Engine.Player p) {
+        if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick, p.buff.ghostUntil - 15);
     }
     int frameBytes(int actors, int shots, int hits) { return 40 + actors * PLAYER_BYTES + (shots + hits) * 4; }
     void frame(Engine e, ByteBuffer b, int count) {

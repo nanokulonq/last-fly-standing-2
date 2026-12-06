@@ -7,8 +7,10 @@ final class Queen extends FlyClass {
             ClassSettings::queenDamageMultiplier, ClassSettings::queenQCooldown, ClassSettings::queenECooldown);
     static final int MAGIC = 0x51554531, MOLT_TICKS_PER_COMPANION = 120, SHELL_LIMIT = 4;
     private static final int SHELL_BYTES = 28;
+    private static final int LAST_STAND_TICKS = 60;
     private static final double SHELL_HP = .10;
     int brood, broodAt;
+    private int lastStandUntil;
     private Shell[] shells;
 
     Queen() { super(DEFINITION); }
@@ -16,20 +18,38 @@ final class Queen extends FlyClass {
     @Override void resetState(ClassSettings settings, int now) {
         brood = 1;
         broodAt = now + settings.broodTicks();
+        lastStandUntil = 0;
     }
 
     @Override void prepared(Engine e, Engine.Player p) { broodAt = e.motionTick + Upgrades.broodTicks(e, p); }
 
     @Override void step(Engine e, Engine.Player p) {
+        int cap = Upgrades.broodCap(e, p);
         if (e.motionTick >= broodAt) {
-            brood = Math.min(Upgrades.broodCap(e, p), brood + 1);
+            brood = Math.min(cap, brood + 1);
             prepared(e, p);
         }
+        if (brood == cap) e.statistics.queenFull(p.id);
     }
 
     @Override void hurt(Engine e, Engine.Player p, double actual) {
-        brood = Math.max(0, brood - 1);
+        if (brood > 0) {
+            if (p.alive()) e.statistics.queenSurvivedHit(p.id);
+            if (p.equipped != MetaProgress.Node.IMMORTALITY) brood--;
+        }
         prepared(e, p);
+    }
+    @Override double receivedDamageMultiplier(Engine e, Engine.Player p) {
+        return p.equipped.swarmDefense() ? Math.pow(.9, brood) : 1;
+    }
+
+    @Override boolean surviveLethal(Engine e, Engine.Player p) {
+        if (p.equipped != MetaProgress.Node.LAST_STAND || brood == 0) return false;
+        brood--;
+        prepared(e, p);
+        lastStandUntil = e.motionTick + LAST_STAND_TICKS;
+        p.invulnerableUntil = Math.max(p.invulnerableUntil, lastStandUntil);
+        return true;
     }
 
     @Override void castQ(Engine e, Engine.Player p, double x, double y) {
@@ -61,15 +81,40 @@ final class Queen extends FlyClass {
         prepared(e, p);
     }
 
-    @Override boolean damageImmune(Engine e) { return e.motionTick < eUntil; }
-    @Override double rate(Engine e, Engine.Player p) { return damageImmune(e) ? 2 : 1; }
-    @Override double damage(Engine e, Engine.Player p) { return damageImmune(e) ? 2 : 1; }
+    @Override boolean damageImmune(Engine e) { return e.motionTick < eUntil || e.motionTick < lastStandUntil; }
+    @Override double rate(Engine e, Engine.Player p) { return e.motionTick < eUntil ? 2 : 1; }
+    @Override double damage(Engine e, Engine.Player p) { return e.motionTick < eUntil ? 2 : 1; }
 
-    @Override void shoot(Engine e, Engine.Player p) {
+    @Override boolean autoFire(Engine e, Engine.Player p) {
+        return p.equipped == MetaProgress.Node.LOCKED_IN && brood > 0 && e.targets.nearestEligible(p.x, p.y) != null;
+    }
+
+    @Override void shoot(Engine e, Engine.Player p) { shootCompanions(e, p, null); }
+
+    @Override void autoShoot(Engine e, Engine.Player p) {
+        CombatTarget target = e.targets.nearestEligible(p.x, p.y);
+        if (target != null) shootCompanions(e, p, target);
+    }
+
+    private void shootCompanions(Engine e, Engine.Player p, CombatTarget target) {
+        Projectiles.Definition projectile = p.equipped.swarmOffense() ? Projectiles.GUIDED_COMPANION : Projectiles.COMPANION;
         double damage = Classes.damage(e, p) * Upgrades.value(e, p, Upgrades.Card.SELECT_BROOD);
         for (int i = 0; i < brood && e.projectileCount() < Engine.CAP; i++) {
             double a = e.motionTick * Engine.DT * 2 + i * Math.PI * 2 / brood;
-            e.spawnOwned(p, p.x + Math.cos(a) * 65, p.y + Math.sin(a) * 65, damage);
+            double x = p.x + Math.cos(a) * 65, y = p.y + Math.sin(a) * 65;
+            double angle = target == null ? p.angle : Math.atan2(target.y() - y, target.x() - x);
+            e.spawnOwned(p, x, y, angle, damage, projectile);
+        }
+    }
+
+    @Override void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) {
+        if (target == null || e.state != Engine.State.PLAYING) return;
+        boolean companion = shot.definition == Projectiles.COMPANION || shot.definition == Projectiles.GUIDED_COMPANION;
+        if (!companion && shot.definition != Projectiles.QUEEN) return;
+        e.statistics.queenHit(p.id, companion, brood == 0);
+        if (brood == 0 && p.equipped == MetaProgress.Node.REPLACEMENT) {
+            brood = 1;
+            prepared(e, p);
         }
     }
 

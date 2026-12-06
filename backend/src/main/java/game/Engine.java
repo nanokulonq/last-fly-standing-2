@@ -364,9 +364,11 @@ public final class Engine {
             checkWaveClear();
             if (state != State.PLAYING || waveCleared) return;
             p.cooldown -= DT;
-            if (p.fire && !stunned) {
+            if (!stunned && (p.fire || p.kit.autoFire(this, p))) {
                 while (p.cooldown <= 0) {
-                    classes.shoot(this, p); p.cooldown += 1 / Classes.rate(this, p);
+                    if (p.fire) classes.shoot(this, p);
+                    else classes.autoShoot(this, p);
+                    p.cooldown += 1 / Classes.rate(this, p);
                     if (cinematic() || state != State.PLAYING || waveCleared) break;
                 }
             } else p.cooldown = Math.max(0, p.cooldown);
@@ -385,7 +387,9 @@ public final class Engine {
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i); double scale = b.team == 0 ? 1 : pickups.timeScale(this);
             b.redirected = false;
-            boolean guided = AceTracer.guide(this, b);
+            boolean guided = b.definition == Projectiles.GUIDED_COMPANION
+                    ? Projectiles.guide(this, b, Projectiles.GUIDE_RANGE, 14)
+                    : AceTracer.guide(this, b);
             if (b.ricochetTarget != null && targets.current(b.ricochetTarget, b.ricochetLife) && b.ricochetTarget.eligible()) {
                 double angle = Math.atan2(b.ricochetTarget.y() - b.y, b.ricochetTarget.x() - b.x), speed = Math.hypot(b.vx, b.vy);
                 b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;

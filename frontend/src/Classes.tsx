@@ -61,7 +61,8 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
     ACE: { ...ace, description: t("Boss hits and successful dashes grant Inertia, up to {0} stacks. Each adds 8% fire rate and {1}% damage. Stacks expire after {2} s without a refresh.{3}", c.aceMaxStacks, c.aceStackDamagePercent, (progress?.inertiaSeconds ?? 1.5), weapon(c.aceDamageMultiplier)),
       q: { ...ace.q, cooldown: c.aceQCooldown, description: t("For {0} s: movement speed ×{1}, dash cost ×0.5 and stamina regeneration +50%.", (progress?.afterburnSeconds ?? 4), (1 + (progress?.afterburnSpeedPercent ?? 60) / 100)) },
       e: { ...ace.e, cooldown: c.aceECooldown, description: t("For 4 s: fire rate ×{0} and {1} pinned Inertia stacks. Boss hits add 0.2 s, up to {2} s from activation. Fire rate is capped at 100 shots/s.", c.aceOverloadRate, c.aceMaxStacks, (progress?.overloadMaxSeconds ?? 8)) } },
-    QUEEN: { ...queen, description: t("Start each wave with one companion. Gain one every {0} s without taking damage, up to {1}. Damage removes one. Each copies your weapon at ×{2} damage.{3}", displayStat(c.queenSpawnInterval), c.queenMaxBrood, displayStat(c.queenCompanionDamageMultiplier), weapon(c.queenDamageMultiplier)),
+    QUEEN: { ...queen, description: t("Start each wave with one companion. Gain one every {0} s without taking damage, up to {1}. Each fires at ×{2} weapon damage.{3}", displayStat(c.queenSpawnInterval), c.queenMaxBrood, displayStat(c.queenCompanionDamageMultiplier), weapon(c.queenDamageMultiplier))
+      + (ability === 'IMMORTALITY' ? '' : t(' Taking damage removes one companion.')),
       q: { ...queen.q, cooldown: c.queenQCooldown, description: t(swarmStrike) },
       e: { ...queen.e, cooldown: c.queenECooldown, description: t(molt) } },
     CRYO: { ...cryo, description: t("Icy hits apply up to {0} Frost stacks per boss. Each slows movement by 3%. Without new hits, one melts every {1} s. Personal boss damage increases by {2}% per Frost stack. Frost and abilities multiply remaining speed. Arena hazards keep moving.{3}", c.cryoMaxStacks, (progress?.frostSeconds ?? 1), (progress?.frostDamagePercent ?? 0), cryoWeapon),
@@ -90,6 +91,7 @@ export function ClassPicker() {
   const { room, id } = useGame(); if (!room) return null;
   const member = room.players.find(p => p.id === id);
   const selected = member?.class ?? 'ACE', kit = balancedKits(room.settings.classes ?? defaultClassSettings, room.settings.playerDamage, undefined, member?.ability)[selected];
+  const broodUpgrade = selected === 'QUEEN' && nodes.find(node => node.class === 'QUEEN' && node.parent && node.id === member?.ability);
   const cryoOwner = room.players.find(p => p.class === 'CRYO' && p.id !== id);
   return <section className="class-picker panel" aria-label={t("Choose your class")}>
     <div className="class-picker-heading"><h2>{t("Your class")}</h2><small>{t("Choose before the next match")}</small></div>
@@ -99,7 +101,7 @@ export function ClassPicker() {
       <ClassPortrait kind={kind}/><span><strong>{t(kits[kind].name)}</strong><small>{kind === 'CRYO' && cryoOwner ? t`Selected by ${cryoOwner.name}` : t(kits[kind].role)}</small></span><b>{kind === selected ? '✓' : '+'}</b>
     </button>)}</div>
     <div className="class-descriptions">
-      <article><PassiveIcon kind={selected}/><div><h3>{t(kit.passive)}<small>{t("Passive")}</small></h3><p>{kit.description}</p></div></article>
+      <article><PassiveIcon kind={selected} icon={broodUpgrade ? broodUpgrade.icon : undefined}/><div><h3>{t(broodUpgrade ? broodUpgrade.name : kit.passive)}<small>{t("Passive")}</small></h3><p>{kit.description}</p>{broodUpgrade && <p>{t(broodUpgrade.description)}</p>}</div></article>
       {(['q', 'e'] as const).map(slot => <article key={slot}><img src={skillIcon(kit[slot].icon)} alt=""/><div><h3><kbd>{slot.toUpperCase()}</kbd>{t(kit[slot].name)}<small>{t("{0} s cooldown", displayStat(kit[slot].cooldown))}</small></h3><p>{kit[slot].description}</p></div></article>)}
     </div>
   </section>;

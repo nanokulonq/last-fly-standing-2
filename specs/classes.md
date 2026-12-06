@@ -51,7 +51,7 @@ The [shared damage dispatch](../backend/src/main/java/game/Classes.java) uses ki
 
 ## QUEEN — Broodmother
 
-Begin with one companion. Gain one per configured undamaged growth interval, up to the configured companion cap; actual damage removes one and restarts growth. Companions orbit at radius 65, copying owner cadence/projectile speed at the configured companion damage multiplier.
+Begin with one companion. Gain one per configured undamaged growth interval, up to the configured companion cap. Actual damage restarts growth and normally removes one companion. Companions orbit at radius 65, copying owner cadence/projectile speed at the configured companion damage multiplier. [Brood progression](meta-progression.md#broodmother-extensions) extends companion fire and defense.
 
 Both skills require a companion, consume the whole current brood on success and restart its configured growth interval. They use independent configured cooldowns and ignore the cursor. Rejected casts leave the brood, growth interval and cooldown intact.
 

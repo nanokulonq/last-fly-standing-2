@@ -10,21 +10,34 @@ final class MetaProgress {
     static final long MAX_VOLT_TICKS = 1500 * 60, MAX_VOLT_CHARGES = 1500;
     static final long ACE_HIT_GOAL = 2000, ACE_HEAT_GOAL = 300 * 60, MAX_ACE_FULL_HITS = 10_000, MAX_ACE_TICKS = 1500 * 60;
     static final long ACE_DASH_GOAL = 150, MAX_ACE_DASHES = 1000, MAX_ACE_DASH_HITS = 1000, MAX_ACE_ECHO_HITS = 2000;
+    static final long QUEEN_COMPANION_GOAL = 2000, MAX_QUEEN_COMPANION_HITS = 10_000, MAX_QUEEN_EMPTY_HITS = 100;
+    static final long QUEEN_FULL_GOAL = 300 * 60, MAX_QUEEN_FULL_TICKS = 1500 * 60, MAX_QUEEN_SURVIVED_HITS = 250;
     enum Node {
         FROST, TRAIL, BEAM, WINTER_BEAM, SNOW, SNOW_II,
         LIFE_FORCE, LEECH, INSATIABLE, NUTRIENTS, OVERGROWTH,
         CAPACITOR, ARC_CANNON, RETURN_CURRENT, STATIC_FIELD, BREAKDOWN,
-        INERTIA, AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT, KINETIC_ECHO, COORDINATED_VOLLEY, COORDINATED_VOLLEY_II, PARTING_GIFT;
+        INERTIA, AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT, KINETIC_ECHO, COORDINATED_VOLLEY, COORDINATED_VOLLEY_II, PARTING_GIFT,
+        BROOD, FOCUS_FIRE, LOCKED_IN, REPLACEMENT, LIVING_ARMOR, LAST_STAND, IMMORTALITY;
         boolean echo() {
             return this == KINETIC_ECHO || this == COORDINATED_VOLLEY || this == COORDINATED_VOLLEY_II || this == PARTING_GIFT;
         }
         boolean ace() { return echo() || this == INERTIA || this == AUTO_AIM || this == TRACER_BELT || this == ZEROED_TARGET || this == WIDE_FRONT; }
         boolean volt() { return this == CAPACITOR || this == ARC_CANNON || this == RETURN_CURRENT || this == STATIC_FIELD || this == BREAKDOWN; }
         boolean symbiote() { return this == LIFE_FORCE || this == LEECH || this == INSATIABLE || this == NUTRIENTS || this == OVERGROWTH; }
+        boolean swarmOffense() { return this == FOCUS_FIRE || this == LOCKED_IN || this == REPLACEMENT; }
+        boolean swarmDefense() { return this == LIVING_ARMOR || this == LAST_STAND || this == IMMORTALITY; }
+        boolean queen() { return this == BROOD || swarmOffense() || swarmDefense(); }
     }
     record State(long slowTicks, long shots, Node selected, long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, Node selectedSymbiote,
                  long voltFullTicks, long voltDashCharges, Node selectedVolt, long aceHits, long aceFullTicks, long aceFullHits, Node selectedAce,
-                 long aceDashes, long aceDashHits, long aceEchoHits) {
+                 long aceDashes, long aceDashHits, long aceEchoHits, long queenCompanionHits, long queenEmptyHits,
+                 long queenFullTicks, long queenSurvivedHits, Node selectedQueen) {
+        State(long slowTicks, long shots, Node selected, long heartHealing, long healing, long hearts, Node symbiote,
+              long voltFullTicks, long voltDashCharges, Node volt, long aceHits, long aceFullTicks, long aceFullHits, Node ace,
+              long aceDashes, long aceDashHits, long aceEchoHits) {
+            this(slowTicks, shots, selected, heartHealing, healing, hearts, symbiote, voltFullTicks, voltDashCharges, volt,
+                    aceHits, aceFullTicks, aceFullHits, ace, aceDashes, aceDashHits, aceEchoHits, 0, 0, 0, 0, Node.BROOD);
+        }
         State(long slowTicks, long shots, Node selected, long heartHealing, long healing, long hearts, Node symbiote,
               long voltFullTicks, long voltDashCharges, Node volt, long aceHits, long aceFullTicks, long aceFullHits, Node ace) {
             this(slowTicks, shots, selected, heartHealing, healing, hearts, symbiote, voltFullTicks, voltDashCharges, volt,
@@ -39,16 +52,29 @@ final class MetaProgress {
         }
         State(long slowTicks, long shots, Node selected) { this(slowTicks, shots, selected, 0, 0, 0, Node.LIFE_FORCE); }
         static final State EMPTY = new State(0, 0, Node.FROST);
-        Node selectedFor(ClassDefinition kind) { return kind == Ace.DEFINITION ? selectedAce : kind == Volt.DEFINITION ? selectedVolt : kind == Symbiote.DEFINITION ? selectedSymbiote : kind == Cryo.DEFINITION ? selected : Node.FROST; }
+        Node selectedFor(ClassDefinition kind) {
+            if (kind == Queen.DEFINITION) return selectedQueen;
+            if (kind == Ace.DEFINITION) return selectedAce;
+            if (kind == Volt.DEFINITION) return selectedVolt;
+            if (kind == Symbiote.DEFINITION) return selectedSymbiote;
+            return kind == Cryo.DEFINITION ? selected : Node.FROST;
+        }
         State select(Node node) {
-            return new State(slowTicks, shots, node.symbiote() || node.volt() || node.ace() ? selected : node,
+            return new State(slowTicks, shots, node.symbiote() || node.volt() || node.ace() || node.queen() ? selected : node,
                     symbioteHeartHealing, symbioteHealing, symbioteHearts, node.symbiote() ? node : selectedSymbiote,
                     voltFullTicks, voltDashCharges, node.volt() ? node : selectedVolt,
-                    aceHits, aceFullTicks, aceFullHits, node.ace() ? node : selectedAce, aceDashes, aceDashHits, aceEchoHits);
+                    aceHits, aceFullTicks, aceFullHits, node.ace() ? node : selectedAce, aceDashes, aceDashHits, aceEchoHits,
+                    queenCompanionHits, queenEmptyHits, queenFullTicks, queenSurvivedHits, node.queen() ? node : selectedQueen);
         }
         boolean unlocked(Node node) {
             return switch (node) {
-                case CAPACITOR, FROST, INERTIA -> true;
+                case CAPACITOR, FROST, INERTIA, LIFE_FORCE, BROOD -> true;
+                case FOCUS_FIRE -> queenCompanionHits >= QUEEN_COMPANION_GOAL;
+                case LOCKED_IN -> unlocked(Node.FOCUS_FIRE) && queenCompanionHits >= MAX_QUEEN_COMPANION_HITS;
+                case REPLACEMENT -> unlocked(Node.FOCUS_FIRE) && queenEmptyHits >= MAX_QUEEN_EMPTY_HITS;
+                case LIVING_ARMOR -> queenFullTicks >= QUEEN_FULL_GOAL;
+                case LAST_STAND -> unlocked(Node.LIVING_ARMOR) && queenSurvivedHits >= MAX_QUEEN_SURVIVED_HITS;
+                case IMMORTALITY -> unlocked(Node.LIVING_ARMOR) && queenFullTicks >= MAX_QUEEN_FULL_TICKS;
                 case AUTO_AIM -> aceHits >= ACE_HIT_GOAL;
                 case TRACER_BELT -> unlocked(Node.AUTO_AIM) && aceFullTicks >= ACE_HEAT_GOAL;
                 case ZEROED_TARGET -> unlocked(Node.TRACER_BELT) && aceFullHits >= MAX_ACE_FULL_HITS;
@@ -66,7 +92,6 @@ final class MetaProgress {
                 case WINTER_BEAM -> slowTicks >= MAX_SLOW_TICKS;
                 case SNOW -> slowTicks >= 500 * 60 && shots >= 2000;
                 case SNOW_II -> slowTicks >= 500 * 60 && shots >= MAX_SHOTS;
-                case LIFE_FORCE -> true;
                 case LEECH -> symbioteHeartHealing >= MAX_HEART_HEALING;
                 case INSATIABLE -> symbioteHeartHealing >= MAX_HEART_HEALING && symbioteHealing >= MAX_SYMBIOTE_HEALING;
                 case NUTRIENTS -> symbioteHearts >= 100;
@@ -98,6 +123,12 @@ final class MetaProgress {
         if (before.aceDashHits < MAX_ACE_DASH_HITS && after.aceDashHits >= MAX_ACE_DASH_HITS) ids.add("FLYBY_FIRE");
         if (before.aceEchoHits < MAX_ACE_ECHO_HITS && after.aceEchoHits >= MAX_ACE_ECHO_HITS) ids.add("TWO_POSITIONS");
         if (before.aceDashes < MAX_ACE_DASHES && after.aceDashes >= MAX_ACE_DASHES) ids.add("CHANGE_POSITION");
+        if (before.queenCompanionHits < QUEEN_COMPANION_GOAL && after.queenCompanionHits >= QUEEN_COMPANION_GOAL) ids.add("SWARM_VOLLEY");
+        if (before.queenCompanionHits < MAX_QUEEN_COMPANION_HITS && after.queenCompanionHits >= MAX_QUEEN_COMPANION_HITS) ids.add("RELENTLESS_SWARM");
+        if (before.queenEmptyHits < MAX_QUEEN_EMPTY_HITS && after.queenEmptyHits >= MAX_QUEEN_EMPTY_HITS) ids.add("QUEEN_ALONE");
+        if (before.queenFullTicks < QUEEN_FULL_GOAL && after.queenFullTicks >= QUEEN_FULL_GOAL) ids.add("ROYAL_GUARD");
+        if (before.queenSurvivedHits < MAX_QUEEN_SURVIVED_HITS && after.queenSurvivedHits >= MAX_QUEEN_SURVIVED_HITS) ids.add("SHARED_BURDEN");
+        if (before.queenFullTicks < MAX_QUEEN_FULL_TICKS && after.queenFullTicks >= MAX_QUEEN_FULL_TICKS) ids.add("ENDURING_BROOD");
         return List.copyOf(ids);
     }
     private MetaProgress() { }
