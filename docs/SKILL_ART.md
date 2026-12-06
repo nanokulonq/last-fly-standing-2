@@ -29,6 +29,17 @@ Generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each re
 | [brood.png](../frontend/public/assets/skills/brood.png) | Three cute cartoon flies grouped in a compact triangular brood formation: a slightly larger green and purple mother fly above two small blue-gray companion flies, pale translucent wings and bright red eyes, a soft green circular growth glow connecting the close-knit group. Strong simple silhouettes, a feeling of growing companions, no shield and no targeting reticle. |
 | [frost.png](../frontend/public/assets/skills/frost.png) | One large intricate but readable six-pointed cyan-white snowflake above three overlapping angular blue ice shards, a compact icy blue spiral of tiny frost motes accumulating around the central snowflake. Crisp white crystalline highlights and deep blue shadows. No characters, no encased boss and no mist cloud. |
 
+## Queen abilities
+
+Generated with the built-in ImageGen tool and resized to 256 × 256 PNG. Each request used the shared prompt below followed by its scene.
+
+> Use case: stylized-concept. Asset type: one square ability icon for Last Fly Standing, a hand-painted cartoon fly bullet-hell game. Full-bleed deep brown-black backdrop. Crisp chunky dark outlines, bold readable shapes, saturated highlights and restrained painterly shading. Concentrate the large subject and strongest contrast toward the center, with breathing room at the corners. The action must read in a 48-pixel HUD slot. One square icon. No text, letters, numbers, border, UI, watermark or contact sheet.
+
+| Asset | Scene |
+| --- | --- |
+| [queen-swarm-strike.png](../frontend/public/assets/skills/queen-swarm-strike.png) | Swarm Strike. Three small blue-black cartoon flies with glossy ruby compound eyes, chunky segmented bodies and pale vein-pattern wings dive diagonally together into one compact acid-green poison explosion. Give each fly a distinct silhouette and a short curved lime motion trail converging on the same point. Use a bright yellow-green impact core and a few round venom droplets. Read as a fast coordinated attack. The explosion is the only target cue. Avoid shields, crosshairs, guns and plant leaves. |
+| [queen-molt.png](../frontend/public/assets/skills/queen-molt.png) | Molt. A plump purple-and-lime cartoon queen fly with bright ruby compound eyes, a small golden crown-like crest and pale wings bursts upward out of a large hollow amber-brown fly shell. The discarded shell stays below as a clear sepia silhouette with the empty dark head cavity and a simple split down the back. A few crisp gold-violet rays and shell flakes emphasize the split. Read as a living fly emerging from its own empty molt. Avoid shields, crosshairs, ice, eggs and a second living fly. |
+
 ## Volt
 
 Volt adds three 256 × 256 PNG icons using the built-in imagegen tool. These requests used this full shared prompt, inserting each subject below:
