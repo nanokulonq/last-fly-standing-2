@@ -135,13 +135,17 @@ class UpgradesTest {
 
     @Test void voltRaresApplyToBlinkAndReactiveDischarge() {
         Engine e = arena("VOLT"); var p = e.players.get(1); var v = (Volt)p.kit;
-        add(p, WIDE_SPARK, 2); add(p, LIVE_WIRE, 2); add(p, LONG_SHOCK, 2);
+        add(p, WIDE_SPARK, 2); add(p, LIVE_WIRE, 2);
+        add(p, LONG_SHOCK, 1);
+        assertEquals(e.settings.classes().voltDischargeStunDuration() + .25, Upgrades.dischargeStun(e, p));
+        add(p, LONG_SHOCK, 2);
         double hp = e.body().hp; e.skill(1, e.epoch, "Q", e.body().x, e.body().y);
         assertEquals(hp - e.settings.classes().voltDischargeDamage() - 40, e.body().hp, 1e-8);
-        assertEquals(Math.round((e.settings.classes().voltDischargeStunDuration() + 2) * 60), e.targets.primary().effects.stunUntil);
+        assertEquals(Math.round((e.settings.classes().voltDischargeStunDuration() + .5) * 60), e.targets.primary().effects.stunUntil);
         assertEquals(e.settings.classes().voltDischargeRadius() * 1.2, e.classes.volt.effects.getLast().radius(), 1e-8);
         v.stacks = e.settings.classes().voltMaxCharges(); Classes.hurt(e, p, 1); e.classes.flushReactions(e);
         assertEquals(hp - 2 * (e.settings.classes().voltDischargeDamage() + 40), e.body().hp, 1e-8);
+        assertEquals(2, LONG_SHOCK.limit());
     }
 
     @Test void symbioteRaresUseLivingRosterHealthAndBirthSampleFallenAlliesPerHitBoss() {

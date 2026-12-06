@@ -38,7 +38,7 @@ Room JSON publishes integer `startCountdown`: 3, 2, 1 or 0 during the [match/wav
 
 For Ace's equipped extensions, personal `upgrades` carries `aceGuideRange` in world units, `aceTracerChancePercent` in percent on the tracer paths, and `aceFanMarkSeconds` on Wide Front. Values include [Ace passive branch cards](upgrades.md#ace-passive-branch-cards) as applicable.
 
-[Disc loadouts](upgrades.md#ace-disc-cards) expose `aceDiscOrbitRadius` in world units. Launch Circuit and its descendants include `aceDiscLaunchDamage` in HP. Return Trajectory adds `aceDiscReturnRange` in world units and Circular Saw adds `aceDiscSawDps` in HP/s.
+[Disc loadouts](upgrades.md#ace-disc-cards) expose `aceDiscOrbitRadius` in world units. Launch Circuit and its descendants include `aceDiscLaunchDamagePercent` as a percentage of current shot damage per contact. Return Trajectory adds `aceDiscReturnRange` in world units and Circular Saw adds `aceDiscSawDamagePercent` as a percentage of current shot damage per second.
 
 [Broodmother loadouts](upgrades.md#broodmother-passive-branch-cards) expose `queenGuideRange` in world units for Focus Fire and its descendants and `queenArmorPercent` per companion for Living Armor and its descendants. Locked in adds `queenAutoRate` in volleys/s and Last Stand adds `queenLastStandSeconds` in seconds.
 

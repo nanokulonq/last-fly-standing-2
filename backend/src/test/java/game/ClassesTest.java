@@ -94,7 +94,7 @@ class ClassesTest {
         steps(e, SwarmStrike.DIVE_TICKS - 1);
         assertEquals(1, e.classes.movementScale(e, boss));
         e.step();
-        assertEquals(.5, e.classes.movementScale(e, boss));
+        assertEquals(.25, e.classes.movementScale(e, boss));
         assertEquals(hp, boss.hp());
 
         queen.brood = 2;
@@ -104,17 +104,44 @@ class ClassesTest {
         assertEquals(0, queen.qReady);
         for (int i = 1; i <= 5; i++) {
             steps(e, 59);
-            assertEquals(hp - (i - 1) * 15, boss.hp());
+            assertEquals(hp - (i - 1) * 26.3, boss.hp(), 1e-8);
             e.step();
-            assertEquals(hp - i * 15, boss.hp());
+            assertEquals(hp - i * 26.3, boss.hp(), 1e-8);
         }
         assertEquals(1, e.classes.movementScale(e, boss));
         cast(e, "Q");
         assertTrue(queen.qReady > e.motionTick);
         e.targets.nextStage();
         steps(e, SwarmStrike.DIVE_TICKS + 60);
-        assertEquals(hp - 75, boss.hp());
+        assertEquals(hp - 131.5, boss.hp(), 1e-8);
         assertEquals(1, e.classes.movementScale(e, boss));
+    }
+
+    @Test void swarmVulnerabilityMultipliesSymbioteMarkForShotsAndPoison() {
+        var e = new Engine(java.util.List.of(new Encounters.Definition("META", MetaProgressTest.Encounter::new)));
+        var queen = e.join(1, "Queen");
+        e.join(2, "Symbiote");
+        e.selectClass(1, "QUEEN");
+        e.selectClass(2, "SYMBIOTE");
+        startPlaying(e, 1);
+        var target = e.targets.primary();
+        queen.x = target.x(); queen.y = target.y();
+        ((Queen)queen.kit).brood = 3;
+        e.skill(1, e.epoch, "Q", target.x(), target.y());
+        e.skill(2, e.epoch, "Q", target.x(), target.y());
+        steps(e, SwarmStrike.DIVE_TICKS - 1);
+        assertEquals(2, e.classes.incomingDamage(e, target));
+        e.step();
+        assertEquals(2.9, e.classes.incomingDamage(e, target), 1e-8);
+        assertEquals(.55, e.classes.movementScale(e, target), 1e-8);
+        assertEquals(1, e.classes.incomingDamage(e, e.targets.all().get(1)));
+
+        double hp = target.hp();
+        e.spawnOwned(queen, target.x() - 25, target.y(), 0, 10, Projectiles.QUEEN);
+        e.step();
+        assertEquals(hp - 29, target.hp(), 1e-8);
+        steps(e, 59);
+        assertEquals(hp - 29 - 26.1, target.hp(), 1e-8);
     }
 
     @Test void moltDoublesWeaponStatsAndProtectsUntilExpiryWhileTheShellRemains() {
@@ -135,14 +162,14 @@ class ClassesTest {
         int targetId = e.pickups.decoyTarget(e, x, y);
         assertTrue(targetId < 0);
         Engine.Player shell = e.pickups.target(e, targetId);
-        assertEquals(100.5, shell.hp);
+        assertEquals(201, shell.hp);
         assertEquals(x, shell.x);
         assertEquals(y, shell.y);
         p.x += 200;
         var arrow = timur(e).rain.spawn(e, p.x, p.y, 0, 0);
         e.spawn(1, x, y, 0, 0, 5, 0);
         e.step();
-        assertEquals(95.5, shell.hp);
+        assertEquals(196, shell.hp);
         assertTrue(timur(e).rain.arrows.contains(arrow));
 
         steps(e, 358);

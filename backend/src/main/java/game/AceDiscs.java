@@ -8,7 +8,8 @@ import java.util.List;
 final class AceDiscs {
     static final int MAGIC = 0x41434533, RECORD_BYTES = 24, LIMIT = 3;
     static final int ORBIT = 1, OUTBOUND = 2, RETURNING = 3, EMBEDDED = 4;
-    static final double LAUNCH_DAMAGE = 10, RETURN_RANGE = 1000, SAW_DPS = 7;
+    static final double LAUNCH_DAMAGE_PERCENT = 1000, RETURN_RANGE = 1000, SAW_DAMAGE_PERCENT = 700;
+    private static final double ORBIT_DAMAGE_PERCENT = 200;
     private static final double RADIUS = 15, SPEED = 960, CATCH_RADIUS = 24;
     private static final int SAW_DURATION = 180, SAW_INTERVAL = 30;
     private final Disc[] slots = {new Disc(), new Disc(), new Disc()};
@@ -139,7 +140,7 @@ final class AceDiscs {
     private void contact(Engine e, Engine.Player p, Disc disc, int slot, double fromX, double fromY, double toX, double toY) {
         boolean orbiting = disc.mode == ORBIT;
         boolean saw = disc.mode == OUTBOUND && p.equipped == MetaProgress.Node.CIRCULAR_SAW;
-        double damage = orbiting ? 2 : Upgrades.value(e, p, Upgrades.Card.HEAVY_RIM);
+        double damagePercent = orbiting ? ORBIT_DAMAGE_PERCENT : Upgrades.value(e, p, Upgrades.Card.HEAVY_RIM);
         List<CombatTarget> targets = e.targets.all();
         int touching = 0;
         while (!e.cinematic()) {
@@ -162,7 +163,7 @@ final class AceDiscs {
             disc.contacts |= 1 << first;
             disc.contactLives[first] = life;
             double x = fromX + (toX - fromX) * entry, y = fromY + (toY - fromY) * entry;
-            double actual = e.targets.damage(target, life, damage, impactId(p, slot),
+            double actual = e.targets.damage(target, life, Classes.damage(e, p) * damagePercent / 100, impactId(p, slot),
                     Projectiles.ACE_DISC.styleId(), p.id, x, y, disc.angle);
             if (actual > 0) {
                 if (orbiting) e.statistics.aceOrbitHit(p.id);
@@ -207,7 +208,7 @@ final class AceDiscs {
         disc.y = Engine.clamp(target.y() + disc.offsetY, 0, ArenaBounds.HEIGHT);
         if (e.motionTick >= disc.sawNext) {
             disc.sawNext += SAW_INTERVAL;
-            double pulse = Upgrades.value(e, p, Upgrades.Card.REINFORCED_TEETH) * SAW_INTERVAL * Engine.DT;
+            double pulse = Classes.damage(e, p) * Upgrades.value(e, p, Upgrades.Card.REINFORCED_TEETH) / 100 * SAW_INTERVAL * Engine.DT;
             e.targets.damage(target, disc.targetLife, pulse, impactId(p, slot),
                     Projectiles.ACE_DISC.styleId(), p.id, disc.x, disc.y, disc.angle);
         }

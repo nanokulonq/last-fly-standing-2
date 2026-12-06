@@ -68,7 +68,7 @@ final class Classes {
         double multiplier = 1;
         for (Engine.Player p : e.players.values()) if (p.alive())
             multiplier = Math.max(multiplier, p.kit.incomingDamage(e, p, target));
-        return multiplier;
+        return target == null ? multiplier : multiplier * target.swarm.incomingDamage(e.motionTick);
     }
     void dealtDamage(Engine e, int owner, double actual) {
         Engine.Player source = e.players.get(owner);

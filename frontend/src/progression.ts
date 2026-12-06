@@ -12,7 +12,7 @@ export type Progression = {
   beamWidth?: number; arcWidth?: number; arcReach?: number; returnPercent?: number;
   sporeDamagePercent?: number; sporeSeconds?: number; sporeRadius?: number;
   aceGuideRange?: number; aceTracerChancePercent?: number; aceFanMarkSeconds?: number;
-  aceDiscOrbitRadius?: number; aceDiscLaunchDamage?: number; aceDiscReturnRange?: number; aceDiscSawDps?: number;
+  aceDiscOrbitRadius?: number; aceDiscLaunchDamagePercent?: number; aceDiscReturnRange?: number; aceDiscSawDamagePercent?: number;
   queenGuideRange?: number; queenAutoRate?: number; queenArmorPercent?: number; queenLastStandSeconds?: number;
 };
 const cache = new WeakMap<Room, Map<number, Settings>>();

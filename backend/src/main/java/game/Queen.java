@@ -7,7 +7,7 @@ final class Queen extends FlyClass {
             ClassSettings::queenDamageMultiplier, ClassSettings::queenQCooldown, ClassSettings::queenECooldown);
     static final int MAGIC = 0x51554531, MOLT_TICKS_PER_COMPANION = 120, SHELL_LIMIT = 4;
     private static final int SHELL_BYTES = 28;
-    private static final double SHELL_HP = .10;
+    private static final double SHELL_HP = .20;
     int brood, broodAt;
     private int lastStandUntil;
     private Shell[] shells;
