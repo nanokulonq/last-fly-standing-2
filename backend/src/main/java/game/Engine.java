@@ -53,7 +53,7 @@ public final class Engine {
         long ricochetLife;
         boolean redirected;
         boolean sporeSpread;
-        double launchAngle;
+        double launchAngle, guideRange;
         int fanVolley;
         boolean pendingFlight;
     }
@@ -366,9 +366,11 @@ public final class Engine {
             p.cooldown -= DT;
             if (!stunned && (p.fire || p.kit.autoFire(this, p))) {
                 while (p.cooldown <= 0) {
-                    if (p.fire) classes.shoot(this, p);
+                    boolean manualFire = p.fire;
+                    if (manualFire) classes.shoot(this, p);
                     else classes.autoShoot(this, p);
-                    p.cooldown += 1 / Classes.rate(this, p);
+                    double rate = manualFire ? Classes.rate(this, p) : Classes.rate(this, p, p.kit.autoRate(this, p));
+                    p.cooldown += 1 / rate;
                     if (cinematic() || state != State.PLAYING || waveCleared) break;
                 }
             } else p.cooldown = Math.max(0, p.cooldown);
@@ -388,7 +390,7 @@ public final class Engine {
             Bullet b = bullets.get(i); double scale = b.team == 0 ? 1 : pickups.timeScale(this);
             b.redirected = false;
             boolean guided = b.definition == Projectiles.GUIDED_COMPANION
-                    ? Projectiles.guide(this, b, Projectiles.GUIDE_RANGE, 14)
+                    ? Projectiles.guide(this, b, b.guideRange, 14)
                     : AceTracer.guide(this, b);
             if (b.ricochetTarget != null && targets.current(b.ricochetTarget, b.ricochetLife) && b.ricochetTarget.eligible()) {
                 double angle = Math.atan2(b.ricochetTarget.y() - b.y, b.ricochetTarget.x() - b.x), speed = Math.hypot(b.vx, b.vy);
@@ -550,6 +552,8 @@ public final class Engine {
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = player == null ? 0 : player.id; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
         b.definition = definition;
+        b.guideRange = definition == Projectiles.GUIDED_COMPANION
+                ? Upgrades.value(this, player, Upgrades.Card.KEEN_ANTENNAE) : 0;
         b.launchAngle = angle; b.fanVolley = 0; b.pendingFlight = true;
         b.sporeSpread = definition == Projectiles.SPORE && player != null && player.equipped == MetaProgress.Node.OVERGROWTH;
         b.bounces = player == null ? 0 : player.kit.bounces(player);

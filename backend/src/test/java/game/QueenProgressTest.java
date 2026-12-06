@@ -1,11 +1,13 @@
 package game;
 
 import static game.MetaProgress.Node.*;
+import static game.Upgrades.Card.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.List;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,6 +65,93 @@ class QueenProgressTest {
         assertEquals(3, e.bullets.size());
         assertTrue(e.bullets.get(1).vx < 0);
         assertTrue(e.bullets.get(2).vx < 0);
+    }
+
+    @Test void broodRaresAreOfferedOnlyOnCompatiblePathsAndLeaveAtTheirCaps() {
+        var exclusiveCards = List.of(KEEN_ANTENNAE, WATCH_VOLLEY, TIGHT_FORMATION, LAST_BULWARK);
+        var expected = Map.of(BROOD, List.of(), FOCUS_FIRE, List.of(KEEN_ANTENNAE),
+                LOCKED_IN, List.of(KEEN_ANTENNAE, WATCH_VOLLEY), REPLACEMENT, List.of(KEEN_ANTENNAE),
+                LIVING_ARMOR, List.of(TIGHT_FORMATION), LAST_STAND, List.of(TIGHT_FORMATION, LAST_BULWARK),
+                IMMORTALITY, List.of(TIGHT_FORMATION));
+        Engine e = arena(BROOD);
+        Engine.Player p = e.players.get(1);
+        e.wave = 2;
+        for (var baseCard : List.of(SELECT_BROOD, BIG_FAMILY, FAST_HATCHING)) {
+            p.upgrades.stacks[baseCard.ordinal()] = baseCard.limit();
+        }
+        for (var entry : expected.entrySet()) {
+            p.equipped = entry.getKey();
+            for (var card : exclusiveCards) {
+                p.upgrades.stacks[card.ordinal()] = card.limit() - 1;
+            }
+            e.upgrades.open(e);
+            assertEquals(entry.getValue().size(), p.upgrades.rare.size(), p.equipped.name());
+            assertTrue(p.upgrades.rare.containsAll(entry.getValue()));
+            for (var card : exclusiveCards) p.upgrades.stacks[card.ordinal()] = card.limit();
+            e.upgrades.open(e);
+            assertTrue(p.upgrades.rare.isEmpty());
+        }
+    }
+
+    @Test void keenAntennaeSteersAtTheExtendedRangeWithTheBirthSample() {
+        for (boolean upgraded : List.of(false, true)) {
+            Engine e = arena(FOCUS_FIRE);
+            Engine.Player p = e.players.get(1);
+            EncounterTestSupport.timur(e).body().x = 1360;
+            p.upgrades.stacks[KEEN_ANTENNAE.ordinal()] = upgraded ? 1 : 0;
+            e.input(p.id, e.epoch, 1, 0, 0, 1500, p.y, true, false);
+            e.step();
+            var personal = e.bullets.getFirst();
+            var companion = e.bullets.getLast();
+            assertEquals(upgraded ? 792 : 720, companion.guideRange, 1e-9);
+            assertEquals(upgraded, companion.vy > 0);
+            p.upgrades.stacks[KEEN_ANTENNAE.ordinal()] = 0;
+            e.step();
+            assertEquals(upgraded, companion.vy > 0);
+            assertEquals(0, personal.vy, 1e-9);
+        }
+    }
+
+    @Test void watchVolleyAcceleratesOnlyAutomaticVolleys() {
+        Engine e = arena(LOCKED_IN);
+        Engine.Player p = e.players.get(1);
+        p.upgrades.stacks[QUICK_FEET.ordinal()] = 2;
+        p.upgrades.stacks[WATCH_VOLLEY.ordinal()] = 3;
+        double manualRate = Classes.rate(e, p);
+        double autoRate = manualRate * 1.45;
+        assertEquals(autoRate, Upgrades.value(e, p, WATCH_VOLLEY), 1e-9);
+        e.step();
+        assertEquals(1, e.bullets.size());
+        assertEquals(1 / autoRate - Engine.DT, p.cooldown, 1e-9);
+
+        e.input(p.id, e.epoch, 1, 0, 0, 0, p.y, true, false);
+        e.step();
+        assertEquals(1, e.bullets.size());
+        p.cooldown = 0;
+        e.step();
+        assertEquals(3, e.bullets.size());
+        assertEquals(1 / manualRate - Engine.DT, p.cooldown, 1e-9);
+    }
+
+    @Test void tightFormationUsesEachCompanionAndLastBulwarkExtendsImmunity() {
+        Engine e = arena(LAST_STAND);
+        Engine.Player p = e.players.get(1);
+        Queen queen = (Queen) p.kit;
+        p.upgrades.stacks[TIGHT_FORMATION.ordinal()] = 3;
+        p.upgrades.stacks[LAST_BULWARK.ordinal()] = 4;
+        queen.brood = 2;
+        p.hp = 100;
+        assertTrue(Classes.hurt(e, p, 50));
+        assertEquals(100 - Engine.round(50 * .885 * .885), p.hp, 1e-9);
+        assertEquals(1, queen.brood);
+
+        assertFalse(Classes.hurt(e, p, 1000));
+        assertEquals(0, queen.brood);
+        assertEquals(120, p.invulnerableUntil);
+        e.motionTick = 119;
+        assertFalse(e.vulnerable(p));
+        e.motionTick = 120;
+        assertTrue(e.vulnerable(p));
     }
 
     @Test void replacementRequiresPositiveDamageAndCountersUseTheBroodAtImpact() {

@@ -7,7 +7,6 @@ final class Queen extends FlyClass {
             ClassSettings::queenDamageMultiplier, ClassSettings::queenQCooldown, ClassSettings::queenECooldown);
     static final int MAGIC = 0x51554531, MOLT_TICKS_PER_COMPANION = 120, SHELL_LIMIT = 4;
     private static final int SHELL_BYTES = 28;
-    private static final int LAST_STAND_TICKS = 60;
     private static final double SHELL_HP = .10;
     int brood, broodAt;
     private int lastStandUntil;
@@ -40,14 +39,16 @@ final class Queen extends FlyClass {
         prepared(e, p);
     }
     @Override double receivedDamageMultiplier(Engine e, Engine.Player p) {
-        return p.equipped.swarmDefense() ? Math.pow(.9, brood) : 1;
+        if (!p.equipped.swarmDefense()) return 1;
+        double reduction = Upgrades.value(e, p, Upgrades.Card.TIGHT_FORMATION) / 100;
+        return Math.pow(1 - reduction, brood);
     }
 
     @Override boolean surviveLethal(Engine e, Engine.Player p) {
         if (p.equipped != MetaProgress.Node.LAST_STAND || brood == 0) return false;
         brood--;
         prepared(e, p);
-        lastStandUntil = e.motionTick + LAST_STAND_TICKS;
+        lastStandUntil = e.motionTick + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.LAST_BULWARK));
         p.invulnerableUntil = Math.max(p.invulnerableUntil, lastStandUntil);
         return true;
     }
@@ -83,6 +84,9 @@ final class Queen extends FlyClass {
 
     @Override boolean damageImmune(Engine e) { return e.motionTick < eUntil || e.motionTick < lastStandUntil; }
     @Override double rate(Engine e, Engine.Player p) { return e.motionTick < eUntil ? 2 : 1; }
+    @Override double autoRate(Engine e, Engine.Player p) {
+        return rate(e, p) * Upgrades.queenAutoRateMultiplier(p.upgrades.count(Upgrades.Card.WATCH_VOLLEY));
+    }
     @Override double damage(Engine e, Engine.Player p) { return e.motionTick < eUntil ? 2 : 1; }
 
     @Override boolean autoFire(Engine e, Engine.Player p) {

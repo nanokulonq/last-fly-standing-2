@@ -46,6 +46,7 @@ abstract class FlyClass {
     double dashCost(Engine e, Engine.Player p) { return 1; }
     double regen(Engine e, Engine.Player p) { return 1; }
     double rate(Engine e, Engine.Player p) { return 1; }
+    double autoRate(Engine e, Engine.Player p) { return rate(e, p); }
     double damage(Engine e, Engine.Player p) { return 1; }
     double bossDamage(Engine e, Engine.Player p, CombatTarget target) { return 1; }
     double incomingDamage(Engine e, Engine.Player p, CombatTarget target) { return 1; }
