@@ -211,7 +211,7 @@ final class Bruno {
     }
 
     private void damageBeams(Engine e, double oldLeft, double oldRight, double leftAngle, double rightAngle) {
-        for (Engine.Player p : e.players.values()) {
+        for (Engine.Player p : e.damageTargets) {
             if (!e.targets.canAct(e.targets.get(Engine.HitBoss.BRUNO))) break;
             if (!e.vulnerable(p) || e.tick < p.nextLaserHitTick) continue;
             if (sweptBeam(x - EYE_X, eyeY(), oldLeft, leftAngle, p) || sweptBeam(x + EYE_X, eyeY(), oldRight, rightAngle, p)) {

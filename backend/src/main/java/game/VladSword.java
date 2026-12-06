@@ -7,7 +7,7 @@ final class VladSword {
     static final int CAP = 16, GHOST_BYTES = 20;
     static final class Swing {
         int id, hits;
-        final int[] players = new int[Engine.MAX_PLAYERS];
+        final int[] players = new int[Engine.MAX_PLAYERS * (1 + AceEcho.LIMIT)];
         double x, y, angle, age;
         boolean active;
     }
@@ -112,10 +112,10 @@ final class VladSword {
         oldX = oldHand[0]; oldY = oldHand[1]; x = newHand[0]; y = newHand[1];
         double a = bladeAngle(e, aim, from), b = bladeAngle(e, aim, to), reach = e.settings.vladSwordReach();
         int pieces = Math.max(1, (int)Math.ceil(Math.abs(b - a) / .12));
-        for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {
+        for (Engine.Player p : e.damageTargets) if (e.vulnerable(p)) {
             if (swing == blade && !e.targets.canAct(e.targets.primary())) break;
             boolean hit = false; for (int i = 0; i < swing.hits; i++) if (swing.players[i] == p.id) { hit = true; break; }
-            if (hit) continue;
+            if (hit || p.id < 0 && swing.hits >= swing.players.length - Engine.MAX_PLAYERS) continue;
             for (int piece = 0; piece < pieces; piece++) {
                 double t0 = piece / (double)pieces, t1 = (piece + 1.0) / pieces;
                 double ax = oldX + (x - oldX) * t0 - (p.beforeX + (p.x - p.beforeX) * t0);

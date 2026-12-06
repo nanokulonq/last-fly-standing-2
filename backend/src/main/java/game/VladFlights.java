@@ -59,7 +59,7 @@ final class VladFlights implements ArenaHazards.Source {
             double vx = Math.cos(f.angle) * f.speed, vy = Math.sin(f.angle) * f.speed;
             double nx = f.x + vx * dt, ny = f.y + vy * dt;
             Engine.Player victim = null; double first = Double.POSITIVE_INFINITY;
-            for (Engine.Player p : e.players.values()) if (e.vulnerable(p) && !hit(f, p.id)) {
+            for (Engine.Player p : e.damageTargets) if ((!combines || p.id > 0) && e.vulnerable(p) && !hit(f, p.id)) {
                 double r = Engine.PLAYER_RADIUS + f.radius;
                 double entry = Engine.ellipseEntry((f.x - p.beforeX) / r, (f.y - p.beforeY) / r, (nx - p.x) / r, (ny - p.y) / r);
                 if (!Double.isFinite(entry)) continue;
@@ -71,7 +71,7 @@ final class VladFlights implements ArenaHazards.Source {
             f.age += dt;
             if (victim != null) {
                 double before = victim.hp;
-                if (Classes.hurt(e, victim, kisses ? e.combat().vladGothKiss() : e.combat().vladKey(), victim.x - vx, victim.y - vy) && kisses)
+                if (Classes.hurt(e, victim, kisses ? e.combat().vladGothKiss() : e.combat().vladKey(), victim.x - vx, victim.y - vy) && kisses && victim.id > 0)
                     ((VladEncounter)e.encounter).goths.heal(e, f.owner, Math.max(0, before - victim.hp));
                 remove(i);
             } else if (nx < -f.radius * 2 || nx > ArenaBounds.WIDTH + f.radius * 2 || ny < -f.radius * 2 || ny > ArenaBounds.HEIGHT + f.radius * 2

@@ -26,6 +26,7 @@ public final class Engine {
         public double stamina, dashX, dashY;
         public int dashUntil, invulnerableUntil;
         int stunnedUntil, pullUntil, nextKirillContactTick;
+        long lastYaroslavPass;
         double pullX, pullY;
         public int forcedUntil;
         public double forcedVx, forcedVy;
@@ -69,6 +70,7 @@ public final class Engine {
         playerHits.add(new PlayerHit(p.id, p.x - Math.cos(angle) * 20, p.y - Math.sin(angle) * 20, angle, damage, tick));
     }
     public final LinkedHashMap<Integer, Player> players = new LinkedHashMap<>();
+    final ArrayList<Player> damageTargets = new ArrayList<>(MAX_PLAYERS);
     public final ArrayList<Bullet> bullets = new ArrayList<>(CAP);
     final ArenaHazards hazards;
     final Classes classes;
@@ -143,6 +145,8 @@ public final class Engine {
         hazards = new ArenaHazards(sources);
     }
     public int host, epoch, tick, nextBullet;
+    int nextEcho;
+    long nextYaroslavPass;
     int motionTick;
     private double encodedBulletScale = 1;
     public double elapsed, tickMs;
@@ -156,6 +160,7 @@ public final class Engine {
         if (name == null || name.strip().length() < 2 || name.strip().length() > 20)
             throw new IllegalArgumentException("Use a nickname with 2–20 characters.");
         Player p = new Player(id, name.strip(), true, userId); players.put(id, p);
+        damageTargets.add(p);
         if (players.size() == 1) host = id;
         return p;
     }
@@ -163,6 +168,9 @@ public final class Engine {
         Player leaving = players.get(id);
         if (state == State.PLAYING && !waveCleared && leaving != null && leaving.alive()) statistics.death(id);
         players.remove(id);
+        damageTargets.remove(leaving);
+        if (leaving != null && leaving.kit instanceof Ace ace && ace.echoes != null) ace.echoes.clear();
+        pruneDamageTargets();
         classes.memberLost(this, id);
         if (host == id) host = players.keySet().stream().findFirst().orElse(0);
         if (state == State.PLAYING && players.values().stream().noneMatch(Player::alive)) finish(State.DEFEAT);
@@ -216,7 +224,7 @@ public final class Engine {
         hazards.endEncounter(this);
         encounter.clear(this);
         encounter = encounters.get(mode == MatchMode.BOSS ? selectedBoss : waves.next().id()); wave++; waveCleared = false;
-        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = 0;
+        clearBullets(); impacts.clear(); playerHits.clear(); classes.volt.clearEvents(); classes.symbiote.clearEvents(); epoch++; tick = motionTick = 0; nextBullet = nextEcho = 0;
         encodedBulletScale = 1;
         body().reset(bossMaxHp());
         classes.reset(this); pickups.reset(this, continuing);
@@ -278,7 +286,10 @@ public final class Engine {
         }
         p.dashHeld = dash;
     }
-    boolean vulnerable(Player p) { return p.alive() && motionTick >= p.invulnerableUntil && motionTick >= p.buff.ghostUntil; }
+    boolean vulnerable(Player p) { return p.alive() && motionTick >= p.invulnerableUntil && (p.buff == null || motionTick >= p.buff.ghostUntil); }
+    private void pruneDamageTargets() {
+        if (damageTargets.size() > players.size()) damageTargets.removeIf(p -> p.id < 0 && !p.alive());
+    }
     public void step() {
         if (state != State.PLAYING) return;
         if (startCountdownTicks > 0) { startCountdownTicks--; return; }
@@ -293,6 +304,7 @@ public final class Engine {
         statistics.step(players.values());
         if (cinematic()) { encounter.advanceCutscene(this); return; }
         motionTick++;
+        pruneDamageTargets();
         pickups.remember(this);
         classes.step(this);
         if (cinematic()) return;
@@ -367,7 +379,7 @@ public final class Engine {
             }
             double nx = b.x + b.vx * DT * scale, ny = b.y + b.vy * DT * scale; boolean hit = false;
             if (b.team == 0) hit = hitBoss(b, nx, ny);
-            else for (Player p : players.values()) {
+            else for (Player p : damageTargets) {
                 if (vulnerable(p) && intersects(b.x, b.y, nx, ny, p.x, p.y, 23)) {
                     Classes.hurt(this, p, b.damage, p.x - b.vx, p.y - b.vy); hit = true; break;
                 }
@@ -488,6 +500,7 @@ public final class Engine {
         for (Player p : players.values()) {
             p.stunnedUntil = p.pullUntil = p.nextKirillContactTick = 0; clearDisplacement(p);
         }
+        pruneDamageTargets();
     }
 
     void displace(Player p, double dx, double dy, int duration) {
@@ -569,13 +582,14 @@ public final class Engine {
         int parasiteBytes = SymbiotePassive.frameBytes(this);
         int arcBytes = VoltWeapon.frameBytes(this);
         int tracerMarks = AceTracer.frameCount(this), tracerBytes = tracerMarks == 0 ? 0 : 8 + tracerMarks * AceTracer.RECORD_BYTES;
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0);
+        int echoCount = AceEcho.frameCount(this), echoBytes = echoCount == 0 ? 0 : 8 + echoCount * AceEcho.RECORD_BYTES;
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0) + (echoCount > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes
+                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes + echoBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -651,6 +665,9 @@ public final class Engine {
         }
         if (tracerMarks > 0) {
             section = FrameSections.begin(b, sections, AceTracer.MAGIC); AceTracer.frame(this, b, tracerMarks); FrameSections.end(b, section);
+        }
+        if (echoCount > 0) {
+            section = FrameSections.begin(b, sections, AceEcho.MAGIC); AceEcho.frame(this, b, echoCount); FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;

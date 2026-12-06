@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
+import { FrameSection } from '../src/frameSections.mjs';
 import { BrunoPhase, CarPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
@@ -41,7 +42,7 @@ test('binary frame decodes header, actor, projectile and removal', () => {
     assert.equal(decoded.actors[0].kit.kind, kind); assert.equal(decoded.spawned[0].kind, kind); assert.equal(decoded.impacts[0].kind, kind);
   }
   for (const offset of [classAt + 12, classAt + 88, classAt + 92]) {
-    for (const invalid of [-1, offset === classAt + 12 ? 5 : 14, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
+    for (const invalid of [-1, offset === classAt + 12 ? 5 : 15, 42]) { v.setInt32(offset, invalid, true); assert.throws(() => decodeFrame(buffer), /class|style/); }
     v.setInt32(offset, 3, true);
   }
   v.setInt32(classAt + 88, 4, true); v.setInt32(classAt + 92, 4, true);
@@ -121,12 +122,14 @@ function kirillFrame(withNuke = false) {
   return data;
 }
 
-test('Kirill finale decodes the locked car route and independent effects in both envelopes', () => {
+test('Kirill finale and Parting Gift decode together in both frame formats', () => {
   const previous = kirillFrame(), carOffset = previous.byteLength;
   assert.equal(decodeFrame(previous).kirill.car.hp, 0);
-  const legacy = new Uint8Array(carOffset + 52), view = new DataView(legacy.buffer);
+  new DataView(previous).setFloat32(96, 100, true);
+  const echoOffset = carOffset + 52;
+  const legacy = new Uint8Array(echoOffset + 44), view = new DataView(legacy.buffer);
   legacy.set(new Uint8Array(previous));
-  const sectionId = 0x4b495233;
+  const sectionId = FrameSection.kirillFinale;
   view.setInt32(KIRILL_SECTION_OFFSET, sectionId, true);
   view.setInt32(KIRILL_SECTION_OFFSET + 4, KirillPhase.finale, true);
   const floats = [700, 600, 90, 100, 0, 1430, 600];
@@ -134,9 +137,15 @@ test('Kirill finale decodes the locked car route and independent effects in both
   view.setInt32(carOffset + 28, CarPhase.warning, true);
   view.setInt32(carOffset + 32, 4, true);
   view.setFloat32(carOffset + 44, .75, true);
-  const sections = sectionsOf(sectionFrame(previous)).filter(s => s.id !== 0x564c5431);
-  const modern = () => envelope([...sections, { id: sectionId, flags: 1, payload: legacy.subarray(KIRILL_SECTION_OFFSET) }]);
+  [FrameSection.aceEchoes, 1, 1, 7, 0, -1].forEach((value, i) => view.setInt32(echoOffset + i * 4, value, true));
+  [800, 600, 0, 7, 10].forEach((value, i) => view.setFloat32(echoOffset + 24 + i * 4, value, true));
+  const sections = sectionsOf(sectionFrame(previous)).filter(s => s.id !== FrameSection.volt);
+  const modern = () => envelope([...sections,
+    { id: sectionId, flags: 1, payload: legacy.subarray(KIRILL_SECTION_OFFSET, echoOffset) },
+    { id: FrameSection.aceEchoes, flags: 1, payload: legacy.subarray(echoOffset) },
+  ]);
   assert.deepEqual(decodeFrame(legacy.buffer), decodeFrame(modern()));
+  assert.deepEqual(decodeFrame(modern()).aceEchoes, [{ id: 1, owner: 7, until: 0, lastShot: -1, x: 800, y: 600, angle: 0, hp: 7, maxHp: 10 }]);
   assert.deepEqual(decodeFrame(modern()).kirill.car, { x: 700, y: 600, hp: 90, maxHp: 100, angle: 0, endX: 1430, endY: 600,
     phase: CarPhase.warning, frost: { stacks: 4, freezeUntil: 0, freezePower: 0, scale: .75 }, stunUntil: 0 });
   for (const [offset, value] of [[0, -1], [8, 101], [16, 4], [20, ARENA_WIDTH + 1], [44, 1.5]]) {

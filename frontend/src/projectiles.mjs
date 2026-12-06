@@ -1,6 +1,6 @@
 import { defaultProjectile } from './classDefinitions.mjs';
 // Stable projectile IDs mirror Projectiles.java, independently of actor class IDs.
-export const ProjectileStyle = Object.freeze({ ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4, slime: 5, snow: 6, spore: 7, freezingRay: 8, arc: 9, guidedAce: 10, tracer: 11, fanTracer: 12, tracerBurst: 13 });
+export const ProjectileStyle = Object.freeze({ ace: 0, queen: 1, ice: 2, volt: 3, empoweredVolt: 4, slime: 5, snow: 6, spore: 7, freezingRay: 8, arc: 9, guidedAce: 10, tracer: 11, fanTracer: 12, tracerBurst: 13, aceEcho: 14 });
 /** @type {Map<number, Readonly<{effect: 'energy' | 'ice' | 'volt' | 'slime', pool: number, empowered: boolean}>>} */
 const definitions = new Map([
   [ProjectileStyle.arc, Object.freeze({ effect: 'volt', pool: 3, empowered: false })],
@@ -17,6 +17,7 @@ const definitions = new Map([
   [ProjectileStyle.tracer, Object.freeze({ effect: 'energy', pool: 7, empowered: true })],
   [ProjectileStyle.fanTracer, Object.freeze({ effect: 'energy', pool: 7, empowered: false })],
   [ProjectileStyle.tracerBurst, Object.freeze({ effect: 'energy', pool: 7, empowered: false })],
+  [ProjectileStyle.aceEcho, Object.freeze({ effect: 'energy', pool: 8, empowered: false })],
 ]);
 
 export const isProjectileStyle = id => definitions.has(id);

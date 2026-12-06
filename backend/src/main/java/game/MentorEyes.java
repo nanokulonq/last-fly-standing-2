@@ -9,7 +9,7 @@ final class MentorEyes {
     double left, right, strikeX, strikeY;
     boolean locked;
     private int interruptedUntil;
-    private final int[] ids = new int[Engine.MAX_PLAYERS], ready = new int[Engine.MAX_PLAYERS];
+    private final int[] ids = new int[Engine.MAX_PLAYERS * (1 + AceEcho.LIMIT)], ready = new int[ids.length];
     void reset() {
         phase = clock = started = target = interruptedUntil = 0; locked = false;
         left = right = Math.PI / 2; strikeX = strikeY = 0;
@@ -50,7 +50,7 @@ final class MentorEyes {
         if (advance && clock != started && p != null && p.alive()) {
             left = turn(e, left, eyeLeft, eyeY, p); right = turn(e, right, eyeRight, eyeY, p);
         }
-        for (Engine.Player fly : e.players.values()) {
+        for (Engine.Player fly : e.damageTargets) {
             if (!e.targets.canAct(owner)) break;
             if (!e.vulnerable(fly)) continue;
             int slot = slot(e, fly.id);
@@ -62,7 +62,7 @@ final class MentorEyes {
     }
     private int slot(Engine e, int id) {
         for (int i = 0; i < ids.length; i++) if (ids[i] == id) return i;
-        for (int i = 0; i < ids.length; i++) if (!e.players.containsKey(ids[i])) { ids[i] = id; ready[i] = 0; return i; }
+        for (int i = 0; i < ids.length; i++) if (e.pickups.target(e, ids[i]) == null) { ids[i] = id; ready[i] = 0; return i; }
         throw new IllegalStateException("Eye laser player slots exhausted");
     }
     private double turn(Engine e, double angle, double x, double y, Engine.Player p) {

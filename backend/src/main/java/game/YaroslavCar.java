@@ -4,15 +4,15 @@ import java.nio.ByteBuffer;
 
 import static game.KirillSettings.ticks;
 
-/** One warning and straight pass at a time, with a bounded hit history for the current pass. */
+/** One warning and straight pass at a time. Each damage target remembers the last pass that touched it. */
 final class YaroslavCar {
     enum Phase { COOLDOWN, WARNING, DRIVING }
 
     static final int BYTES = 52;
     private static final int COOLDOWN = ticks(1.35), WARNING = ticks(.65);
     private static final double OVERSHOOT = 190, MAX_PASS = 1050, KNOCKBACK = 112, SPAWN_OFFSET = 245;
-    private final int[] hits = new int[Engine.MAX_PLAYERS];
-    private int hitCount, remaining, readyAt;
+    private int remaining, readyAt;
+    private long pass;
     Phase phase = Phase.COOLDOWN;
     double x, y, oldX, oldY, hp, angle, endX, endY;
 
@@ -37,7 +37,6 @@ final class YaroslavCar {
     private void cooldown() {
         phase = Phase.COOLDOWN;
         remaining = COOLDOWN;
-        hitCount = 0;
     }
 
     void interrupt(int now) {
@@ -106,6 +105,7 @@ final class YaroslavCar {
         endY = y + dirY * length;
         phase = Phase.WARNING;
         remaining = WARNING;
+        pass = ++e.nextYaroslavPass;
     }
 
     private double passLength(double dx, double dy, double distance, KirillSettings settings) {
@@ -122,20 +122,15 @@ final class YaroslavCar {
     }
 
     private void runOver(Engine e, CombatTarget target) {
-        for (Engine.Player p : e.players.values()) {
+        for (Engine.Player p : e.damageTargets) {
             if (!e.targets.canAct(target)) break;
-            if (!e.vulnerable(p) || hitCount == hits.length || alreadyHit(p.id)
+            if (!e.vulnerable(p) || p.lastYaroslavPass == pass
                     || !Double.isFinite(entry(e.settings.kirill(), p.beforeX, p.beforeY, p.x, p.y, Engine.PLAYER_RADIUS))) continue;
-            hits[hitCount++] = p.id;
-            if (Classes.hurt(e, p, e.combat().yaroslavRunover(), oldX, oldY) && e.vulnerable(p)
+            p.lastYaroslavPass = pass;
+            if (Classes.hurt(e, p, e.combat().yaroslavRunover(), oldX, oldY) && p.id > 0 && e.vulnerable(p)
                     && e.motionTick >= p.forcedUntil)
                 e.displace(p, Math.cos(angle) * KNOCKBACK, Math.sin(angle) * KNOCKBACK, 15);
         }
-    }
-
-    private boolean alreadyHit(int id) {
-        for (int i = 0; i < hitCount; i++) if (hits[i] == id) return true;
-        return false;
     }
 
     void frame(Engine e, ByteBuffer out, CombatTarget target) {

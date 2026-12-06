@@ -31,6 +31,7 @@ export const kits = {
 };
 
 const displayStat = (value: number) => Number(value.toFixed(2));
+const aceEchoAbilities = new Set(['KINETIC_ECHO', 'COORDINATED_VOLLEY', 'COORDINATED_VOLLEY_II', 'PARTING_GIFT']);
 
 function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progression, ability?: string) {
   const ace = kits.ACE, queen = kits.QUEEN, cryo = kits.CRYO;
@@ -124,8 +125,8 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const passive = kind === 'SYMBIOTE' ? symbioteCounter : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   const node = nodes.find(n => n.class === kind && n.id === member?.ability);
   const passiveName = node?.name ?? kit.passive;
-  const aceReady = kind === 'ACE' && node?.parent && state.stacks >= balance.aceMaxStacks && canCast;
   const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds } = member?.upgrades ?? {};
+  const aceReady = kind === 'ACE' && aceGuideRange !== undefined && state.stacks >= balance.aceMaxStacks && canCast;
   const formatAceStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
   const nodeDescription = node?.id === 'TRACER_BELT' && aceTracerChancePercent !== undefined
     ? t('At full Inertia, each shot has a {0}% chance to fire a bright tracer for 10× weapon damage.', formatAceStat(aceTracerChancePercent))
@@ -142,6 +143,7 @@ export function SkillBar({ actor }: { actor?: Actor }) {
     <div className={`skill-slot skill-passive${aceReady ? ' skill-passive--inertia-full' : ''}`} tabIndex={0} aria-label={`${t(passiveName)}: ${kind === 'CRYO' ? frostLabel : passive}`}><PassiveIcon kind={kind} icon={node?.icon}/><span className="skill-counter">{passive}</span><div className="skill-tooltip"><strong>{t(passiveName)}</strong>{kind === 'CRYO' && both && <p>{frostLabel}</p>}<p>{kit.description}</p>{node && node.parent && <p>{nodeDescription}</p>}
       {node?.class === 'ACE' && node.parent && aceGuideRange !== undefined && <p>{t('Auto Aim range: {0} units.', formatAceStat(aceGuideRange))}</p>}
       {(node?.id === 'ZEROED_TARGET' || node?.id === 'WIDE_FRONT') && aceTracerChancePercent !== undefined && <p>{t('Tracer chance at full Inertia: {0}%.', formatAceStat(aceTracerChancePercent))}</p>}
+      {node && aceEchoAbilities.has(node.id) && <p>{t('Echo deals {0}% of your shot damage.', formatAceStat(balance.aceEchoDamagePercent))}</p>}
     </div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;

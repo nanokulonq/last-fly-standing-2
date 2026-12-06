@@ -54,7 +54,7 @@ final class MentorTorpedoes implements ArenaHazards.Source {
         double scale = e.pickups.timeScale(e), dt = Engine.DT * scale;
         for (int i = size() - 1; i >= 0; i--) {
             Flight f = flights.get(i);
-            Engine.Player target = e.players.get(f.target);
+            Engine.Player target = e.pickups.target(e, f.target);
             if (f.target != 0 && (target == null || !target.alive())) { f.target = 0; f.dirty = true; }
             if (target != null && target.alive()) {
                 double wanted = Math.atan2(target.y - f.y, target.x - f.x);
@@ -65,7 +65,7 @@ final class MentorTorpedoes implements ArenaHazards.Source {
             double nx = f.x + Math.cos(f.angle) * f.speed * dt, ny = f.y + Math.sin(f.angle) * f.speed * dt;
             Engine.Player victim = null;
             double first = Double.POSITIVE_INFINITY;
-            for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {
+            for (Engine.Player p : e.damageTargets) if (e.vulnerable(p)) {
                 double entry = Engine.ellipseEntry((f.x - p.beforeX) / (20 + RADIUS), (f.y - p.beforeY) / (20 + RADIUS),
                         (nx - p.x) / (20 + RADIUS), (ny - p.y) / (20 + RADIUS));
                 if (entry < first || entry == first && victim != null && p.id < victim.id) { first = entry; victim = p; }

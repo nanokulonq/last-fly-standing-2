@@ -118,3 +118,39 @@ test('Ace mark state rejects non-Ace owners, duplicate marks, invalid charge, ge
   new DataView(duplicate.buffer).setInt32(452, 2, true);
   assert.throws(() => decodeFrame(duplicate.buffer), /Ace mark/);
 });
+
+test('Ace echo ranks unlock along their own path and require the intermediate achievement', () => {
+  const state = { aceDashes: 1000, aceDashHits: 999, aceEchoHits: 2000 };
+  assert.ok(unlocked(state, 'KINETIC_ECHO'));
+  assert.ok(!unlocked(state, 'COORDINATED_VOLLEY_II'));
+  assert.ok(!unlocked(state, 'PARTING_GIFT'));
+  state.aceDashHits++;
+  assert.ok(unlocked(state, 'COORDINATED_VOLLEY_II'));
+  assert.ok(unlocked(state, 'PARTING_GIFT'));
+  assert.deepEqual([...activePath('PARTING_GIFT')], ['PARTING_GIFT', 'COORDINATED_VOLLEY', 'KINETIC_ECHO', 'INERTIA']);
+  assert.ok(!activePath('COORDINATED_VOLLEY_II').has('TRACER_BELT'));
+});
+
+test('Ace echo state validates timed echoes and untimed decoys in both frame formats', () => {
+  const b = aceMarksFrame(), view = new DataView(b);
+  for (const [at, n] of [[448, FrameSection.aceEchoes], [456, 8], [460, 1], [464, 230], [468, 59]]) view.setInt32(at, n, true);
+  for (const [at, n] of [[472, 100], [476, 200], [480, 1.5], [484, 0], [488, 0]]) view.setFloat32(at, n, true);
+  const timed = { id: 8, owner: 1, until: 230, lastShot: 59, x: 100, y: 200, angle: 1.5, hp: 0, maxHp: 0 };
+  const decoy = b.slice(0), decoyView = new DataView(decoy);
+  decoyView.setInt32(464, 0, true);
+  decoyView.setFloat32(484, 4, true);
+  decoyView.setFloat32(488, 10, true);
+  for (const encode of [b => b, b => sections(b, FrameSection.aceEchoes)]) {
+    assert.deepEqual(decodeFrame(encode(b)).aceEchoes, [timed]);
+    assert.deepEqual(decodeFrame(encode(decoy)).aceEchoes, [{ ...timed, until: 0, hp: 4, maxHp: 10 }]);
+    for (const [frame, at, n, float = false] of [
+      [b, 456, 0], [b, 460, 9], [b, 464, 0], [b, 464, 241], [b, 468, 61], [b, 472, -1, true],
+      [decoy, 464, 230], [decoy, 484, 0, true], [decoy, 484, 11, true],
+    ]) {
+      const invalid = frame.slice(0), bad = new DataView(invalid);
+      bad[float ? 'setFloat32' : 'setInt32'](at, n, true);
+      assert.throws(() => decodeFrame(encode(invalid)), /Ace echo/);
+    }
+  }
+  assert.deepEqual(decodeFrame(b.slice(0, 448)).aceEchoes, []);
+});

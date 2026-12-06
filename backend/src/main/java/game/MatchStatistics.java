@@ -10,7 +10,12 @@ final class MatchStatistics {
     record Result(int id, String name, double damage, double survivalSeconds) { }
     record AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
                          long symbioteHeartHealing, long symbioteHealing, long symbioteHearts, long voltFullTicks, long voltDashCharges,
-                         long aceHits, long aceFullTicks, long aceFullHits) {
+                         long aceHits, long aceFullTicks, long aceFullHits, long aceDashes, long aceDashHits, long aceEchoHits) {
+        AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
+                      long heartHealing, long healing, long hearts, long voltTicks, long voltCharges, long aceHits, long aceTicks, long aceFullHits) {
+            this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, voltTicks, voltCharges,
+                    aceHits, aceTicks, aceFullHits, 0, 0, 0);
+        }
         AccountResult(long userId, int maxWave, long totalWaves, double damage, long deaths, long kills, long slowTicks, long cryoShots,
                       long heartHealing, long healing, long hearts, long voltTicks, long voltCharges) {
             this(userId, maxWave, totalWaves, damage, deaths, kills, slowTicks, cryoShots, heartHealing, healing, hearts, voltTicks, voltCharges, 0, 0, 0);
@@ -36,6 +41,8 @@ final class MatchStatistics {
         long slowTicks, cryoShots;
         long heartHealing, healing, healingHearts, voltFullTicks, voltDashCharges;
         long aceHits, aceFullTicks, aceFullHits;
+        long aceDashes, aceDashHits, aceEchoHits;
+        final long aceDashesLimit, aceDashHitsLimit, aceEchoHitsLimit;
         final long aceHitsLimit, aceTicksLimit, aceFullHitsLimit;
         final long voltFullLimit, voltChargesLimit;
         final long slowLimit, shotLimit;
@@ -43,6 +50,9 @@ final class MatchStatistics {
         Entry(Engine.Player player) {
             id = player.id; name = player.name; userId = player.userId;
             boolean ace = player.kit.kind == Ace.DEFINITION;
+            aceDashesLimit = ace ? MetaProgress.MAX_ACE_DASHES - player.progress.aceDashes() : 0;
+            aceDashHitsLimit = ace ? MetaProgress.MAX_ACE_DASH_HITS - player.progress.aceDashHits() : 0;
+            aceEchoHitsLimit = ace ? MetaProgress.MAX_ACE_ECHO_HITS - player.progress.aceEchoHits() : 0;
             aceHitsLimit = ace ? MetaProgress.ACE_HIT_GOAL - player.progress.aceHits() : 0;
             aceTicksLimit = ace ? MetaProgress.MAX_ACE_TICKS - player.progress.aceFullTicks() : 0;
             aceFullHitsLimit = ace ? MetaProgress.MAX_ACE_FULL_HITS - player.progress.aceFullHits() : 0;
@@ -119,11 +129,20 @@ final class MatchStatistics {
         Entry entry = entries.get(id);
         if (entry != null && entry.aceFullTicks < entry.aceTicksLimit) entry.aceFullTicks++;
     }
-    void aceHit(int id, boolean full) {
+    void aceHit(int id, boolean full, boolean afterDash) {
         Entry entry = entries.get(id);
         if (entry == null) return;
         if (entry.aceHits < entry.aceHitsLimit) entry.aceHits++;
         if (full && entry.aceFullHits < entry.aceFullHitsLimit) entry.aceFullHits++;
+        if (afterDash && entry.aceDashHits < entry.aceDashHitsLimit) entry.aceDashHits++;
+    }
+    void aceDash(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceDashes < entry.aceDashesLimit) entry.aceDashes++;
+    }
+    void aceEchoHit(int id) {
+        Entry entry = entries.get(id);
+        if (entry != null && entry.aceEchoHits < entry.aceEchoHitsLimit) entry.aceEchoHits++;
     }
     void voltCharges(int id, int actual) {
         Entry entry = entries.get(id);
@@ -137,6 +156,7 @@ final class MatchStatistics {
     List<AccountResult> accountResults() {
         return entries.values().stream().filter(e -> e.userId > 0)
                 .map(e -> new AccountResult(e.userId, e.maxWave, e.totalWaves, e.damage, e.deaths, e.kills, e.slowTicks, e.cryoShots,
-                        e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges, e.aceHits, e.aceFullTicks, e.aceFullHits)).toList();
+                        e.heartHealing, e.healing, e.healingHearts, e.voltFullTicks, e.voltDashCharges, e.aceHits, e.aceFullTicks, e.aceFullHits,
+                        e.aceDashes, e.aceDashHits, e.aceEchoHits)).toList();
     }
 }

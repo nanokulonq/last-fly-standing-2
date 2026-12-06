@@ -2,6 +2,7 @@ import { Container } from 'pixi.js';
 import { Fly, flyTextures } from '../Fly';
 import { ClassVfx } from '../ClassVfx';
 import { CryoSkillVfx } from '../CryoSkillVfx';
+import { AceEchoVfx } from '../AceEchoVfx';
 import { SymbiotePassiveVfx } from '../SymbiotePassiveVfx';
 import { combatEvents, type Actor } from '../store';
 import { VoltSkillVfx } from '../VoltSkillVfx';
@@ -53,7 +54,8 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
       const parasites = symbiote ? new SymbiotePassiveVfx() : undefined;
       if (symbiote && parasites) { symbiote.layer.addChild(parasites.layer); symbiote.overlay.addChild(parasites.overlay); }
       const cryo = definition.id === 2 ? new CryoSkillVfx() : undefined;
-      const layer = symbiote?.layer ?? effects?.layer ?? cryo?.layer ?? new Container();
+      const echoes = definition.id === 0 ? new AceEchoVfx(art) : undefined;
+      const layer = symbiote?.layer ?? effects?.layer ?? cryo?.layer ?? echoes?.layer ?? new Container();
       let destroyed = false;
       return { layer, overlay: symbiote?.overlay, createActor: () => new ClassView(art, definition.skin),
         update: c => {
@@ -61,12 +63,13 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
           parasites?.update(c);
           cryo?.update(c);
           arc?.update(c);
+          echoes?.update(c);
           if (!effects) return;
           if (!c.clearingCombat) for (const event of combatEvents.volt)
             effects.trigger(event, Math.max(0, (c.world.tick - event.tick) / 60 + c.extrapolate));
           effects.update(c.cinematic ? 0 : c.elapsed);
         },
-        reset: () => { effects?.reset(); arc?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); },
+        reset: () => { effects?.reset(); arc?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); echoes?.reset(); },
         destroy: () => {
           if (destroyed) return; destroyed = true;
           effects?.reset(); symbiote?.reset(); layer.destroy({ children: true, texture: false });

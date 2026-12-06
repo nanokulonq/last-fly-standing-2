@@ -12,6 +12,9 @@ function objective(node: MetaNode) {
     case 'aceHits': return t('Land {0} hits as Ace Fly.', number(node.target));
     case 'aceFullTicks': return t('Spend {0} seconds at full Inertia.', number(node.target / 60));
     case 'aceFullHits': return t('Land {0} hits at full Inertia.', number(node.target));
+    case 'aceDashes': return t('Dash {0} times in combat as Ace Fly.', number(node.target));
+    case 'aceDashHits': return t('Land {0} hits within two seconds of a dash.', number(node.target));
+    case 'aceEchoHits': return t('Land {0} hits with echoes.', number(node.target));
     case 'voltFullTicks': return t('Spend {0} seconds at full Capacitor charge.', number(node.target / 60));
     case 'voltDashCharges': return t('Gain {0} Capacitor charges through dashes.', number(node.target));
     case 'slowTicks': return t('Slow enemies for {0} seconds in total.', number(node.target / 60));
@@ -27,7 +30,7 @@ function ProgressBar({ progress, node }: { progress: MetaState; node: MetaNode }
   const timed = node.metric === 'slowTicks' || node.metric === 'voltFullTicks' || node.metric === 'aceFullTicks';
   const divisor = timed ? 60 : healing ? 10 : 1;
   const unit = timed ? t('seconds') : node.metric === 'voltDashCharges' ? t('charges') : healing ? t('HP')
-    : node.metric === 'symbioteHearts' ? t('hearts') : node.metric === 'shots' ? t('Frost stacks') : t('hits');
+    : node.metric === 'symbioteHearts' ? t('hearts') : node.metric === 'shots' ? t('Frost stacks') : node.metric === 'aceDashes' ? t('dashes') : t('hits');
   return <div className="achievement-progress"><progress max={node.target} value={value} aria-label={objective(node)}/><small>{number(value / divisor)} / {number(node.target / divisor)} {unit}</small></div>;
 }
 const treeSettings = {
@@ -36,7 +39,7 @@ const treeSettings = {
   SYMBIOTE: { selection: 'selectedSymbiote', title: 'Life Force upgrade tree', layout: ' ability-tree--symbiote' },
   VOLT: { selection: 'selectedVolt', title: 'Capacitor upgrade tree', layout: ' ability-tree--symbiote ability-tree--volt' },
 } as const;
-const horizontalFork = "M190 270H310M430 270H530M675 270H725Q747 270 747 135H800M725 270Q747 270 747 405H800";
+const aceFork = "M190 270H250V135H310M250 270V405H310M430 135H555M430 405H555M675 135H748V74H813M748 135V205H813M675 405H748V335H813M748 405V466H813";
 const cryoFork = "M190 270H310M430 270H485Q510 270 510 135H570M485 270Q510 270 510 405H570M690 135H810M690 405H810";
 const rootFork = "M280 270H320Q345 270 345 135H390M320 270Q345 270 345 405H390M620 135H730M620 405H730";
 
@@ -73,7 +76,7 @@ export function Arsenal() {
         <p className="arsenal-help">{t('Complete achievements to unlock upgrades. Select one path; change it freely here between matches.')}</p>
         {error && <p role="alert" className="arsenal-error">{errorText(error)}</p>}
         <div className="ability-tree-scroll" tabIndex={0} role="region" aria-label={t(settings.title)} aria-busy={saving}><div className={`ability-tree${settings.layout}`}>
-          <svg className="tree-lines" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true"><path d={kind === 'ACE' ? horizontalFork : kind === 'CRYO' ? cryoFork : rootFork}/></svg>
+          <svg className="tree-lines" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true"><path d={kind === 'ACE' ? aceFork : kind === 'CRYO' ? cryoFork : rootFork}/></svg>
           {tree.map(node => {
             const available = unlocked(progress, node.id), active = path.has(node.id), achievement = achievements.find(a => a.id === node.achievement);
             const prerequisite = node.class === 'ACE' && node.parent && !unlocked(progress, node.parent) ? tree.find(parent => parent.id === node.parent) : undefined;

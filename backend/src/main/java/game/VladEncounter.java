@@ -121,7 +121,7 @@ final class VladEncounter implements BossEncounter {
     private void melee(Engine e) {
         if (e.settings.vladMeleeRadius() <= 0) return;
         boolean struck = false; double nearest = Double.POSITIVE_INFINITY; int side = facing, selected = Integer.MAX_VALUE;
-        for (Engine.Player p : e.players.values()) {
+        for (Engine.Player p : e.damageTargets) {
             if (!e.targets.canAct(e.targets.primary())) break;
             if (!e.vulnerable(p) || !Engine.intersects(p.beforeX - oldX, p.beforeY - oldY, p.x - body.x, p.y - body.y, 0, 0, e.settings.vladMeleeRadius() * size(e))) continue;
             double distance = Math.hypot(p.x - body.x, p.y - body.y);

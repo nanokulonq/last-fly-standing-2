@@ -122,7 +122,8 @@ final class VladGoths {
                 }
                 if (g.clock >= g.nextVolley) {
                     g.nextVolley = g.clock + VladEncounter.ticks(e.settings.vladGothVolleyInterval());
-                    for (Engine.Player fly : e.players.values()) if (fly.alive()) kiss(e, i, fly);
+                    if (p != null && p.id < 0) kiss(e, i, p);
+                    else for (Engine.Player fly : e.players.values()) if (fly.alive()) kiss(e, i, fly);
                 }
             }
             if (e.classes.scale(e, target) > 0 && e.settings.vladGothAuraRadius() > 0) for (Engine.Player p : e.players.values()) {

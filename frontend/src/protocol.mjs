@@ -265,7 +265,7 @@ export function decodeFrame(buffer) {
     if (updates < 0 || updates > mentor.count || updates * 32 > reader.remaining()) throw new Error('Invalid torpedo count');
     for (let i = 0; i < updates; i++) {
       const f = { id: int(), tick: int(), x: float(), y: float(), vx: float(), vy: float(), target: int(), angle: float() };
-      if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.target < 0 || Math.abs(f.vx) > 2001 || Math.abs(f.vy) > 2001
+      if (f.id <= 0 || seen.has(f.id) || f.tick < 0 || f.tick > motionTick || f.target < 0 && (f.target >= -(2 ** 30) || f.target === -(2 ** 31)) || Math.abs(f.vx) > 2001 || Math.abs(f.vy) > 2001
         || f.x < -20 || f.x > ARENA_WIDTH + 20 || f.y < -20 || f.y > ARENA_HEIGHT + 20) throw new Error('Invalid torpedo');
       seen.add(f.id); mentor.flights.push(f);
     }
@@ -492,8 +492,27 @@ export function decodeFrame(buffer) {
       ownerCounts.set(mark.id, owned); seen.add(key); aceMarks.push(mark);
     }
   }
+  const aceEchoes = /** @type {Array<{id:number,owner:number,until:number,lastShot:number,x:number,y:number,angle:number,hp:number,maxHp:number}>} */ ([]);
+  if (reader.optional(FrameSection.aceEchoes)) {
+    if (int() !== FrameSection.aceEchoes) throw new Error('Invalid Ace echo section');
+    const count = int(), seen = new Set(), ownerCounts = new Map();
+    if (count < 1 || count > MAX_PLAYERS * 10 || count * 36 > reader.remaining()) throw new Error('Invalid Ace echo count');
+    for (let i = 0; i < count; i++) {
+      const echo = { id: int(), owner: int(), until: int(), lastShot: int(), x: float(), y: float(), angle: float(), hp: float(), maxHp: float() };
+      const actor = actors.find(a => a.id === echo.owner), owned = (ownerCounts.get(echo.owner) ?? 0) + 1;
+      const decoy = echo.maxHp > 0;
+      if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || owned > 10 || seen.has(echo.id) || echo.id <= 0 || echo.id >= 2 ** 30
+          || (decoy ? echo.until !== 0 : echo.until <= motionTick || echo.until > motionTick + 180)
+          || echo.lastShot < -1 || echo.lastShot > motionTick
+          || !decoy && echo.lastShot !== -1 && echo.lastShot < echo.until - 180
+          || echo.x < 0 || echo.x > ARENA_WIDTH || echo.y < 0 || echo.y > ARENA_HEIGHT || Math.abs(echo.angle) > Math.PI + .000001
+          || echo.maxHp < 0 || echo.maxHp > 100000000 || echo.hp < 0 || echo.hp > echo.maxHp || decoy && echo.hp === 0)
+        throw new Error('Invalid Ace echo state');
+      ownerCounts.set(echo.owner, owned); seen.add(echo.id); aceEchoes.push(echo);
+    }
+  }
   reader.finish();
-  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks, aceEchoes };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

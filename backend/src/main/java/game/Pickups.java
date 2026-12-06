@@ -167,6 +167,10 @@ final class Pickups {
     }
     Engine.Player target(Engine e, int id) {
         if (id >= 0) return e.players.get(id);
+        if (id < -(1 << 30)) {
+            for (Engine.Player p : e.damageTargets) if (p.id == id && p.alive()) return p;
+            return null;
+        }
         Engine.Player owner = e.players.get(-id);
         return owner != null && owner.buff.decoy.inRound ? owner.buff.decoy : null;
     }
@@ -175,6 +179,10 @@ final class Pickups {
         for (Engine.Player p : e.players.values()) if (p.buff.decoy.inRound) {
             double d = Math.hypot(p.buff.decoy.x-x,p.buff.decoy.y-y);
             if (d < nearest) { nearest = d; id = -p.id; }
+        }
+        if (e.damageTargets.size() > e.players.size()) for (Engine.Player p : e.damageTargets) if (p.id < 0 && p.alive()) {
+            double d = Math.hypot(p.x - x, p.y - y);
+            if (d < nearest) { nearest = d; id = p.id; }
         }
         return id;
     }

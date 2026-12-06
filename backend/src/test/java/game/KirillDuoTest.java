@@ -66,6 +66,11 @@ class KirillDuoTest {
         }
         double startX = car.x, y = car.y, endX = car.endX;
         place(crossingFly, startX + 50, y - 110);
+        protectedFly.equipped = MetaProgress.Node.PARTING_GIFT;
+        protectedFly.kit.dash(e, protectedFly);
+        var echo = e.pickups.target(e, e.pickups.decoyTarget(e, protectedFly.x, protectedFly.y));
+        assertNotNull(echo);
+        double echoX = echo.x, echoHp = echo.hp;
         while (car.phase == YaroslavCar.Phase.WARNING) {
             assertTrue(e.motionTick < 160);
             assertEquals(startX, car.x);
@@ -87,6 +92,9 @@ class KirillDuoTest {
         assertEquals(1000 - e.combat().yaroslavRunover(), victim.hp);
         assertEquals(1000, protectedFly.hp);
         assertTrue(victim.x > startX + 280, "A surviving fly is pushed along the car's path");
+        assertEquals(echoHp - e.combat().yaroslavRunover(), echo.hp, 1e-9);
+        assertEquals(echoX, echo.x);
+        assertEquals(0, echo.forcedUntil);
     }
 
     @Test void carStunDiscardsTheWarningAndKeepsTheFirstInterruptedDeadline() throws Exception {

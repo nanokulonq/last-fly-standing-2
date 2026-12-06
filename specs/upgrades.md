@@ -64,6 +64,16 @@ The [Ace branch](meta-progression.md#ace-fly-extensions) swaps cards based on th
 
 Lead Sight affects guided ordinary shots, tracers and fan pellets. Wide Front rolls at the base tracer chance and uses its upgraded duration from the fan's second qualifying impact. The capped Rare replacements leave future offers when fully stacked. Card values and the equipped-passive HUD display personal acquisition range, proc chance or mark duration where applicable.
 
+## Ace echo card proposals
+
+The [Kinetic Echo path](meta-progression.md#kinetic-echo) currently uses the ordinary Ace cards. The following replacements are proposals.
+
+| Rarity | Eligible loadout | Replaces | Proposed effect |
+| --- | --- | --- | --- |
+| Common | Kinetic Echo and descendants | Ballistics | **Persistent Echo** adds 0.2 seconds to echo lifetime per selection, up to 4 seconds total. |
+| Rare | Coordinated Volley II | Red Bull | **Resonance** adds 1 percentage point to the on-hit echo chance per selection, up to 15%. |
+| Rare | Parting Gift | Red Bull | **Reinforced Decoy** adds 2 percentage points of owner maximum HP per echo per selection, up to 20%. |
+
 ## Synchronization
 
 The [JSON contract](networking.md#between-wave-progression) carries choices, stacks and personal permanent values. No additional combat records are required. The server alone rolls and commits choices; clients send only a card ID with epoch and cleared wave. The pause does not repeatedly send the frozen final frame. A new-wave room message precedes its immediate tick-zero frame, preserving epoch cleanup and final-hit delivery.

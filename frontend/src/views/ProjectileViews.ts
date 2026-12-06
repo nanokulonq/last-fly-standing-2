@@ -56,7 +56,7 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
   private readonly continuousHits = new ContinuousHitVfx();
   private readonly ace = new AceTracerVfx();
   private readonly active = new Map<number, { sprite: Container; view: ProjectileView; pool: number }>();
-  private readonly unused: Container[][] = [[], [], [], [], [], [], [], []];
+  private readonly unused: Container[][] = [[], [], [], [], [], [], [], [], []];
   private readonly styles = new Map<number, ProjectileView>();
   private readonly modules: ProjectileView[] = [];
   private readonly hostile: ProjectileView;
@@ -90,6 +90,12 @@ export class ProjectileViews implements Lifecycle<ViewFrame> {
           create: () => new Graphics().circle(0, 0, 13).fill({ color: 0xb94fda, alpha: .4 }).circle(0, 0, 8).fill(0xa34bba)
             .circle(1, -2, 4).fill(0xff9bdb).circle(-7, 5, 3).fill(0xd77deb).circle(6, 6, 3).fill(0xdb92e6),
           place: (sprite, _shot, age) => { sprite.scale.set(1 + .12 * Math.sin(age * 19)); sprite.rotation = age * 3; },
+          update: noop, reset: noop, destroy: noop,
+        } : style === ProjectileStyle.aceEcho ? {
+          effects: session.modules[index].effects,
+          create: () => new Graphics().poly([-54, 0, -23, -8, 5, -5, 15, 0, 5, 5, -23, 8]).fill({ color: 0x9575ff, alpha: .48 })
+            .poly([-39, 0, -17, -4, 5, -4, 12, 0, 5, 4, -17, 4]).fill(0x8fe8ff).ellipse(5, 0, 6, 2.2).fill(0xf6f1ff),
+          place: (sprite, _shot, age) => { sprite.alpha = .85 + .15 * Math.sin(age * 45); },
           update: noop, reset: noop, destroy: noop,
         } : style === ProjectileStyle.guidedAce || style === ProjectileStyle.tracer || style === ProjectileStyle.fanTracer ? {
           effects: session.modules[index].effects,

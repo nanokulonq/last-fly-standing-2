@@ -123,3 +123,16 @@ Four separate squares were generated with the built-in imagegen tool and resized
 | [ace-wide-front.png](../frontend/public/assets/skills/ace-wide-front.png) | Exactly five orange-gold energy bolts diverging into a wide fan from one point at lower left, each bold distinct with a white-hot head, across a nearly black red backdrop. |
 
 [Rendering](../specs/rendering.md#ace-passive-effects) defines the animated flight, reticles and explosions.
+
+### Ace Kinetic Echo
+
+Four separate skill icons were generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each prompt started with the shared direction below followed by its subject.
+
+> Square arcade game skill icon, polished hand-painted graphic with bold shapes readable at 48px, deep black-purple full bleed backdrop, luminous teal/cyan and pale violet palette, yellow-white accents, centered composition. Cartoon blue fly with translucent wings, kinetic holograms, no text, numbers, borders, brand or realistic weapons.
+
+| Asset | Subject |
+| --- | --- |
+| [ace-kinetic-echo.png](../frontend/public/assets/skills/ace-kinetic-echo.png) | One cyan translucent fly silhouette emerging from a sweeping diagonal blue dash trail. |
+| [ace-coordinated-volley.png](../frontend/public/assets/skills/ace-coordinated-volley.png) | Three distinct cyan translucent fly silhouettes at staggered positions with small parallel blue energy trails heading right. |
+| [ace-coordinated-volley-ii.png](../frontend/public/assets/skills/ace-coordinated-volley-ii.png) | A bright violet hit spark splits into several turquoise fly holograms with swept trails, strong radial silhouette. |
+| [ace-parting-gift.png](../frontend/public/assets/skills/ace-parting-gift.png) | A bright cyan fly hologram within a cracked luminous purple shield with an orange targeting reticle centered around it. |
