@@ -8,7 +8,8 @@ import java.util.List;
 final class AceDiscs {
     static final int MAGIC = 0x41434533, RECORD_BYTES = 24, LIMIT = 3;
     static final int ORBIT = 1, OUTBOUND = 2, RETURNING = 3, EMBEDDED = 4;
-    private static final double RADIUS = 15, RANGE = 1000, SPEED = 960, CATCH_RADIUS = 24;
+    static final double LAUNCH_DAMAGE = 10, RETURN_RANGE = 1000, SAW_DPS = 7;
+    private static final double RADIUS = 15, SPEED = 960, CATCH_RADIUS = 24;
     private static final int SAW_DURATION = 180, SAW_INTERVAL = 30;
     private final Disc[] slots = {new Disc(), new Disc(), new Disc()};
     private final int[] salvoMasks = new int[CombatTargets.LIMIT];
@@ -92,7 +93,7 @@ final class AceDiscs {
     }
 
     private void positionOnOrbit(Engine e, Engine.Player p, Disc disc, int slot) {
-        double phase = angle + slot * Math.TAU / LIMIT, radius = e.settings.classes().aceDiscRadius();
+        double phase = angle + slot * Math.TAU / LIMIT, radius = Upgrades.value(e, p, Upgrades.Card.BALANCED_RIM);
         disc.angle = Math.IEEEremainder(phase + Math.PI / 2, Math.TAU);
         disc.x = Engine.clamp(p.x + Math.cos(phase) * radius, 0, ArenaBounds.WIDTH);
         disc.y = Engine.clamp(p.y + Math.sin(phase) * radius, 0, ArenaBounds.HEIGHT);
@@ -100,7 +101,8 @@ final class AceDiscs {
 
     private void outbound(Engine e, Engine.Player p, Disc disc, int slot) {
         boolean returns = p.equipped == MetaProgress.Node.RETURN_TRAJECTORY;
-        double distance = returns ? Math.min(SPEED * Engine.DT, RANGE - disc.distance) : SPEED * Engine.DT;
+        double range = returns ? Upgrades.value(e, p, Upgrades.Card.EXTENDED_CIRCUIT) : 0;
+        double distance = returns ? Math.min(SPEED * Engine.DT, range - disc.distance) : SPEED * Engine.DT;
         double dx = Math.cos(disc.angle), dy = Math.sin(disc.angle);
         double toX = disc.x + dx * distance, toY = disc.y + dy * distance;
         boolean edge = toX < 0 || toX > ArenaBounds.WIDTH || toY < 0 || toY > ArenaBounds.HEIGHT;
@@ -111,7 +113,7 @@ final class AceDiscs {
         travel(e, p, disc, slot, disc.x + dx * distance, disc.y + dy * distance);
         if (disc.mode != OUTBOUND) return;
         disc.distance += distance;
-        if (returns && (edge || disc.distance >= RANGE)) {
+        if (returns && (edge || disc.distance >= range)) {
             disc.mode = RETURNING;
             disc.contacts = 0;
         } else if (edge) disc.clear();
@@ -137,6 +139,7 @@ final class AceDiscs {
     private void contact(Engine e, Engine.Player p, Disc disc, int slot, double fromX, double fromY, double toX, double toY) {
         boolean orbiting = disc.mode == ORBIT;
         boolean saw = disc.mode == OUTBOUND && p.equipped == MetaProgress.Node.CIRCULAR_SAW;
+        double damage = orbiting ? 2 : Upgrades.value(e, p, Upgrades.Card.HEAVY_RIM);
         List<CombatTarget> targets = e.targets.all();
         int touching = 0;
         while (!e.cinematic()) {
@@ -159,7 +162,7 @@ final class AceDiscs {
             disc.contacts |= 1 << first;
             disc.contactLives[first] = life;
             double x = fromX + (toX - fromX) * entry, y = fromY + (toY - fromY) * entry;
-            double actual = e.targets.damage(target, life, orbiting ? 2 : 10, impactId(p, slot),
+            double actual = e.targets.damage(target, life, damage, impactId(p, slot),
                     Projectiles.ACE_DISC.styleId(), p.id, x, y, disc.angle);
             if (actual > 0) {
                 if (orbiting) e.statistics.aceOrbitHit(p.id);
@@ -204,7 +207,8 @@ final class AceDiscs {
         disc.y = Engine.clamp(target.y() + disc.offsetY, 0, ArenaBounds.HEIGHT);
         if (e.motionTick >= disc.sawNext) {
             disc.sawNext += SAW_INTERVAL;
-            e.targets.damage(target, disc.targetLife, 3.5, impactId(p, slot),
+            double pulse = Upgrades.value(e, p, Upgrades.Card.REINFORCED_TEETH) * SAW_INTERVAL * Engine.DT;
+            e.targets.damage(target, disc.targetLife, pulse, impactId(p, slot),
                     Projectiles.ACE_DISC.styleId(), p.id, disc.x, disc.y, disc.angle);
         }
         if (e.motionTick >= disc.sawUntil || !e.targets.current(target, disc.targetLife) || target.hp() <= 0) disc.clear();

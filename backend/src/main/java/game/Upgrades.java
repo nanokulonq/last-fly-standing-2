@@ -66,7 +66,11 @@ final class Upgrades {
         STATIC_POWER("VOLT", "Static Potential", "+5 dash pulse damage. Maximum 10 cards.", "HP"),
         LEAD_SIGHT(null, "Lead Sight", "+10% Auto Aim acquisition range.", "units"),
         HEATED_BELT("ACE", "Heated Belt", "+0.5 percentage points to tracer chance at full Inertia, up to 5%.", "%"),
-        SUSTAINED_BARRAGE("ACE", "Sustained Barrage", "Wide Front marks last 0.3 seconds longer, up to 6.5 seconds.", "s");
+        SUSTAINED_BARRAGE("ACE", "Sustained Barrage", "Wide Front marks last 0.3 seconds longer, up to 6.5 seconds.", "s"),
+        BALANCED_RIM(null, "Balanced Rim", "+10% of the base disc orbit radius, up to +50%.", "units"),
+        HEAVY_RIM("ACE", "Heavy Rim", "+2 damage per contact with a launched disc.", "HP"),
+        EXTENDED_CIRCUIT("ACE", "Extended Circuit", "+100 units before discs return, up to 1,500 units.", "units"),
+        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+1 damage per second per embedded disc.", "HP/s");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
@@ -74,7 +78,7 @@ final class Upgrades {
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
         int limit() { return switch (this) {
             case GROWING_COLD, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY -> 10;
-            case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE -> 5;
+            case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE, BALANCED_RIM, EXTENDED_CIRCUIT -> 5;
             case HEATED_BELT -> 6;
             case ARC_POWER, STATIC_POWER -> 10;
             default -> STACK_LIMIT;
@@ -125,11 +129,15 @@ final class Upgrades {
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
             case QUICK_FEET -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p) && !VoltWeapon.active(p);
-            case BALLISTICS -> available(p, Card.QUICK_FEET) && !Ace.usesGuide(p);
+            case BALLISTICS -> available(p, Card.QUICK_FEET) && !Ace.usesGuide(p) && !Ace.usesDiscs(p);
             case LEAD_SIGHT -> Ace.usesGuide(p);
-            case RED_BULL -> !Ace.usesSingleTracer(p) && !Ace.usesFan(p);
+            case RED_BULL -> !Ace.usesSingleTracer(p) && !Ace.usesFan(p) && !Ace.launchesDiscs(p);
             case HEATED_BELT -> Ace.usesSingleTracer(p);
             case SUSTAINED_BARRAGE -> Ace.usesFan(p);
+            case BALANCED_RIM -> Ace.usesDiscs(p);
+            case HEAVY_RIM -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.LAUNCH_CIRCUIT;
+            case EXTENDED_CIRCUIT -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.RETURN_TRAJECTORY;
+            case REINFORCED_TEETH -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.CIRCULAR_SAW;
             case IMPULSE_ACCELERATOR -> !VoltWeapon.active(p);
             case ARC_WIDTH, ARC_REACH, ARC_POWER -> VoltWeapon.active(p);
             case RETURN_POWER -> VoltWeapon.active(p) && p.equipped == MetaProgress.Node.RETURN_CURRENT;
@@ -234,6 +242,10 @@ final class Upgrades {
         if (Ace.usesGuide(p)) result.put("aceGuideRange", value(e, p, Card.LEAD_SIGHT));
         if (Ace.usesSingleTracer(p) || Ace.usesFan(p)) result.put("aceTracerChancePercent", value(e, p, Card.HEATED_BELT));
         if (Ace.usesFan(p)) result.put("aceFanMarkSeconds", value(e, p, Card.SUSTAINED_BARRAGE));
+        if (Ace.usesDiscs(p)) result.put("aceDiscOrbitRadius", value(e, p, Card.BALANCED_RIM));
+        if (Ace.launchesDiscs(p)) result.put("aceDiscLaunchDamage", value(e, p, Card.HEAVY_RIM));
+        if (available(p, Card.EXTENDED_CIRCUIT)) result.put("aceDiscReturnRange", value(e, p, Card.EXTENDED_CIRCUIT));
+        if (available(p, Card.REINFORCED_TEETH)) result.put("aceDiscSawDps", value(e, p, Card.REINFORCED_TEETH));
         result.put("common", cards(e, p, p.upgrades.common)); result.put("rare", cards(e, p, p.upgrades.rare));
         result.put("commonPick", p.upgrades.commonPick == null ? "" : p.upgrades.commonPick.name());
         result.put("rarePick", p.upgrades.rarePick == null ? "" : p.upgrades.rarePick.name());
@@ -268,6 +280,10 @@ final class Upgrades {
             case LEAD_SIGHT -> aceGuideRange(count);
             case HEATED_BELT -> aceTracerChancePercent(Ace.usesSingleTracer(p) ? count : 0);
             case SUSTAINED_BARRAGE -> aceFanMarkTicks(count) / 60.0;
+            case BALANCED_RIM -> s.aceDiscRadius() * (10 + Math.min(count, c.limit())) / 10;
+            case HEAVY_RIM -> AceDiscs.LAUNCH_DAMAGE + 2.0 * count;
+            case EXTENDED_CIRCUIT -> AceDiscs.RETURN_RANGE + 100.0 * Math.min(count, c.limit());
+            case REINFORCED_TEETH -> AceDiscs.SAW_DPS + count;
             case RETURN_POWER -> Math.min(100, 50 + 10 * count);
             case STATIC_POWER -> finite(s.voltStaticDamage() + 5 * Math.min(10, count) + 20 * p.upgrades.count(Card.LIVE_WIRE));
             case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);

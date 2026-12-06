@@ -35,6 +35,8 @@ final class Ace extends FlyClass {
         return p.kit.kind == DEFINITION && (p.equipped == MetaProgress.Node.TRACER_BELT || p.equipped == MetaProgress.Node.ZEROED_TARGET);
     }
     static boolean usesFan(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped == MetaProgress.Node.WIDE_FRONT; }
+    static boolean usesDiscs(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped.discs(); }
+    static boolean launchesDiscs(Engine.Player p) { return usesDiscs(p) && p.equipped != MetaProgress.Node.KINETIC_DISCS; }
     boolean full(Engine e, Engine.Player p) { return stacks == Upgrades.inertiaCap(e, p) && e.motionTick < stackUntil; }
     boolean overload(Engine e) { return e.motionTick < eUntil; }
     private boolean afterburner(Engine e) { return e.motionTick < qUntil; }

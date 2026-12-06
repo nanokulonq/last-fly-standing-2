@@ -1,6 +1,7 @@
 package game;
 
 import static game.MetaProgress.Node.*;
+import static game.Upgrades.Card.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.ByteBuffer;
@@ -8,7 +9,9 @@ import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -124,6 +127,85 @@ class AceDiscsTest {
         var result = e.statistics.accountResults().getFirst();
         assertEquals(1, result.aceFullSalvos());
         assertEquals(3, result.aceLaunchHits());
+    }
+
+    @Test void discCardsReplaceBallisticsAndTheLaunchVariantsEachReplaceRedBull() {
+        var e = arena(KINETIC_DISCS);
+        var p = e.players.get(1);
+        var loadouts = Map.of(KINETIC_DISCS, RED_BULL, LAUNCH_CIRCUIT, HEAVY_RIM,
+                RETURN_TRAJECTORY, EXTENDED_CIRCUIT, CIRCULAR_SAW, REINFORCED_TEETH);
+        var rare = List.of(RED_BULL, HEAVY_RIM, EXTENDED_CIRCUIT, REINFORCED_TEETH);
+        for (var entry : loadouts.entrySet()) {
+            p.equipped = entry.getKey();
+            assertTrue(Upgrades.available(p, BALANCED_RIM));
+            assertFalse(Upgrades.available(p, BALLISTICS));
+            assertEquals(List.of(entry.getValue()), rare.stream().filter(c -> Upgrades.available(p, c)).toList());
+            assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
+            assertEquals(7, Arrays.stream(Upgrades.Card.values()).filter(c -> "ACE".equals(c.owner) && Upgrades.available(p, c)).count());
+        }
+        p.equipped = KINETIC_ECHO;
+        assertTrue(Upgrades.available(p, BALLISTICS));
+        assertFalse(Upgrades.available(p, BALANCED_RIM));
+        assertEquals(List.of(RED_BULL), rare.stream().filter(c -> Upgrades.available(p, c)).toList());
+    }
+
+    @Test void upgradedOrbitAndReturnRangeFollowCardValuesAndLeaveOffersAtCap() {
+        var e = arena(RETURN_TRAJECTORY);
+        var p = e.players.get(1);
+        e.wave = 2;
+        for (var card : Upgrades.Card.values()) p.upgrades.stacks[card.ordinal()] = card.limit();
+        p.upgrades.stacks[HEAVY_RIM.ordinal()] = 0;
+        p.upgrades.stacks[BALANCED_RIM.ordinal()] = 4;
+        p.upgrades.stacks[EXTENDED_CIRCUIT.ordinal()] = 4;
+        e.upgrades.open(e);
+        assertEquals(List.of(BALANCED_RIM), p.upgrades.common);
+        assertEquals(List.of(EXTENDED_CIRCUIT), p.upgrades.rare);
+        e.upgrades.choose(e, p.id, e.epoch, e.wave, BALANCED_RIM.name());
+        e.upgrades.choose(e, p.id, e.epoch, e.wave, EXTENDED_CIRCUIT.name());
+        e.upgrades.open(e);
+        assertTrue(p.upgrades.common.isEmpty());
+        assertTrue(p.upgrades.rare.isEmpty());
+        var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+        assertEquals(150.0, snapshot.get("aceDiscOrbitRadius"));
+        assertEquals(1500.0, snapshot.get("aceDiscReturnRange"));
+        hit(e, 5);
+        assertEquals(250, discs(e).getFirst().x, .001);
+        p.kit.dash(e, p);
+        advance(e, 63);
+        assertEquals(AceDiscs.OUTBOUND, discs(e).getFirst().mode);
+        advance(e, 31);
+        assertEquals(AceDiscs.RETURNING, discs(e).getFirst().mode);
+        assertEquals(1750, discs(e).getFirst().x, .001);
+    }
+
+    @Test void damageCardsRemainOfferableAndDealDamageBeyondTheirProposedCaps() {
+        for (var card : List.of(HEAVY_RIM, REINFORCED_TEETH)) {
+            boolean heavy = card == HEAVY_RIM;
+            var e = arena(heavy ? LAUNCH_CIRCUIT : CIRCULAR_SAW);
+            var p = e.players.get(1);
+            e.wave = 2;
+            for (var other : Upgrades.Card.values()) if (other != card && "ACE".equals(other.owner))
+                p.upgrades.stacks[other.ordinal()] = other.limit();
+            p.upgrades.stacks[(heavy ? REINFORCED_TEETH : HEAVY_RIM).ordinal()] = 0;
+            p.upgrades.stacks[card.ordinal()] = 10;
+            e.upgrades.open(e);
+            assertEquals(List.of(card), p.upgrades.rare);
+            var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
+            var offer = (Map<?, ?>)((List<?>)snapshot.get("rare")).getFirst();
+            assertEquals(heavy ? 30.0 : 17.0, offer.get("current"));
+            assertEquals(heavy ? 32.0 : 18.0, offer.get("next"));
+            e.upgrades.choose(e, p.id, e.epoch, e.wave, card.name());
+            var upgraded = (Map<?, ?>)e.upgrades.snapshot(e, p);
+            assertEquals(heavy ? 32.0 : 18.0, upgraded.get(heavy ? "aceDiscLaunchDamage" : "aceDiscSawDps"));
+            hit(e, 5);
+            p.kit.dash(e, p);
+            advance(e, 10);
+            assertEquals(heavy ? 968 : 990, e.targets.primary().hp());
+            if (!heavy) {
+                advance(e, 180);
+                assertEquals(936, e.targets.primary().hp());
+            }
+        }
     }
 
     @Test void existingHitsUnlockFlywheelAndMigrationPreservesQueenAndEchoSelection() throws Exception {

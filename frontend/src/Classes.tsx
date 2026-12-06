@@ -132,13 +132,19 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const swarmUntil = kind === 'QUEEN' ? world.queen.strikes.reduce((end, strike) => strike.owner === actor.id
     ? Math.max(end, strike.impactAt + queenPoisonTicks) : end, 0) : 0;
   const shellCount = kind === 'QUEEN' ? world.queen.shells.filter(shell => shell.owner === actor.id).length : 0;
-  const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds } = member?.upgrades ?? {};
+  const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds, aceDiscOrbitRadius, aceDiscLaunchDamage, aceDiscReturnRange, aceDiscSawDps } = member?.upgrades ?? {};
   const aceReady = kind === 'ACE' && aceGuideRange !== undefined && state.stacks >= balance.aceMaxStacks && canCast;
   const formatAceStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
   const nodeDescription = node?.id === 'TRACER_BELT' && aceTracerChancePercent !== undefined
     ? t('At full Inertia, each shot has a {0}% chance to fire a bright tracer for 10× weapon damage.', formatAceStat(aceTracerChancePercent))
     : node?.id === 'WIDE_FRONT' && aceFanMarkSeconds !== undefined
     ? t('At full Inertia, a tracer becomes five pellets, each dealing 5% of current enemy HP. Two or more hits from one fan apply a mark for {0} s. Land three ordinary hits per pellet at full Inertia to detonate it for 15% of current enemy HP.', formatAceStat(aceFanMarkSeconds))
+    : node?.id === 'LAUNCH_CIRCUIT' && aceDiscLaunchDamage !== undefined
+    ? t('Dashing launches orbiting discs toward your aim. They pierce enemies for {0} HP each. New discs can form once every launched disc is gone or back on orbit.', formatAceStat(aceDiscLaunchDamage))
+    : node?.id === 'RETURN_TRAJECTORY' && aceDiscReturnRange !== undefined
+    ? t('After {0} units or reaching the arena edge, launched discs fly back to your current position, hit enemies again and rejoin your orbit.', formatAceStat(aceDiscReturnRange))
+    : node?.id === 'CIRCULAR_SAW' && aceDiscSawDps !== undefined
+    ? t('Each launched disc embeds in the first enemy it hits and deals {0} HP per second for 3 seconds, then breaks. Multiple discs can cut the same enemy.', formatAceStat(aceDiscSawDps))
     : node?.id === 'ARC_CANNON' ? t('Lightning replaces shots and jumps to one other enemy in range.')
     : node?.id === 'RETURN_CURRENT' ? t(' With no second target, return impulse deals {0}% extra damage.', member?.upgrades?.returnPercent ?? 50)
     : node?.id === 'WINTER_BEAM'
@@ -151,6 +157,7 @@ export function SkillBar({ actor }: { actor?: Actor }) {
       {node?.class === 'ACE' && node.parent && aceGuideRange !== undefined && <p>{t('Auto Aim range: {0} units.', formatAceStat(aceGuideRange))}</p>}
       {(node?.id === 'ZEROED_TARGET' || node?.id === 'WIDE_FRONT') && aceTracerChancePercent !== undefined && <p>{t('Tracer chance at full Inertia: {0}%.', formatAceStat(aceTracerChancePercent))}</p>}
       {node && aceEchoAbilities.has(node.id) && <p>{t('Echo deals {0}% of your shot damage.', formatAceStat(balance.aceEchoDamagePercent))}</p>}
+      {aceDiscOrbitRadius !== undefined && <p>{t('Disc orbit radius: {0} units.', formatAceStat(aceDiscOrbitRadius))}</p>}
     </div></div>
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
