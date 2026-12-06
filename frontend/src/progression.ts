@@ -13,6 +13,7 @@ export type Progression = {
   sporeDamagePercent?: number; sporeSeconds?: number; sporeRadius?: number;
   aceGuideRange?: number; aceTracerChancePercent?: number; aceFanMarkSeconds?: number;
   aceDiscOrbitRadius?: number; aceDiscLaunchDamage?: number; aceDiscReturnRange?: number; aceDiscSawDps?: number;
+  queenGuideRange?: number; queenAutoRate?: number; queenArmorPercent?: number; queenLastStandSeconds?: number;
 };
 const cache = new WeakMap<Room, Map<number, Settings>>();
 /** Use authoritative permanent values for HUD, descriptions and prediction. */

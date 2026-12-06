@@ -4,7 +4,7 @@ Owns permanent attempt bonuses and the paused card choice in endless mode. Imple
 
 ## Choice and lifecycle
 
-After every complete endless encounter, each connected current-match participant receives three distinct random Common cards and selects one. After each even-numbered cleared wave, each also receives three distinct Rare cards for their selected class and independently selects one. Every loadout has eleven compatible Common cards and seven base Rare cards per class; equipped passive branches add or adapt the compatible cards described below. Draw without replacement within each category from the eligible pool; cards belonging to other classes or incompatible weapons never appear. Team-support cards remain eligible in solo play and after ally departures. Rolls are personal; already owned cards remain eligible and may be selected again until their cap. Epic and Legendary cards and damage-free rewards are not implemented. Boss battle ends normally without a draft.
+After every complete endless encounter, each connected current-match participant receives three distinct random Common cards and selects one. After each even-numbered cleared wave, each also receives three distinct Rare cards for their selected class and independently selects one. Every loadout has eleven compatible Common cards. Broodmother has three base Rare cards, and each other class has seven. Equipped passive branches add or adapt compatible cards. Draw without replacement within each category from the eligible pool; cards belonging to other classes or incompatible weapons never appear. Team-support cards remain eligible in solo play and after ally departures. Rolls are personal; already owned cards remain eligible and may be selected again until their cap. Epic and Legendary cards and damage-free rewards are not implemented. Boss battle ends normally without a draft.
 
 The final lethal frame precedes the choice broadcast. The room remains `PLAYING`, with the same wave and epoch. Freeze simulation, motion, elapsed and survival clocks, input, casts and all gameplay until every remaining participant has completed every offered category. Dead participants choose too. Waiting spectators see progress without receiving cards or holding up the match. Departures immediately leave the readiness set; host migration requires no special readiness rule. Elimination and surrender retain their ordinary defeat priority.
 
@@ -86,6 +86,19 @@ The [Kinetic Discs path](meta-progression.md#kinetic-discs) replaces cards accor
 | Rare | Circular Saw | Red Bull | **Reinforced Teeth** adds 1 HP/s to embedded damage per disc per selection. |
 
 Heavy Rim and Reinforced Teeth use the shared attempt stack bound without a card-specific limit. Balanced Rim and Extended Circuit leave the pool when full. Disc simulation, personal tooltips and card previews use the same effective values.
+
+## Broodmother passive branch cards
+
+The [Brood paths](meta-progression.md#broodmother-extensions) add Rare cards to the base pool. Common offers follow the standard rules.
+
+| Eligible loadout | Rare card | Effect |
+| --- | --- | --- |
+| Focus Fire and descendants | **Keen Antennae** | Adds 10% of the base guidance range per card for up to four selections. Guided companion shots capture the upgraded range at birth. |
+| Locked in | **Watch Volley** | Adds 15% to the autonomous volley rate per card for up to three selections. The bonus multiplies the shared cadence before its ordinary ceiling. Manual shots and companion volleys fired with them use the ordinary cadence. Both modes share the pending cooldown. |
+| Living Armor and descendants | **Tight Formation** | Adds 0.5 percentage points to each companion's reduction for up to three selections. Each companion still reduces the remaining incoming damage multiplicatively. |
+| Last Stand | **Last Bulwark** | Adds 0.25 seconds of invulnerability after a successful Last Stand for up to four selections. |
+
+Offer previews and equipped-passive HUD descriptions use the authoritative permanent values before temporary effects.
 
 ## Synchronization
 

@@ -70,7 +70,11 @@ final class Upgrades {
         BALANCED_RIM(null, "Balanced Rim", "+10% of the base disc orbit radius, up to +50%.", "units"),
         HEAVY_RIM("ACE", "Heavy Rim", "+2 damage per contact with a launched disc.", "HP"),
         EXTENDED_CIRCUIT("ACE", "Extended Circuit", "+100 units before discs return, up to 1,500 units.", "units"),
-        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+1 damage per second per embedded disc.", "HP/s");
+        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+1 damage per second per embedded disc.", "HP/s"),
+        KEEN_ANTENNAE("QUEEN", "Keen Antennae", "+10% companion shot guidance range. Maximum 4 cards.", "units"),
+        WATCH_VOLLEY("QUEEN", "Watch Volley", "+15% automatic companion fire rate. Maximum 3 cards.", "shots/s"),
+        TIGHT_FORMATION("QUEEN", "Tight Formation", "+0.5 percentage points of damage reduction per companion. Maximum 3 cards.", "%/companion"),
+        LAST_BULWARK("QUEEN", "Last Bulwark", "+0.25 seconds of Last Stand invulnerability. Maximum 4 cards.", "s");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
@@ -81,6 +85,8 @@ final class Upgrades {
             case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE, BALANCED_RIM, EXTENDED_CIRCUIT -> 5;
             case HEATED_BELT -> 6;
             case ARC_POWER, STATIC_POWER -> 10;
+            case KEEN_ANTENNAE, LAST_BULWARK -> 4;
+            case WATCH_VOLLEY, TIGHT_FORMATION -> 3;
             default -> STACK_LIMIT;
         }; }
     }
@@ -126,6 +132,7 @@ final class Upgrades {
     static double aceGuideRange(int count) { return Projectiles.GUIDE_RANGE * (10 + count) / 10.0; }
     static double aceTracerChancePercent(int count) { return AceTracer.BASE_CHANCE_PERCENT + .5 * Math.min(count, Card.HEATED_BELT.limit()); }
     static int aceFanMarkTicks(int count) { return AceTracer.DURATION + 18 * Math.min(count, Card.SUSTAINED_BARRAGE.limit()); }
+    static double queenAutoRateMultiplier(int count) { return 1 + .15 * count; }
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
             case QUICK_FEET -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p) && !VoltWeapon.active(p);
@@ -148,6 +155,10 @@ final class Upgrades {
             case SPRAWLING_COLONY -> p.kit.kind == Symbiote.DEFINITION && p.equipped == MetaProgress.Node.OVERGROWTH;
             case FROST_PULSES, WIDE_RAY, GROWING_COLD -> Cryo.usesBeam(p);
             case STRONG_PIERCING -> Cryo.usesBeam(p) && p.equipped == MetaProgress.Node.WINTER_BEAM;
+            case KEEN_ANTENNAE -> p.kit.kind == Queen.DEFINITION && p.equipped.swarmOffense();
+            case WATCH_VOLLEY -> p.kit.kind == Queen.DEFINITION && p.equipped == MetaProgress.Node.LOCKED_IN;
+            case TIGHT_FORMATION -> p.kit.kind == Queen.DEFINITION && p.equipped.swarmDefense();
+            case LAST_BULWARK -> p.kit.kind == Queen.DEFINITION && p.equipped == MetaProgress.Node.LAST_STAND;
             default -> true;
         };
     }
@@ -246,6 +257,10 @@ final class Upgrades {
         if (Ace.launchesDiscs(p)) result.put("aceDiscLaunchDamage", value(e, p, Card.HEAVY_RIM));
         if (available(p, Card.EXTENDED_CIRCUIT)) result.put("aceDiscReturnRange", value(e, p, Card.EXTENDED_CIRCUIT));
         if (available(p, Card.REINFORCED_TEETH)) result.put("aceDiscSawDps", value(e, p, Card.REINFORCED_TEETH));
+        if (available(p, Card.KEEN_ANTENNAE)) result.put("queenGuideRange", value(e, p, Card.KEEN_ANTENNAE));
+        if (available(p, Card.WATCH_VOLLEY)) result.put("queenAutoRate", value(e, p, Card.WATCH_VOLLEY));
+        if (available(p, Card.TIGHT_FORMATION)) result.put("queenArmorPercent", value(e, p, Card.TIGHT_FORMATION));
+        if (available(p, Card.LAST_BULWARK)) result.put("queenLastStandSeconds", value(e, p, Card.LAST_BULWARK));
         result.put("common", cards(e, p, p.upgrades.common)); result.put("rare", cards(e, p, p.upgrades.rare));
         result.put("commonPick", p.upgrades.commonPick == null ? "" : p.upgrades.commonPick.name());
         result.put("rarePick", p.upgrades.rarePick == null ? "" : p.upgrades.rarePick.name());
@@ -321,6 +336,10 @@ final class Upgrades {
             case OVERCLOCKED_REACTOR -> Math.max(1, Math.round(Math.max(1.0 / 60, s.aceECooldown() * Math.pow(.8, count)) * 60)) / 60.0;
             case BIG_FAMILY -> s.queenMaxBrood() + count;
             case FAST_HATCHING -> Math.max(1, Math.round(s.queenSpawnInterval() * Math.pow(.9, count) * 60)) / 60.0;
+            case KEEN_ANTENNAE -> Projectiles.GUIDE_RANGE * (10 + count) / 10;
+            case WATCH_VOLLEY -> Classes.rate(e, p, queenAutoRateMultiplier(count));
+            case TIGHT_FORMATION -> 10 + .5 * count;
+            case LAST_BULWARK -> 1 + .25 * count;
             case BITTER_COLD -> count;
             case WIDE_MIST -> finite(Cryo.MIST_RADIUS * (1 + .1 * count));
             case LASTING_FROST -> 1 + count;

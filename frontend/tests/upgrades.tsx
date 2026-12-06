@@ -10,6 +10,8 @@ import { setLanguage, t } from '../src/i18n.mjs';
 import '../src/style.css';
 
 const query = new URLSearchParams(location.search);
+const queenPath = query.get('queen');
+const queenAbility = queenPath === 'offense' ? 'LOCKED_IN' : queenPath === 'defense' ? 'LAST_STAND' : undefined;
 setLanguage(query.get('lang') === 'en' ? 'en' : 'ru');
 const common: UpgradeCard[] = [
   { id: 'HEAVY_CALIBER', title: 'Heavy Caliber', description: '+10% ordinary projectile damage.', unit: 'HP', current: 1, next: 1.1, stacks: 0, rarity: 'COMMON' },
@@ -61,20 +63,31 @@ if (query.has('static')) rare.splice(0, 3,
   { id: 'STATIC_POWER', title: 'Static Potential', description: '+5 dash pulse damage. Maximum 10 cards.', unit: 'HP', current: 0, next: 5, stacks: 0, rarity: 'RARE' },
   { id: 'WIDE_SPARK', title: 'Wide Spark', description: '+10% passive and Blink discharge radius.', unit: 'units', current: 200, next: 220, stacks: 0, rarity: 'RARE' },
   { id: 'LIVE_WIRE', title: 'Live Wire', description: '+20 discharge damage.', unit: 'HP', current: 0, next: 20, stacks: 0, rarity: 'RARE' });
+if (queenAbility === 'LOCKED_IN') rare.splice(0, 3,
+  { id: 'KEEN_ANTENNAE', title: 'Keen Antennae', description: '+10% companion shot guidance range. Maximum 4 cards.', unit: 'units', current: 720, next: 792, stacks: 0, rarity: 'RARE' },
+  { id: 'WATCH_VOLLEY', title: 'Watch Volley', description: '+15% automatic companion fire rate. Maximum 3 cards.', unit: 'shots/s', current: 2, next: 2.3, stacks: 0, rarity: 'RARE' },
+  { id: 'SELECT_BROOD', title: 'Select Brood', description: "+12% companion damage; does not increase the owner's shot damage.", unit: '×', current: .5, next: .56, stacks: 0, rarity: 'RARE' });
+if (queenAbility === 'LAST_STAND') rare.splice(0, 3,
+  { id: 'TIGHT_FORMATION', title: 'Tight Formation', description: '+0.5 percentage points of damage reduction per companion. Maximum 3 cards.', unit: '%/companion', current: 10, next: 10.5, stacks: 0, rarity: 'RARE' },
+  { id: 'LAST_BULWARK', title: 'Last Bulwark', description: '+0.25 seconds of Last Stand invulnerability. Maximum 4 cards.', unit: 's', current: 1, next: 1.25, stacks: 0, rarity: 'RARE' },
+  { id: 'BIG_FAMILY', title: 'Big Family', description: '+1 maximum companion.', unit: 'companions', current: 3, next: 4, stacks: 0, rarity: 'RARE' });
 const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
   commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,
   mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
   afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1, frostDamagePercent: 0, fallenDamagePercent: 0 };
+const volt = query.has('arc') || query.has('static');
+const kind = queenAbility ? 'QUEEN' : volt ? 'VOLT' : 'CRYO';
+const ability = queenAbility ?? (query.has('arc') ? 'RETURN_CURRENT' : query.has('static') ? 'BREAKDOWN' : 'FROST');
 const room: Room = { code: 'PREVIEW', host: 1, state: 'PLAYING', epoch: 1, elapsed: 90, wave: 2, choosingUpgrades: true,
   mode: 'WAVES', selectedBoss: 'TIMUR', encounter: 'TIMUR', settings: structuredClone(defaultSettings), bossMaxHp: 5000,
   brunoMaxHp: 150, matchResults: [], players: Array.from({ length: 8 }, (_, i) => ({ id: i + 1,
     name: ['Local player', 'Wingmate', 'Electric fly', 'Broodmother', 'Cryofly', 'Ace Fly', 'Symbiote', 'Last survivor'][i],
-    class: query.has('arc') || query.has('static') ? 'VOLT' : 'CRYO', ability: query.has('arc') ? 'RETURN_CURRENT' : query.has('static') ? 'BREAKDOWN' : 'FROST', inRound: true, upgrades: { ...progress, ready: i > 0 && i < 6 } })) };
+    class: kind, ability, inRound: true, upgrades: { ...progress, ready: i > 0 && i < 6 } })) };
 if (query.has('selected')) { room.players[0].upgrades = { ...progress, commonPick: common[1].id, rarePick: rare[0].id, ready: true }; }
 useGame.setState({ room, id: query.has('spectator') ? 99 : 1, connected: true });
 world.bossX = world.previousBossX = CENTER_X; world.bossY = world.previousBossY = CENTER_Y; world.bossHp = 0;
 world.actors = [{ id: 1, x: CENTER_X + 400, y: CENTER_Y, angle: -Math.PI / 2, hp: 10, seq: 0, tongueHitTick: -100,
-  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: query.has('arc') || query.has('static') ? 3 : 2 } }];
+  stamina: 200, dashUntil: 0, invulnerableUntil: 0, dashX: 0, dashY: 0, forcedUntil: 0, forcedVx: 0, forcedVy: 0, kit: { ...idleKit(), kind: queenAbility ? 1 : volt ? 3 : 2 } }];
 world.previous = world.actors;
 
 // Extra rows are layout-only clones, not new gameplay categories or offers.
