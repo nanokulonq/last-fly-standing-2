@@ -63,7 +63,7 @@ class AceDiscsTest {
         hit(e, 1);
         assertEquals(200, discs(e).getFirst().x, .001);
         advance(e, 3);
-        assertEquals(998, target.hp());
+        assertEquals(997.6, target.hp());
         assertEquals(1, e.statistics.accountResults().getFirst().aceOrbitHits());
         hit(e, 30);
         p.kit.dash(e, p);
@@ -85,7 +85,7 @@ class AceDiscsTest {
         assertTrue(discs(e).getFirst().x > 200);
         hit(e, 25);
         advance(e, 40);
-        assertEquals(List.of(990.0, 990.0, 990.0), e.targets.all().stream().map(CombatTarget::hp).toList());
+        assertEquals(List.of(986.0, 986.0, 986.0), e.targets.all().stream().map(CombatTarget::hp).toList());
         assertEquals(3, e.statistics.accountResults().getFirst().aceLaunchHits());
         advance(e, 300);
         assertTrue(discs(e).isEmpty());
@@ -107,22 +107,23 @@ class AceDiscsTest {
         advance(e, 38);
         assertEquals(AceDiscs.ORBIT, discs(e).getFirst().mode);
         assertEquals(100, Math.hypot(discs(e).getFirst().x - p.x, discs(e).getFirst().y - p.y), .001);
-        assertEquals(980, e.targets.all().get(1).hp());
+        assertEquals(975.2, e.targets.all().get(1).hp());
         assertEquals(5, e.statistics.accountResults().getFirst().aceLaunchHits());
     }
 
-    @Test void threeSawDiscsCountOneSalvoAndFinishSixHalfSecondTicksEach() {
+    @Test void threeSawDiscsCountOneSalvoAndScaleSixPulsesEachWithCurrentShotDamage() {
         var e = arena(CIRCULAR_SAW);
         var p = e.players.get(1);
         hit(e, 15);
         p.kit.dash(e, p);
         advance(e, 17);
         assertEquals(List.of(4, 4, 4), discs(e).stream().map(Disc::mode).toList());
-        assertEquals(970, e.targets.primary().hp());
+        assertEquals(958, e.targets.primary().hp());
         hit(e, 15);
+        p.upgrades.stacks[HEAVY_CALIBER.ordinal()] = 10;
         advance(e, 181);
         assertTrue(discs(e).isEmpty());
-        assertEquals(907, e.targets.primary().hp());
+        assertEquals(781.6, e.targets.primary().hp(), 1e-8);
         assertEquals(1000, e.targets.all().get(1).hp());
         var result = e.statistics.accountResults().getFirst();
         assertEquals(1, result.aceFullSalvos());
@@ -192,18 +193,19 @@ class AceDiscsTest {
             assertEquals(List.of(card), p.upgrades.rare);
             var snapshot = (Map<?, ?>)e.upgrades.snapshot(e, p);
             var offer = (Map<?, ?>)((List<?>)snapshot.get("rare")).getFirst();
-            assertEquals(heavy ? 30.0 : 17.0, offer.get("current"));
-            assertEquals(heavy ? 32.0 : 18.0, offer.get("next"));
+            assertEquals(heavy ? 3000.0 : 1700.0, offer.get("current"));
+            assertEquals(heavy ? 3200.0 : 1800.0, offer.get("next"));
             e.upgrades.choose(e, p.id, e.epoch, e.wave, card.name());
             var upgraded = (Map<?, ?>)e.upgrades.snapshot(e, p);
-            assertEquals(heavy ? 32.0 : 18.0, upgraded.get(heavy ? "aceDiscLaunchDamage" : "aceDiscSawDps"));
+            assertEquals(heavy ? 3200.0 : 1800.0, upgraded.get(heavy ? "aceDiscLaunchDamagePercent" : "aceDiscSawDamagePercent"));
+            p.upgrades.stacks[IMPACT_INERTIA.ordinal()] = 0;
             hit(e, 5);
             p.kit.dash(e, p);
             advance(e, 10);
-            assertEquals(heavy ? 968 : 990, e.targets.primary().hp());
+            assertEquals(heavy ? 960.3 : 987.6, e.targets.primary().hp());
             if (!heavy) {
                 advance(e, 180);
-                assertEquals(936, e.targets.primary().hp());
+                assertEquals(920.4, e.targets.primary().hp(), 1e-8);
             }
         }
     }

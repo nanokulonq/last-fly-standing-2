@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 final class SwarmStrike {
     static final int RECORD_BYTES = 32, DIVE_TICKS = 30, POISON_TICKS = 300;
     private static final int PULSE_TICKS = 60;
+    private static final int EFFECT_PERCENT_PER_COMPANION = 15;
     private int impactAt, nextPulse, brood, owner;
     private double originX, originY;
 
@@ -24,7 +25,11 @@ final class SwarmStrike {
     boolean visible(int now, CombatTarget target) { return active(now) && target.eligible(); }
 
     double speed(int now) {
-        return now >= impactAt && active(now) ? (10 - Math.min(10, brood)) / 10.0 : 1;
+        return now >= impactAt && active(now) ? Math.max(0, 100 - EFFECT_PERCENT_PER_COMPANION * brood) / 100.0 : 1;
+    }
+    double incomingDamage(int now) {
+        // The last poison pulse still receives the debuff before clearing it.
+        return brood > 0 && now >= impactAt && now <= impactAt + POISON_TICKS ? 1 + EFFECT_PERCENT_PER_COMPANION * brood / 100.0 : 1;
     }
 
     boolean step(Engine e, CombatTarget target) {
@@ -36,8 +41,7 @@ final class SwarmStrike {
         int now = e.motionTick;
         if (now != nextPulse) return false;
         nextPulse += PULSE_TICKS;
-        // The venom has fixed damage per companion, independent of weapon and mark multipliers.
-        e.damageBossFinal(target, 3.0 * brood, -now, Projectiles.QUEEN.styleId(), owner);
+        e.targets.damage(target, target.life(), 3.0 * brood, -now, Projectiles.QUEEN.styleId(), owner);
         if (now >= impactAt + POISON_TICKS) clear();
         return e.cinematic() || e.encounter.defeated(e);
     }

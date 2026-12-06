@@ -7,15 +7,15 @@ import { FightPhase, isBrunoActive, isCutscene, queenPoisonTicks, queenShellLimi
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
 export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT', 'SYMBIOTE'] as const;
-const swarmStrike = 'All companions dive at the nearest vulnerable enemy and explode. Each slows it by 10% (up to 100%) and adds 3 poison damage per second for 5 s. A target already affected or being dived at cannot be hit by another swarm. Requires a companion.';
-const molt = 'Sacrifice all companions. Each grants 2 s of invulnerability, double weapon damage and double fire rate. Leave a shell that attracts enemy attacks and has 10% of your maximum HP. It lasts until destroyed. Requires a companion. Up to four shells at once.';
+const swarmStrike = 'All companions dive at the nearest vulnerable enemy and explode. For 5 s, each adds 15% slow (up to 100%), 15% damage taken from all sources and 3 poison damage per second. A target already affected or being dived at cannot be hit by another swarm. Requires a companion.';
+const molt = 'Sacrifice all companions. Each grants 2 s of invulnerability, double weapon damage and double fire rate. Leave a shell that attracts enemy attacks and has 20% of your maximum HP. It lasts until destroyed. Requires a companion. Up to four shells at once.';
 export const kits = {
   SYMBIOTE: { name: 'Symbiote', role: 'Team vitality & healing', passive: 'Life Force',
     description: 'Gain weapon damage as allies lose health. Hearts heal you and nearby allies.',
     q: { name: 'Symbiosis Mark', icon: 'symbiosis-mark', cooldown: 20, description: 'Mark the boss nearest the cursor to amplify all incoming damage. Costs health.' },
     e: { name: 'Common Cause', icon: 'common-cause', cooldown: 60, description: 'Link to the nearest living ally. Each partner heals the other by dealing boss damage.' } },
   VOLT: { name: 'Volt', role: 'Electric plasma', passive: 'Capacitor',
-    description: 'Dash stores permanent charges. At full charge, fire faster and deal double weapon damage. Taking damage spends charges to stun nearby enemies.',
+    description: 'Dash stores charges. Each charge raises weapon damage and fire rate. Taking damage spends charges to stun nearby enemies.',
     q: { name: 'Blink', icon: 'blink', cooldown: 6, description: 'Teleport instantly to the cursor and discharge on arrival. No charge cost.' },
     e: { name: 'Overvoltage', icon: 'overvoltage', cooldown: 60, description: 'Fill Capacitor and prevent charge consumption for 10 s. Blink cooldown becomes 2 s.' } },
   ACE: { name: 'Ace Fly', role: 'Momentum & speed', passive: 'Inertia',
@@ -41,7 +41,7 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
   const cryoWeapon = ability === 'BEAM' || ability === 'WINTER_BEAM'
     ? t(' Ray damage: {0} HP/s before temporary effects and target modifiers.', displayStat(c.cryoBeamDps)) : weapon(c.cryoDamageMultiplier);
   const arc = ability === 'ARC_CANNON' || ability === 'RETURN_CURRENT';
-  const voltWeapon = arc ? t(' Lightning: {0} HP/s, jump radius {1}. Full charge multiplies damage by {2}.', displayStat(c.voltArcDps), progress?.arcReach ?? 500, displayStat(c.voltChargedDamageMultiplier * c.voltChargedFireRate)) + t(' Lightning has no fire rate, so the full-charge fire-rate multiplier applies to its damage instead.')
+  const voltWeapon = arc ? t(' Lightning: {0} HP/s, jump radius {1}. Each charge adds an equal share of the damage bonus, up to ×{2} damage at full charge.', displayStat(c.voltArcDps), progress?.arcReach ?? 500, displayStat(c.voltChargedDamageMultiplier * c.voltChargedFireRate))
     + (ability === 'RETURN_CURRENT' ? t(' With no second target, return impulse deals {0}% extra damage.', progress?.returnPercent ?? 50) : '')
     : weapon(c.voltDamageMultiplier) + (ability === 'STATIC_FIELD' || ability === 'BREAKDOWN' ? t(' Dash pulse: {0} HP; {1}', displayStat(c.voltStaticDamage), ability === 'BREAKDOWN' ? t('stuns and works at full charge.') : t('no stun; requires charge gain.')) : '');
   const leech = ability === 'LEECH' || ability === 'INSATIABLE';
@@ -55,7 +55,7 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
     SYMBIOTE: { ...kits.SYMBIOTE, description: t("Gain up to +{0}% weapon damage, scaling linearly as other combatants lose health. Full bonus at {1}% combined ally HP or less. Fallen allies count as zero HP; you and waiting players are excluded. No allies means no bonus.{2} Hearts heal you for {3} HP and living allies within {4} units for {5} HP, without overhealing or revival.{6}", c.symbioteMaxDamageBonusPercent, c.symbioteFullBonusTeamHealthPercent, leech ? '' : t(' Each currently fallen ally adds {0}% of the hit boss maximum HP to each ordinary projectile.', progress?.fallenDamagePercent ?? 0), c.symbioteHeartHeal, c.symbioteHeartRadius, displayStat(c.symbioteAllyHeartHeal), symbioteWeapon),
       q: { ...kits.SYMBIOTE.q, cooldown: c.symbioteQCooldown, description: t("Mark the living vulnerable boss nearest the cursor for {0} s. All incoming damage increases by {1}%. Costs {2} HP, bypassing protection. Requires more HP than the cost. No target means no cost or cooldown. Multiple marks use the strongest bonus; marks end on boss phase change or caster death.", c.symbioteQDuration, c.symbioteQDamageBonusPercent, c.symbioteQHealthCost) },
       e: { ...kits.SYMBIOTE.e, cooldown: c.symbioteECooldown, description: t("Link to the nearest living ally for {0} s, at any distance. Your boss damage heals them and their boss damage heals you for {1}% of actual HP lost, including companions and abilities. No overhealing or revival. Death or departure breaks the link. No ally means no cooldown.", c.symbioteEDuration, c.symbioteLifestealPercent) } },
-    VOLT: { ...kits.VOLT, description: t("Each successful dash stores {0} charge(s), up to {1}, without decay. Actual damage triggers a {2}-unit discharge, stunning enemies for {3} s and dealing {4} HP. It costs {5} charges and clears nearby hazards, including coconuts without detonating them. At full charge: weapon damage ×{6}, fire rate ×{7} (100 shots/s maximum).{8}", c.voltDashCharges, c.voltMaxCharges, c.voltDischargeRadius, c.voltDischargeStunDuration, c.voltDischargeDamage.toFixed(1), c.voltDischargeCost, displayStat(c.voltChargedDamageMultiplier), displayStat(c.voltChargedFireRate), voltWeapon),
+    VOLT: { ...kits.VOLT, description: t("Each successful dash stores {0} charge(s), up to {1}, without decay. Actual damage triggers a {2}-unit discharge, stunning enemies for {3} s and dealing {4} HP. It costs {5} charges and clears nearby hazards, including coconuts without detonating them. Each charge adds an equal share of the weapon bonus. At full charge: weapon damage ×{6}, fire rate ×{7} (100 shots/s maximum).{8}", c.voltDashCharges, c.voltMaxCharges, c.voltDischargeRadius, c.voltDischargeStunDuration, c.voltDischargeDamage.toFixed(1), c.voltDischargeCost, displayStat(c.voltChargedDamageMultiplier), displayStat(c.voltChargedFireRate), voltWeapon),
       q: { ...kits.VOLT.q, cooldown: c.voltQCooldown, description: t("Teleport to the cursor anywhere inside the arena and discharge on arrival: radius {0}, stun {1} s, damage {2} HP. Clears nearby hazards, including coconuts without detonating them. Costs no charges.", c.voltDischargeRadius, c.voltDischargeStunDuration, c.voltDischargeDamage.toFixed(1)) },
       e: { ...kits.VOLT.e, cooldown: c.voltECooldown, description: t("For {0} s: fill Capacitor to {1} charges and prevent charge consumption. Blink cooldown is at most {2} s, including any remaining cooldown.", c.voltEDuration, c.voltMaxCharges, displayStat(Math.min(c.voltQCooldown,c.voltOvervoltageQCooldown))) } },
     ACE: { ...ace, description: t("Boss hits and successful dashes grant Inertia, up to {0} stacks. Each adds 8% fire rate and {1}% damage. Stacks expire after {2} s without a refresh.{3}", c.aceMaxStacks, c.aceStackDamagePercent, (progress?.inertiaSeconds ?? 1.5), weapon(c.aceDamageMultiplier)),
@@ -132,20 +132,20 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const swarmUntil = kind === 'QUEEN' ? world.queen.strikes.reduce((end, strike) => strike.owner === actor.id
     ? Math.max(end, strike.impactAt + queenPoisonTicks) : end, 0) : 0;
   const shellCount = kind === 'QUEEN' ? world.queen.shells.filter(shell => shell.owner === actor.id).length : 0;
-  const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds, aceDiscOrbitRadius, aceDiscLaunchDamage, aceDiscReturnRange, aceDiscSawDps } = member?.upgrades ?? {};
+  const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds, aceDiscOrbitRadius, aceDiscLaunchDamagePercent, aceDiscReturnRange, aceDiscSawDamagePercent } = member?.upgrades ?? {};
   const { queenGuideRange, queenAutoRate, queenArmorPercent, queenLastStandSeconds } = member?.upgrades ?? {};
   const aceReady = kind === 'ACE' && aceGuideRange !== undefined && state.stacks >= balance.aceMaxStacks && canCast;
   const formatPassiveStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
   const nodeDescription = node?.id === 'TRACER_BELT' && aceTracerChancePercent !== undefined
     ? t('At full Inertia, each shot has a {0}% chance to fire a bright tracer for 10× weapon damage.', formatPassiveStat(aceTracerChancePercent))
     : node?.id === 'WIDE_FRONT' && aceFanMarkSeconds !== undefined
-    ? t('At full Inertia, a tracer becomes five pellets, each dealing 5% of current enemy HP. Two or more hits from one fan apply a mark for {0} s. Land three ordinary hits per pellet at full Inertia to detonate it for 15% of current enemy HP.', formatPassiveStat(aceFanMarkSeconds))
-    : node?.id === 'LAUNCH_CIRCUIT' && aceDiscLaunchDamage !== undefined
-    ? t('Dashing launches orbiting discs toward your aim. They pierce enemies for {0} HP each. New discs can form once every launched disc is gone or back on orbit.', formatPassiveStat(aceDiscLaunchDamage))
+    ? t('At full Inertia, a tracer becomes five pellets, each dealing 5% of current enemy HP. Two or more hits from one fan apply a mark for {0} s. Land three ordinary hits per pellet at full Inertia to detonate it for 3% of current enemy HP.', formatPassiveStat(aceFanMarkSeconds))
+    : node?.id === 'LAUNCH_CIRCUIT' && aceDiscLaunchDamagePercent !== undefined
+    ? t('Dashing launches orbiting discs toward your aim. Each pierces enemies for {0}% of current shot damage per hit. New discs can form once every launched disc is gone or back on orbit.', formatPassiveStat(aceDiscLaunchDamagePercent))
     : node?.id === 'RETURN_TRAJECTORY' && aceDiscReturnRange !== undefined
     ? t('After {0} units or reaching the arena edge, launched discs fly back to your current position, hit enemies again and rejoin your orbit.', formatPassiveStat(aceDiscReturnRange))
-    : node?.id === 'CIRCULAR_SAW' && aceDiscSawDps !== undefined
-    ? t('Each launched disc embeds in the first enemy it hits and deals {0} HP per second for 3 seconds, then breaks. Multiple discs can cut the same enemy.', formatPassiveStat(aceDiscSawDps))
+    : node?.id === 'CIRCULAR_SAW' && aceDiscSawDamagePercent !== undefined
+    ? t('Each launched disc embeds in the first enemy it hits and deals {0}% of current shot damage per second for 3 seconds, then breaks. Multiple discs can cut the same enemy.', formatPassiveStat(aceDiscSawDamagePercent))
     : node?.id === 'LIVING_ARMOR' && queenArmorPercent !== undefined
     ? t('Each companion reduces the remaining incoming damage by {0}%.', formatPassiveStat(queenArmorPercent))
     : node?.id === 'LAST_STAND' && queenLastStandSeconds !== undefined

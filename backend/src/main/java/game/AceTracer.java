@@ -5,7 +5,8 @@ import java.nio.ByteBuffer;
 /** Full-Inertia weapon extensions and bounded, life-bound tracer marks. */
 final class AceTracer {
     static final int MAGIC = 0x41434531, RECORD_BYTES = 36, LIMIT = 32, DURATION = 5 * 60, PELLETS = 5, HITS_PER_STACK = 3;
-    static final double BASE_CHANCE_PERCENT = 2, PELLET_FRACTION = .05, BURST_FRACTION = .15;
+    static final double BASE_CHANCE_PERCENT = 2, PELLET_FRACTION = .05;
+    private static final double TRACER_BURST_FRACTION = .10, FAN_BURST_FRACTION = .03;
     private static final double FAN_STEP = Math.toRadians(8);
 
     private static final class Mark {
@@ -87,7 +88,8 @@ final class AceTracer {
             if (++mark.hits < required(mark)) continue;
             if (mark.fan) mark.hits = -1;
             else mark.target = null;
-            e.targets.damage(target, mark.life, target.hp() * BURST_FRACTION, -mark.volley, Projectiles.TRACER_BURST.styleId(), p.id);
+            double fraction = mark.fan ? FAN_BURST_FRACTION : TRACER_BURST_FRACTION;
+            e.targets.damage(target, mark.life, target.hp() * fraction, -mark.volley, Projectiles.TRACER_BURST.styleId(), p.id);
             if (e.cinematic()) return;
         }
     }

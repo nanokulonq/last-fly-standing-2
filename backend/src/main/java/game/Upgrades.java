@@ -45,7 +45,7 @@ final class Upgrades {
         LASTING_FROST("CRYO", "Lasting Frost", "Frost takes 1 second longer to melt each stack.", "s/stack"),
         WIDE_SPARK("VOLT", "Wide Spark", "+10% passive and Blink discharge radius.", "units"),
         LIVE_WIRE("VOLT", "Live Wire", "+20 discharge damage.", "HP"),
-        LONG_SHOCK("VOLT", "Long Shock", "+1 second discharge stun.", "s"),
+        LONG_SHOCK("VOLT", "Long Shock", "+0.25 seconds of discharge stun. Maximum 2 cards.", "s"),
         VITAL_SURGE("SYMBIOTE", "Vital Surge", "+20 percentage points to maximum Life Force weapon bonus.", "%"),
         DEEP_MARK("SYMBIOTE", "Deep Mark", "+10 percentage points to Symbiosis Mark damage amplification.", "%"),
         FALLEN_ALLIES("SYMBIOTE", "Fallen Allies", "Each currently fallen ally adds 0.5% of the hit boss's maximum HP to each ordinary projectile hit.", "% boss HP/ally"),
@@ -68,9 +68,9 @@ final class Upgrades {
         HEATED_BELT("ACE", "Heated Belt", "+0.5 percentage points to tracer chance at full Inertia, up to 5%.", "%"),
         SUSTAINED_BARRAGE("ACE", "Sustained Barrage", "Wide Front marks last 0.3 seconds longer, up to 6.5 seconds.", "s"),
         BALANCED_RIM(null, "Balanced Rim", "+10% of the base disc orbit radius, up to +50%.", "units"),
-        HEAVY_RIM("ACE", "Heavy Rim", "+2 damage per contact with a launched disc.", "HP"),
+        HEAVY_RIM("ACE", "Heavy Rim", "+200 percentage points of current shot damage per launched disc contact.", "% shot damage"),
         EXTENDED_CIRCUIT("ACE", "Extended Circuit", "+100 units before discs return, up to 1,500 units.", "units"),
-        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+1 damage per second per embedded disc.", "HP/s"),
+        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+100 percentage points of current shot damage per second per embedded disc.", "% shot damage/s"),
         KEEN_ANTENNAE("QUEEN", "Keen Antennae", "+10% companion shot guidance range. Maximum 4 cards.", "units"),
         WATCH_VOLLEY("QUEEN", "Watch Volley", "+15% automatic companion fire rate. Maximum 3 cards.", "shots/s"),
         TIGHT_FORMATION("QUEEN", "Tight Formation", "+0.5 percentage points of damage reduction per companion. Maximum 3 cards.", "%/companion"),
@@ -81,6 +81,7 @@ final class Upgrades {
         }
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
         int limit() { return switch (this) {
+            case LONG_SHOCK -> 2;
             case GROWING_COLD, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY -> 10;
             case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE, BALANCED_RIM, EXTENDED_CIRCUIT -> 5;
             case HEATED_BELT -> 6;
@@ -123,7 +124,7 @@ final class Upgrades {
     static double mistRadius(Engine.Player p) { return p.upgrades.increased(Card.WIDE_MIST, Cryo.MIST_RADIUS, .1); }
     static double dischargeRadius(Engine e, Engine.Player p) { return p.upgrades.increased(Card.WIDE_SPARK, e.settings.classes().voltDischargeRadius(), .1); }
     static double dischargeDamage(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeDamage() + 20 * p.upgrades.count(Card.LIVE_WIRE); }
-    static double dischargeStun(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeStunDuration() + p.upgrades.count(Card.LONG_SHOCK); }
+    static double dischargeStun(Engine e, Engine.Player p) { return value(e, p, Card.LONG_SHOCK); }
     static int frostTicks(Engine.Player p) { return 60 * (1 + p.upgrades.count(Card.LASTING_FROST)); }
     static Card cadenceCard(Engine.Player p) { return Cryo.usesBeam(p) ? Card.FROST_PULSES : Card.QUICK_FEET; }
     static double beamWidth(Engine.Player p) { return Cryo.BEAM_WIDTH * (1 + .1 * p.upgrades.count(Card.WIDE_RAY)); }
@@ -254,9 +255,9 @@ final class Upgrades {
         if (Ace.usesSingleTracer(p) || Ace.usesFan(p)) result.put("aceTracerChancePercent", value(e, p, Card.HEATED_BELT));
         if (Ace.usesFan(p)) result.put("aceFanMarkSeconds", value(e, p, Card.SUSTAINED_BARRAGE));
         if (Ace.usesDiscs(p)) result.put("aceDiscOrbitRadius", value(e, p, Card.BALANCED_RIM));
-        if (Ace.launchesDiscs(p)) result.put("aceDiscLaunchDamage", value(e, p, Card.HEAVY_RIM));
+        if (Ace.launchesDiscs(p)) result.put("aceDiscLaunchDamagePercent", value(e, p, Card.HEAVY_RIM));
         if (available(p, Card.EXTENDED_CIRCUIT)) result.put("aceDiscReturnRange", value(e, p, Card.EXTENDED_CIRCUIT));
-        if (available(p, Card.REINFORCED_TEETH)) result.put("aceDiscSawDps", value(e, p, Card.REINFORCED_TEETH));
+        if (available(p, Card.REINFORCED_TEETH)) result.put("aceDiscSawDamagePercent", value(e, p, Card.REINFORCED_TEETH));
         if (available(p, Card.KEEN_ANTENNAE)) result.put("queenGuideRange", value(e, p, Card.KEEN_ANTENNAE));
         if (available(p, Card.WATCH_VOLLEY)) result.put("queenAutoRate", value(e, p, Card.WATCH_VOLLEY));
         if (available(p, Card.TIGHT_FORMATION)) result.put("queenArmorPercent", value(e, p, Card.TIGHT_FORMATION));
@@ -296,9 +297,9 @@ final class Upgrades {
             case HEATED_BELT -> aceTracerChancePercent(Ace.usesSingleTracer(p) ? count : 0);
             case SUSTAINED_BARRAGE -> aceFanMarkTicks(count) / 60.0;
             case BALANCED_RIM -> s.aceDiscRadius() * (10 + Math.min(count, c.limit())) / 10;
-            case HEAVY_RIM -> AceDiscs.LAUNCH_DAMAGE + 2.0 * count;
+            case HEAVY_RIM -> AceDiscs.LAUNCH_DAMAGE_PERCENT + 200.0 * count;
             case EXTENDED_CIRCUIT -> AceDiscs.RETURN_RANGE + 100.0 * Math.min(count, c.limit());
-            case REINFORCED_TEETH -> AceDiscs.SAW_DPS + count;
+            case REINFORCED_TEETH -> AceDiscs.SAW_DAMAGE_PERCENT + 100.0 * count;
             case RETURN_POWER -> Math.min(100, 50 + 10 * count);
             case STATIC_POWER -> finite(s.voltStaticDamage() + 5 * Math.min(10, count) + 20 * p.upgrades.count(Card.LIVE_WIRE));
             case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);
@@ -345,7 +346,7 @@ final class Upgrades {
             case LASTING_FROST -> 1 + count;
             case WIDE_SPARK -> finite(s.voltDischargeRadius() * (1 + .1 * count));
             case LIVE_WIRE -> s.voltDischargeDamage() + 20 * count;
-            case LONG_SHOCK -> s.voltDischargeStunDuration() + count;
+            case LONG_SHOCK -> s.voltDischargeStunDuration() + .25 * Math.min(count, c.limit());
             case VITAL_SURGE -> s.symbioteMaxDamageBonusPercent() + 20 * count;
             case DEEP_MARK -> s.symbioteQDamageBonusPercent() + 10 * count;
             case FALLEN_ALLIES -> (SymbiotePassive.leech(p) ? 15 : .5) * count;
