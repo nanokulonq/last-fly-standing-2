@@ -23,9 +23,13 @@ try {
   assert.equal(me(queen).kit.eReady-me(queen).kit.eUntil,1680);
   await host.wait(c=>me(c).kit.stacks===10&&me(c).kit.eReady>0);
   const ace=me(host).kit;
-  assert.equal(ace.qReady-ace.qUntil,480); assert.equal(ace.eReady-ace.eUntil,960);
+  assert.equal(ace.qReady-ace.qUntil,480); assert.equal(ace.eReady-ace.eUntil,1200);
   const ready=ace.eReady; skill(host,'E');
   await host.wait(c=>c.frame.motionTick>30); assert.equal(me(host).kit.eReady,ready);
+  host.shootBoss();
+  await host.wait(c=>me(c).kit.eUntil>ace.eUntil);
+  host.input(0,0,host.frame.bossX,host.frame.bossY,false);
+  assert.equal(me(host).kit.eReady-me(host).kit.eUntil,1200);
   host.send({type:'class',class:'QUEEN'}); await host.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('Choose a class')));
   const shoot=setInterval(()=>cryo.shootBoss(),33); timers.push(shoot);
   await cryo.wait(c=>c.frame.frost.timur.stacks===10);
