@@ -19,10 +19,14 @@ abstract class FlyClass {
     void dash(Engine e, Engine.Player p) { }
     void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) { }
     boolean damageImmune(Engine e) { return false; }
+    double receivedDamageMultiplier(Engine e, Engine.Player p) { return 1; }
+    boolean surviveLethal(Engine e, Engine.Player p) { return false; }
     // Called after positive rounded HP loss, including lethal damage, before death cleanup.
     void hurt(Engine e, Engine.Player p, double actual) { }
     // Called after the owner's shot and Ghost duration reduction.
     void shoot(Engine e, Engine.Player p) { }
+    boolean autoFire(Engine e, Engine.Player p) { return false; }
+    void autoShoot(Engine e, Engine.Player p) { }
     boolean weapon(Engine e, Engine.Player p) {
         int before = e.bullets.size(); e.spawnOwned(p, p.x, p.y, Classes.damage(e, p)); return e.bullets.size() > before;
     }

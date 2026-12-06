@@ -44,3 +44,22 @@
 .ability-tree--ace .is-active:is(.node-KINETIC_ECHO, .node-COORDINATED_VOLLEY, .node-COORDINATED_VOLLEY_II, .node-PARTING_GIFT) { border-color: #75d7eb; background: #203945; box-shadow: 0 0 0 1px #75d7eb44; }
 .ability-tree--ace .is-active:is(.node-KINETIC_ECHO, .node-COORDINATED_VOLLEY, .node-COORDINATED_VOLLEY_II, .node-PARTING_GIFT) .node-check { background: #75d7eb; color: #173441; }
 .skill-passive--inertia-full .passive-art { box-shadow: 0 0 12px #ff9634b3; }
+
+.ability-tree--queen {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(225px, auto));
+  min-width: 840px;
+  background: radial-gradient(ellipse at 60% 25%, #70471742, transparent 55%), radial-gradient(ellipse at 60% 75%, #32624045, transparent 55%);
+}
+.ability-tree--queen .ability-node { align-self: center; }
+.ability-tree--queen .node-branch { color: #e6ba83; }
+.ability-tree--queen .node-LIVING_ARMOR .node-branch { color: #a6d7a2; }
+.node-BROOD { grid-column: 1; grid-row: 1 / 5; }
+.node-FOCUS_FIRE { grid-column: 2; grid-row: 1 / 3; }
+.node-LIVING_ARMOR { grid-column: 2; grid-row: 3 / 5; }
+.node-LOCKED_IN { grid-column: 3; grid-row: 1; }
+.node-REPLACEMENT { grid-column: 3; grid-row: 2; }
+.node-LAST_STAND { grid-column: 3; grid-row: 3; }
+.node-IMMORTALITY { grid-column: 3; grid-row: 4; }
+.ability-tree--queen .is-active:is(.node-FOCUS_FIRE, .node-LOCKED_IN, .node-REPLACEMENT) { border-color: #e7af69; background: #433123; }
+.ability-tree--queen .is-active:is(.node-LIVING_ARMOR, .node-LAST_STAND, .node-IMMORTALITY) { border-color: #9bd18c; background: #2b3d2c; }

@@ -119,7 +119,7 @@ final class Upgrades {
     static double beamWidth(Engine.Player p) { return Cryo.BEAM_WIDTH * (1 + .1 * p.upgrades.count(Card.WIDE_RAY)); }
     static double piercingFraction(Engine.Player p) { return Math.min(1, .5 + .1 * p.upgrades.count(Card.STRONG_PIERCING)); }
     static int growingColdStacks(Engine.Player p) { return Math.min(10, p.upgrades.count(Card.GROWING_COLD)); }
-    static double aceGuideRange(int count) { return AceTracer.GUIDE_RANGE * (10 + count) / 10.0; }
+    static double aceGuideRange(int count) { return Projectiles.GUIDE_RANGE * (10 + count) / 10.0; }
     static double aceTracerChancePercent(int count) { return AceTracer.BASE_CHANCE_PERCENT + .5 * Math.min(count, Card.HEATED_BELT.limit()); }
     static int aceFanMarkTicks(int count) { return AceTracer.DURATION + 18 * Math.min(count, Card.SUSTAINED_BARRAGE.limit()); }
     static boolean available(Engine.Player p, Card c) {
