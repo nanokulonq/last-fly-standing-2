@@ -128,6 +128,8 @@ Kirill's flight views reuse upright incoming question labels, gently wobbling ph
 
 The class picker and the match HUD share the [Swarm Strike](../frontend/public/assets/skills/queen-swarm-strike.png) and [Molt](../frontend/public/assets/skills/queen-molt.png) icons.
 
+The [Brood passive upgrades](meta-progression.md#broodmother-extensions) have dedicated [icons](../docs/SKILL_ART.md#queen-passive-upgrades) shared by the Arsenal tree, achievement cards and notifications, the lobby class picker, and the match HUD.
+
 Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Keep all idle companions visible in orbit and scale the cached Cryo mist to its personal authoritative radius. [QueenVfx.ts](../frontend/src/QueenVfx.ts) displays an interpolated dive from the cast origin to the latest authoritative target position, an impact burst, a poison ring and stationary shell rigs with HP bars. Draw up to 24 representative dive flies per target and reuse those rigs and the shell rigs across waves. The Molt aura follows the owner until the confirmed E deadline.
 
 ## Passive resource meters
