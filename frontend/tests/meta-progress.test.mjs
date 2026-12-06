@@ -99,7 +99,7 @@ test('Ace mark snapshots preserve per-volley charge and expiry in both formats',
 });
 
 test('Ace mark state rejects non-Ace owners, duplicate marks, invalid charge, geometry and deadlines', () => {
-  for (const [at, value, float = false] of [[288, 2], [452, 321], [456, 9], [460, 0], [464, 10], [468, 451],
+  for (const [at, value, float = false] of [[288, 2], [452, 321], [456, 9], [460, 0], [464, 11], [468, 451],
     [472, 15], [476, 14], [480, -1, true], [488, 0, true]]) {
     const b = aceMarksFrame();
     new DataView(b)[float ? 'setFloat32' : 'setInt32'](at, value, true);

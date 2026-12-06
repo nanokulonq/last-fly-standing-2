@@ -26,6 +26,7 @@ public final class Engine {
         public double stamina, dashX, dashY;
         public int dashUntil, invulnerableUntil;
         int stunnedUntil, pullUntil, nextKirillContactTick;
+        long lastYaroslavPass;
         double pullX, pullY;
         public int forcedUntil;
         public double forcedVx, forcedVy;
@@ -56,7 +57,7 @@ public final class Engine {
         int fanVolley;
         boolean pendingFlight;
     }
-    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD, GOTH_ONE, GOTH_TWO, GOTH_THREE, DIMA }
+    enum HitBoss { TIMUR, BRUNO, KIRILL, MENTOR, ALEXANDER, VLAD, GOTH_ONE, GOTH_TWO, GOTH_THREE, DIMA, YAROSLAV }
     record Impact(int id, double x, double y, double angle, double damage, int tick, HitBoss boss, int kind) { }
     private final ArrayList<Impact> impacts = new ArrayList<>();
     static final int PLAYER_HIT_HEADER_BYTES = 8, PLAYER_HIT_LIMIT = 256;
@@ -145,6 +146,7 @@ public final class Engine {
     }
     public int host, epoch, tick, nextBullet;
     int nextEcho;
+    long nextYaroslavPass;
     int motionTick;
     private double encodedBulletScale = 1;
     public double elapsed, tickMs;
@@ -501,6 +503,11 @@ public final class Engine {
         pruneDamageTargets();
     }
 
+    void displace(Player p, double dx, double dy, int duration) {
+        p.forcedVx = dx / (duration * DT);
+        p.forcedVy = dy / (duration * DT);
+        p.forcedUntil = motionTick + duration + 1;
+    }
     static void clearDisplacement(Player p) { p.forcedUntil = 0; p.forcedVx = p.forcedVy = 0; }
     void spawn(int team, double x, double y, double angle, double speed, double damage, double offset) {
         spawn(team, x, y, angle, speed, damage, offset, null, Projectiles.ACE);

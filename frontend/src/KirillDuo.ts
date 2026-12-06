@@ -1,4 +1,6 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { DIMA_BOSS, YAROSLAV_BOSS } from './protocol.mjs';
+import type { ViewFrame } from './views/types';
 
 /** Rig part textures drawn in the shared character frame of the supplied Dima walk cycle. */
 export type WalkerParts = { leg: Texture; arm: Texture; torso: Texture; head: Texture };
@@ -175,4 +177,20 @@ export class AngelScene {
 export function entrance(progress: number, fromX: number, toX: number) {
   const walk = ease((progress - ANGEL_BEATS.leave) / (1 - ANGEL_BEATS.leave));
   return fromX + (toX - fromX) * walk;
+}
+
+/** Use the same displayed center for the rig, hit effects, marks and spectator focus. */
+export function kirillBossCoordinate(c: ViewFrame, boss: number, axis: 'x' | 'y') {
+  const w = c.world, k = w.kirill;
+  let position = axis === 'x' ? c.bossX : c.bossY;
+  if (!k) return position;
+  let previous = position;
+  if (boss === YAROSLAV_BOSS) {
+    position = k.car[axis];
+    previous = w.previousCar?.[axis] ?? position;
+  } else if (boss === DIMA_BOSS) {
+    position = axis === 'x' ? k.dimaX : k.dimaY;
+    previous = axis === 'x' ? w.previousDimaX : w.previousDimaY;
+  }
+  return previous + (position - previous) * c.alpha;
 }

@@ -1,6 +1,6 @@
 import { ARENA_WIDTH, CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { WebSocket } from 'ws';
-import { FightPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
+import { FightPhase, KirillPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
 export const base = process.env.GAME_URL ?? 'http://localhost:8090';
 let cookieIndex = 0;
 export class Client {
@@ -90,8 +90,10 @@ export class Client {
     if(this.frame.mentor && this.frame.bossHp <= 0 && this.frame.mentor.assistantHp > 0) {
       this.input(0,0,this.frame.mentor.assistantX,this.frame.mentor.assistantY); return;
     }
-    if(this.frame.kirill?.phase === 5 && this.frame.bossHp <= 0 && this.frame.kirill.dimaHp > 0) {
-      this.input(0,0,this.frame.kirill.dimaX,this.frame.kirill.dimaY); return;
+    const kirill = this.frame.kirill;
+    if (kirill?.phase === KirillPhase.finale && this.frame.bossHp <= 0) {
+      if (kirill.dimaHp > 0) { this.input(0, 0, kirill.dimaX, kirill.dimaY); return; }
+      if (kirill.car.hp > 0) { this.input(0, 0, kirill.car.x, kirill.car.y); return; }
     }
     const { bruno, bossHp, bossX, bossY, actors, tick, fightPhase } = this.frame;
     if (!isBrunoActive(bruno.phase) || fightPhase === FightPhase.final && bossHp > 0 && !preferBruno) { this.input(0, 0, bossX, bossY); return; }

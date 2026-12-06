@@ -99,6 +99,7 @@ export type Settings = {
   vladSwordWindup: number;
   vladTransformationDuration: number;
   vladVolleyInterval: number;
+  yaroslavHp: number;
   classes?: ClassSettings;
   damage?: BossDamageSettings;
   scaling?: WaveScalingSettings;
@@ -182,6 +183,7 @@ export type BossDamageSettings = {
   vladKey: number;
   vladMelee: number;
   vladSword: number;
+  yaroslavRunover: number;
 };
 export type WaveScalingSettings = {
   timurHp: number;
@@ -217,6 +219,8 @@ export type WaveScalingSettings = {
   vladKey: number;
   vladMelee: number;
   vladSword: number;
+  yaroslavHp: number;
+  yaroslavRunover: number;
 };
 export type KirillSettings = {
   preparationDuration: number;
@@ -259,5 +263,8 @@ export type KirillSettings = {
   obstacleCount: number;
   obstacleRadius: number;
   speed: number;
+  yaroslavRadiusX: number;
+  yaroslavRadiusY: number;
+  yaroslavSpeed: number;
 };
 export const defaultSettings: Settings & { classes: ClassSettings; damage: BossDamageSettings; scaling: WaveScalingSettings; kirill: KirillSettings };

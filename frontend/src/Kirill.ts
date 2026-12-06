@@ -312,7 +312,7 @@ export class KirillView {
 
   /** Angel cutscene and the Andrey/Dima duo; Kirill's own rig is hidden once he has left. */
   private stage(state: KirillState, settings: KirillSettings, x: number, y: number, motion: number, tick: number, dt: number, bossHp: number, shownDimaX: number, shownDimaY: number) {
-    const angel = state.phase === KirillPhase.angel, duo = state.phase === KirillPhase.duo;
+    const angel = state.phase === KirillPhase.angel, duo = state.phase === KirillPhase.finale;
     const progress = angel ? Math.max(0, tick - state.started) / ticks(settings.angelDuration) : -1;
     this.angel.update(progress, x, y, motion);
     this.fighter.visible = !duo && !(angel && progress >= ANGEL_BEATS.leave);

@@ -34,7 +34,7 @@ class LocalLoginTest {
         }, web.authentication()).configureClient().defaultHeader(HttpHeaders.HOST, host).build();
     }
 
-    @Test void localLoginIssuesAnOrdinarySessionAndRecoversTheSameProfile() {
+    @Test void localLoginAllowsSettingsEditsAndRecoversTheSameProfile() {
         AuthSettings settings = settings(ORIGIN);
         AuthDatabase db = new AuthDatabase(settings);
         TelegramLogin telegram = new TelegramLogin(settings, db);
@@ -51,6 +51,9 @@ class LocalLoginTest {
             String token = first.getResponseCookies().getFirst(settings.cookieName()).getValue();
             AuthSession auth = db.authenticate(token, false).block();
             assertNotNull(auth);
+            AuthSession socket = db.attachSocket(auth).block();
+            assertNotNull(socket);
+            assertTrue(socket.canEditSettings());
             client.put().uri("/api/profile").cookie(settings.cookieName(), token).header(HttpHeaders.ORIGIN, ORIGIN)
                     .header("X-CSRF-Token", auth.csrfToken).bodyValue(Map.of("username", "Local Fly"))
                     .exchange().expectStatus().isOk();
@@ -58,6 +61,7 @@ class LocalLoginTest {
                     .exchange().expectStatus().isOk().expectBody().jsonPath("$.user.id").isEqualTo((int) auth.userId)
                     .jsonPath("$.user.username").isEqualTo("Local Fly");
             assertNull(db.authenticate(token, false).block(), "Signing in rotates the browser's previous session");
+            assertFalse(socket.canEditSettings(), "The rotated session loses its settings permission");
         } finally { telegram.close(); db.close(); }
     }
 
@@ -84,6 +88,8 @@ class LocalLoginTest {
             }
             remote.get().uri("/api/statistics/me").cookie(settings.cookieName(), login.token()).exchange().expectStatus().isUnauthorized();
             publicClient.get().uri("/api/statistics/me").cookie(publicSettings.cookieName(), login.token()).exchange().expectStatus().isUnauthorized();
+            publicClient.get().uri("/ws").header(HttpHeaders.ORIGIN, publicSettings.publicOrigin)
+                    .cookie(publicSettings.cookieName(), login.token()).exchange().expectStatus().isUnauthorized();
         } finally { telegram.close(); db.close(); }
     }
 
@@ -95,7 +101,9 @@ class LocalLoginTest {
             var local = db.loginLocal(null).block().session();
             assertNotEquals(existing.session().userId, local.userId);
             assertNull(local.username);
-            assertEquals("Ｔｅｓｔ Ｆｌｙ", db.authenticate(existing.token(), false).block().username);
+            AuthSession ordinary = db.authenticate(existing.token(), false).block();
+            assertEquals("Ｔｅｓｔ Ｆｌｙ", ordinary.username);
+            assertFalse(ordinary.canEditSettings());
         } finally { db.close(); }
     }
 }

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="144" viewBox="0 0 256 144" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="paint" x2=".12" y2="1">
+      <stop stop-color="#ffd469"/><stop offset=".3" stop-color="#f4a820"/>
+      <stop offset=".7" stop-color="#d86a15"/><stop offset="1" stop-color="#a24114"/>
+    </linearGradient>
+    <linearGradient id="hood" x2=".4" y2="1">
+      <stop stop-color="#ffe398"/><stop offset="1" stop-color="#eb9221"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".35" y2="1">
+      <stop stop-color="#e2f9ff" stop-opacity=".78"/><stop offset="1" stop-color="#7096a0" stop-opacity=".38"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="#fff1c5"/><stop offset="1" stop-color="#96949a"/>
+    </linearGradient>
+  </defs>
+  <!-- The open cockpit and the driver are layered behind this shell. -->
+  <path d="M43 67 63 58 91 58 107 66 155 67 165 58 201 59 228 69 239 81 221 93 26 91 19 77Z"
+        fill="url(#hood)" stroke="#42271e" stroke-width="3"/>
+  <path d="M45 67 64 61 94 62 107 69 155 70 164 63 184 64 172 73 75 82 43 77Z" fill="#442c27"/>
+  <path d="M17 78Q19 71 37 71L77 77 133 73 168 68 205 70 230 76 244 85 247 103 239 115 204 119 18 116 10 106 11 88Z"
+        fill="url(#paint)" stroke="#40231b" stroke-width="3.5"/>
+  <path d="M165 66 145 38 155 35 178 62 186 67Z" fill="url(#glass)" stroke="#37454a" stroke-width="3"/>
+  <path d="M151 40 169 62M151 38l6-1" fill="none" stroke="#fff7d4" stroke-width="2"/>
+  <path d="M159 66q11-7 18-1l-2 6-13 2Z" fill="#f5ab2d" stroke="#5d351e" stroke-width="2"/>
+  <path d="M15 82 32 80 37 85 17 91 12 89Z" fill="#e34139" stroke="#612a28" stroke-width="2"/>
+  <path d="M17 84l13-2" fill="none" stroke="#ffaba0" stroke-width="2"/>
+  <path d="M41 81Q91 85 154 77L190 74 211 79M159 78 153 106 87 111 74 105 73 85" fill="none" stroke="#984c1b" stroke-width="2"/>
+  <path d="M67 87 99 96 143 91M75 108l26-12 41 4" fill="none" stroke="#9a4d1e" stroke-width="3"/>
+  <path d="M67 85 99 94 142 89M77 106l22-12 42 4M124 83l13-1" fill="none" stroke="#ffd170" stroke-width="2"/>
+  <path d="M12 105 33 109 170 108 203 104 242 104 240 114 204 120 26 117 11 111Z" fill="#723922"/>
+  <path d="M17 111 40 114 155 113" fill="none" stroke="#f0a742" stroke-width="2"/>
+  <path d="M25 115a24 24 0 0 1 48 1M164 116a24 24 0 0 1 48 0" fill="#29232a" stroke="#4d2c22" stroke-width="3"/>
+  <!-- Vesta's X-shaped nose, narrow lights and lower intake. -->
+  <path d="M203 80 233 82 245 88 245 105 235 116 207 119 211 106 205 98 195 90Z" fill="#3b3336" stroke="#472923" stroke-width="2"/>
+  <path d="M202 83 222 86 216 91 198 88ZM234 86l10 3-1 6-10-3Z" fill="#fff2b5" stroke="#9e702f" stroke-width="1.5"/>
+  <path d="M206 90 221 98 209 109M243 93l-12 6 8 11" fill="none" stroke="url(#chrome)" stroke-width="3"/>
+  <path d="M220 91h12l-3 4-8-1ZM217 106l18-1-4 8-18 2Z" fill="#191b22"/>
+  <ellipse cx="226" cy="94" rx="4" ry="2.4" fill="#c1bcc0"/>
+  <path d="m223 94 6-1-3 2" fill="none" stroke="#3b3336" stroke-width="1"/>
+  <path d="M221 101h11l-1 4-11 1Z" fill="#f2e3b7"/>
+  <path d="M218 112l9-2M238 102l4-3" fill="none" stroke="#63575a" stroke-width="1.4"/>
+</svg>

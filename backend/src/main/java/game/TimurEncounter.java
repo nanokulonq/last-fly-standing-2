@@ -232,10 +232,6 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
         if (tongue) bossCooldown = tongueCooldown(e);
         kickReadyAt = kicking ? now + KirillSettings.ticks(KICK_COOLDOWN) : previousKickReady;
     }
-    static void displace(Engine e, Player p, double dx, double dy) {
-        p.forcedVx = dx / (DISPLACE_TICKS * DT); p.forcedVy = dy / (DISPLACE_TICKS * DT);
-        p.forcedUntil = e.motionTick + DISPLACE_TICKS + 1;
-    }
     void kick(Engine e, double oldBossX, double oldBossY) {
         if (!e.targets.canAct(e.targets.primary()) || e.motionTick < kickReadyAt || kickCooldown > 1e-9 || e.settings.bossKickDistance() == 0) return;
         boolean kicked = false;
@@ -252,7 +248,8 @@ final class TimurEncounter extends TongueAttack implements BossEncounter {
             }
             if (distance < 1e-9) { dx = Math.cos(body().angle); dy = Math.sin(body().angle); distance = 1; }
             Classes.hurt(e, p, e.combat().kick());
-            if (p.id > 0 && e.targets.canAct(e.targets.primary()) && e.vulnerable(p)) displace(e, p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance());
+            if (p.id > 0 && e.targets.canAct(e.targets.primary()) && e.vulnerable(p))
+                e.displace(p, dx / distance * e.settings.bossKickDistance(), dy / distance * e.settings.bossKickDistance(), DISPLACE_TICKS);
             kicked = true;
         }
         if (kicked) kickCooldown = KICK_COOLDOWN;

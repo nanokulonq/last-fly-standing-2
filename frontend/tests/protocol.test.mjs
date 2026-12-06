@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA_WIDTH, ARENA_HEIGHT } from '../src/arenaGeometry.mjs';
-import { BrunoPhase, DIMA_BOSS, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
+import { FrameSection } from '../src/frameSections.mjs';
+import { BrunoPhase, CarPhase, FightPhase, KirillEffect, KirillFlight, KirillPhase, decodeFrame, isCutscene, movement, dashDirection, idleKit, clipKirillMovement } from '../src/protocol.mjs';
 
 test('binary frame decodes header, actor, projectile and removal', () => {
   const buffer = new ArrayBuffer(549), v = new DataView(buffer); let p = 0;
@@ -121,6 +122,42 @@ function kirillFrame(withNuke = false) {
   return data;
 }
 
+test('Kirill finale and Parting Gift decode together in both frame formats', () => {
+  const previous = kirillFrame(), carOffset = previous.byteLength;
+  assert.equal(decodeFrame(previous).kirill.car.hp, 0);
+  new DataView(previous).setFloat32(96, 100, true);
+  const echoOffset = carOffset + 52;
+  const legacy = new Uint8Array(echoOffset + 44), view = new DataView(legacy.buffer);
+  legacy.set(new Uint8Array(previous));
+  const sectionId = FrameSection.kirillFinale;
+  view.setInt32(KIRILL_SECTION_OFFSET, sectionId, true);
+  view.setInt32(KIRILL_SECTION_OFFSET + 4, KirillPhase.finale, true);
+  const floats = [700, 600, 90, 100, 0, 1430, 600];
+  floats.forEach((value, i) => view.setFloat32(carOffset + i * 4, value, true));
+  view.setInt32(carOffset + 28, CarPhase.warning, true);
+  view.setInt32(carOffset + 32, 4, true);
+  view.setFloat32(carOffset + 44, .75, true);
+  [FrameSection.aceEchoes, 1, 1, 7, 0, -1].forEach((value, i) => view.setInt32(echoOffset + i * 4, value, true));
+  [800, 600, 0, 7, 10].forEach((value, i) => view.setFloat32(echoOffset + 24 + i * 4, value, true));
+  const sections = sectionsOf(sectionFrame(previous)).filter(s => s.id !== FrameSection.volt);
+  const modern = () => envelope([...sections,
+    { id: sectionId, flags: 1, payload: legacy.subarray(KIRILL_SECTION_OFFSET, echoOffset) },
+    { id: FrameSection.aceEchoes, flags: 1, payload: legacy.subarray(echoOffset) },
+  ]);
+  assert.deepEqual(decodeFrame(legacy.buffer), decodeFrame(modern()));
+  assert.deepEqual(decodeFrame(modern()).aceEchoes, [{ id: 1, owner: 7, until: 0, lastShot: -1, x: 800, y: 600, angle: 0, hp: 7, maxHp: 10 }]);
+  assert.deepEqual(decodeFrame(modern()).kirill.car, { x: 700, y: 600, hp: 90, maxHp: 100, angle: 0, endX: 1430, endY: 600,
+    phase: CarPhase.warning, frost: { stacks: 4, freezeUntil: 0, freezePower: 0, scale: .75 }, stunUntil: 0 });
+  for (const [offset, value] of [[0, -1], [8, 101], [16, 4], [20, ARENA_WIDTH + 1], [44, 1.5]]) {
+    const original = view.getFloat32(carOffset + offset, true);
+    view.setFloat32(carOffset + offset, value, true);
+    assert.throws(() => decodeFrame(modern()), /Yaroslav/);
+    view.setFloat32(carOffset + offset, original, true);
+  }
+  view.setInt32(carOffset + 28, 3, true);
+  assert.throws(() => decodeFrame(modern()), /Yaroslav/);
+});
+
 test('Kirill section decodes actor controls, hazard deltas and effects with or without pickups', () => {
   for (const withNuke of [false, true]) {
     const { kirill, pickups, kickTime } = decodeFrame(kirillFrame(withNuke));
@@ -138,7 +175,7 @@ test('Kirill section decodes actor controls, hazard deltas and effects with or w
     assert.deepEqual(kirill.dimaFrost, { stacks: 3, freezeUntil: 500, freezePower: .25, scale: Math.fround(.8) });
   }
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.angel), true);
-  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.duo), false);
+  assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.finale), false);
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.transformation), true);
   assert.equal(isCutscene(BrunoPhase.dormant, FightPhase.opening, KirillPhase.final), false);
 });

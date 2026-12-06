@@ -41,8 +41,11 @@ public record KirillSettings(
         double dimaVolleyInterval,
         int obstacleCount,
         double obstacleRadius,
-        double speed) {
-    private static final KirillSettings DEFAULTS = new KirillSettings(30.0, 30.0, 1.0, 0.35, 0.1, 0.32, 0.9, 0.75, 0.5, 0.65, 10.0, 0.5, 1.37, 1.5, 0.5, 51.0, 91.0, 86.0, 140.0, 88.0, 64.0, 48.0, 12.0, 29.0, 46.0, 32.0, 175.0, 255.0, 7.0, 260.0, 0.8, 2.0, 1.35, 3.0, 330.0, 8, 1.6, 5, 58.0, 400.0);
+        double speed,
+        double yaroslavRadiusX,
+        double yaroslavRadiusY,
+        double yaroslavSpeed) {
+    private static final KirillSettings DEFAULTS = new KirillSettings(30.0, 30.0, 1.0, 0.35, 0.1, 0.32, 0.9, 0.75, 0.5, 0.65, 10.0, 0.5, 1.37, 1.5, 0.5, 51.0, 91.0, 86.0, 140.0, 88.0, 64.0, 48.0, 12.0, 29.0, 46.0, 32.0, 175.0, 255.0, 7.0, 260.0, 0.8, 2.0, 1.35, 3.0, 330.0, 8, 1.6, 5, 58.0, 400.0, 110.0, 44.0, 840.0);
     public static KirillSettings defaults() { return DEFAULTS; }
 
     public KirillSettings {
@@ -115,6 +118,11 @@ public record KirillSettings(
         Settings.check(obstacleCount, 0.0, 5.0);
         Settings.check(obstacleRadius, 20.0, 200.0);
         Settings.check(speed, 0.0, 1500.0);
+        yaroslavRadiusX = 110.0;
+        Settings.check(yaroslavRadiusX, 10.0, 250.0);
+        yaroslavRadiusY = 44.0;
+        Settings.check(yaroslavRadiusY, 10.0, 250.0);
+        Settings.check(yaroslavSpeed, 0.0, 1800.0);
     }
 
     static int ticks(double seconds) { return (int) Math.round(seconds / Engine.DT); }
