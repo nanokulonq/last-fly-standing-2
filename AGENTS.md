@@ -82,6 +82,17 @@ After functionality changes, run relevant tests, add meaningful coverage when ne
 
 Stop servers started for verification and confirm their ports are free before finishing unless asked to keep them running. Stop only processes started for the task. Stop this project's Vite server before reinstalling locked native dependencies; never terminate unrelated Node processes.
 
-## Git and scope
+## Git workflow and scope
 
-Stage only task-related files. Commit and push when requested; this does not authorize restart or deployment. Do not reset unrelated work, discard files, rewrite history or force-push without explicit authorization. An authorized history rewrite must protect concurrent changes with an explicit force-with-lease expectation. Keep builds, dependencies, caches, local environment files and credentials out of Git.
+Deliver every task that changes repository files through this flow unless the user says otherwise:
+
+1. **Sync `master`.** Run `git fetch origin`, switch to `master` and fast-forward it with `git pull --ff-only origin master`. If local `master` has diverged or uncommitted work blocks the switch, stop and ask; never reset, discard or stash user work to get there.
+2. **Create a task branch.** Branch from the updated `master` and switch to it: `git switch -c <short-kebab-task-name>`. A follow-up to a task whose branch or pull request is still open continues on that branch.
+3. **Implement** under the [required workflow](#required-workflow-and-documentation), including documentation and verification.
+4. **Commit and resync.** Commit only task-related files with a concise imperative message. Then run `git fetch origin`; if `origin/master` gained commits, merge them with `git merge origin/master`, resolve conflicts preserving the intent of both sides, re-run the affected verification and commit the merge. Ask the user when the correct resolution is unclear.
+5. **Push and open a pull request.** Run `git push -u origin <branch>`, then `gh pr create --base master` with a summary of the change and the verification actually performed. Do not merge the pull request unless asked. If `gh` is unavailable or unauthenticated, push the branch and give the user the compare link.
+6. **Direct access.** If the current user may push directly to `master`, skip steps 2 and 5: commit on `master`, resync with `git pull --rebase origin master` (this rebases only unpushed local commits), then `git push origin master`.
+
+Direct access requires `gh repo view --json viewerPermission` to report `WRITE`, `MAINTAIN` or `ADMIN` and no rule blocking the push. `gh api repos/{owner}/{repo}/rules/branches/master` lists active ruleset rules; if it contains `update` or `pull_request`, direct access exists only when each listed ruleset reports `always` from `gh api repos/{owner}/{repo}/rulesets/<id> --jq .current_user_can_bypass`. Treat enabled classic branch protection, an unclear result or a rejected push to `master` as no direct access and use the branch and pull request flow.
+
+Stage only task-related files. Committing and pushing under this flow does not authorize restart or deployment. Do not reset unrelated work, discard files, rewrite history or force-push without explicit authorization. An authorized history rewrite must protect concurrent changes with an explicit force-with-lease expectation. Keep builds, dependencies, caches, local environment files and credentials out of Git.
