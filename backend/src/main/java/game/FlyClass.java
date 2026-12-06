@@ -18,8 +18,7 @@ abstract class FlyClass {
     void step(Engine e, Engine.Player p) { }
     void dash(Engine e, Engine.Player p) { }
     void hit(Engine e, Engine.Player p, Engine.Bullet shot, CombatTarget target, long life, double actual) { }
-    // Called for positive rounded incoming damage before Rewind or HP loss.
-    boolean absorbDamage(Engine e, Engine.Player p) { return false; }
+    boolean damageImmune(Engine e) { return false; }
     // Called after positive rounded HP loss, including lethal damage, before death cleanup.
     void hurt(Engine e, Engine.Player p, double actual) { }
     // Called after the owner's shot and Ghost duration reduction.
@@ -32,6 +31,7 @@ abstract class FlyClass {
     void castQ(Engine e, Engine.Player p, double x, double y) { }
     void castE(Engine e, Engine.Player p, double x, double y) { }
     void died(Engine e, Engine.Player p) { qUntil = eUntil = 0; }
+    void clearDeployables() { }
     void memberLost(Engine e, int id) { }
     void flushReactions(Engine e, Engine.Player p) { }
 
@@ -51,7 +51,6 @@ abstract class FlyClass {
     Projectiles.Definition projectile(Engine e, Engine.Player p) { return kind.projectile(); }
     // Overlapping zones use the strongest modifier, preserving non-stacking Icy Mist.
     double targetScale(Engine e, Engine.Player p, CombatTarget target) { return 1; }
-    boolean interceptArrow(Engine e, Engine.Player p, ArrowRain.Arrow arrow) { return false; }
 
     final void frame(ByteBuffer out) {
         resources(out);

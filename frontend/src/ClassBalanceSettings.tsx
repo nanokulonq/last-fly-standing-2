@@ -6,7 +6,7 @@ export const defaultClassSettings = defaultSettings.classes;
 
 export function ClassBalanceOptions({ values, disabled }: { values: ClassSettings; disabled: boolean }) {
   return <div className="class-balance">
-    <p className="settings-help">{t("Weapon multipliers apply to shared projectile damage. Companion damage multiplies the owner's weapon; On Target! multiplies it again. Volt discharge damage applies to the passive and Blink. Symbiote's Life Force uses other combatants' combined HP, including fallen allies; its mark amplifies all boss damage and Common Cause heals from actual damage. Growth requires no damage taken.")}</p>
+    <p className="settings-help">{t("Weapon multipliers apply to shared projectile damage. Companion damage multiplies the owner's weapon. Volt discharge damage applies to the passive and Blink. Symbiote's Life Force uses other combatants' combined HP, including fallen allies; its mark amplifies all boss damage and Common Cause heals from actual damage. Growth requires no damage taken.")}</p>
     <SettingsFields category="classes" values={{ classes: values }} disabled={disabled}/>
   </div>;
 }

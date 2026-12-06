@@ -118,8 +118,6 @@ export type ClassSettings = {
   queenMaxBrood: number;
   queenSpawnInterval: number;
   queenCompanionDamageMultiplier: number;
-  queenFocusDamageMultiplier: number;
-  queenShieldCharges: number;
   cryoDamageMultiplier: number;
   cryoQCooldown: number;
   cryoECooldown: number;

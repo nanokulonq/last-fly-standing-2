@@ -14,8 +14,6 @@ public record ClassSettings(
         int queenMaxBrood,
         double queenSpawnInterval,
         double queenCompanionDamageMultiplier,
-        double queenFocusDamageMultiplier,
-        int queenShieldCharges,
         double cryoDamageMultiplier,
         double cryoQCooldown,
         double cryoECooldown,
@@ -56,7 +54,7 @@ public record ClassSettings(
         double symbioteQDamageBonusPercent,
         double symbioteQDuration,
         double symbioteQHealthCost) {
-    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 12.0, 40.0, 3, 3.0, 0.5, 2.0, 3, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 0.0, 15.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 100.0, 10.0, 2.0, 0.5, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
+    private static final ClassSettings DEFAULTS = new ClassSettings(1.0, 12.0, 20.0, 10, 4.0, 3.0, 1.0, 15.0, 30.0, 3, 3.0, 0.5, 1.0, 12.0, 25.0, 10, 1.0, 1.0, 10, 1, 2, 200.0, 1.0, 0.0, 2.0, 2.0, 6.0, 60.0, 10.0, 2.0, 3.0, 0.0, 15.0, 3.0, 1.0, 1.0, 60.0, 10.0, 50.0, 2.0, 400.0, 100.0, 10.0, 2.0, 0.5, 400.0, 50.0, 100.0, 20.0, 100.0, 5.0, 1.0);
     public static ClassSettings defaults() { return DEFAULTS; }
 
     public ClassSettings {
@@ -72,8 +70,6 @@ public record ClassSettings(
         Settings.check(queenMaxBrood, 1.0, 12.0);
         Settings.check(queenSpawnInterval, 0.1, 600.0);
         Settings.check(queenCompanionDamageMultiplier, 0.0, 100.0);
-        Settings.check(queenFocusDamageMultiplier, 0.0, 100.0);
-        Settings.check(queenShieldCharges, 1.0, 10.0);
         Settings.check(cryoDamageMultiplier, 0.0, 100.0);
         Settings.check(cryoQCooldown, 0.1, 600.0);
         Settings.check(cryoECooldown, 0.1, 600.0);

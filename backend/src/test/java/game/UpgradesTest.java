@@ -96,13 +96,16 @@ class UpgradesTest {
         assertEquals(360, p.kit.qUntil); assertEquals(e.settings.classes().aceMaxStacks() + 2, ((Ace)p.kit).stacks);
         assertEquals(Math.round(e.settings.classes().aceECooldown() * .64 * 60), p.kit.eReady);
         e = arena("QUEEN"); p = e.players.get(1); var q = (Queen)p.kit;
-        add(p, BIG_FAMILY, 2); add(p, FAST_HATCHING, 2); add(p, DENSE_SWARM, 2);
+        add(p, BIG_FAMILY, 2); add(p, FAST_HATCHING, 2);
         p.kit.reset(e, p); assertEquals(Upgrades.broodTicks(e, p), q.broodAt);
         for (int i = 0; i < 10; i++) { e.motionTick = q.broodAt; q.step(e, p); }
         assertEquals(e.settings.classes().queenMaxBrood() + 2, q.brood);
-        q.castE(e, p, 0, 0); assertEquals((e.settings.classes().queenShieldCharges() + 2) * q.brood, q.shield);
+        q.castE(e, p, 0, 0); assertEquals(0, q.brood);
+        int shell = e.pickups.decoyTarget(e, p.x, p.y);
+        assertTrue(shell < 0);
         p.hp = 0; e.pickups.apply(e, e.players.get(2), Pickups.Kind.REVIVE);
         assertEquals(e.motionTick + Upgrades.broodTicks(e, p), q.broodAt);
+        assertNotNull(e.pickups.target(e, shell));
     }
 
     @Test void frostRaresUseEachTargetsStacksAtImpactAndKeepMeltIntervalAfterOwnerLeaves() {
@@ -202,22 +205,14 @@ class UpgradesTest {
         assertEquals(a.eUntil + 126, a.stackUntil);
     }
 
-    @Test void newQueenCardsAffectCompanionsOnlyAndExpandActualArrowInterception() {
-        Engine e = arena("QUEEN"); var p = e.players.get(1); var q = (Queen)p.kit;
-        for (var c : List.of(SELECT_BROOD, HOLD_FORMATION, COORDINATED_FIRE, WIDE_SHIELD)) add(p, c, 2);
-        q.castQ(e, p, 0, 0); assertEquals(480, q.qUntil); e.classes.shoot(e, p);
+    @Test void selectBroodAffectsCompanionDamageOnly() {
+        Engine e = arena("QUEEN"); var p = e.players.get(1);
+        add(p, SELECT_BROOD, 2);
+        e.classes.shoot(e, p);
         double own = Classes.damage(e, p);
         assertEquals(own, e.bullets.getFirst().damage);
-        assertEquals(Engine.round(own * e.settings.classes().queenCompanionDamageMultiplier() * 1.24
-                * (e.settings.classes().queenFocusDamageMultiplier() + .4)), e.bullets.getLast().damage);
-        q.castE(e, p, 0, 0); var arrow = timur(e).rain.spawn(e, p.x, p.y + 114, 0, 0);
-        for (int i = 0; i < ArrowRain.NODES; i++) {
-            arrow.oldX[i] = arrow.x[i] = p.x + i;
-            arrow.oldY[i] = arrow.y[i] = p.y + 114;
-        }
-        add(p, WIDE_SHIELD, 0); assertFalse(q.interceptArrow(e, p, arrow));
-        add(p, WIDE_SHIELD, 2); int charges = q.shield;
-        assertTrue(q.interceptArrow(e, p, arrow)); assertEquals(charges - 1, q.shield);
+        assertEquals(Engine.round(own * e.settings.classes().queenCompanionDamageMultiplier() * 1.24),
+                e.bullets.getLast().damage);
     }
 
     @Test void newCryoCardsApplyCooldownDurationDamageAndFreezeToEveryTarget() {
@@ -270,12 +265,12 @@ class UpgradesTest {
         assertEquals(healing - Math.floor((healing + 1e-9) * 10) / 10, s.allyRemainder, 1e-8);
     }
 
-    @Test void extendedPoolsKeepAllSevenRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
+    @Test void extendedPoolsKeepAllCompatibleRaresIncludingSoloSymbioteLinksAndSkipReachedFloors() {
         for (String kind : List.of("ACE", "QUEEN", "CRYO", "VOLT", "SYMBIOTE")) {
             Engine e = arena(kind); e.leave(2); e.wave = 2; var p = e.players.get(1);
             assertEquals(11, Arrays.stream(Upgrades.Card.values()).filter(c -> c.owner == null && Upgrades.available(p, c)).count());
             List<Upgrades.Card> pool = Arrays.stream(Upgrades.Card.values()).filter(c -> kind.equals(c.owner) && Upgrades.available(p, c)).toList();
-            assertEquals(7, pool.size());
+            assertEquals(kind.equals("QUEEN") ? 3 : 7, pool.size());
             for (var expected : pool) {
                 for (var c : pool) add(p, c, c == expected ? 0 : Upgrades.STACK_LIMIT);
                 e.upgrades.open(e); assertEquals(List.of(expected), p.upgrades.rare);

@@ -3,6 +3,7 @@ import { Fly, flyTextures } from '../Fly';
 import { ClassVfx } from '../ClassVfx';
 import { CryoSkillVfx } from '../CryoSkillVfx';
 import { AceEchoVfx } from '../AceEchoVfx';
+import { QueenVfx } from '../QueenVfx';
 import { SymbiotePassiveVfx } from '../SymbiotePassiveVfx';
 import { combatEvents, type Actor } from '../store';
 import { VoltSkillVfx } from '../VoltSkillVfx';
@@ -19,9 +20,9 @@ export class ClassView {
   readonly effects: ClassVfx;
   private destroyed = false;
   constructor(art: Art, kind: number) { this.visual = new Fly(art, kind); this.effects = new ClassVfx(art); }
-  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number, mistRadius = 155, aceMax = 10, shieldRadius = 85) {
+  update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax: number, mistRadius = 155, aceMax = 10) {
     this.visual.setKind(classDefinition(actor.kit.kind).skin);
-    this.effects.update(actor, tick, dt, angle, playing, voltMax, mistRadius, aceMax, shieldRadius);
+    this.effects.update(actor, tick, dt, angle, playing, voltMax, mistRadius, aceMax);
   }
   reset() { this.visual.reset(); this.effects.reset(); }
   destroy() {
@@ -55,7 +56,8 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
       if (symbiote && parasites) { symbiote.layer.addChild(parasites.layer); symbiote.overlay.addChild(parasites.overlay); }
       const cryo = definition.id === 2 ? new CryoSkillVfx() : undefined;
       const echoes = definition.id === 0 ? new AceEchoVfx(art) : undefined;
-      const layer = symbiote?.layer ?? effects?.layer ?? cryo?.layer ?? echoes?.layer ?? new Container();
+      const queen = definition.id === 1 ? new QueenVfx(art) : undefined;
+      const layer = symbiote?.layer ?? effects?.layer ?? cryo?.layer ?? echoes?.layer ?? queen?.layer ?? new Container();
       let destroyed = false;
       return { layer, overlay: symbiote?.overlay, createActor: () => new ClassView(art, definition.skin),
         update: c => {
@@ -64,12 +66,13 @@ export const classViews: Registry<number, void, ClassModule> = viewRegistry(clas
           cryo?.update(c);
           arc?.update(c);
           echoes?.update(c);
+          queen?.update(c);
           if (!effects) return;
           if (!c.clearingCombat) for (const event of combatEvents.volt)
             effects.trigger(event, Math.max(0, (c.world.tick - event.tick) / 60 + c.extrapolate));
           effects.update(c.cinematic ? 0 : c.elapsed);
         },
-        reset: () => { effects?.reset(); arc?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); echoes?.reset(); },
+        reset: () => { effects?.reset(); arc?.reset(); symbiote?.reset(); cryo?.reset(); parasites?.reset(); echoes?.reset(); queen?.reset(); },
         destroy: () => {
           if (destroyed) return; destroyed = true;
           effects?.reset(); symbiote?.reset(); layer.destroy({ children: true, texture: false });

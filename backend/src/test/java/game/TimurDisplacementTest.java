@@ -153,10 +153,10 @@ class TimurDisplacementTest {
         contact(e); e.step(); assertEquals(98, p.hp);
         e = arena(0); p = e.players.get(1); contact(e); e.step(); assertEquals(100, p.hp);
     }
-    @Test void kickRespectsQueenShieldAndCanKillWithoutMovingADeadFly() {
+    @Test void kickRespectsMoltAndCanKillWithoutMovingADeadFly() {
         Engine e = arena(300); Engine.Player p = e.players.get(1); contact(e);
-        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick); ((Queen)p.kit).brood = 3; ((Queen)p.kit).shield = 9; p.kit.eUntil = 900;
-        e.step(); assertEquals(100, p.hp); assertEquals(3, ((Queen)p.kit).brood); assertEquals(8, ((Queen)p.kit).shield);
+        p.kit = Classes.QUEEN.create(e.settings.classes(), e.motionTick); ((Queen)p.kit).brood = 3; p.kit.eUntil = 360;
+        e.step(); assertEquals(100, p.hp); assertEquals(3, ((Queen)p.kit).brood); assertEquals(0, p.forcedUntil);
         e = arena(300); p = e.players.get(1); contact(e); p.hp = 1;
         e.step(); assertEquals(0, p.hp); assertEquals(0, p.forcedUntil); assertEquals(Engine.State.DEFEAT, e.state);
     }

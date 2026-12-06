@@ -6,7 +6,7 @@ export type UpgradeCard = { id: string; title: string; description: string; rari
 export type Progression = {
   stacks: Record<string, number>; stats: Partial<Settings>; classes: Partial<Settings['classes']>;
   common: UpgradeCard[]; rare: UpgradeCard[]; commonPick: string; rarePick: string; ready: boolean;
-  inertiaSeconds: number; afterburnSpeedPercent: number; overloadMaxSeconds: number; focusSeconds: number; shieldRadius: number;
+  inertiaSeconds: number; afterburnSpeedPercent: number; overloadMaxSeconds: number;
   mistSeconds: number; freezeSeconds: number; healingReceivedPercent: number; pickupRadius: number;
   afterburnSeconds: number; mistRadius: number; frostSeconds: number; frostDamagePercent: number; fallenDamagePercent: number;
   beamWidth?: number; arcWidth?: number; arcReach?: number; returnPercent?: number;

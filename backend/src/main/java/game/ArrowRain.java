@@ -107,7 +107,6 @@ final class ArrowRain implements ArenaHazards.Source {
                     if (length > 0) { a.x[n] += dx / length * move; a.y[n] += dy / length * move; }
                 }
             }
-            if (intercept(e, a)) { remove(index); continue; }
             damage(e, a);
             if (a.mode == 2 && Math.hypot(a.x[NODES - 1] - mx, a.y[NODES - 1] - my) < .01) {
                 swallowedTick = e.motionTick; mouthOpenUntil = e.motionTick + 13; remove(index);
@@ -116,10 +115,6 @@ final class ArrowRain implements ArenaHazards.Source {
                 else if (a.entered) remove(index);
             }
         }
-    }
-    private static boolean intercept(Engine e, Arrow a) {
-        for (Engine.Player p : e.players.values()) if (p.alive() && p.kit.interceptArrow(e, p, a)) return true;
-        return false;
     }
     private static void damage(Engine e, Arrow a) {
         for (Engine.Player p : e.players.values()) if (e.vulnerable(p)) {

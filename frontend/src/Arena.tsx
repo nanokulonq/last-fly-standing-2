@@ -294,7 +294,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
           entity.health.update(player.hp, playerSettings(room, player.id).playerHp);
           const balance = playerSettings(room, player.id).classes;
           entity.classView.update(player, displayMotion, cinematic ? 0 : dt, angle, living, balance?.voltMaxCharges ?? 10,
-            room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10, room.players.find(p => p.id === player.id)?.upgrades?.shieldRadius ?? 85);
+            room.players.find(p => p.id === player.id)?.upgrades?.mistRadius ?? 155, balance?.aceMaxStacks ?? 10);
         }
         for (const [key, entity] of actors) if (!room.players.some(p => p.id === key)) { entity.classView.destroy(); entity.body.destroy({ children: true }); actors.delete(key); }
         if (!cameraFollowed) {

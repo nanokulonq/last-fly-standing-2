@@ -63,7 +63,7 @@ if (query.has('static')) rare.splice(0, 3,
   { id: 'LIVE_WIRE', title: 'Live Wire', description: '+20 discharge damage.', unit: 'HP', current: 0, next: 20, stacks: 0, rarity: 'RARE' });
 const progress: Progression = { stacks: {}, stats: {}, classes: {}, common, rare: query.has('commonOnly') ? [] : rare,
   commonPick: '', rarePick: '', ready: false, inertiaSeconds: 1.5, afterburnSpeedPercent: 60, overloadMaxSeconds: 8,
-  focusSeconds: 6, shieldRadius: 85, mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
+  mistSeconds: 6, freezeSeconds: 5, healingReceivedPercent: 100, pickupRadius: 42,
   afterburnSeconds: 4, mistRadius: 155, frostSeconds: 1, frostDamagePercent: 0, fallenDamagePercent: 0 };
 const room: Room = { code: 'PREVIEW', host: 1, state: 'PLAYING', epoch: 1, elapsed: 90, wave: 2, choosingUpgrades: true,
   mode: 'WAVES', selectedBoss: 'TIMUR', encounter: 'TIMUR', settings: structuredClone(defaultSettings), bossMaxHp: 5000,

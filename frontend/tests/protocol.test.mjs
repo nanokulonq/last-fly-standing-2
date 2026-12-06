@@ -339,6 +339,44 @@ function sectionsOf(buffer) {
   return sections;
 }
 
+test('Queen dives and untimed shells decode in both layouts with bounded state', () => {
+  const base = voltFrame().slice(0, 340);
+  const actor = new DataView(base);
+  actor.setInt32(228, 1, true);
+  const queen = new Uint8Array(72), field = new DataView(queen.buffer);
+  for (const [at, n] of [[0, FrameSection.queen], [4, 1], [8, 0], [12, 9], [16, 30], [20, 5], [40, 1], [44, 11], [48, 7]])
+    field.setInt32(at, n, true);
+  for (const [at, n] of [[24, 450], [28, 760], [32, 800], [36, 600], [52, 550], [56, 760], [60, .5], [64, 4], [68, 10]])
+    field.setFloat32(at, n, true);
+
+  const legacy = () => {
+    const joined = new Uint8Array(base.byteLength + queen.byteLength);
+    joined.set(new Uint8Array(base));
+    joined.set(queen, base.byteLength);
+    return joined.buffer;
+  };
+  const sections = sectionsOf(sectionFrame());
+  sections.pop();
+  sections[2].payload = new Uint8Array(base, 216, 88);
+  const versionTwo = () => envelope([{ id: FrameSection.queen, flags: 1, payload: queen }, ...sections]);
+  const expected = {
+    strikes: [{ boss: 0, owner: 9, impactAt: 30, brood: 5, originX: 450, originY: 760, x: 800, y: 600 }],
+    shells: [{ id: 11, owner: 7, x: 550, y: 760, angle: .5, hp: 4, maxHp: 10 }],
+  };
+  assert.deepEqual(decodeFrame(legacy()).queen, expected);
+  assert.deepEqual(decodeFrame(versionTwo()).queen, expected);
+  assert.deepEqual(decodeFrame(base).queen, { strikes: [], shells: [] });
+  assert.throws(() => decodeFrame(legacy().slice(0, -1)));
+
+  for (const [at, n] of [[4, 17], [16, 31], [20, 0], [40, 41], [48, 9]]) {
+    const previous = field.getInt32(at, true);
+    field.setInt32(at, n, true);
+    assert.throws(() => decodeFrame(legacy()), /Swarm Strike|Molt/);
+    assert.throws(() => decodeFrame(versionTwo()), /Swarm Strike|Molt/);
+    field.setInt32(at, previous, true);
+  }
+});
+
 test('both wire formats accept ten actors with buffs and Volt state and reject an eleventh actor', () => {
   const sections = sectionsOf(sectionFrame()), originalBase = sections[0].payload, originalClasses = sections[2].payload;
   const base = new Uint8Array(80 + 10 * 60 + 12), baseView = new DataView(base.buffer);
