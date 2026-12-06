@@ -33,7 +33,7 @@ Inertia gains a stack on actual vulnerable-boss projectile damage or a successfu
 [Ace Fly progression](meta-progression.md#ace-fly-extensions) branches into guided weapon fire, dash echoes and orbiting discs. Guided weapon extensions use the effective stack cap, including capacity cards. Room balance exposes the [disc orbit radius](../content/settings/classes/ace.json).
 
 - **Q / Afterburner:** four seconds of ×1.6 movement, half dash cost and ×1.5 stamina regeneration; configured Q cooldown.
-- **E / Overload:** four seconds of the configured fire-rate multiplier and pinned stacks at the configured cap; hits extend duration by 12 ticks up to eight seconds from casting; configured E cooldown. Pinned stacks retain their expiry window after Overload.
+- **E / Overload.** The configured fire-rate multiplier and pinned stacks at the configured cap last four seconds. Hits extend the effect by 12 ticks up to eight seconds from casting. The configured E cooldown begins when the effect ends, including any extension. The HUD shows the remaining effect duration, then the cooldown. Pinned stacks retain their expiry window after Overload.
 
 The final emission rate still obeys [combat](combat.md)'s limit.
 

@@ -47,7 +47,8 @@ export class ClassVfx {
   update(actor: Actor, tick: number, dt: number, angle: number, playing: boolean, voltMax = 10, mistRadius = 155, aceMax = 10) {
     const k = actor.kit, alive = playing && actor.hp>0, q=k.qUntil>tick, e=k.eUntil>tick;
     this.root.visible = alive; this.mist.visible = alive && k.kind===2 && k.mistUntil>tick;
-    if (k.qReady>this.lastQ || k.eReady>this.lastE) this.castAge=0;
+    // Overload extensions move E readiness while the previous deadline is still in the future.
+    if (k.qReady>this.lastQ || k.eReady>this.lastE && (k.kind!==0 || this.lastE<=tick)) this.castAge=0;
     this.lastQ=k.qReady; this.lastE=k.eReady;
     this.castAge+=dt;
     this.cast.visible=k.kind!==3 && this.castAge<.5; this.cast.scale.set(1+this.castAge*4); this.cast.alpha=Math.max(0,1-this.castAge*2);

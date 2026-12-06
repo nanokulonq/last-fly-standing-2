@@ -21,7 +21,7 @@ export const kits = {
   ACE: { name: 'Ace Fly', role: 'Momentum & speed', passive: 'Inertia',
     description: 'Each hit on a vulnerable boss grants +8% fire rate and +4% projectile damage, up to 10 stacks. Stacks expire after 1.5 s without a hit. Dash adds one stack and refreshes them.',
     q: { name: 'Afterburner', icon: 'afterburner', cooldown: 12, description: 'For 4 s: movement speed ×1.6, dash cost ×0.5 and stamina regeneration +50%.' },
-    e: { name: 'Overload', icon: 'overload', cooldown: 20, description: 'For 4 s: fire rate ×3 and 10 Inertia stacks that cannot expire. Each boss hit adds 0.2 s, up to 8 s total from activation. Fire rate is capped at 100 shots/s.' } },
+    e: { name: 'Overload', icon: 'overload', cooldown: 20, description: 'For 4 s: fire rate ×3 and 10 Inertia stacks that cannot expire. Each boss hit adds 0.2 s, up to 8 s total from activation. Fire rate is capped at 100 shots/s. Cooldown starts when Overload ends.' } },
   QUEEN: { name: 'Broodmother', role: 'Swarm & firepower', passive: 'Brood',
     description: 'Start each wave with one companion. Gain one every 3 s without taking damage, up to three. Damage removes one companion. Each copies your weapon at ×0.5 damage.',
     q: { name: 'Swarm Strike', icon: 'queen-swarm-strike', cooldown: defaultClassSettings.queenQCooldown, description: swarmStrike },
@@ -60,7 +60,7 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
       e: { ...kits.VOLT.e, cooldown: c.voltECooldown, description: t("For {0} s: fill Capacitor to {1} charges and prevent charge consumption. Blink cooldown is at most {2} s, including any remaining cooldown.", c.voltEDuration, c.voltMaxCharges, displayStat(Math.min(c.voltQCooldown,c.voltOvervoltageQCooldown))) } },
     ACE: { ...ace, description: t("Boss hits and successful dashes grant Inertia, up to {0} stacks. Each adds 8% fire rate and {1}% damage. Stacks expire after {2} s without a refresh.{3}", c.aceMaxStacks, c.aceStackDamagePercent, (progress?.inertiaSeconds ?? 1.5), weapon(c.aceDamageMultiplier)),
       q: { ...ace.q, cooldown: c.aceQCooldown, description: t("For {0} s: movement speed ×{1}, dash cost ×0.5 and stamina regeneration +50%.", (progress?.afterburnSeconds ?? 4), (1 + (progress?.afterburnSpeedPercent ?? 60) / 100)) },
-      e: { ...ace.e, cooldown: c.aceECooldown, description: t("For 4 s: fire rate ×{0} and {1} pinned Inertia stacks. Boss hits add 0.2 s, up to {2} s from activation. Fire rate is capped at 100 shots/s.", c.aceOverloadRate, c.aceMaxStacks, (progress?.overloadMaxSeconds ?? 8)) } },
+      e: { ...ace.e, cooldown: c.aceECooldown, description: t("For 4 s: fire rate ×{0} and {1} pinned Inertia stacks. Boss hits add 0.2 s, up to {2} s from activation. Fire rate is capped at 100 shots/s. Cooldown starts when Overload ends.", c.aceOverloadRate, c.aceMaxStacks, (progress?.overloadMaxSeconds ?? 8)) } },
     QUEEN: { ...queen, description: t("Start each wave with one companion. Gain one every {0} s without taking damage, up to {1}. Each fires at ×{2} weapon damage.{3}", displayStat(c.queenSpawnInterval), c.queenMaxBrood, displayStat(c.queenCompanionDamageMultiplier), weapon(c.queenDamageMultiplier))
       + (ability === 'IMMORTALITY' ? '' : t(' Taking damage removes one companion.')),
       q: { ...queen.q, cooldown: c.queenQCooldown, description: t(swarmStrike) },
@@ -164,12 +164,13 @@ export function SkillBar({ actor }: { actor?: Actor }) {
       const symbiote = world.symbiote.states.get(actor.id);
       const until = kind === 'SYMBIOTE' ? slot === 'q' ? symbiote?.markUntil ?? 0 : symbiote?.linkUntil ?? 0
         : slot === 'q' ? kind === 'QUEEN' ? swarmUntil : state.qUntil : state.eUntil;
-      const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
+      const active = until > tick, pendingCooldown = active && kind === 'ACE' && slot === 'e';
+      const cooldown = pendingCooldown ? 0 : Math.max(0, (ready - tick) / 60);
       const unavailable = kind === 'SYMBIOTE' ? slot === 'q' ? actor.hp <= balance.symbioteQHealthCost || !world.bossHp && !gemActive : !world.actors.some(a => a.id !== actor.id && a.hp > 0)
         : kind === 'QUEEN' ? state.brood === 0 || slot === 'e' && shellCount >= queenShellLimit
         : slot === 'e' && kind === 'CRYO' && timurStacks + brunoStacks === 0;
       return <div className="skill-slot" key={slot}><button type="button" aria-label={`${t(skill.name)} (${slot.toUpperCase()})${cooldown > 0 ? t`, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
-        disabled={!canCast || cooldown > 0 || unavailable}
+        disabled={!canCast || ready > tick || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>
         <img src={skillIcon(skill.icon)} alt=""/>
         {cooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${cooldown / skill.cooldown * 100}%, #090c1240 0)` }}>{Math.ceil(cooldown)}</span>}

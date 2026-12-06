@@ -94,7 +94,7 @@ class UpgradesTest {
         add(p, RED_BULL, 2); add(p, EXTRA_TANK, 2); add(p, OVERCLOCKED_REACTOR, 2);
         e.skill(1, e.epoch, "Q", 0, 0); e.skill(1, e.epoch, "E", 0, 0);
         assertEquals(360, p.kit.qUntil); assertEquals(e.settings.classes().aceMaxStacks() + 2, ((Ace)p.kit).stacks);
-        assertEquals(Math.round(e.settings.classes().aceECooldown() * .64 * 60), p.kit.eReady);
+        assertEquals(Math.round(e.settings.classes().aceECooldown() * .64 * 60), p.kit.eReady - p.kit.eUntil);
         e = arena("QUEEN"); p = e.players.get(1); var q = (Queen)p.kit;
         add(p, BIG_FAMILY, 2); add(p, FAST_HATCHING, 2);
         p.kit.reset(e, p); assertEquals(Upgrades.broodTicks(e, p), q.broodAt);
@@ -201,7 +201,9 @@ class UpgradesTest {
         a.castE(e, p, 0, 0); assertEquals(e.motionTick + 240, a.eUntil);
         var shot = new Engine.Bullet(); shot.definition = Projectiles.ACE; shot.owner = p.id;
         for (int i = 0; i < 50; i++) e.classes.hit(e, shot, e.targets.primary(), 1);
-        assertEquals(a.overloadStart + 600, a.eUntil); a.step(e, p);
+        assertEquals(a.overloadStart + 600, a.eUntil);
+        assertEquals(e.settings.classes().eTicks(p.kit.kind), a.eReady - a.eUntil);
+        a.step(e, p);
         assertEquals(a.eUntil + 126, a.stackUntil);
     }
 

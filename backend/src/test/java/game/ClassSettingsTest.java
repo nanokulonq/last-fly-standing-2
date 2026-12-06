@@ -30,9 +30,15 @@ class ClassSettingsTest {
         for (int i = 0; i < 20; i++) Classes.dash(e, p);
         assertEquals(15, ((Ace)p.kit).stacks); assertEquals(5, Classes.damage(e, p));
         e.classes.cast(e, p, "Q", 0, 0); e.classes.cast(e, p, "E", 0, 0);
-        assertEquals(120, p.kit.qReady); assertEquals(180, p.kit.eReady);
+        assertEquals(120, p.kit.qReady); assertEquals(180, p.kit.eReady - p.kit.eUntil);
         assertEquals(17.6, Classes.rate(e, p), 1e-9); assertEquals(15, ((Ace)p.kit).stacks);
         e.classes.step(e); assertEquals(15, ((Ace)p.kit).stacks);
+        e.motionTick = 180;
+        e.classes.cast(e, p, "E", 0, 0);
+        assertEquals(240, p.kit.eUntil);
+        assertTrue(Classes.hurt(e, p, p.hp));
+        assertEquals(0, p.kit.eUntil);
+        assertEquals(180, p.kit.eReady - e.motionTick);
     }
     @Test void broodBalanceControlsGrowthDamageCooldownsAndRestart() throws Exception {
         Engine e = arena("QUEEN", """

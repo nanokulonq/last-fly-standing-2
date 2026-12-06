@@ -16,6 +16,7 @@ final class Ace extends FlyClass {
         clearDeployables();
     }
     @Override void died(Engine e, Engine.Player p) {
+        if (overload(e)) eReady -= eUntil - e.motionTick;
         super.died(e, p);
         dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
@@ -85,7 +86,11 @@ final class Ace extends FlyClass {
             if (discs == null) discs = new AceDiscs();
             discs.charge(e, p);
         }
-        if (overload(e)) eUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
+        if (overload(e)) {
+            int extendedUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
+            eReady += extendedUntil - eUntil;
+            eUntil = extendedUntil;
+        }
         if (!full || target == null || !e.targets.current(target, life) || !target.eligible() || e.cinematic()) return;
         if (shot.definition == Projectiles.TRACER && p.equipped == MetaProgress.Node.ZEROED_TARGET
                 || shot.definition == Projectiles.FAN_TRACER && p.equipped == MetaProgress.Node.WIDE_FRONT) {
@@ -99,8 +104,11 @@ final class Ace extends FlyClass {
         qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 240 + 60 * p.upgrades.count(Upgrades.Card.EXTRA_TANK);
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
-        eReady = e.motionTick + Math.max(1, (int)Math.round(p.upgrades.reduced(Upgrades.Card.OVERCLOCKED_REACTOR, e.settings.classes().aceECooldown(), .8) * 60)); overloadStart = e.motionTick;
-        eUntil = e.motionTick + 240; stacks = Upgrades.inertiaCap(e, p); stackUntil = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COASTING));
+        overloadStart = e.motionTick;
+        eUntil = overloadStart + 240;
+        eReady = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.OVERCLOCKED_REACTOR));
+        stacks = Upgrades.inertiaCap(e, p);
+        stackUntil = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COASTING));
     }
     @Override double speed(Engine e, Engine.Player p) { return afterburner(e) ? 1 + Upgrades.value(e, p, Upgrades.Card.AFTERBURN_THRUST) / 100 : 1; }
     @Override double dashCost(Engine e, Engine.Player p) { return afterburner(e) ? .5 : 1; }

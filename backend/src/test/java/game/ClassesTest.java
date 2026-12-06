@@ -50,16 +50,23 @@ class ClassesTest {
         steps(e,30); double x=p.x; e.step(); assertEquals(400*1.6*Engine.DT,p.x-x,1e-8);
         int ready=p.kit.qReady; cast(e,"Q"); assertEquals(ready,p.kit.qReady);
     }
-    @Test void overloadPinsStacksAndExtendsOnlyToEightSecondsFromTheOriginalCast() {
+    @Test void overloadPinsStacksForUpToEightSecondsAndThenStartsTheFullCooldown() {
         Engine e=arena("ACE"); Engine.Player p=e.players.get(1); cast(e,"E");
         assertEquals(10,((Ace)p.kit).stacks); assertEquals(10.8,Classes.rate(e,p),1e-8); assertEquals(240,p.kit.eUntil);
+        int cooldown = e.settings.classes().eTicks(p.kit.kind);
+        assertEquals(240 + cooldown, p.kit.eReady);
         Engine.Bullet shot=new Engine.Bullet(); shot.owner=1;
         for(int i=0;i<100;i++) e.classes.hit(e,shot,e.targets.primary(),1);
         assertEquals(480,p.kit.eUntil); steps(e,479); assertEquals(10,((Ace)p.kit).stacks);
+        cast(e, "E"); assertEquals(480, p.kit.eUntil);
         e.step(); assertFalse(((Ace)p.kit).overload(e));
         e.classes.hit(e,shot,e.targets.primary(),1); assertEquals(480,p.kit.eUntil);
-        assertEquals(1200,p.kit.eReady); e.settings=new Settings(1000,1,100,400,500,1000,0,1,60,.1,480);
-        p.kit.eUntil=e.motionTick+10; assertEquals(100,Classes.rate(e,p));
+        assertEquals(cooldown, p.kit.eReady - e.motionTick);
+        steps(e, cooldown - 1); cast(e, "E"); assertEquals(480, p.kit.eUntil);
+        e.step();
+        e.settings=new Settings(1000,1,100,400,500,1000,0,1,60,.1,480);
+        cast(e, "E"); assertEquals(e.motionTick + 240, p.kit.eUntil);
+        assertEquals(100,Classes.rate(e,p));
     }
     @Test void broodRegrowsThreeSecondsAfterDamageAndOnlyActualDamageRemovesACompanion() {
         Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1);
