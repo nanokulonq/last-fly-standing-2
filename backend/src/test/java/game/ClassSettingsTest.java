@@ -34,11 +34,11 @@ class ClassSettingsTest {
         assertEquals(17.6, Classes.rate(e, p), 1e-9); assertEquals(15, ((Ace)p.kit).stacks);
         e.classes.step(e); assertEquals(15, ((Ace)p.kit).stacks);
     }
-    @Test void broodBalanceControlsGrowthDamageShieldAndRestart() throws Exception {
+    @Test void broodBalanceControlsGrowthDamageCooldownsAndRestart() throws Exception {
         Engine e = arena("QUEEN", """
                 {"queenDamageMultiplier":2,"queenMaxBrood":12,"queenSpawnInterval":0.1,
-                 "queenCompanionDamageMultiplier":0.75,"queenFocusDamageMultiplier":3,
-                 "queenQCooldown":2,"queenECooldown":4,"queenShieldCharges":10}
+                 "queenCompanionDamageMultiplier":0.75,
+                 "queenQCooldown":2,"queenECooldown":4}
                 """);
         var p = e.players.get(1);
         assertEquals(6, ((Queen)p.kit).broodAt);
@@ -47,15 +47,19 @@ class ClassSettingsTest {
         e.classes.shoot(e, p); assertEquals(13, e.bullets.size());
         assertEquals(2, e.bullets.getFirst().damage); assertEquals(1.5, e.bullets.getLast().damage);
         e.classes.cast(e, p, "Q", 0, 0); e.classes.shoot(e, p);
-        assertEquals(4.5, e.bullets.getLast().damage); assertEquals(e.motionTick + 120, p.kit.qReady);
+        assertEquals(14, e.bullets.size()); assertEquals(e.motionTick + 120, p.kit.qReady);
+        assertEquals(0, ((Queen)p.kit).brood);
         e.classes.cast(e, p, "E", 0, 0);
-        assertEquals(120, ((Queen)p.kit).shield); assertEquals(e.motionTick + 240, p.kit.eReady);
+        assertEquals(0, p.kit.eReady);
+        for (int i = 0; i < 6; i++) e.step();
+        assertEquals(1, ((Queen)p.kit).brood);
+        e.classes.cast(e, p, "E", 0, 0);
+        assertEquals(0, ((Queen)p.kit).brood); assertEquals(e.motionTick + 240, p.kit.eReady);
+        assertEquals(e.motionTick + 120, p.kit.eUntil);
+        assertEquals(4, Classes.damage(e, p));
         int growth = ((Queen)p.kit).broodAt;
-        assertFalse(Classes.hurt(e, p, 1)); assertEquals(12, ((Queen)p.kit).brood);
-        assertEquals(growth, ((Queen)p.kit).broodAt); assertEquals(119, ((Queen)p.kit).shield);
-        p.kit.eUntil = e.motionTick;
-        assertTrue(Classes.hurt(e, p, 1)); assertEquals(11, ((Queen)p.kit).brood);
-        assertEquals(e.motionTick + 6, ((Queen)p.kit).broodAt);
+        assertFalse(Classes.hurt(e, p, 1));
+        assertEquals(growth, ((Queen)p.kit).broodAt);
         e.finish(Engine.State.DEFEAT); EncounterTestSupport.startPlaying(e, 1);
         assertEquals(1, ((Queen)p.kit).brood); assertEquals(6, ((Queen)p.kit).broodAt); assertEquals(0, p.kit.eReady);
     }

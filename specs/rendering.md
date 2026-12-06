@@ -68,7 +68,7 @@ Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../fro
 
 [VoltSkillVfx.ts](../frontend/src/VoltSkillVfx.ts) shares a 32-effect pool for radial electric arcs, sixteen sparks, a flash and an expanding ring. Passive and Blink arrival use the same discharge animation scaled to the authoritative event radius. Blink additionally flashes a departure portal and a brief stationary lightning trace: the actor itself snaps instantly and never travels along that trace. Overvoltage activation is compact; its sustained yellow aura and orbiting bolts follow the actor in [ClassVfx.ts](../frontend/src/ClassVfx.ts). Separate boss electric sparks and a STUNNED countdown use authoritative stun deadlines, without showing a spurious ice effect. Clear transient effects at existing lifecycle boundaries; shared textures survive arena remounts. The development [Volt harness](../frontend/tests/volt.html) previews discharge, instantaneous Blink, Overvoltage and powered shots.
 
-Companion views reuse fly rigs for orbit, aim-line and shield formations. Generated HUD ability icons live in [skills assets](../frontend/public/assets/skills/); prompts/provenance are in [SKILL_ART.md](../docs/SKILL_ART.md).
+Companion views reuse fly rigs for their normal orbit and Swarm Strike. Generated HUD ability icons live in [skills assets](../frontend/public/assets/skills/); prompts/provenance are in [SKILL_ART.md](../docs/SKILL_ART.md).
 
 ### Symbiote skill effects
 
@@ -124,7 +124,9 @@ Kirill's flight views reuse upright incoming question labels, gently wobbling ph
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 
-Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Hide unused views and keep all actual companions visible in orbit, line and shield layouts. Scale the cached mist and Defensive Swarm geometry to their personal authoritative radii, including the shield pulse and companion shield orbit.
+## Queen ability effects
+
+Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Keep all idle companions visible in orbit and scale the cached Cryo mist to its personal authoritative radius. [QueenVfx.ts](../frontend/src/QueenVfx.ts) displays an interpolated dive from the cast origin to the latest authoritative target position, an impact burst, a poison ring and stationary shell rigs with HP bars. Draw up to 24 representative dive flies per target and reuse those rigs and the shell rigs across waves. The Molt aura follows the owner until the confirmed E deadline.
 
 ## Passive resource meters
 

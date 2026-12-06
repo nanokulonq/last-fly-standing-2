@@ -30,6 +30,7 @@ final class Classes {
     void reset(Engine e) {
         e.targets.resetEffects();
         for (Engine.Player p : e.players.values()) {
+            p.kit.clearDeployables();
             p.kit.reset(e, p);
         }
     }
@@ -83,7 +84,10 @@ final class Classes {
     }
     void memberLost(Engine e, int id) { for (Engine.Player p : e.players.values()) p.kit.memberLost(e, id); }
     void step(Engine e) {
-        for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
+        for (CombatTarget target : e.targets.all()) {
+            target.effects.melt(e.motionTick);
+            if (target.swarm.step(e, target)) return;
+        }
         for (Engine.Player p : e.players.values()) if (p.alive()) {
             p.kit.step(e, p);
             if (e.cinematic()) return;
@@ -115,7 +119,7 @@ final class Classes {
         }
         boolean alive = p.alive();
         double damage = Math.min(p.hp, Engine.round(amount));
-        if (damage > 0 && p.kit.absorbDamage(e, p)) return false;
+        if (p.kit.damageImmune(e)) return false;
         if (Pickups.rewind(e, p, damage)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
         if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
@@ -153,7 +157,7 @@ final class Classes {
         if (e.motionTick < f.freezeUntil) speed *= Math.max(0, 1 - f.freezePower);
         double zone = 1;
         for (Engine.Player p : e.players.values()) if (p.alive()) zone = Math.min(zone, p.kit.targetScale(e, p, target));
-        return speed * zone;
+        return speed * zone * target.swarm.speed(e.motionTick);
     }
     void shoot(Engine e, Engine.Player p) {
         if (!p.kit.weapon(e, p)) return;

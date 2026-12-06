@@ -29,6 +29,17 @@ final class CombatTargets {
         return null;
     }
     CombatTarget primary() { return get(engine.primaryBoss()); }
+    CombatTarget nearestEligible(double x, double y) {
+        CombatTarget nearest = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < all.size(); i++) {
+            CombatTarget target = all.get(i);
+            if (!target.eligible()) continue;
+            double dx = target.x() - x, dy = target.y() - y, squared = dx * dx + dy * dy;
+            if (squared < distance) { distance = squared; nearest = target; }
+        }
+        return nearest;
+    }
     void nextStage() { for (CombatTarget target : all) target.nextStage(); }
     void resetEffects() { for (CombatTarget target : all) target.resetEffects(); }
     void flushInterruptions() {

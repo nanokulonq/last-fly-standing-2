@@ -1,6 +1,6 @@
 # Combat targets
 
-Owns the simulation contract used by Cryo, Volt and pickup nukes. Implementation: [CombatTarget.java](../backend/src/main/java/game/CombatTarget.java), [CombatTargets.java](../backend/src/main/java/game/CombatTargets.java) and the [encounter adapters](waves.md#adding-a-boss). Projectile collision and encounter attack state machines remain under [combat](combat.md) and their encounter specifications.
+Owns the simulation contract used by Cryo, Volt, Swarm Strike and pickup nukes. Implementation: [CombatTarget.java](../backend/src/main/java/game/CombatTarget.java), [CombatTargets.java](../backend/src/main/java/game/CombatTargets.java) and the [encounter adapters](waves.md#adding-a-boss). Projectile collision and encounter attack state machines remain under [combat](combat.md) and their encounter specifications.
 
 ## Identity, geometry and eligibility
 
@@ -19,6 +19,8 @@ A stage change does not itself erase effects. Encounter revival boundaries reset
 ## Independent effects and bounded deferred damage
 
 Each target owns Frost stacks/melt deadline, Deep Freeze power/deadline, full-freeze stun deadline, Volt stun deadline and its fractional team-scaled action-clock remainder. No effect pool is shared between targets. Frost melting, movement composition and action-clock scaling visit the same target records; encounter adapters retain attack-specific skipped-step/contact timing. The gameplay rules remain in [classes](classes.md#independent-boss-time).
+
+Each target owns at most one [Swarm Strike](classes.md#queen--broodmother) dive or poison. Its movement multiplier composes with the other slows. Poison pulses resolve through the encounter damage adapter and ordinary impact/statistics bookkeeping using the fixed damage per companion. A stage change invalidates both the dive and the poison.
 
 Cryo E samples every eligible target with stacks before applying damage, consumes each pool independently and spends one cooldown. Volt applies stun to every eligible target touching the discharge area. It refreshes each stun to the later deadline without overwriting Frost or Deep Freeze.
 

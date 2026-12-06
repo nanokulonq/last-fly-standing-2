@@ -26,6 +26,35 @@ class CombatTargetsTest {
 
     private TestTarget target(Engine e, int i) { return (TestTarget) e.targets.all().get(i); }
 
+    @Test void swarmStrikeChoosesTheNearestEligibleEnemyAndNeverRedirectsFromAnOccupiedTarget() throws Exception {
+        Engine e = arena("QUEEN", 0);
+        var p = e.players.get(1);
+        var queen = (Queen) p.kit;
+        var protectedTarget = target(e, 0);
+        var nearest = target(e, 1);
+        var other = target(e, 2);
+        protectedTarget.x = 100;
+        protectedTarget.vulnerable = false;
+        nearest.x = 300;
+        other.x = 800;
+        p.x = protectedTarget.x;
+        p.y = protectedTarget.y();
+
+        e.skill(1, e.epoch, "Q", other.x, other.y());
+        assertTrue(nearest.swarm.active(e.motionTick));
+        assertFalse(protectedTarget.swarm.active(e.motionTick));
+        assertFalse(other.swarm.active(e.motionTick));
+        queen.qReady = 0;
+        queen.brood = 3;
+        e.skill(1, e.epoch, "Q", other.x, other.y());
+        assertEquals(3, queen.brood);
+        assertEquals(0, queen.qReady);
+        assertFalse(other.swarm.active(e.motionTick));
+        p.x = other.x;
+        e.skill(1, e.epoch, "Q", nearest.x, nearest.y());
+        assertTrue(other.swarm.active(e.motionTick));
+    }
+
     @Test void interruptionDispatchWorksForArbitraryTargetsAndOnlyAtSafeBoundaries() throws Exception {
         Engine e = arena("VOLT", 0); var p = e.players.get(1); p.x = p.y = 500;
         ((Volt)p.kit).discharge(e, p, 0, p.x, p.y);

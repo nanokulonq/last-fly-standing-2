@@ -5,6 +5,7 @@ abstract class CombatTarget {
     final String id;
     final Engine.HitBoss presentation;
     final Effects effects = new Effects();
+    final SwarmStrike swarm = new SwarmStrike();
     private long life;
     private boolean interruptionPending;
     private int interruptedAt;
@@ -15,7 +16,7 @@ abstract class CombatTarget {
     }
 
     final long life() { return life; }
-    final void nextStage() { life++; interruptionPending = false; }
+    final void nextStage() { life++; interruptionPending = false; swarm.clear(); }
     /** Called only outside collision traversals; must not remove independent arena objects. */
     void interruptAttacks(Engine e, int now) { }
     final boolean canAct(int now) { return !effects.stunned(now); }
@@ -40,7 +41,7 @@ abstract class CombatTarget {
         interruptionPending = false;
         interruptAttacks(e, interruptedAt);
     }
-    final void resetEffects() { effects.reset(); interruptionPending = false; }
+    final void resetEffects() { effects.reset(); swarm.clear(); interruptionPending = false; }
     abstract double x();
     abstract double y();
     abstract double radiusX();

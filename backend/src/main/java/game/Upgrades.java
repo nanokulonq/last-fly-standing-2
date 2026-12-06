@@ -23,9 +23,6 @@ final class Upgrades {
         AFTERBURN_THRUST("ACE", "Afterburn Thrust", "+10 percentage points to Afterburner movement speed bonus.", "%"),
         RED_ZONE("ACE", "Red Zone", "+1 second to Overload's hit-extension limit; initial duration stays 4 seconds.", "s"),
         SELECT_BROOD("QUEEN", "Select Brood", "+12% companion damage; does not increase the owner's shot damage.", "×"),
-        HOLD_FORMATION("QUEEN", "Hold Formation", "On Target! lasts 1 second longer.", "s"),
-        COORDINATED_FIRE("QUEEN", "Coordinated Fire", "+0.2 to the On Target! companion damage multiplier.", "×"),
-        WIDE_SHIELD("QUEEN", "Wide Shield", "+10% Defensive Swarm arrow interception radius.", "units"),
         DENSE_MIST("CRYO", "Dense Mist", "Icy Mist lasts 1 second longer.", "s"),
         COLD_FRONT("CRYO", "Cold Front", "−10% Icy Mist cooldown.", "s"),
         DEEP_CHILL("CRYO", "Deep Chill", "+0.1 percentage points of boss maximum HP damage per Frost stack consumed by Deep Freeze.", "% boss HP/stack"),
@@ -43,7 +40,6 @@ final class Upgrades {
         OVERCLOCKED_REACTOR("ACE", "Overclocked Reactor", "−20% Overload cooldown.", "s"),
         BIG_FAMILY("QUEEN", "Big Family", "+1 maximum companion.", "companions"),
         FAST_HATCHING("QUEEN", "Fast Hatching", "Companions hatch 10% sooner.", "s"),
-        DENSE_SWARM("QUEEN", "Dense Swarm", "+1 Defensive Swarm charge per companion.", "charges/companion"),
         BITTER_COLD("CRYO", "Bitter Cold", "+1% personal boss damage per Frost stack.", "%/stack"),
         WIDE_MIST("CRYO", "Wide Mist", "+10% Icy Mist radius.", "units"),
         LASTING_FROST("CRYO", "Lasting Frost", "Frost takes 1 second longer to melt each stack.", "s/stack"),
@@ -200,14 +196,12 @@ final class Upgrades {
         classes.put("symbioteInsatiableSeconds", value(e, p, Card.FAST_METABOLISM));
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
         classes.put("queenMaxBrood", broodCap(e, p)); classes.put("queenSpawnInterval", broodTicks(e, p) / 60.0);
-        classes.put("queenShieldCharges", value(e, p, Card.DENSE_SWARM));
         classes.put("voltDischargeRadius", dischargeRadius(e, p)); classes.put("voltDischargeDamage", dischargeDamage(e, p));
         classes.put("voltDischargeStunDuration", dischargeStun(e, p));
         classes.put("symbioteMaxDamageBonusPercent", balance.symbioteMaxDamageBonusPercent() + 20 * p.upgrades.count(Card.VITAL_SURGE));
         classes.put("symbioteQDamageBonusPercent", balance.symbioteQDamageBonusPercent() + 10 * p.upgrades.count(Card.DEEP_MARK));
         classes.put("aceStackDamagePercent", value(e, p, Card.IMPACT_INERTIA));
         classes.put("queenCompanionDamageMultiplier", value(e, p, Card.SELECT_BROOD));
-        classes.put("queenFocusDamageMultiplier", value(e, p, Card.COORDINATED_FIRE));
         classes.put("cryoQCooldown", value(e, p, Card.COLD_FRONT));
         classes.put("cryoFreezeDamagePercent", value(e, p, Card.DEEP_CHILL));
         classes.put("voltChargedDamageMultiplier", value(e, p, Card.HIGH_VOLTAGE));
@@ -222,8 +216,6 @@ final class Upgrades {
         result.put("inertiaSeconds", value(e, p, Card.COASTING));
         result.put("afterburnSpeedPercent", value(e, p, Card.AFTERBURN_THRUST));
         result.put("overloadMaxSeconds", value(e, p, Card.RED_ZONE));
-        result.put("focusSeconds", value(e, p, Card.HOLD_FORMATION));
-        result.put("shieldRadius", value(e, p, Card.WIDE_SHIELD));
         result.put("mistSeconds", value(e, p, Card.DENSE_MIST));
         result.put("freezeSeconds", value(e, p, Card.PERMAFROST));
         result.put("healingReceivedPercent", value(e, p, Card.GOOD_ABSORPTION));
@@ -295,9 +287,6 @@ final class Upgrades {
             case AFTERBURN_THRUST -> 60 + 10 * count;
             case RED_ZONE -> 8 + count;
             case SELECT_BROOD -> finite(s.queenCompanionDamageMultiplier() * (1 + .12 * count));
-            case HOLD_FORMATION -> 6 + count;
-            case COORDINATED_FIRE -> s.queenFocusDamageMultiplier() + .2 * count;
-            case WIDE_SHIELD -> finite(Queen.SHIELD_RADIUS * (1 + .1 * count));
             case DENSE_MIST -> 6 + count;
             case COLD_FRONT -> cooldown(s.cryoQCooldown(), .9, count);
             case DEEP_CHILL -> s.cryoFreezeDamagePercent() + .1 * count;
@@ -316,7 +305,6 @@ final class Upgrades {
             case OVERCLOCKED_REACTOR -> Math.max(1, Math.round(Math.max(1.0 / 60, s.aceECooldown() * Math.pow(.8, count)) * 60)) / 60.0;
             case BIG_FAMILY -> s.queenMaxBrood() + count;
             case FAST_HATCHING -> Math.max(1, Math.round(s.queenSpawnInterval() * Math.pow(.9, count) * 60)) / 60.0;
-            case DENSE_SWARM -> s.queenShieldCharges() + count;
             case BITTER_COLD -> count;
             case WIDE_MIST -> finite(Cryo.MIST_RADIUS * (1 + .1 * count));
             case LASTING_FROST -> 1 + count;

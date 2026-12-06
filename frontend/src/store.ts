@@ -6,7 +6,7 @@ import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
-import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
+import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleQueen, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
 
 import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
@@ -46,7 +46,7 @@ export type VoltEffect = ReturnType<typeof decodeFrame>['volt']['effects'][numbe
 export type PlayerHit = ReturnType<typeof decodeFrame>['playerHits'][number];
 export type SymbioteHeal = ReturnType<typeof decodeFrame>['symbiote']['heals'][number];
 export const combatEvents = { shots: [] as Shot[], impacts: [] as Impact[], playerHits: [] as PlayerHit[], volt: [] as VoltEffect[], heals: [] as SymbioteHeal[] };
-export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousDimaX: 0, previousDimaY: 0, previousCar: null as KirillState['car'] | null, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), timurAttacks: idleTimurAttacks(), previousTimurAttacks: idleTimurAttacks(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), symbiote: idleSymbiote(), arc: [] as ReturnType<typeof decodeFrame>['arc'], aceMarks: [] as ReturnType<typeof decodeFrame>['aceMarks'], aceEchoes: [] as ReturnType<typeof decodeFrame>['aceEchoes'], cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
+export const world = { epoch: 0, tick: 0, motionTick: 0, received: 0, actors: [] as Actor[], previous: [] as Actor[], shots: new Map<number, Shot>(), bossX: CENTER_X, bossY: CENTER_Y, bossAngle: 0, previousBossX: CENTER_X, previousBossY: CENTER_Y, previousDimaX: 0, previousDimaY: 0, previousCar: null as KirillState['car'] | null, previousBossAngle: 0, bossHp: 0, elapsed: 0, tickMs: 0, playerBullets: 0, bossBullets: 0, tongue: idleTongue(), previousTongue: idleTongue(), timurAttacks: idleTimurAttacks(), previousTimurAttacks: idleTimurAttacks(), mouthOpenUntil: -1, swallowedTick: -100, arrowCount: 0, bruno: idleBruno(), previousBruno: idleBruno(), pickups: idlePickups(), queen: idleQueen(), symbiote: idleSymbiote(), arc: [] as ReturnType<typeof decodeFrame>['arc'], aceMarks: [] as ReturnType<typeof decodeFrame>['aceMarks'], aceEchoes: [] as ReturnType<typeof decodeFrame>['aceEchoes'], cryo: [] as ReturnType<typeof decodeFrame>['cryo'], parasites: [] as ReturnType<typeof decodeFrame>['parasites'], volt: { primaryStunUntil: 0, brunoStunUntil: 0 }, frost: { timur: idleFrost(), bruno: idleFrost() }, fightPhase: Number(FightPhase.opening), fightTime: 0, kickTime: -1, kickLeft: false, turnstileCount: 0, kirill: null as KirillState | null, previousVlad: null as VladFrame | null, vlad: null as VladFrame | null, mentor: null as MentorFrame | null };
 export const metrics = { fps: 0, frameMs: 0, incoming: 0, outgoing: 0, inRate: 0, outRate: 0 };
 function clearHazards() {
   world.timurAttacks = idleTimurAttacks(); world.previousTimurAttacks = idleTimurAttacks();
@@ -60,7 +60,7 @@ function clearHazards() {
 function clearFight() { world.fightPhase = FightPhase.opening; world.fightTime = 0; }
 function clearBruno() { world.bruno = idleBruno(); world.previousBruno = idleBruno(); world.frost = { timur: idleFrost(), bruno: idleFrost() }; }
 function clearClasses() {
-  world.symbiote = idleSymbiote(); world.cryo = []; world.arc = []; world.aceMarks = []; world.aceEchoes = []; world.parasites = [];
+  world.queen = idleQueen(); world.symbiote = idleSymbiote(); world.cryo = []; world.arc = []; world.aceMarks = []; world.aceEchoes = []; world.parasites = [];
   world.volt = { primaryStunUntil: 0, brunoStunUntil: 0 };
   world.frost = { timur: idleFrost(), bruno: idleFrost() };
   for (const actor of [...world.actors, ...world.previous]) actor.kit = { ...idleKit(), kind: actor.kit.kind };

@@ -10,7 +10,7 @@ Rain runs independently of tongue/lasers outside cutscenes. Spawn fully outside 
 
 Use cubic ease-out over the configured ramp, with ±10% jitter capped at final intensity. A zero ramp begins at final intensity. In the finale, use final speed/interval immediately without ramp or jitter. Stop new rain when Timur is defeated in the finale.
 
-Each arrow retains birth direction and speed until boss capture. Sweep its entire shaft against moving players: it pierces and can damage each fly only once. Full-tail exit retires a free arrow; removing its head at the boundary would shorten visible danger. Respect [damage protection](combat.md#damage-and-protection). Queen shields intercept whole arrows before player damage; expiring decoys and [Volt discharges](classes.md#volt--volt) can also clear them.
+Each arrow retains birth direction and speed until boss capture. Sweep its entire shaft against moving players: it pierces and can damage each fly only once. Full-tail exit retires a free arrow; removing its head at the boundary would shorten visible danger. Respect [damage protection](combat.md#damage-and-protection). Expiring pickup decoys and [Volt discharges](classes.md#volt--volt) can also clear them.
 
 ## Capture and swallowing
 

@@ -12,14 +12,15 @@ final class Ace extends FlyClass {
     @Override void resetState(ClassSettings settings, int now) {
         stacks = stackUntil = overloadStart = dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
-        if (echoes != null) echoes.clear();
+        clearDeployables();
     }
     @Override void died(Engine e, Engine.Player p) {
         super.died(e, p);
         dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
-        if (echoes != null) echoes.clear();
+        clearDeployables();
     }
+    @Override void clearDeployables() { if (echoes != null) echoes.clear(); }
     static boolean usesGuide(Engine.Player p) {
         return p.kit.kind == DEFINITION && switch (p.equipped) {
             case AUTO_AIM, TRACER_BELT, ZEROED_TARGET, WIDE_FRONT -> true;

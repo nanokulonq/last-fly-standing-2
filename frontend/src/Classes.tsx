@@ -3,10 +3,12 @@ import { playerSettings } from './progression';
 import type { Progression } from './progression';
 import { nodes } from './metaProgress.mjs';
 import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
-import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
+import { FightPhase, isBrunoActive, isCutscene, queenPoisonTicks, queenShellLimit } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
 
 export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT', 'SYMBIOTE'] as const;
+const swarmStrike = 'All companions dive at the nearest vulnerable enemy and explode. Each slows it by 10% (up to 100%) and adds 3 poison damage per second for 5 s. A target already affected or being dived at cannot be hit by another swarm. Requires a companion.';
+const molt = 'Sacrifice all companions. Each grants 2 s of invulnerability, double weapon damage and double fire rate. Leave a shell that attracts enemy attacks and has 10% of your maximum HP. It lasts until destroyed. Requires a companion. Up to four shells at once.';
 export const kits = {
   SYMBIOTE: { name: 'Symbiote', role: 'Team vitality & healing', passive: 'Life Force',
     description: 'Gain weapon damage as allies lose health. Hearts heal you and nearby allies.',
@@ -22,8 +24,8 @@ export const kits = {
     e: { name: 'Overload', icon: 'overload', cooldown: 20, description: 'For 4 s: fire rate ×3 and 10 Inertia stacks that cannot expire. Each boss hit adds 0.2 s, up to 8 s total from activation. Fire rate is capped at 100 shots/s.' } },
   QUEEN: { name: 'Broodmother', role: 'Swarm & firepower', passive: 'Brood',
     description: 'Start each wave with one companion. Gain one every 3 s without taking damage, up to three. Damage removes one companion. Each copies your weapon at ×0.5 damage.',
-    q: { name: 'On Target!', icon: 'focus', cooldown: 12, description: 'For 6 s: companions form a line across your aim direction and deal ×2 damage.' },
-    e: { name: 'Defensive Swarm', icon: 'swarm', cooldown: 40, description: 'Gain 3 charges per companion, up to 9, for up to 15 s. Companions stop shooting. Each charge absorbs one hit from any damage source or destroys one flypaper arrow within 85 units. Requires a companion.' } },
+    q: { name: 'Swarm Strike', icon: 'overgrowth', cooldown: defaultClassSettings.queenQCooldown, description: swarmStrike },
+    e: { name: 'Molt', icon: 'ace-parting-gift', cooldown: defaultClassSettings.queenECooldown, description: molt } },
   CRYO: { name: 'Cryofly', role: 'Frost & control · one per room', passive: 'Frost',
     description: 'Icy hits apply up to 10 Frost stacks per boss. Each stack slows movement by 3%. Without new hits, one stack melts every second. Frost and abilities multiply remaining speed. Arena hazards keep moving.',
     q: { name: 'Icy Mist', icon: 'mist', cooldown: 12, description: 'Create a 155-unit-radius mist at the cursor for 6 s. Bosses touching it move 50% slower.' },
@@ -60,8 +62,8 @@ function balancedKits(c: ClassSettings, baseDamage: number, progress?: Progressi
       q: { ...ace.q, cooldown: c.aceQCooldown, description: t("For {0} s: movement speed ×{1}, dash cost ×0.5 and stamina regeneration +50%.", (progress?.afterburnSeconds ?? 4), (1 + (progress?.afterburnSpeedPercent ?? 60) / 100)) },
       e: { ...ace.e, cooldown: c.aceECooldown, description: t("For 4 s: fire rate ×{0} and {1} pinned Inertia stacks. Boss hits add 0.2 s, up to {2} s from activation. Fire rate is capped at 100 shots/s.", c.aceOverloadRate, c.aceMaxStacks, (progress?.overloadMaxSeconds ?? 8)) } },
     QUEEN: { ...queen, description: t("Start each wave with one companion. Gain one every {0} s without taking damage, up to {1}. Damage removes one. Each copies your weapon at ×{2} damage.{3}", displayStat(c.queenSpawnInterval), c.queenMaxBrood, displayStat(c.queenCompanionDamageMultiplier), weapon(c.queenDamageMultiplier)),
-      q: { ...queen.q, cooldown: c.queenQCooldown, description: t("For {0} s: companions form a line across your aim direction and deal ×{1} companion damage.", (progress?.focusSeconds ?? 6), displayStat(c.queenFocusDamageMultiplier)) },
-      e: { ...queen.e, cooldown: c.queenECooldown, description: t("Gain {0} charges per companion, up to {1}, for up to 15 s. Companions stop shooting. Each charge absorbs one hit from any damage source or destroys one flypaper arrow within {2} units. Requires a companion.", c.queenShieldCharges, c.queenShieldCharges * c.queenMaxBrood, (progress?.shieldRadius ?? 85)) } },
+      q: { ...queen.q, cooldown: c.queenQCooldown, description: t(swarmStrike) },
+      e: { ...queen.e, cooldown: c.queenECooldown, description: t(molt) } },
     CRYO: { ...cryo, description: t("Icy hits apply up to {0} Frost stacks per boss. Each slows movement by 3%. Without new hits, one melts every {1} s. Personal boss damage increases by {2}% per Frost stack. Frost and abilities multiply remaining speed. Arena hazards keep moving.{3}", c.cryoMaxStacks, (progress?.frostSeconds ?? 1), (progress?.frostDamagePercent ?? 0), cryoWeapon),
       q: { ...cryo.q, cooldown: c.cryoQCooldown, description: t("Create a {0}-unit-radius mist at the cursor for {1} s. Bosses touching it move 50% slower.", (progress?.mistRadius ?? 155), (progress?.mistSeconds ?? 6)) },
       e: { ...cryo.e, cooldown: c.cryoECooldown, description: t("Simultaneously consume Frost on every living vulnerable boss, regardless of cursor or distance. Each boss spends its own stacks: each deals {0}% maximum HP and slows movement by 10% for {1} s. At 10 or more stacks, fully freeze. One cooldown; no eligible target means no cooldown.", displayStat(c.cryoFreezeDamagePercent), (progress?.freezeSeconds ?? 5)) } },
@@ -125,6 +127,9 @@ export function SkillBar({ actor }: { actor?: Actor }) {
   const passive = kind === 'SYMBIOTE' ? symbioteCounter : kind === 'VOLT' ? `${state.stacks}/${balance.voltMaxCharges}` : kind === 'ACE' ? `${state.stacks}/${balance.aceMaxStacks}` : kind === 'QUEEN' ? `${state.brood}/${balance.queenMaxBrood}` : both ? `${timurStacks} · ${brunoStacks}` : frostLabel;
   const node = nodes.find(n => n.class === kind && n.id === member?.ability);
   const passiveName = node?.name ?? kit.passive;
+  const swarmUntil = kind === 'QUEEN' ? world.queen.strikes.reduce((end, strike) => strike.owner === actor.id
+    ? Math.max(end, strike.impactAt + queenPoisonTicks) : end, 0) : 0;
+  const shellCount = kind === 'QUEEN' ? world.queen.shells.filter(shell => shell.owner === actor.id).length : 0;
   const { aceGuideRange, aceTracerChancePercent, aceFanMarkSeconds } = member?.upgrades ?? {};
   const aceReady = kind === 'ACE' && aceGuideRange !== undefined && state.stacks >= balance.aceMaxStacks && canCast;
   const formatAceStat = (value: number) => value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 });
@@ -148,10 +153,12 @@ export function SkillBar({ actor }: { actor?: Actor }) {
     {(['q', 'e'] as const).map(slot => {
       const skill = { ...kit[slot], cooldown: kind === 'VOLT' && slot === 'q' && state.eUntil > tick ? Math.min(balance.voltQCooldown,balance.voltOvervoltageQCooldown) : kit[slot].cooldown }, ready = slot === 'q' ? state.qReady : state.eReady;
       const symbiote = world.symbiote.states.get(actor.id);
-      const until = kind === 'SYMBIOTE' ? slot === 'q' ? symbiote?.markUntil ?? 0 : symbiote?.linkUntil ?? 0 : slot === 'q' ? state.qUntil : state.eUntil;
+      const until = kind === 'SYMBIOTE' ? slot === 'q' ? symbiote?.markUntil ?? 0 : symbiote?.linkUntil ?? 0
+        : slot === 'q' ? kind === 'QUEEN' ? swarmUntil : state.qUntil : state.eUntil;
       const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
       const unavailable = kind === 'SYMBIOTE' ? slot === 'q' ? actor.hp <= balance.symbioteQHealthCost || !world.bossHp && !gemActive : !world.actors.some(a => a.id !== actor.id && a.hp > 0)
-        : slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
+        : kind === 'QUEEN' ? state.brood === 0 || slot === 'e' && shellCount >= queenShellLimit
+        : slot === 'e' && kind === 'CRYO' && timurStacks + brunoStacks === 0;
       return <div className="skill-slot" key={slot}><button type="button" aria-label={`${t(skill.name)} (${slot.toUpperCase()})${cooldown > 0 ? t`, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
         disabled={!canCast || cooldown > 0 || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>
@@ -160,6 +167,5 @@ export function SkillBar({ actor }: { actor?: Actor }) {
         <span className="skill-key">{slot.toUpperCase()}</span>{active && <span className="skill-active-time">{t("{0}s", ((until - tick) / 60).toFixed(1))}</span>}
       </button><div className="skill-tooltip"><strong>{t(skill.name)} <small>{t("{0} s cooldown", displayStat(skill.cooldown))}</small></strong><p>{skill.description}</p></div></div>;
     })}
-    {kind === 'QUEEN' && state.shield > 0 && <span className="swarm-charges">{state.shield} {t("charges")}</span>}
   </div>;
 }
