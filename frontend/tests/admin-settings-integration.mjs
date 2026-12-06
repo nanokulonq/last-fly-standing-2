@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Client } from './client.mjs';
+import { base, Client } from './client.mjs';
 const clients = [];
 async function open(role) { const client = await new Client({ role }).open(); clients.push(client); return client; }
 async function reject(client, message, pattern) {
@@ -16,7 +16,7 @@ try {
   assert.equal(admin.messages[0].canEditSettings, true); assert.notEqual(admin.id, admin.room.host);
   const initial = host.room.settings;
   for (const client of [host, guest]) {
-    await reject(client, { type: 'settings', role: 'admin', canEditSettings: true, settings: { playerHp: 28, classes: { aceQCooldown: 2 } } }, /admins/);
+    await reject(client, { type: 'settings', role: 'admin', canEditSettings: true, settings: { playerHp: 28, classes: { aceQCooldown: 2 } } }, /permission/);
     assert.deepEqual(client.room.settings, initial);
   }
   admin.send({ type: 'settings', settings: { playerHp: 24, bossHp: 321, classes: { aceQCooldown: 2 }, damage: { coconut: 3 }, scaling: { coconut: 20 } } });
@@ -37,9 +37,23 @@ try {
   host.send({ type: 'match', mode: 'WAVES', boss: 'TIMUR' }); await guest.wait(c => c.room.mode === 'WAVES');
   await admin.close(); await guest.wait(c => c.room.players.length === 2);
   await host.close(); await guest.wait(c => c.room.host === c.id);
-  await reject(guest, { type: 'settings', settings: { playerHp: 30 } }, /admins/);
+  await reject(guest, { type: 'settings', settings: { playerHp: 30 } }, /permission/);
   guest.send({ type: 'match', mode: 'BOSS', boss: 'MENTOR' }); await guest.wait(c => c.room.selectedBoss === 'MENTOR');
   const adminHost = await open('admin'); adminHost.send({ type: 'create' }); await adminHost.wait(c => c.room);
   adminHost.send({ type: 'settings', settings: { playerHp: 32 } }); await adminHost.wait(c => c.room.settings.playerHp === 32);
+  if (process.env.GAME_TEST_AUTH_URL) {
+    const response = await fetch(new URL('/api/auth/local', base), { method: 'POST', headers: { Origin: new URL(base).origin } });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).user.role, 'user');
+    const local = new Client();
+    local.cookie = response.headers.get('set-cookie').split(';', 1)[0];
+    await local.open(); clients.push(local);
+    local.send({ type: 'join', code: adminHost.room.code }); await local.wait(c => c.room);
+    assert.equal(local.messages[0].canEditSettings, true);
+    assert.notEqual(local.id, local.room.host);
+    local.send({ type: 'settings', settings: { playerHp: 36 } });
+    await adminHost.wait(c => c.room.settings.playerHp === 36);
+    console.log('Local test account: balance edit broadcast from a non-host session passed.');
+  }
   console.log('Admin settings: user host/guest rejection, forged permissions, admin host/guest edits and broadcasts, countdown lock, results editing, unchanged host mode/start rights and host migration passed.');
 } finally { await Promise.all(clients.map(client => client.close())); }

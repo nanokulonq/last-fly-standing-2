@@ -107,7 +107,8 @@ final class AuthDatabase {
                     }
                     c.commit();
                     if (previousToken != null) revokeSockets(hash(previousToken));
-                    return new Login(token, new AuthSession(tokenHash, csrf, user.id(), user.username(), user.role(), now + AuthSettings.SESSION_SECONDS));
+                    return new Login(token, new AuthSession(tokenHash, csrf, user.id(), user.username(), user.role(),
+                            now + AuthSettings.SESSION_SECONDS, LOCAL_ISSUER.equals(issuer)));
                 } catch (Exception ex) { c.rollback(); throw ex; }
             }
         });
@@ -119,11 +120,11 @@ final class AuthDatabase {
         if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) return Mono.empty();
         return authenticateHash(hash(token), socket, allowLocal);
     }
-    Mono<AuthSession> attachSocket(AuthSession verified) { return authenticateHash(verified.tokenHash, true, true); }
+    Mono<AuthSession> attachSocket(AuthSession verified) { return authenticateHash(verified.tokenHash, true, verified.localTestAccount); }
     private Mono<AuthSession> authenticateHash(String tokenHash, boolean socket, boolean allowLocal) {
         return execute(() -> {
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
-                    SELECT u.id,u.username,u.role,s.csrf_token,s.expires_at
+                    SELECT u.id,u.username,u.role,s.csrf_token,s.expires_at,u.telegram_issuer
                     FROM sessions s JOIN users u ON u.id=s.user_id
                     WHERE s.token_hash=? AND s.expires_at>? AND (? OR u.telegram_issuer<>?)
                     """)) {
@@ -131,7 +132,8 @@ final class AuthDatabase {
                 p.setBoolean(3, allowLocal); p.setString(4, LOCAL_ISSUER);
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) return null;
-                    AuthSession auth = new AuthSession(tokenHash, r.getString(4), r.getLong(1), r.getString(2), r.getString(3), r.getLong(5));
+                    AuthSession auth = new AuthSession(tokenHash, r.getString(4), r.getLong(1), r.getString(2), r.getString(3),
+                            r.getLong(5), LOCAL_ISSUER.equals(r.getString(6)));
                     auth.progress = progress(c, auth.userId);
                     if (socket) sockets.computeIfAbsent(tokenHash, ignored -> ConcurrentHashMap.newKeySet()).add(auth);
                     return auth;

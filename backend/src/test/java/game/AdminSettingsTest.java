@@ -29,7 +29,7 @@ class AdminSettingsTest {
                 for (String payload : List.of("{\"playerHp\":14}", "{}", "{\"classes\":{\"aceQCooldown\":2}}")) {
                     server.command(peer, "{\"type\":\"settings\",\"role\":\"admin\",\"id\":99,\"settings\":" + payload + "}");
                     assertSame(before, room.engine.settings);
-                    assertEquals("Only admins can change match settings.", server.json.readTree((String) sent.getLast()).path("message").asText());
+                    assertEquals("You do not have permission to change match settings.", server.json.readTree((String) sent.getLast()).path("message").asText());
                 }
                 for (AuthSession invalid : List.of(auth(peer.id, "user"), new AuthSession("test", "csrf", peer.id, "Player", "admin", 0), auth(peer.id, "admin"))) {
                     peer.auth = invalid;

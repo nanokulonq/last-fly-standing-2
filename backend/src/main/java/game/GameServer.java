@@ -147,7 +147,7 @@ public class GameServer implements WebSocketHandler {
                 case "input" -> e.input(p.id, m.path("epoch").asInt(), m.path("seq").asInt(),
                     m.path("dx").asDouble(), m.path("dy").asDouble(), m.path("x").asDouble(), m.path("y").asDouble(), m.path("fire").asBoolean(), m.path("dash").asBoolean());
                 case "settings" -> {
-                    requireSettingsAdmin(p);
+                    requireSettingsPermission(p);
                     e.configure(p.id, readSettings(m.path("settings"), e.settings)); broadcast(p.room);
                 }
                 case "match" -> { e.selectMatch(p.id, m.path("mode").asText(), m.path("boss").asText()); broadcast(p.room); }
@@ -181,9 +181,9 @@ public class GameServer implements WebSocketHandler {
             try { p.send(json.writeValueAsString(Map.of("type", "error", "message", message))); } catch (Exception ignored) { p.closed = true; }
         }
     }
-    private void requireSettingsAdmin(Peer peer) {
+    private void requireSettingsPermission(Peer peer) {
         if (peer.auth == null || !peer.auth.canEditSettings())
-            throw new IllegalArgumentException("Only admins can change match settings.");
+            throw new IllegalArgumentException("You do not have permission to change match settings.");
     }
     private void progressCommitted(List<MetaProgress.Commit> commits) {
         if (!commands.offer(() -> {
