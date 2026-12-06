@@ -66,10 +66,10 @@ final class AceEcho {
         if (count < LIMIT && e.random.nextDouble() < HIT_CHANCE) spawn(e, p);
     }
 
-    void step(Engine e, Engine.Player p) {
+    void step(Engine e, Engine.Player p, double rate) {
         prune(e.motionTick);
         if (count == 0) return;
-        double interval = 1 / Classes.rate(e, p);
+        double interval = 1 / rate;
         double damage = Classes.damage(e, p) * (e.settings.classes().aceEchoDamagePercent() / 100);
         for (int i = 0; i < count; i++) {
             Echo echo = slots[i];

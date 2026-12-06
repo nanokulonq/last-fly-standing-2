@@ -51,7 +51,10 @@ final class Classes {
     static double dashCost(Engine e, Engine.Player p) { return p.upgrades.reduced(Upgrades.Card.EFFICIENT_DASH, e.settings.playerDashCost(), .92) * p.kit.dashCost(e, p); }
     static double speed(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.LIGHT_WINGS, 1, .06) * p.kit.speed(e, p); }
     static double regen(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.SECOND_WIND, 1, .12) * p.kit.regen(e, p); }
-    static double rate(Engine e, Engine.Player p) { return Math.min(100, p.upgrades.increased(Upgrades.cadenceCard(p), e.settings.playerRate(), .08) * p.kit.rate(e, p)); }
+    static double rate(Engine e, Engine.Player p) { return rate(e, p, p.kit.rate(e, p)); }
+    static double rate(Engine e, Engine.Player p, double multiplier) {
+        return Math.min(100, p.upgrades.increased(Upgrades.cadenceCard(p), e.settings.playerRate(), .08) * multiplier);
+    }
     static double damage(Engine e, Engine.Player p) {
         return Upgrades.finite(p.upgrades.increased(Upgrades.Card.HEAVY_CALIBER, e.settings.playerDamage(), .1)
                 * e.settings.classes().damage(p.kit.kind) * p.kit.damage(e, p) * Pickups.damage(e, p));

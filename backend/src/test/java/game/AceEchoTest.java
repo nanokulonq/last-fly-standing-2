@@ -75,6 +75,35 @@ class AceEchoTest {
         assertEquals(Engine.round(Classes.damage(e, p)), e.bullets.getLast().damage);
     }
 
+    @Test void echoCadenceUsesCurrentInertiaAndCardsWithoutTheOverloadMultiplier() throws Exception {
+        record Cadence(int inertia, boolean overload, int shots) { }
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var settings = json.readTree("""
+                {"playerRate":5,"classes":{"aceOverloadRate":4}}
+                """);
+        for (var cadence : List.of(new Cadence(4, false, 16), new Cadence(10, false, 21), new Cadence(10, true, 21))) {
+            var e = arena(KINETIC_ECHO, 1);
+            var p = e.players.get(1);
+            var ace = (Ace)p.kit;
+            e.settings = SettingsPatch.read(json, settings, e.settings);
+            p.upgrades.stacks[Upgrades.Card.QUICK_FEET.ordinal()] = 2;
+            ace.dash(e, p);
+            ace.stacks = cadence.inertia();
+            ace.stackUntil = e.motionTick + 121;
+            if (cadence.overload()) ace.castE(e, p, p.x, p.y);
+            for (int tick = 0; tick < 120; tick++) {
+                e.motionTick++;
+                ace.step(e, p);
+                ace.aimWeapon(e, p);
+            }
+            assertEquals(cadence.shots(), e.bullets.stream().filter(shot -> shot.definition == Projectiles.ACE_ECHO).count());
+            if (cadence.overload()) {
+                assertTrue(ace.overload(e));
+                assertEquals(5 * 1.16 * 1.8 * 4, Classes.rate(e, p), 1e-8);
+            }
+        }
+    }
+
     @Test void eachCoordinatedHitUsesOneRollAndOwnedEchoesCannotExceedTen() {
         for (double roll : List.of(.09999, .10)) {
             var e = arena(COORDINATED_VOLLEY_II, roll);

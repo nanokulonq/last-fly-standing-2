@@ -50,7 +50,7 @@ final class Ace extends FlyClass {
         if (tracer != null) tracer.prune(e);
     }
     @Override void aimWeapon(Engine e, Engine.Player p) {
-        if (echoes != null) echoes.step(e, p);
+        if (echoes != null) echoes.step(e, p, Classes.rate(e, p, inertiaRate()));
         if (discs != null) discs.step(e, p, stacks);
     }
     private AceEcho echoes() {
@@ -105,8 +105,9 @@ final class Ace extends FlyClass {
     @Override double speed(Engine e, Engine.Player p) { return afterburner(e) ? 1 + Upgrades.value(e, p, Upgrades.Card.AFTERBURN_THRUST) / 100 : 1; }
     @Override double dashCost(Engine e, Engine.Player p) { return afterburner(e) ? .5 : 1; }
     @Override double regen(Engine e, Engine.Player p) { return afterburner(e) ? 1.5 : 1; }
+    private double inertiaRate() { return 1 + .08 * stacks; }
     @Override double rate(Engine e, Engine.Player p) {
-        return (1 + .08 * stacks) * (overload(e) ? e.settings.classes().aceOverloadRate() : 1);
+        return inertiaRate() * (overload(e) ? e.settings.classes().aceOverloadRate() : 1);
     }
     @Override double damage(Engine e, Engine.Player p) {
         return 1 + Upgrades.value(e, p, Upgrades.Card.IMPACT_INERTIA) / 100 * stacks;

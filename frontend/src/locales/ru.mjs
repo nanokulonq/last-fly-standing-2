@@ -887,7 +887,7 @@ export default {
   "Coordinated Volley I": "Слаженный залп I",
   "Coordinated Volley II": "Слаженный залп II",
   "Parting Gift": "Прощальный подарок",
-  "Dashing leaves a 3-second echo at the start of the dash. It shoots the nearest boss at your current fire rate and deals a share of your shot damage. A new dash replaces it.": "Рывок оставляет эхо в точке старта на 3 секунды. Оно стреляет в ближайшего босса с вашей текущей скорострельностью и наносит часть урона вашего выстрела. Новый рывок заменяет старое эхо.",
+  "Dashing leaves a 3-second echo at the start of the dash. It shoots the nearest boss using your base fire rate, current Inertia and cards. Each shot deals a share of your shot damage. A new dash replaces it.": "Рывок оставляет эхо в точке старта на 3 секунды. Оно стреляет в ближайшего босса с учётом вашей базовой скорострельности, текущей Инерции и карт. Каждый выстрел наносит часть урона вашего выстрела. Новый рывок заменяет старое эхо.",
   "Echo deals {0}% of your shot damage.": "Эхо наносит {0}% от урона вашего выстрела.",
   "Dashes leave new echoes while earlier echoes remain active. You can have up to 4 echoes at once.": "Рывки создают новые эхо, пока предыдущие остаются активными. Одновременно может существовать до 4 эхо.",
   "Each damaging hit by you or your echo has a 10% chance to create an echo at your position. Up to 10 echoes at once.": "Каждое попадание с уроном от вас или вашего эха с шансом 10% создаёт эхо на вашей позиции. До 10 эхо одновременно.",
