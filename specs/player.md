@@ -14,10 +14,10 @@ Only living current-round actors may act. Reject stale epochs/sequences and non-
 
 ## Dash and stamina
 
-- A fresh Shift press locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.
+- A fresh dash-key press (Shift by default, [rebindable](ui.md#key-bindings)) locks the normalized movement direction. When stationary, use the direction toward the cursor; if that vector is also zero, use current facing.
 - Dash movement lasts 30 motion ticks; immunity to every damage source lasts 60 motion ticks from dash start. Hitting an arena boundary does not cancel protection.
 - Use personal upgraded absolute dash speed, stamina capacity/cost and continuous regeneration. Regeneration clamps at capacity and composes with [class](classes.md) and [item](items.md) multipliers.
-- Reject a press during an active dash or without enough stamina. Do not queue it for later. Holding Shift cannot repeat; a cost above capacity disables dashing, while a zero cost is allowed.
+- Reject a press during an active dash or without enough stamina. Do not queue it for later. Holding the dash key cannot repeat; a cost above capacity disables dashing, while a zero cost is allowed.
 - Cutscenes pause dash, immunity and regeneration. Rounds reset dash state and refill stamina. Rewind/revival can also change protection and dash state under [items](items.md).
 
 [Volt Blink](classes.md#volt--volt) is an instantaneous teleport. A Blink serial change snaps the displayed player directly to the destination for local and remote views, regardless of distance; it never becomes a predicted dash or a position lerp. Holding movement resumes ordinary motion from the arrival point.

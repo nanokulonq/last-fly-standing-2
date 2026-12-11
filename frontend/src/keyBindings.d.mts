@@ -1,0 +1,18 @@
+type BindingStorage = Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
+export type BindingAction = 'dash' | 'q' | 'e';
+export type KeyBindings = Record<BindingAction, string>;
+export const KEY_BINDINGS_KEY: string;
+export const MOVEMENT_CODES: readonly string[];
+export const BINDING_ACTIONS: readonly BindingAction[];
+export const DEFAULT_BINDINGS: Readonly<KeyBindings>;
+export function normalizeCode(code: string): string;
+export function isReserved(code: string): boolean;
+export function isBindable(code: string): boolean;
+export function loadBindings(storage?: BindingStorage): KeyBindings;
+export function saveBindings(bindings: KeyBindings, storage?: BindingStorage): void;
+export function assignBinding(bindings: KeyBindings, action: BindingAction, code: string): KeyBindings;
+export function actionForCode(bindings: KeyBindings, code: string): BindingAction | undefined;
+export function keyLabel(code: string): string;
+export function getBindings(): KeyBindings;
+export function subscribeBindings(listener: () => void): () => void;
+export function setBindings(bindings: KeyBindings, storage?: BindingStorage): void;

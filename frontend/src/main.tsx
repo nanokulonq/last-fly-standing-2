@@ -20,6 +20,7 @@ import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSou
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
 import { disconnect, metrics, send, useGame, world } from './store';
 import { LanguageSwitch, useLanguage } from './LanguageSwitch';
+import { KeyBindingSettings, useBoundKey } from './KeyBindingSettings';
 import './style.css';
 import './home.css';
 import { loadAuth, logout, useAuth } from './auth';
@@ -29,7 +30,8 @@ applyDocumentLanguage();
 const KIRILL_NAME = 'Kirill Zhukov';
 const kirillPhaseLabels = ['Interview preparation', 'Interview', '', 'Joining the client', 'Mom', ''];
 function Controls() {
-  return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("Move")}</span><span><b className="mouse-icon">↖</b> {t("Aim")}</span><span><b className="mouse-icon">◧</b> {t("Hold to shoot")}</span><span><kbd>Shift</kbd> {t("Dash")}</span><span><kbd>F3</kbd> {t("Diagnostics")}</span></div>;
+  const dash = useBoundKey('dash');
+  return <div className="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("Move")}</span><span><b className="mouse-icon">↖</b> {t("Aim")}</span><span><b className="mouse-icon">◧</b> {t("Hold to shoot")}</span><span><kbd>{dash}</kbd> {t("Dash")}</span><span><kbd>F3</kbd> {t("Diagnostics")}</span></div>;
 }
 type AudioVolumeProps = { volume: number; onVolumeChange: (volume: number) => void;
   soundVolume: number; onSoundVolumeChange: (volume: number) => void };
@@ -85,6 +87,7 @@ function Lobby(audio: AudioVolumeProps) {
   const { room, id } = useGame(); const [copied, setCopied] = useState(false);
   const [section, setSection] = useState<LobbySection>('class');
   const userId = useAuth(state => state.user?.id ?? 0);
+  const q = useBoundKey('q'), e = useBoundKey('e');
   useEffect(() => {
     // Keep the lobby usable; Arena awaits the same load and retries a failed preload.
     void loadGameAssets().catch(() => {});
@@ -116,7 +119,7 @@ function Lobby(audio: AudioVolumeProps) {
         {section === 'arsenal' && <div className="lobby-account"><Arsenal/></div>}
         {(section === 'statistics' || section === 'leaderboard') && <div className="lobby-account"><StatisticsView key={section} leaderboard={section === 'leaderboard'} userId={userId}/></div>}
         <div hidden={section !== 'settings'}><GameSettings/></div>
-        <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>{t("Controls")}</h2><Controls/><p><kbd>Q</kbd> / <kbd>E</kbd> {t("Cast class abilities. Aimed abilities use your cursor.")}</p><p>{t("Each heart represents 2 HP. Half a heart represents 1 HP.")}</p></section><PickupGuide/></div>
+        <div className="lobby-guide" hidden={section !== 'guide'}><WaveGuide/><section className="guide-controls"><h2>{t("Controls")}</h2><Controls/><p><kbd>{q}</kbd> / <kbd>{e}</kbd> {t("Cast class abilities. Aimed abilities use your cursor.")}</p><p>{t("Each heart represents 2 HP. Half a heart represents 1 HP.")}</p><KeyBindingSettings/></section><PickupGuide/></div>
         <div className="start-section"><div><strong>{host ? t("Squad ready?") : t("Waiting for the host")}</strong><p>{room.mode === 'BOSS' ? t`Boss battle · ${t(room.selectedBoss === 'VLAD' ? 'Vlad Levchik' : room.selectedBoss === 'MENTOR' ? 'IT Mentor' : room.selectedBoss === 'KIRILL' ? 'Kirill' : 'Timur & Bruno')}` : t("Endless shuffled boss waves")} {t("· 1–10 players")}</p></div><button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t("Start match ")}<span aria-hidden="true">{'▶\uFE0E'}</span></button></div></section></div><div className="lobby-footer"><Controls/><button className="text-button" onClick={() => disconnect()}>{t("Leave room")}</button></div></main>;
 }
 function BossHealth({ name, hp, max, phase }: { name: string; hp: number; max: number; phase?: string }) {
