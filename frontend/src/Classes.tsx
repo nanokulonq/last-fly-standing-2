@@ -5,6 +5,7 @@ import { nodes } from './metaProgress.mjs';
 import { defaultClassSettings, type ClassSettings } from './ClassBalanceSettings';
 import { FightPhase, isBrunoActive, isCutscene } from './protocol.mjs';
 import { send, useGame, world, type Actor, type ClassName } from './store';
+import { useBoundKey } from './KeyBindingSettings';
 
 export const classNames = ['ACE', 'QUEEN', 'CRYO', 'VOLT', 'SYMBIOTE'] as const;
 export const kits = {
@@ -84,8 +85,9 @@ export function ClassPortrait({ kind }: { kind: ClassName }) {
 function PassiveIcon({ kind, icon }: { kind: ClassName; icon?: string }) {
   return <span className="passive-art" aria-hidden="true"><img src={skillIcon(icon ?? passiveIcons[kind])} alt=""/></span>;
 }
+function useSlotKeys() { return { q: useBoundKey('q'), e: useBoundKey('e') }; }
 export function ClassPicker() {
-  const { room, id } = useGame(); if (!room) return null;
+  const { room, id } = useGame(), keys = useSlotKeys(); if (!room) return null;
   const member = room.players.find(p => p.id === id);
   const selected = member?.class ?? 'ACE', kit = balancedKits(room.settings.classes ?? defaultClassSettings, room.settings.playerDamage, undefined, member?.ability)[selected];
   const cryoOwner = room.players.find(p => p.class === 'CRYO' && p.id !== id);
@@ -98,13 +100,13 @@ export function ClassPicker() {
     </button>)}</div>
     <div className="class-descriptions">
       <article><PassiveIcon kind={selected}/><div><h3>{t(kit.passive)}<small>{t("Passive")}</small></h3><p>{kit.description}</p></div></article>
-      {(['q', 'e'] as const).map(slot => <article key={slot}><img src={skillIcon(kit[slot].icon)} alt=""/><div><h3><kbd>{slot.toUpperCase()}</kbd>{t(kit[slot].name)}<small>{t("{0} s cooldown", displayStat(kit[slot].cooldown))}</small></h3><p>{kit[slot].description}</p></div></article>)}
+      {(['q', 'e'] as const).map(slot => <article key={slot}><img src={skillIcon(kit[slot].icon)} alt=""/><div><h3><kbd>{keys[slot]}</kbd>{t(kit[slot].name)}<small>{t("{0} s cooldown", displayStat(kit[slot].cooldown))}</small></h3><p>{kit[slot].description}</p></div></article>)}
     </div>
   </section>;
 }
 
 export function SkillBar({ actor }: { actor?: Actor }) {
-  const { room, connected } = useGame(); if (!room || !actor) return null;
+  const { room, connected } = useGame(), keys = useSlotKeys(); if (!room || !actor) return null;
   const personal = playerSettings(room, actor.id);
   const balance = personal.classes ?? defaultClassSettings;
   const member = room.players.find(p => p.id === actor.id);
@@ -152,12 +154,12 @@ export function SkillBar({ actor }: { actor?: Actor }) {
       const cooldown = Math.max(0, (ready - tick) / 60), active = until > tick;
       const unavailable = kind === 'SYMBIOTE' ? slot === 'q' ? actor.hp <= balance.symbioteQHealthCost || !world.bossHp && !gemActive : !world.actors.some(a => a.id !== actor.id && a.hp > 0)
         : slot === 'e' && (kind === 'QUEEN' && state.brood === 0 || kind === 'CRYO' && timurStacks + brunoStacks === 0);
-      return <div className="skill-slot" key={slot}><button type="button" aria-label={`${t(skill.name)} (${slot.toUpperCase()})${cooldown > 0 ? t`, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
+      return <div className="skill-slot" key={slot}><button type="button" aria-label={`${t(skill.name)} (${keys[slot]})${cooldown > 0 ? t`, ${Math.ceil(cooldown)} seconds cooldown` : ''}`}
         disabled={!canCast || cooldown > 0 || unavailable}
         className={`skill-button${active ? ' active' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('cast-skill', { detail: slot.toUpperCase() }))}>
         <img src={skillIcon(skill.icon)} alt=""/>
         {cooldown > 0 && <span className="skill-cooldown" style={{ background: `linear-gradient(to top, #090c12cf ${cooldown / skill.cooldown * 100}%, #090c1240 0)` }}>{Math.ceil(cooldown)}</span>}
-        <span className="skill-key">{slot.toUpperCase()}</span>{active && <span className="skill-active-time">{t("{0}s", ((until - tick) / 60).toFixed(1))}</span>}
+        <span className="skill-key">{keys[slot]}</span>{active && <span className="skill-active-time">{t("{0}s", ((until - tick) / 60).toFixed(1))}</span>}
       </button><div className="skill-tooltip"><strong>{t(skill.name)} <small>{t("{0} s cooldown", displayStat(skill.cooldown))}</small></strong><p>{skill.description}</p></div></div>;
     })}
     {kind === 'QUEEN' && state.shield > 0 && <span className="swarm-charges">{state.shield} {t("charges")}</span>}

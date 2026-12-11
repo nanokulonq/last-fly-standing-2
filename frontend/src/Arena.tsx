@@ -14,6 +14,8 @@ import type { EncounterView } from './views/EncounterViews';
 import type { HazardView } from './views/HazardViews';
 import { classSpeed, classDashCost, type ClassView, type ClassModule } from './views/ClassViews';
 import { loadGameAssets } from './GameAssets';
+import { actionForCode, getBindings, keyLabel, MOVEMENT_CODES, normalizeCode } from './keyBindings.mjs';
+import { useKeyBindings } from './KeyBindingSettings';
 import type { ViewFrame } from './views/types';
 import { ARENA_WIDTH, ARENA_HEIGHT, CENTER_X, CENTER_Y, VIEW_WIDTH, VIEW_HEIGHT, ArenaCamera, cursorWorldX, cursorWorldY, type CameraCue } from './arenaGeometry.mjs';
 
@@ -22,6 +24,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
   const host = useRef<HTMLDivElement>(null);
   const blocked = useRef(inputBlocked);
   blocked.current = inputBlocked;
+  const bindings = useKeyBindings();
   useEffect(() => {
     const app = new Application(); let disposed = false, initialized = false;
     const keys = new Set<string>(); let fire = false, aimX = CENTER_X, aimY = CENTER_Y, sequence = 0;
@@ -49,12 +52,13 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       if (e.code === 'F3') { e.preventDefault(); useGame.setState(s => ({ debug: !s.debug })); return; }
       if (blocked.current || !controlledRoom()) return;
       refreshAim();
-      if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) cast(e.code === 'KeyQ' ? 'Q' : 'E'); return; }
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
-      const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
-      if (shift && e.repeat) return;
-      const pressed = shift && !e.repeat && !keys.has('ShiftLeft') && !keys.has('ShiftRight');
-      keys.add(e.code);
+      const code = normalizeCode(e.code), action = actionForCode(getBindings(), code);
+      if (action === 'q' || action === 'e') { e.preventDefault(); if (!e.repeat) cast(action.toUpperCase()); return; }
+      const dash = action === 'dash';
+      if (dash || code === 'Space' || MOVEMENT_CODES.includes(code)) e.preventDefault();
+      if (dash && e.repeat) return;
+      const pressed = dash && !keys.has(code);
+      keys.add(code);
       if (pressed) {
         const { room, id } = useGame.getState(), player = world.actors.find(p => p.id === id), now = performance.now();
         const motion = world.motionTick + (now - world.received) * .06;
@@ -67,7 +71,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
         transmit();
       }
     };
-    const keyup = (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') transmit(); };
+    const keyup = (e: KeyboardEvent) => { const code = normalizeCode(e.code); keys.delete(code); if (actionForCode(getBindings(), code) === 'dash') transmit(); };
     const aim = (e: PointerEvent) => {
       pointerX = e.clientX; pointerY = e.clientY; refreshAim();
     };
@@ -111,7 +115,7 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       if (blocked.current) { keys.clear(); fire = false; }
       const room = controlledRoom(); if (!room) return;
       refreshAim();
-      send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire, dash: keys.has('ShiftLeft') || keys.has('ShiftRight') });
+      send({ type: 'input', epoch: room.epoch, seq: ++sequence, ...movement(keys), x: aimX, y: aimY, fire, dash: keys.has(getBindings().dash) });
     }
     const interval = setInterval(transmit, 1000 / 30);
     async function initialize() {
@@ -332,5 +336,5 @@ export function Arena({ spectator = false, inputBlocked = false }: { spectator?:
       }
     };
   }, []);
-  return <div className="arena-canvas" ref={host} aria-label={t(spectator ? 'Game arena' : 'Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press Shift to dash.')}/>;
+  return <div className="arena-canvas" ref={host} aria-label={spectator ? t('Game arena') : t('Game arena. Move with WASD, aim with the mouse, hold left click to shoot, press {0} to dash.', t(keyLabel(bindings.dash)))}/>;
 }
