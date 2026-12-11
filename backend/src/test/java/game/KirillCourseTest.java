@@ -59,6 +59,30 @@ class KirillCourseTest {
         assertEquals(3, kirill(e).hazards.size());
     }
 
+    @Test void courseObjectCollisionAtACornerKeepsBothObjectsInsideTheArena() throws Exception {
+        Engine e = match("{\"obstacleCount\":2,\"speed\":0}");
+        park(e);
+        var objects = course(e);
+        var corner = objects.getFirst();
+        var other = objects.getLast();
+        double r = DEFAULTS.obstacleRadius();
+        double component = KirillHazards.OBSTACLE_SPEED / Math.sqrt(2);
+        corner.x = corner.y = r + 1;
+        other.x = other.y = corner.x + (2 * r - 5) / Math.sqrt(2);
+        corner.vx = corner.vy = other.vx = other.vy = -component;
+
+        e.step();
+
+        assertEquals(r, corner.x, 1e-9);
+        assertEquals(r, corner.y, 1e-9);
+        assertTrue(corner.vx > 0 && corner.vy > 0);
+        for (var object : objects) {
+            assertTrue(object.x >= r && object.x <= ArenaBounds.WIDTH - r);
+            assertTrue(object.y >= r && object.y <= ArenaBounds.HEIGHT - r);
+            assertEquals(KirillHazards.OBSTACLE_SPEED, Math.hypot(object.vx, object.vy), 1e-6);
+        }
+    }
+
     @Test void courseObjectsAbsorbPlayerShotsWithoutDamagingKirill() throws Exception {
         Engine e = match("{\"obstacleCount\":1,\"speed\":0}");
         park(e);

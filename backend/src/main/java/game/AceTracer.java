@@ -5,8 +5,9 @@ import java.nio.ByteBuffer;
 /** Full-Inertia weapon extensions and bounded, life-bound tracer marks. */
 final class AceTracer {
     static final int MAGIC = 0x41434531, RECORD_BYTES = 36, LIMIT = 32, DURATION = 5 * 60, PELLETS = 5, HITS_PER_STACK = 3;
-    static final double BASE_CHANCE_PERCENT = 2, GUIDE_RANGE = 720, PELLET_FRACTION = .05, BURST_FRACTION = .15;
-    private static final double FAN_STEP = Math.toRadians(8), CONE = Math.toRadians(18), TURN = Math.toRadians(120) * Engine.DT;
+    static final double BASE_CHANCE_PERCENT = 2, PELLET_FRACTION = .05;
+    private static final double TRACER_BURST_FRACTION = .10, FAN_BURST_FRACTION = .03;
+    private static final double FAN_STEP = Math.toRadians(8);
 
     private static final class Mark {
         CombatTarget target;
@@ -51,32 +52,7 @@ final class AceTracer {
         Engine.Player owner = e.players.get(shot.owner);
         if (owner == null || !owner.alive() || !(owner.kit instanceof Ace ace) || !ace.full(e, owner)) return false;
         double range = Upgrades.aceGuideRange(owner.upgrades.count(Upgrades.Card.LEAD_SIGHT));
-        double rangeSquared = range * range;
-        double heading = Math.atan2(shot.vy, shot.vx), offset = angleDelta(heading, shot.launchAngle);
-        double desired = offset, smallest = CONE;
-        var targets = e.targets.all();
-        for (int i = 0; i < targets.size(); i++) {
-            CombatTarget target = targets.get(i);
-            if (!target.eligible()) continue;
-            double dx = target.x() - shot.x, dy = target.y() - shot.y;
-            if (dx * dx + dy * dy > rangeSquared || dx * shot.vx + dy * shot.vy <= 0) continue;
-            double direction = angleDelta(Math.atan2(dy, dx), shot.launchAngle);
-            if (Math.abs(direction) < smallest) {
-                smallest = Math.abs(direction);
-                desired = direction;
-            }
-        }
-        double maximum = Math.toRadians(fan ? 6 : 14);
-        double turn = Engine.clamp(Engine.clamp(desired, -maximum, maximum) - offset, -TURN, TURN);
-        if (Math.abs(turn) < 1e-6) return false;
-        double speed = Math.hypot(shot.vx, shot.vy);
-        shot.vx = Math.cos(heading + turn) * speed;
-        shot.vy = Math.sin(heading + turn) * speed;
-        return true;
-    }
-
-    private static double angleDelta(double angle, double reference) {
-        return Math.IEEEremainder(angle - reference, Math.TAU);
+        return Projectiles.guide(e, shot, range, fan ? 6 : 14);
     }
 
     void attach(Engine e, Engine.Player owner, CombatTarget target, Engine.Bullet shot) {
@@ -112,7 +88,8 @@ final class AceTracer {
             if (++mark.hits < required(mark)) continue;
             if (mark.fan) mark.hits = -1;
             else mark.target = null;
-            e.targets.damage(target, mark.life, target.hp() * BURST_FRACTION, -mark.volley, Projectiles.TRACER_BURST.styleId(), p.id);
+            double fraction = mark.fan ? FAN_BURST_FRACTION : TRACER_BURST_FRACTION;
+            e.targets.damage(target, mark.life, target.hp() * fraction, -mark.volley, Projectiles.TRACER_BURST.styleId(), p.id);
             if (e.cinematic()) return;
         }
     }

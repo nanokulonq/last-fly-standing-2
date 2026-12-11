@@ -17,13 +17,19 @@ try {
   await cryo.wait(c=>c.room.settings.bossHp===100000);
   await host.startEncounter('TIMUR',[queen,cryo]); await Promise.all([host,queen,cryo].map(c=>c.wait(v=>v.frame?.epoch===1)));
   assert.equal(me(host).kit.kind,0); assert.equal(me(queen).kit.brood,1); assert.equal(me(cryo).kit.kind,2);
-  skill(host,'Q'); skill(host,'E'); skill(queen,'Q'); skill(queen,'E');
-  await queen.wait(c=>me(c).kit.shield===3);
+  skill(host,'Q'); skill(host,'E'); skill(queen,'E');
+  await queen.wait(c=>c.frame.queen.shells.some(shell=>shell.owner===queen.id));
+  assert.equal(me(queen).kit.brood,0);
+  assert.equal(me(queen).kit.eReady-me(queen).kit.eUntil,1680);
   await host.wait(c=>me(c).kit.stacks===10&&me(c).kit.eReady>0);
   const ace=me(host).kit;
-  assert.equal(ace.qReady-ace.qUntil,480); assert.equal(ace.eReady-ace.eUntil,960);
+  assert.equal(ace.qReady-ace.qUntil,480); assert.equal(ace.eReady-ace.eUntil,1200);
   const ready=ace.eReady; skill(host,'E');
   await host.wait(c=>c.frame.motionTick>30); assert.equal(me(host).kit.eReady,ready);
+  host.shootBoss();
+  await host.wait(c=>me(c).kit.eUntil>ace.eUntil);
+  host.input(0,0,host.frame.bossX,host.frame.bossY,false);
+  assert.equal(me(host).kit.eReady-me(host).kit.eUntil,1200);
   host.send({type:'class',class:'QUEEN'}); await host.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('Choose a class')));
   const shoot=setInterval(()=>cryo.shootBoss(),33); timers.push(shoot);
   await cryo.wait(c=>c.frame.frost.timur.stacks===10);
@@ -38,11 +44,11 @@ try {
   assert.equal(queen.frame.frost.timur.scale,0);
   const late=await open(); late.send({type:'join',code:host.room.code,name:'Observer'}); await late.wait(c=>c.frame);
   assert.equal(late.frame.frost.timur.freezeUntil,until); assert.equal(late.frame.frost.timur.scale,0);
-  assert.equal(late.frame.actors.find(p=>p.id===queen.id).kit.shield,3); assert.equal(late.frame.actors.find(p=>p.id===cryo.id).kit.mistUntil,me(cryo).kit.mistUntil);
+  assert.ok(late.frame.queen.shells.some(shell=>shell.owner===queen.id&&shell.maxHp===200)); assert.equal(late.frame.actors.find(p=>p.id===cryo.id).kit.mistUntil,me(cryo).kit.mistUntil);
   assert.deepEqual(late.frame.impacts,[]); assert.ok(!late.frame.actors.some(p=>p.id===late.id));
   late.send({type:'skill',epoch:late.room.epoch,slot:'Q',x:960,y:540});
   await cryo.wait(c=>c.frame.motionTick>=until);
-  assert.ok(cryo.frame.frost.timur.scale>0); assert.ok(me(queen).kit.brood>=2);
+  assert.ok(cryo.frame.frost.timur.scale>0); await queen.wait(c=>me(c).kit.brood>=2);
   await cryo.close(); await host.wait(c=>!c.room.players.some(p=>p.id===cryo.id));
   for(const c of [late,queen,host]) await c.close();
 
@@ -51,11 +57,11 @@ try {
   await round.wait(c=>c.room.settings.playerHp===1); await round.startEncounter('TIMUR'); await round.wait(c=>c.room.state==='DEFEAT',8000);
   round.send({type:'class',class:'QUEEN'}); await round.wait(c=>c.room.players[0].class==='QUEEN');
   round.send({type:'start'}); await round.wait(c=>c.frame?.epoch===2);
-  assert.equal(me(round).kit.kind,1); assert.equal(me(round).kit.brood,1); assert.equal(me(round).kit.qReady,0); assert.equal(me(round).kit.shield,0); assert.equal(round.frame.frost.timur.stacks,0);
+  assert.equal(me(round).kit.kind,1); assert.equal(me(round).kit.brood,1); assert.equal(me(round).kit.qReady,0); assert.deepEqual(round.frame.queen,{strikes:[],shells:[]}); assert.equal(round.frame.frost.timur.stacks,0);
   await round.close();
   const finisher=await open(); finisher.send({type:'create',name:'Freeze finisher'}); await finisher.wait(c=>c.room);
   finisher.send({type:'class',class:'CRYO'});
-  finisher.send({type:'settings',settings:{playerHp:1000,playerDamage:4,playerRate:100,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
+  finisher.send({type:'settings',settings:{playerHp:1000,playerDamage:4,playerRate:45,playerBulletSpeed:3000,bossHp:1000,bossSpeed:0,brunoHp:1,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10}});
   await finisher.wait(c=>c.room.settings.bossHp===1000); await finisher.startEncounter('TIMUR'); await finisher.wait(c=>c.frame);
   const combat=setInterval(()=>{
     if(finisher.frame.fightPhase===FightPhase.final&&finisher.frame.bruno.hp===0&&finisher.frame.bossHp<=75) finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);
@@ -94,20 +100,37 @@ try {
   const observer=await open();observer.send({type:'join',code:dual.room.code,name:'Freeze observer'});await observer.wait(c=>c.frame);
   assert.deepEqual(observer.frame.frost,frozen.frost);
 
-  const protectedQueen=await open(); protectedQueen.send({type:'create'}); await protectedQueen.wait(c=>c.room);
-  protectedQueen.send({type:'class',class:'QUEEN'});
-  protectedQueen.send({type:'settings',settings:{playerHp:10,bossSpeed:0,bossKickDistance:0,tongueDamage:100,
-    tongueCooldown:.2,tongueChaseSpeed:2000,rainStartInterval:10,rainEndInterval:10,
-    classes:{queenSpawnInterval:600}}});
-  protectedQueen.send({type:'match',mode:'BOSS',boss:'TIMUR'});
-  await protectedQueen.wait(c=>c.room.settings.tongueDamage===100&&c.room.players[0].class==='QUEEN'&&c.room.mode==='BOSS');
-  protectedQueen.send({type:'start'}); await protectedQueen.waitForCombat(); skill(protectedQueen,'E');
-  await protectedQueen.wait(c=>me(c).kit.shield===3);
-  for (const charges of [2,1,0]) {
-    await protectedQueen.wait(c=>me(c).kit.shield===charges);
-    assert.equal(me(protectedQueen).hp,10); assert.equal(me(protectedQueen).kit.brood,1);
-    assert.equal(protectedQueen.frame.playerHits.length,0);
-  }
-  await protectedQueen.wait(c=>c.room.state==='DEFEAT'); assert.equal(me(protectedQueen).hp,0);
-  console.log('Classes integration: selection, cooldowns, synchronized frost/mist/freeze, lifecycle, instant and two-boss freeze, late snapshots and Queen shield absorbing three lethal tongue hits before depletion passed.');
+
+  const striker = await open();
+  striker.send({type:'create',name:'Swarm strike'}); await striker.wait(c=>c.room);
+  striker.send({type:'class',class:'QUEEN'});
+  striker.send({type:'settings',settings:{playerHp:100,bossHp:1000,bossSpeed:0,bossKickDistance:0,
+    tongueCooldown:60,tongueDamage:0,rainStartInterval:10,rainEndInterval:10,
+    classes:{queenMaxBrood:5,queenSpawnInterval:.1,queenQCooldown:.1}}});
+  await striker.wait(c=>c.room.settings.classes.queenMaxBrood===5&&c.room.players[0].class==='QUEEN');
+  await striker.startEncounter('TIMUR');
+  await striker.wait(c=>me(c)?.kit.brood===5);
+  const initialHp = striker.frame.bossHp;
+  striker.send({type:'skill',epoch:striker.room.epoch,slot:'Q',x:0,y:0});
+  await striker.wait(c=>c.frame.queen.strikes.some(strike=>strike.brood===5));
+  const impact = striker.frame.queen.strikes[0].impactAt, qReady = me(striker).kit.qReady;
+  await striker.wait(c=>c.frame.motionTick>=impact&&me(c).kit.brood===5);
+  assert.equal(striker.frame.frost.timur.scale,.25);
+  skill(striker,'Q');
+  await striker.wait(c=>Math.abs(c.frame.bossHp-(initialHp-26.3))<.001);
+  assert.equal(me(striker).kit.qReady,qReady);
+  assert.equal(me(striker).kit.brood,5);
+  await striker.wait(c=>c.frame.motionTick>=impact+300);
+  assert.ok(Math.abs(striker.frame.bossHp-(initialHp-131.5))<.001);
+  assert.equal(striker.frame.frost.timur.scale,1);
+  assert.deepEqual(striker.frame.queen.strikes,[]);
+  skill(striker,'E');
+  await striker.wait(c=>c.frame.queen.shells.length===1);
+  const moltUntil = me(striker).kit.eUntil;
+  assert.equal(me(striker).kit.eReady-moltUntil,1200);
+  assert.equal(striker.frame.queen.shells[0].maxHp,20);
+  await striker.wait(c=>c.frame.motionTick>=moltUntil,13000);
+  assert.equal(me(striker).hp,100);
+  assert.equal(striker.frame.queen.shells.length,1);
+  console.log('Classes integration: selection, cooldowns, frost, lifecycle, late snapshots, Swarm Strike poison and Molt shell persistence passed.');
 } finally { for(const t of timers) clearInterval(t); await Promise.all(clients.map(c=>c.close())); }

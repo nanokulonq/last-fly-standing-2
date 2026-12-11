@@ -296,7 +296,6 @@ footer,.arena-caption,.boss-tag,.you-tag{font-size:12px}
 .skill-tooltip strong { font-size: 14px; }
 .skill-tooltip small { display: block; color: #c4d9a5; font-size: 11px; margin-top: 4px; }
 .skill-tooltip p { font-size: 12px; color: #b2c0a7; margin-top: 7px; line-height: 1.6; }
-.swarm-charges { position: absolute; top: -23px; left: 0; width: 100%; color: #cbffa6; text-align: center; font-size: 12px; }
 .results .class-picker { margin: 18px 0; text-align: left; }
 .match-rankings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 22px 0; text-align: left; }
 .match-rankings table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }

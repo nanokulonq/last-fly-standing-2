@@ -24,7 +24,7 @@ class VoltProgressTest {
         var p = e.players.get(1);
         for (int i = 0; i < count; i++) { e.tick++; e.motionTick++; p.kit.aimWeapon(e, p); }
     }
-    @Test void arcHasIndependentThreeDpsAndOneFullStrengthJumpWithTwelveDpsAtFullCharge() throws Exception {
+    @Test void arcDamageScalesLinearlyWithChargeAndJumpsAtFullStrength() throws Exception {
         Engine e = arena(MetaProgress.Node.ARC_CANNON); var p = e.players.get(1); var v = (Volt)p.kit;
         var json = new com.fasterxml.jackson.databind.ObjectMapper();
         e.settings = SettingsPatch.read(json, json.readTree("{\"playerDamage\":999,\"playerRate\":100,\"classes\":{\"voltDamageMultiplier\":100}}"), e.settings);
@@ -33,9 +33,12 @@ class VoltProgressTest {
         assertEquals(997, e.targets.all().get(0).hp(), 1e-8);
         assertEquals(997, e.targets.all().get(1).hp(), 1e-8);
         assertEquals(1000, e.targets.all().get(2).hp());
+        v.stacks = 5; aim(e, 60);
+        assertEquals(989.5, e.targets.all().get(0).hp(), 1e-8);
+        assertEquals(989.5, e.targets.all().get(1).hp(), 1e-8);
         v.stacks = e.settings.classes().voltMaxCharges(); aim(e, 60);
-        assertEquals(985, e.targets.all().get(0).hp(), 1e-8);
-        assertEquals(985, e.targets.all().get(1).hp(), 1e-8);
+        assertEquals(977.5, e.targets.all().get(0).hp(), 1e-8);
+        assertEquals(977.5, e.targets.all().get(1).hp(), 1e-8);
         assertEquals(1, v.weapon.mode);
     }
     @Test void fullChargeLightningMultipliesDamageByChargedDamageAndFireRateWhileShotsKeepBoth() throws Exception {

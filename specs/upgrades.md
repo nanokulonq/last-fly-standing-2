@@ -4,7 +4,7 @@ Owns permanent attempt bonuses and the paused card choice in endless mode. Imple
 
 ## Choice and lifecycle
 
-After every complete endless encounter, each connected current-match participant receives three distinct random Common cards and selects one. After each even-numbered cleared wave, each also receives three distinct Rare cards for their selected class and independently selects one. Every loadout has eleven compatible Common cards and seven base Rare cards per class; equipped passive branches add or adapt the compatible cards described below. Draw without replacement within each category from the eligible pool; cards belonging to other classes or incompatible weapons never appear. Team-support cards remain eligible in solo play and after ally departures. Rolls are personal; already owned cards remain eligible and may be selected again until their cap. Epic and Legendary cards and damage-free rewards are not implemented. Boss battle ends normally without a draft.
+After every complete endless encounter, each connected current-match participant receives three distinct random Common cards and selects one. After each even-numbered cleared wave, each also receives three distinct Rare cards for their selected class and independently selects one. Every loadout has eleven compatible Common cards. Broodmother has three base Rare cards, and each other class has seven. Equipped passive branches add or adapt compatible cards. Draw without replacement within each category from the eligible pool; cards belonging to other classes or incompatible weapons never appear. Team-support cards remain eligible in solo play and after ally departures. Rolls are personal; already owned cards remain eligible and may be selected again until their cap. Epic and Legendary cards and damage-free rewards are not implemented. Boss battle ends normally without a draft.
 
 The final lethal frame precedes the choice broadcast. The room remains `PLAYING`, with the same wave and epoch. Freeze simulation, motion, elapsed and survival clocks, input, casts and all gameplay until every remaining participant has completed every offered category. Dead participants choose too. Waiting spectators see progress without receiving cards or holding up the match. Departures immediately leave the readiness set; host migration requires no special readiness rule. Elimination and surrender retain their ordinary defeat priority.
 
@@ -37,9 +37,9 @@ Both colony nodes add Virulent Spores (an additive increase against the base cur
 | Class | Modified behavior |
 | --- | --- |
 | Ace | Increase Inertia capacity, refresh lifetime or damage per stack; extend Afterburner or increase its movement bonus; shorten Overload cooldown or increase its hit-extension limit. The extension-limit card leaves initial Overload duration unchanged. Capacity applies both to ordinary gains and pinned stacks; the upgraded refresh lifetime also applies after Overload. |
-| Broodmother | Increase companion capacity/damage, shorten the undamaged growth interval, extend On Target! or increase its focus multiplier, add Defensive Swarm charges per companion or expand its arrow-interception radius. Companion-only damage cards do not change the owner shot. Shield geometry and companion shield orbit match the upgraded radius. Apply the upgraded fresh growth interval after damage, revival and wave reset. |
+| Broodmother | Increase companion capacity/damage, or shorten the undamaged growth interval. Companion-only damage cards affect normal companion shots. Apply the upgraded fresh growth interval after damage, a successful sacrifice, revival and wave reset. |
 | Cryofly | Increase personal boss damage per existing target Frost stack, enlarge/extend Icy Mist or shorten its cooldown, lengthen each stack's melt interval, or increase Deep Freeze damage per consumed stack or slow/freeze duration. The duration bonus applies to partial and complete freezes independently on every target. Personal ability and pickup damage also uses the target Frost bonus. Projectile damage checks the hit target's stacks before that hit adds Frost; Deep Freeze samples each target's stacks before consuming them. The projectile samples its Frost bonus and melt interval at birth, preserving them after death/departure. Each subsequent positive icy hit establishes that projectile's interval for the target. |
-| Volt | Increase the shared passive/Blink discharge radius, flat damage or stun duration, including deferred reactive discharge and hazard clearing; increase full-charge weapon damage/fire rate, extend Overvoltage or shorten Blink cooldown. The cooldown reduction applies to normal Blink, reduced Blink during Overvoltage and the remaining-cooldown clamp when activating E. Full-charge rate retains the shared emission ceiling; the card displays effective full-charge shots/s before temporary effects. |
+| Volt | Increase the shared passive/Blink discharge radius, flat damage or stun duration, including deferred reactive discharge and hazard clearing. Long Shock adds 0.25 seconds per selection, caps at two and leaves offers at the cap. Weapon cards raise the full-charge endpoint of Capacitor's damage/fire-rate scaling. Other cards extend Overvoltage or shorten Blink cooldown. The cooldown reduction applies to normal Blink, reduced Blink during Overvoltage and the remaining-cooldown clamp when activating E. Full-charge rate retains the shared emission ceiling; the card displays effective full-charge shots/s before temporary effects. |
 | Symbiote | Increase maximum Life Force weapon bonus, increase Symbiosis Mark amplification/duration, extend Common Cause or increase its healing fraction, increase heart healing given to allies, or apply the branch-specific Fallen Allies bonus described above. For ordinary projectiles, sample fallen count and card stacks at birth, then use the struck target's current-wave maximum HP at impact, independently for simultaneous bosses. This extra hit damage uses ordinary encounter protection, amplification, statistics and healing dispatch. Additional passive-branch cards follow the rules above. |
 
 Heart healing to allies composes the collector's Generous Donor modifier with each recipient's Good Absorption modifier, once each; Generous Donor never boosts the collector's personal healing. Common Cause applies its caster's upgraded lifesteal fraction and the recipient's healing multiplier before accumulating fractional healing, then delivers the rounded amount without applying the recipient bonus again. Overhealing and link/reset cleanup retain their ordinary rules.
@@ -73,6 +73,32 @@ The [Kinetic Echo path](meta-progression.md#kinetic-echo) currently uses the ord
 | Common | Kinetic Echo and descendants | Ballistics | **Persistent Echo** adds 0.2 seconds to echo lifetime per selection, up to 4 seconds total. |
 | Rare | Coordinated Volley II | Red Bull | **Resonance** adds 1 percentage point to the on-hit echo chance per selection, up to 15%. |
 | Rare | Parting Gift | Red Bull | **Reinforced Decoy** adds 2 percentage points of owner maximum HP per echo per selection, up to 20%. |
+
+## Ace disc cards
+
+The [Kinetic Discs path](meta-progression.md#kinetic-discs) replaces cards according to the equipped node.
+
+| Rarity | Eligible loadout | Replaces | Effect |
+| --- | --- | --- | --- |
+| Common | Kinetic Discs and descendants | Ballistics | **Balanced Rim** adds 10% of the configured orbit radius per selection, up to 50%. |
+| Rare | Launch Circuit without a terminal | Red Bull | **Heavy Rim** adds 200 percentage points of current shot damage to each launched disc contact per selection. |
+| Rare | Return Trajectory | Red Bull | **Extended Circuit** adds 100 units to outbound range per selection, up to 1,500 units. |
+| Rare | Circular Saw | Red Bull | **Reinforced Teeth** adds 100 percentage points of current shot damage per second to each embedded disc per selection. |
+
+Heavy Rim and Reinforced Teeth use the shared attempt stack bound without a card-specific limit. Balanced Rim and Extended Circuit leave the pool when full. Disc simulation, personal tooltips and card previews use the same effective values.
+
+## Broodmother passive branch cards
+
+The [Brood paths](meta-progression.md#broodmother-extensions) add Rare cards to the base pool. Common offers follow the standard rules.
+
+| Eligible loadout | Rare card | Effect |
+| --- | --- | --- |
+| Focus Fire and descendants | **Keen Antennae** | Adds 10% of the base guidance range per card for up to four selections. Guided companion shots capture the upgraded range at birth. |
+| Locked in | **Watch Volley** | Adds 15% to the autonomous volley rate per card for up to three selections. The bonus multiplies the shared cadence before its ordinary ceiling. Manual shots and companion volleys fired with them use the ordinary cadence. Both modes share the pending cooldown. |
+| Living Armor and descendants | **Tight Formation** | Adds 0.5 percentage points to each companion's reduction for up to three selections. Each companion still reduces the remaining incoming damage multiplicatively. |
+| Last Stand | **Last Bulwark** | Adds 0.25 seconds of invulnerability after a successful Last Stand for up to four selections. |
+
+Offer previews and equipped-passive HUD descriptions use the authoritative permanent values before temporary effects.
 
 ## Synchronization
 

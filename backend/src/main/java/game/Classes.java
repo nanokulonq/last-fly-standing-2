@@ -30,6 +30,7 @@ final class Classes {
     void reset(Engine e) {
         e.targets.resetEffects();
         for (Engine.Player p : e.players.values()) {
+            p.kit.clearDeployables();
             p.kit.reset(e, p);
         }
     }
@@ -50,7 +51,10 @@ final class Classes {
     static double dashCost(Engine e, Engine.Player p) { return p.upgrades.reduced(Upgrades.Card.EFFICIENT_DASH, e.settings.playerDashCost(), .92) * p.kit.dashCost(e, p); }
     static double speed(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.LIGHT_WINGS, 1, .06) * p.kit.speed(e, p); }
     static double regen(Engine e, Engine.Player p) { return p.upgrades.increased(Upgrades.Card.SECOND_WIND, 1, .12) * p.kit.regen(e, p); }
-    static double rate(Engine e, Engine.Player p) { return Math.min(100, p.upgrades.increased(Upgrades.cadenceCard(p), e.settings.playerRate(), .08) * p.kit.rate(e, p)); }
+    static double rate(Engine e, Engine.Player p) { return rate(e, p, p.kit.rate(e, p)); }
+    static double rate(Engine e, Engine.Player p, double multiplier) {
+        return Math.min(100, p.upgrades.increased(Upgrades.cadenceCard(p), e.settings.playerRate(), .08) * multiplier);
+    }
     static double damage(Engine e, Engine.Player p) {
         return Upgrades.finite(p.upgrades.increased(Upgrades.Card.HEAVY_CALIBER, e.settings.playerDamage(), .1)
                 * e.settings.classes().damage(p.kit.kind) * p.kit.damage(e, p) * Pickups.damage(e, p));
@@ -64,7 +68,7 @@ final class Classes {
         double multiplier = 1;
         for (Engine.Player p : e.players.values()) if (p.alive())
             multiplier = Math.max(multiplier, p.kit.incomingDamage(e, p, target));
-        return multiplier;
+        return target == null ? multiplier : multiplier * target.swarm.incomingDamage(e.motionTick);
     }
     void dealtDamage(Engine e, int owner, double actual) {
         Engine.Player source = e.players.get(owner);
@@ -83,7 +87,10 @@ final class Classes {
     }
     void memberLost(Engine e, int id) { for (Engine.Player p : e.players.values()) p.kit.memberLost(e, id); }
     void step(Engine e) {
-        for (CombatTarget target : e.targets.all()) target.effects.melt(e.motionTick);
+        for (CombatTarget target : e.targets.all()) {
+            target.effects.melt(e.motionTick);
+            if (target.swarm.step(e, target)) return;
+        }
         for (Engine.Player p : e.players.values()) if (p.alive()) {
             p.kit.step(e, p);
             if (e.cinematic()) return;
@@ -113,17 +120,18 @@ final class Classes {
             p.hp -= damage;
             return true;
         }
-        boolean alive = p.alive();
-        double damage = Math.min(p.hp, Engine.round(amount));
-        if (damage > 0 && p.kit.absorbDamage(e, p)) return false;
+        if (!p.alive() || p.kit.damageImmune(e)) return false;
+        double damage = Math.min(p.hp, Engine.round(amount * p.kit.receivedDamageMultiplier(e, p)));
+        if (damage <= 0) return false;
         if (Pickups.rewind(e, p, damage)) return false;
+        if (damage >= p.hp && p.kit.surviveLethal(e, p)) return false;
         p.hp = Engine.round(Math.max(0, p.hp - damage));
-        if (damage > 0) { e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage); }
+        e.playerHit(p, damage, sourceX, sourceY); p.kit.hurt(e, p, damage);
         if (!p.alive()) {
-            if (alive && e.state == Engine.State.PLAYING) e.statistics.death(p.id);
+            if (e.state == Engine.State.PLAYING) e.statistics.death(p.id);
             p.kit.died(e, p); e.classes.memberLost(e, p.id); Engine.clearDisplacement(p);
         }
-        return damage > 0;
+        return true;
     }
     void cast(Engine e, Engine.Player p, String slot, double x, double y) {
         if (slot.equals("Q") && e.motionTick >= p.kit.qReady) p.kit.castQ(e, p, x, y);
@@ -153,12 +161,20 @@ final class Classes {
         if (e.motionTick < f.freezeUntil) speed *= Math.max(0, 1 - f.freezePower);
         double zone = 1;
         for (Engine.Player p : e.players.values()) if (p.alive()) zone = Math.min(zone, p.kit.targetScale(e, p, target));
-        return speed * zone;
+        return speed * zone * target.swarm.speed(e.motionTick);
     }
     void shoot(Engine e, Engine.Player p) {
         if (!p.kit.weapon(e, p)) return;
-        if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick, p.buff.ghostUntil - 15);
+        spendGhost(e, p);
         p.kit.shoot(e, p);
+    }
+    void autoShoot(Engine e, Engine.Player p) {
+        int before = e.bullets.size();
+        p.kit.autoShoot(e, p);
+        if (e.bullets.size() > before) spendGhost(e, p);
+    }
+    private static void spendGhost(Engine e, Engine.Player p) {
+        if (e.motionTick < p.buff.ghostUntil) p.buff.ghostUntil = Math.max(e.motionTick, p.buff.ghostUntil - 15);
     }
     int frameBytes(int actors, int shots, int hits) { return 40 + actors * PLAYER_BYTES + (shots + hits) * 4; }
     void frame(Engine e, ByteBuffer b, int count) {

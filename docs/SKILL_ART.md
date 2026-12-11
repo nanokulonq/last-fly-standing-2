@@ -29,6 +29,33 @@ Generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each re
 | [brood.png](../frontend/public/assets/skills/brood.png) | Three cute cartoon flies grouped in a compact triangular brood formation: a slightly larger green and purple mother fly above two small blue-gray companion flies, pale translucent wings and bright red eyes, a soft green circular growth glow connecting the close-knit group. Strong simple silhouettes, a feeling of growing companions, no shield and no targeting reticle. |
 | [frost.png](../frontend/public/assets/skills/frost.png) | One large intricate but readable six-pointed cyan-white snowflake above three overlapping angular blue ice shards, a compact icy blue spiral of tiny frost motes accumulating around the central snowflake. Crisp white crystalline highlights and deep blue shadows. No characters, no encased boss and no mist cloud. |
 
+## Queen abilities
+
+Generated with the built-in ImageGen tool and resized to 256 × 256 PNG. Each request used the shared prompt below followed by its scene.
+
+> Use case: stylized-concept. Asset type: one square ability icon for Last Fly Standing, a hand-painted cartoon fly bullet-hell game. Full-bleed deep brown-black backdrop. Crisp chunky dark outlines, bold readable shapes, saturated highlights and restrained painterly shading. Concentrate the large subject and strongest contrast toward the center, with breathing room at the corners. The action must read in a 48-pixel HUD slot. One square icon. No text, letters, numbers, border, UI, watermark or contact sheet.
+
+| Asset | Scene |
+| --- | --- |
+| [queen-swarm-strike.png](../frontend/public/assets/skills/queen-swarm-strike.png) | Swarm Strike. Three small blue-black cartoon flies with glossy ruby compound eyes, chunky segmented bodies and pale vein-pattern wings dive diagonally together into one compact acid-green poison explosion. Give each fly a distinct silhouette and a short curved lime motion trail converging on the same point. Use a bright yellow-green impact core and a few round venom droplets. Read as a fast coordinated attack. The explosion is the only target cue. Avoid shields, crosshairs, guns and plant leaves. |
+| [queen-molt.png](../frontend/public/assets/skills/queen-molt.png) | Molt. A plump purple-and-lime cartoon queen fly with bright ruby compound eyes, a small golden crown-like crest and pale wings bursts upward out of a large hollow amber-brown fly shell. The discarded shell stays below as a clear sepia silhouette with the empty dark head cavity and a simple split down the back. A few crisp gold-violet rays and shell flakes emphasize the split. Read as a living fly emerging from its own empty molt. Avoid shields, crosshairs, ice, eggs and a second living fly. |
+
+## Queen passive upgrades
+
+Generated with the built-in ImageGen tool and resized to 256 × 256 PNG. Each request used the shared prompt below followed by its scene.
+
+> Use case: stylized-concept. Asset type: one square passive ability icon for Last Fly Standing, a hand-painted cartoon fly bullet-hell game. Full-bleed deep brown-black backdrop. Crisp chunky ink-like outlines, large glossy ruby-red compound eyes, chunky segmented insect bodies and pale ivory translucent wings with simple veins. Saturated highlights and restrained painterly shading. The Broodmother is a plump purple-and-lime fly with a small gold crest; her companions are tiny blue-black flies. Use a single strong central composition with dark corners and clean negative space. The main action must read in a 48-pixel HUD slot. One square icon. No words, letters, numbers, border, watermark, UI panel or contact sheet.
+
+| Asset | Scene |
+| --- | --- |
+| [queen-focus-fire.png](../frontend/public/assets/skills/queen-focus-fire.png) | Focus Fire. Two tiny blue-black companions float diagonally opposite one another near the left side, each launching a distinct orange-gold energy shot. The two luminous paths arc smoothly through the central area from different directions and converge on one small hot-white impact point toward the right. Clearly render the two curves and the small flies that launch them. Keep the shot bends readable through the dark space. This is a trajectory correction motif, without a crosshair, shields or a large explosion. |
+| [queen-locked-in.png](../frontend/public/assets/skills/queen-locked-in.png) | Locked in. One blue-black companion dominates the foreground in profile and fires a broad amber energy bolt straight at a conspicuous red-orange targeting reticle around a shadowy boss eye. Make the reticle four chunky glowing corner brackets, with a bright aim point and an uncluttered silhouette. A smaller blue-black companion can appear alongside the larger one if it reads clearly. Use straight, short amber projectile accents. Make auto-targeting the focal point. |
+| [queen-replacement.png](../frontend/public/assets/skills/queen-replacement.png) | Replacement. A large purple-and-lime crowned Broodmother, body fully visible, hovers high on one side. A single tiny blue-black companion materializes beside her from a compact spring-green ring of light with three gold sparks. Emphasize the contrast between the mature queen and the small but clearly formed new fly. Keep a clean negative-space gap between the figures. Exactly two flies. No eggs, ghost doubles, shell, shield or targeting reticle. |
+| [queen-living-armor.png](../frontend/public/assets/skills/queen-living-armor.png) | Living Armor. An upright emerald shield of living chitin with three broad overlapping plates, covering the front of a purple-and-lime crowned queen fly. Show her expressive ruby eyes and pale wing tips behind the shield. Two miniature blue-black companions clasp the shield rim, one on each side. A small gold incoming spark breaks on one plate. Make the bold pointed shield the dominant silhouette. Jade green highlights, dark forest shadows, a few lime rim accents. |
+| [queen-last-stand.png](../frontend/public/assets/skills/queen-last-stand.png) | Last Stand. A small blue-black companion throws itself across a descending orange-gold impact streak in front of a clearly visible purple-and-lime crowned queen. The single companion is backlit by a tight golden starburst with a few bright sparks. Behind it, the intact queen is outlined by a thin violet semicircular aura. Make the interception and protective body placement instantly readable. Tight dramatic composition. No blood, injury, skulls or heavy shell. |
+| [queen-immortality.png](../frontend/public/assets/skills/queen-immortality.png) | Immortality. Two intact small blue-black companions with ruby eyes and pale wings hover on opposite sides within one bold continuous mint-green infinity ribbon that loops around both flies. Place the two silhouettes in the open lobes of the luminous figure-eight and keep the crossing clear. A few faint amber impacts expire on the outer edge, no visible harm. Deep teal shadows and clean emerald-white highlights. The unbroken glowing loop is the dominant shape, without a shield or reticle. |
+
+
 ## Volt
 
 Volt adds three 256 × 256 PNG icons using the built-in imagegen tool. These requests used this full shared prompt, inserting each subject below:
@@ -136,3 +163,17 @@ Four separate skill icons were generated with the built-in imagegen tool and res
 | [ace-coordinated-volley.png](../frontend/public/assets/skills/ace-coordinated-volley.png) | Three distinct cyan translucent fly silhouettes at staggered positions with small parallel blue energy trails heading right. |
 | [ace-coordinated-volley-ii.png](../frontend/public/assets/skills/ace-coordinated-volley-ii.png) | A bright violet hit spark splits into several turquoise fly holograms with swept trails, strong radial silhouette. |
 | [ace-parting-gift.png](../frontend/public/assets/skills/ace-parting-gift.png) | A bright cyan fly hologram within a cracked luminous purple shield with an orange targeting reticle centered around it. |
+
+
+## Ace kinetic discs
+
+Four independent images were generated with the built-in imagegen tool and resized to 256 × 256 PNG. Each prompt used the following shared text followed by its subject.
+
+> Use case: stylized-concept. A square hand-painted icon for a cartoon fly arcade bullet-hell game. High contrast, readable at 48 px, deep black-purple full bleed square, vivid luminous chartreuse and mint with violet metallic shadows and ivory-hot highlights. One bold focal silhouette, graphic energy and motion, no words, lettering, digits, UI frame or marks. Stylized fantasy discs.
+
+| Asset | Subject |
+| --- | --- |
+| [ace-kinetic-discs.png](../frontend/public/assets/skills/ace-kinetic-discs.png) | Three glowing lime metallic discs orbit a small dark cartoon fly silhouette on a tilted circular track. |
+| [ace-launch-circuit.png](../frontend/public/assets/skills/ace-launch-circuit.png) | A luminous energy disc launches forward from a bright broken ring, with pointed elongated mint streaks and a violet wake. |
+| [ace-return-trajectory.png](../frontend/public/assets/skills/ace-return-trajectory.png) | One luminous metallic disc arcs back around through a clear green U-shaped return trail, dynamic clean figure. |
+| [ace-circular-saw.png](../frontend/public/assets/skills/ace-circular-saw.png) | One spinning bright chartreuse toothed circular disc cuts into the surface of an abstract purple target, with a bright shower of yellow-green cartoon sparks. |

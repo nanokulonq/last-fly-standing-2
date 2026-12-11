@@ -50,16 +50,23 @@ class ClassesTest {
         steps(e,30); double x=p.x; e.step(); assertEquals(400*1.6*Engine.DT,p.x-x,1e-8);
         int ready=p.kit.qReady; cast(e,"Q"); assertEquals(ready,p.kit.qReady);
     }
-    @Test void overloadPinsStacksAndExtendsOnlyToEightSecondsFromTheOriginalCast() {
+    @Test void overloadPinsStacksForUpToEightSecondsAndThenStartsTheFullCooldown() {
         Engine e=arena("ACE"); Engine.Player p=e.players.get(1); cast(e,"E");
         assertEquals(10,((Ace)p.kit).stacks); assertEquals(10.8,Classes.rate(e,p),1e-8); assertEquals(240,p.kit.eUntil);
+        int cooldown = e.settings.classes().eTicks(p.kit.kind);
+        assertEquals(240 + cooldown, p.kit.eReady);
         Engine.Bullet shot=new Engine.Bullet(); shot.owner=1;
         for(int i=0;i<100;i++) e.classes.hit(e,shot,e.targets.primary(),1);
         assertEquals(480,p.kit.eUntil); steps(e,479); assertEquals(10,((Ace)p.kit).stacks);
+        cast(e, "E"); assertEquals(480, p.kit.eUntil);
         e.step(); assertFalse(((Ace)p.kit).overload(e));
         e.classes.hit(e,shot,e.targets.primary(),1); assertEquals(480,p.kit.eUntil);
-        assertEquals(1200,p.kit.eReady); e.settings=new Settings(1000,1,100,400,500,1000,0,1,60,.1,480);
-        p.kit.eUntil=e.motionTick+10; assertEquals(100,Classes.rate(e,p));
+        assertEquals(cooldown, p.kit.eReady - e.motionTick);
+        steps(e, cooldown - 1); cast(e, "E"); assertEquals(480, p.kit.eUntil);
+        e.step();
+        e.settings=new Settings(1000,1,100,400,500,1000,0,1,60,.1,480);
+        cast(e, "E"); assertEquals(e.motionTick + 240, p.kit.eUntil);
+        assertEquals(100,Classes.rate(e,p));
     }
     @Test void broodRegrowsThreeSecondsAfterDamageAndOnlyActualDamageRemovesACompanion() {
         Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1);
@@ -70,59 +77,114 @@ class ClassesTest {
         Classes.hurt(e,p,.54); assertEquals(999.5,p.hp); assertEquals(2,((Queen)p.kit).brood);
         steps(e,179); assertEquals(2,((Queen)p.kit).brood); e.step(); assertEquals(3,((Queen)p.kit).brood);
         Classes.hurt(e,p,1); Classes.hurt(e,p,1); Classes.hurt(e,p,1); assertEquals(0,((Queen)p.kit).brood);
+        cast(e,"Q"); assertEquals(0,p.kit.qReady);
         cast(e,"E"); assertEquals(0,p.kit.eReady);
     }
-    @Test void companionsCopyOwnerCadenceAndDamageAndFocusUsesTheAimPerpendicular() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); ((Queen)p.kit).brood=3; p.angle=0;
-        e.classes.shoot(e,p); assertEquals(4,e.bullets.size());
-        assertEquals(1,e.bullets.getFirst().damage); for(int i=1;i<4;i++) assertEquals(.5,e.bullets.get(i).damage);
-        cast(e,"Q"); e.classes.shoot(e,p);
-        for(int i=5;i<8;i++) { Engine.Bullet b=e.bullets.get(i); assertEquals(1,b.damage); assertEquals(p.x+75,b.x,1e-8); assertEquals(p.y+(i-6)*52,b.y,1e-8); }
-        assertEquals(360,p.kit.qUntil); cast(e,"E"); assertEquals(9,((Queen)p.kit).shield);
-        e.classes.shoot(e,p); assertEquals(9,e.bullets.size());
-    }
-    @Test void defensiveSwarmDestroysWholeArrowsBeforeDamageAndSpendsExactlyOneChargeEach() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
-        for(int i=0;i<3;i++) { timur(e).rain.spawn(e,p.x+90,p.y,0,0); e.step(); assertEquals(2-i,((Queen)p.kit).shield); assertTrue(timur(e).rain.arrows.isEmpty()); assertEquals(1000,p.hp); }
-        assertEquals(e.motionTick,p.kit.eUntil);
-        timur(e).rain.spawn(e,p.x,p.y,0,0); e.step(); assertEquals(999,p.hp); assertEquals(0,((Queen)p.kit).brood);
-    }
-    @Test void shieldAbsorbsLasersAndSyntheticEnemyShotsAndExpiresAtFifteenSeconds() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
-        e.spawn(1,p.x,p.y,0,0,1,0); e.step(); assertEquals(1000,p.hp); assertEquals(2,((Queen)p.kit).shield);
-        timur(e).bruno.phase=Bruno.Phase.FIRING; timur(e).bruno.started=e.tick; timur(e).bruno.x=p.x+Bruno.EYE_X;
-        timur(e).bruno.target=1; timur(e).bruno.leftAngle=timur(e).bruno.rightAngle=Math.PI/2; e.step();
-        assertEquals(1000,p.hp); assertEquals(1,((Queen)p.kit).shield); assertEquals(1,((Queen)p.kit).brood);
-        timur(e).bruno.phase=Bruno.Phase.DORMANT; steps(e,898); assertEquals(0,((Queen)p.kit).shield);
-    }
-    @Test void shieldAbsorbsTongueDamageWithoutLosingACompanion() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
-        timur(e).tonguePhase=TimurEncounter.TonguePhase.CHASING; timur(e).target=1;
-        timur(e).tipX=p.x; timur(e).tipY=p.y; timur(e).tongueStarted=e.tick;
-        e.step(); assertEquals(1000,p.hp); assertEquals(2,((Queen)p.kit).shield); assertEquals(1,((Queen)p.kit).brood);
-    }
-    @Test void shieldSpendsOneChargePerPositiveHitBeforeRewindAndStopsAfterDepletionOrExpiry() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E"); Queen q=(Queen)p.kit;
-        p.buff.flags |= Pickups.REWIND; int growth=q.broodAt, ready=q.eReady;
-        p.buff.history=1; p.buff.hp[0]=p.hp; p.buff.hx[0]=p.x; p.buff.hy[0]=p.y;
-        assertFalse(Classes.hurt(e,p,.01)); assertEquals(3,q.shield);
-        for (double damage : new double[]{.1, 2000, 1}) {
-            int charges=q.shield;
-            assertFalse(Classes.hurt(e,p,damage)); assertEquals(charges-1,q.shield);
-            assertEquals(1000,p.hp); assertEquals(1,q.brood); assertEquals(growth,q.broodAt);
-            assertNotEquals(0,p.buff.flags & Pickups.REWIND); assertEquals(ready,q.eReady);
+    @Test void swarmStrikeConsumesFiveCompanionsAndPoisonsInFiveExactPulses() {
+        Engine e = arena("QUEEN"); Engine.Player p = e.players.get(1); Queen queen = (Queen) p.kit;
+        timur(e).kickCooldown = 1e9;
+        CombatTarget boss = e.targets.primary();
+        double hp = boss.hp();
+        queen.brood = 5;
+        e.skill(1, e.epoch, "Q", 0, 0);
+        assertEquals(0, queen.brood);
+        assertEquals(180, queen.broodAt);
+        assertEquals(900, queen.qReady);
+
+        steps(e, SwarmStrike.DIVE_TICKS - 1);
+        assertEquals(1, e.classes.movementScale(e, boss));
+        e.step();
+        assertEquals(.25, e.classes.movementScale(e, boss));
+        assertEquals(hp, boss.hp());
+
+        queen.brood = 2;
+        queen.qReady = 0;
+        cast(e, "Q");
+        assertEquals(2, queen.brood);
+        assertEquals(0, queen.qReady);
+        for (int i = 1; i <= 5; i++) {
+            steps(e, 59);
+            assertEquals(hp - (i - 1) * 26.3, boss.hp(), 1e-8);
+            e.step();
+            assertEquals(hp - i * 26.3, boss.hp(), 1e-8);
         }
-        assertEquals(e.motionTick,q.eUntil); assertTrue(Classes.hurt(e,p,1)); assertEquals(999,p.hp); assertEquals(0,q.brood);
-        q.brood=1; q.eReady=0; cast(e,"E"); e.motionTick=q.eUntil;
-        assertTrue(Classes.hurt(e,p,1)); assertEquals(998,p.hp);
+        assertEquals(1, e.classes.movementScale(e, boss));
+        cast(e, "Q");
+        assertTrue(queen.qReady > e.motionTick);
+        e.targets.nextStage();
+        steps(e, SwarmStrike.DIVE_TICKS + 60);
+        assertEquals(hp - 131.5, boss.hp(), 1e-8);
+        assertEquals(1, e.classes.movementScale(e, boss));
     }
-    @Test void dashAndGhostProtectionDoNotSpendDamageAbsorptionCharges() {
-        Engine e=arena("QUEEN"); Engine.Player p=e.players.get(1); cast(e,"E");
-        p.invulnerableUntil=2; e.spawn(1,p.x,p.y,0,0,1,0); e.step();
-        assertEquals(3,((Queen)p.kit).shield); assertEquals(1000,p.hp);
-        p.buff.ghostUntil=3; e.step(); assertEquals(3,((Queen)p.kit).shield); assertEquals(1000,p.hp);
-        e.step(); assertEquals(2,((Queen)p.kit).shield); assertEquals(1000,p.hp);
+
+    @Test void swarmVulnerabilityMultipliesSymbioteMarkForShotsAndPoison() {
+        var e = new Engine(java.util.List.of(new Encounters.Definition("META", MetaProgressTest.Encounter::new)));
+        var queen = e.join(1, "Queen");
+        e.join(2, "Symbiote");
+        e.selectClass(1, "QUEEN");
+        e.selectClass(2, "SYMBIOTE");
+        startPlaying(e, 1);
+        var target = e.targets.primary();
+        queen.x = target.x(); queen.y = target.y();
+        ((Queen)queen.kit).brood = 3;
+        e.skill(1, e.epoch, "Q", target.x(), target.y());
+        e.skill(2, e.epoch, "Q", target.x(), target.y());
+        steps(e, SwarmStrike.DIVE_TICKS - 1);
+        assertEquals(2, e.classes.incomingDamage(e, target));
+        e.step();
+        assertEquals(2.9, e.classes.incomingDamage(e, target), 1e-8);
+        assertEquals(.55, e.classes.movementScale(e, target), 1e-8);
+        assertEquals(1, e.classes.incomingDamage(e, e.targets.all().get(1)));
+
+        double hp = target.hp();
+        e.spawnOwned(queen, target.x() - 25, target.y(), 0, 10, Projectiles.QUEEN);
+        e.step();
+        assertEquals(hp - 29, target.hp(), 1e-8);
+        steps(e, 59);
+        assertEquals(hp - 29 - 26.1, target.hp(), 1e-8);
     }
+
+    @Test void moltDoublesWeaponStatsAndProtectsUntilExpiryWhileTheShellRemains() {
+        Engine e = arena("QUEEN"); Engine.Player p = e.players.get(1); Queen queen = (Queen) p.kit;
+        timur(e).kickCooldown = 1e9;
+        p.upgrades.stacks[Upgrades.Card.HARD_TO_KILL.ordinal()] = 5;
+        queen.brood = 3;
+        double x = p.x, y = p.y;
+        cast(e, "E");
+        assertEquals(0, queen.brood);
+        assertEquals(360, queen.eUntil);
+        assertEquals(1800, queen.eReady);
+        assertEquals(4, Classes.rate(e, p));
+        e.classes.shoot(e, p);
+        assertEquals(1, e.bullets.size());
+        assertEquals(2, e.bullets.getLast().damage);
+
+        int targetId = e.pickups.decoyTarget(e, x, y);
+        assertTrue(targetId < 0);
+        Engine.Player shell = e.pickups.target(e, targetId);
+        assertEquals(201, shell.hp);
+        assertEquals(x, shell.x);
+        assertEquals(y, shell.y);
+        p.x += 200;
+        var arrow = timur(e).rain.spawn(e, p.x, p.y, 0, 0);
+        e.spawn(1, x, y, 0, 0, 5, 0);
+        e.step();
+        assertEquals(196, shell.hp);
+        assertTrue(timur(e).rain.arrows.contains(arrow));
+
+        steps(e, 358);
+        assertFalse(e.vulnerable(p));
+        assertFalse(Classes.hurt(e, p, 2000));
+        assertEquals(1000, p.hp);
+        e.step();
+        assertTrue(e.vulnerable(p));
+        assertEquals(2, Classes.rate(e, p));
+        assertEquals(1, Classes.damage(e, p));
+        assertSame(shell, e.pickups.target(e, targetId));
+        assertTrue(Classes.hurt(e, shell, 200));
+        assertNull(e.pickups.target(e, targetId));
+    }
+
     @Test void frostHitsCapAtTenAndMeltOnePerSecondAfterTheLastHit() {
         Engine e=arena("CRYO");
         for(int i=0;i<12;i++) hit(e); assertEquals(10,e.targets.primary().effects.stacks);

@@ -45,7 +45,6 @@ final class AceEcho {
         if (echo == null) slots[count] = echo = new Echo();
         count++;
         boolean partingGift = p.equipped == MetaProgress.Node.PARTING_GIFT;
-        echo.id = ++e.nextEcho;
         echo.until = partingGift ? 0 : e.motionTick + DURATION;
         echo.lastShot = -1;
         echo.x = p.x;
@@ -54,14 +53,10 @@ final class AceEcho {
         echo.cooldown = 0;
         echo.maxHp = 0;
         if (partingGift) {
-            var decoy = new Engine.Player(targetId(echo.id), "Echo", false);
-            decoy.x = decoy.beforeX = echo.x;
-            decoy.y = decoy.beforeY = echo.y;
-            decoy.hp = echo.maxHp = Upgrades.maxHp(e, p) * TAUNT_HP;
-            decoy.inRound = true;
-            echo.decoy = decoy;
-            e.damageTargets.add(decoy);
-        }
+            echo.maxHp = Upgrades.maxHp(e, p) * TAUNT_HP;
+            echo.decoy = e.spawnTaunt(p, "Echo", echo.maxHp);
+            echo.id = echo.decoy.id - Integer.MIN_VALUE;
+        } else echo.id = ++e.nextEcho;
     }
 
     static int targetId(int id) { return Integer.MIN_VALUE + id; }
@@ -71,14 +66,14 @@ final class AceEcho {
         if (count < LIMIT && e.random.nextDouble() < HIT_CHANCE) spawn(e, p);
     }
 
-    void step(Engine e, Engine.Player p) {
+    void step(Engine e, Engine.Player p, double rate) {
         prune(e.motionTick);
         if (count == 0) return;
-        double interval = 1 / Classes.rate(e, p);
+        double interval = 1 / rate;
         double damage = Classes.damage(e, p) * (e.settings.classes().aceEchoDamagePercent() / 100);
         for (int i = 0; i < count; i++) {
             Echo echo = slots[i];
-            CombatTarget target = nearest(e, echo.x, echo.y);
+            CombatTarget target = e.targets.nearestEligible(echo.x, echo.y);
             if (target == null) {
                 echo.cooldown = Math.max(0, echo.cooldown - Engine.DT);
                 continue;
@@ -90,19 +85,6 @@ final class AceEcho {
                 if (e.spawnOwned(p, echo.x, echo.y, echo.angle, damage, Projectiles.ACE_ECHO) != null) echo.lastShot = e.motionTick;
             }
         }
-    }
-
-    private static CombatTarget nearest(Engine e, double x, double y) {
-        CombatTarget nearest = null;
-        double distance = Double.POSITIVE_INFINITY;
-        var targets = e.targets.all();
-        for (int i = 0; i < targets.size(); i++) {
-            CombatTarget target = targets.get(i);
-            if (!target.eligible()) continue;
-            double dx = target.x() - x, dy = target.y() - y, squared = dx * dx + dy * dy;
-            if (squared < distance) { distance = squared; nearest = target; }
-        }
-        return nearest;
     }
 
     static int frameCount(Engine e) {

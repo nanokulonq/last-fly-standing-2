@@ -50,12 +50,18 @@ final class Volt extends FlyClass {
     @Override boolean weapon(Engine e, Engine.Player p) { return VoltWeapon.active(p) || super.weapon(e, p); }
     @Override void aimWeapon(Engine e, Engine.Player p) { weapon.step(e, p, this); }
     @Override void died(Engine e, Engine.Player p) { super.died(e, p); weapon.reset(); }
-    @Override double rate(Engine e, Engine.Player p) { return charged(e) ? Upgrades.voltChargedRate(e, p) : 1; }
+    private double chargeMultiplier(Engine e, double fullMultiplier) {
+        double fraction = (double) stacks / e.settings.classes().voltMaxCharges();
+        return 1 + (fullMultiplier - 1) * fraction;
+    }
+    @Override double rate(Engine e, Engine.Player p) { return chargeMultiplier(e, Upgrades.voltChargedRate(e, p)); }
     @Override double damage(Engine e, Engine.Player p) {
-        return charged(e) ? Upgrades.value(e, p, Upgrades.Card.HIGH_VOLTAGE) : 1;
+        return chargeMultiplier(e, Upgrades.value(e, p, Upgrades.Card.HIGH_VOLTAGE));
     }
     /** Lightning has no cadence, so full charge folds the fire-rate multiplier into its damage. */
-    double lightningDamage(Engine e, Engine.Player p) { return charged(e) ? damage(e, p) * Upgrades.voltChargedRate(e, p) : 1; }
+    double lightningDamage(Engine e, Engine.Player p) {
+        return chargeMultiplier(e, Upgrades.value(e, p, Upgrades.Card.HIGH_VOLTAGE) * Upgrades.voltChargedRate(e, p));
+    }
     @Override Projectiles.Definition projectile(Engine e, Engine.Player p) { return charged(e) ? Projectiles.EMPOWERED_VOLT : kind.projectile(); }
     @Override void resources(ByteBuffer out) { out.putInt(stacks).putInt(0).putInt(0); }
     @Override void hurt(Engine e, Engine.Player p, double actual) {

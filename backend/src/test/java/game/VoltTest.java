@@ -37,13 +37,20 @@ class VoltTest {
         for(int i=0;i<600;i++) e.step(); assertEquals(10,((Volt)p.kit).stacks);
         e.state=Engine.State.DEFEAT; EncounterTestSupport.startPlaying(e, 1); assertEquals(0,((Volt)p.kit).stacks);
     }
-    @Test void fullChargeSamplesDoubleDamageAndFireRateIntoImmutableShotStyle() throws Exception {
+    @Test void partialAndFullChargeScaleWeaponStatsAndPreserveDamageAtBirth() throws Exception {
         Engine e=arena(); var p=e.players.get(1);
-        ((Volt)p.kit).stacks=9; assertEquals(e.settings.playerDamage(),Classes.damage(e,p));
+        assertEquals(e.settings.playerDamage(),Classes.damage(e,p));
+        ((Volt)p.kit).stacks=9;
+        assertEquals(e.settings.playerDamage()*1.9,Classes.damage(e,p),1e-8);
+        assertEquals(e.settings.playerRate()*1.9,Classes.rate(e,p),1e-8);
+        e.classes.shoot(e,p); var partial=e.bullets.getLast();
+        assertSame(Projectiles.VOLT, partial.definition);
         Classes.dash(e,p); assertEquals(e.settings.playerDamage()*2,Classes.damage(e,p));
         assertEquals(e.settings.playerRate()*2,Classes.rate(e,p));
-        e.classes.shoot(e,p); var shot=e.bullets.getFirst(); assertEquals(4,shot.definition.styleId());
+        e.classes.shoot(e,p); var shot=e.bullets.getLast(); assertEquals(4,shot.definition.styleId());
         double damage=shot.damage; Classes.hurt(e,p,1); assertEquals(8,((Volt)p.kit).stacks);
+        assertEquals(Engine.round(e.settings.playerDamage()*1.9), partial.damage);
+        assertEquals(e.settings.playerDamage()*1.8,Classes.damage(e,p),1e-8);
         assertEquals(4,shot.definition.styleId()); assertEquals(damage,shot.damage);
         e.leave(1); e.classes.hit(e,shot,e.targets.primary(),damage); assertEquals(0,e.targets.primary().effects.stacks);
     }

@@ -247,6 +247,10 @@ final class KirillHazards implements ArenaHazards.Source {
                 nextLabel = (nextLabel + 1) % 4;
             }
         }
+        bounceOffWalls(f, r);
+    }
+
+    private static void bounceOffWalls(Flight f, double r) {
         if (f.x < r || f.x > ArenaBounds.WIDTH - r) {
             f.x = Engine.clamp(f.x, r, ArenaBounds.WIDTH - r);
             f.vx = f.x <= r ? Math.abs(f.vx) : -Math.abs(f.vx);
@@ -303,6 +307,9 @@ final class KirillHazards implements ArenaHazards.Source {
                     normalize(a);
                     normalize(b);
                 }
+                // Pair separation can push a circle through a wall after its drift step.
+                bounceOffWalls(a, r);
+                bounceOffWalls(b, r);
                 a.dirty = b.dirty = true;
             }
         }

@@ -23,9 +23,6 @@ final class Upgrades {
         AFTERBURN_THRUST("ACE", "Afterburn Thrust", "+10 percentage points to Afterburner movement speed bonus.", "%"),
         RED_ZONE("ACE", "Red Zone", "+1 second to Overload's hit-extension limit; initial duration stays 4 seconds.", "s"),
         SELECT_BROOD("QUEEN", "Select Brood", "+12% companion damage; does not increase the owner's shot damage.", "×"),
-        HOLD_FORMATION("QUEEN", "Hold Formation", "On Target! lasts 1 second longer.", "s"),
-        COORDINATED_FIRE("QUEEN", "Coordinated Fire", "+0.2 to the On Target! companion damage multiplier.", "×"),
-        WIDE_SHIELD("QUEEN", "Wide Shield", "+10% Defensive Swarm arrow interception radius.", "units"),
         DENSE_MIST("CRYO", "Dense Mist", "Icy Mist lasts 1 second longer.", "s"),
         COLD_FRONT("CRYO", "Cold Front", "−10% Icy Mist cooldown.", "s"),
         DEEP_CHILL("CRYO", "Deep Chill", "+0.1 percentage points of boss maximum HP damage per Frost stack consumed by Deep Freeze.", "% boss HP/stack"),
@@ -43,13 +40,12 @@ final class Upgrades {
         OVERCLOCKED_REACTOR("ACE", "Overclocked Reactor", "−20% Overload cooldown.", "s"),
         BIG_FAMILY("QUEEN", "Big Family", "+1 maximum companion.", "companions"),
         FAST_HATCHING("QUEEN", "Fast Hatching", "Companions hatch 10% sooner.", "s"),
-        DENSE_SWARM("QUEEN", "Dense Swarm", "+1 Defensive Swarm charge per companion.", "charges/companion"),
         BITTER_COLD("CRYO", "Bitter Cold", "+1% personal boss damage per Frost stack.", "%/stack"),
         WIDE_MIST("CRYO", "Wide Mist", "+10% Icy Mist radius.", "units"),
         LASTING_FROST("CRYO", "Lasting Frost", "Frost takes 1 second longer to melt each stack.", "s/stack"),
         WIDE_SPARK("VOLT", "Wide Spark", "+10% passive and Blink discharge radius.", "units"),
         LIVE_WIRE("VOLT", "Live Wire", "+20 discharge damage.", "HP"),
-        LONG_SHOCK("VOLT", "Long Shock", "+1 second discharge stun.", "s"),
+        LONG_SHOCK("VOLT", "Long Shock", "+0.25 seconds of discharge stun. Maximum 2 cards.", "s"),
         VITAL_SURGE("SYMBIOTE", "Vital Surge", "+20 percentage points to maximum Life Force weapon bonus.", "%"),
         DEEP_MARK("SYMBIOTE", "Deep Mark", "+10 percentage points to Symbiosis Mark damage amplification.", "%"),
         FALLEN_ALLIES("SYMBIOTE", "Fallen Allies", "Each currently fallen ally adds 0.5% of the hit boss's maximum HP to each ordinary projectile hit.", "% boss HP/ally"),
@@ -70,17 +66,28 @@ final class Upgrades {
         STATIC_POWER("VOLT", "Static Potential", "+5 dash pulse damage. Maximum 10 cards.", "HP"),
         LEAD_SIGHT(null, "Lead Sight", "+10% Auto Aim acquisition range.", "units"),
         HEATED_BELT("ACE", "Heated Belt", "+0.5 percentage points to tracer chance at full Inertia, up to 5%.", "%"),
-        SUSTAINED_BARRAGE("ACE", "Sustained Barrage", "Wide Front marks last 0.3 seconds longer, up to 6.5 seconds.", "s");
+        SUSTAINED_BARRAGE("ACE", "Sustained Barrage", "Wide Front marks last 0.3 seconds longer, up to 6.5 seconds.", "s"),
+        BALANCED_RIM(null, "Balanced Rim", "+10% of the base disc orbit radius, up to +50%.", "units"),
+        HEAVY_RIM("ACE", "Heavy Rim", "+200 percentage points of current shot damage per launched disc contact.", "% shot damage"),
+        EXTENDED_CIRCUIT("ACE", "Extended Circuit", "+100 units before discs return, up to 1,500 units.", "units"),
+        REINFORCED_TEETH("ACE", "Reinforced Teeth", "+100 percentage points of current shot damage per second per embedded disc.", "% shot damage/s"),
+        KEEN_ANTENNAE("QUEEN", "Keen Antennae", "+10% companion shot guidance range. Maximum 4 cards.", "units"),
+        WATCH_VOLLEY("QUEEN", "Watch Volley", "+15% automatic companion fire rate. Maximum 3 cards.", "shots/s"),
+        TIGHT_FORMATION("QUEEN", "Tight Formation", "+0.5 percentage points of damage reduction per companion. Maximum 3 cards.", "%/companion"),
+        LAST_BULWARK("QUEEN", "Last Bulwark", "+0.25 seconds of Last Stand invulnerability. Maximum 4 cards.", "s");
         final String owner, title, description, unit;
         Card(String owner, String title, String description, String unit) {
             this.owner = owner; this.title = title; this.description = description; this.unit = unit;
         }
         String rarity() { return owner == null ? "COMMON" : "RARE"; }
         int limit() { return switch (this) {
+            case LONG_SHOCK -> 2;
             case GROWING_COLD, VIRULENT_SPORES, PERSISTENT_COLONY, SPRAWLING_COLONY -> 10;
-            case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE -> 5;
+            case STRONG_PIERCING, RETURN_POWER, SUSTAINED_BARRAGE, BALANCED_RIM, EXTENDED_CIRCUIT -> 5;
             case HEATED_BELT -> 6;
             case ARC_POWER, STATIC_POWER -> 10;
+            case KEEN_ANTENNAE, LAST_BULWARK -> 4;
+            case WATCH_VOLLEY, TIGHT_FORMATION -> 3;
             default -> STACK_LIMIT;
         }; }
     }
@@ -117,23 +124,28 @@ final class Upgrades {
     static double mistRadius(Engine.Player p) { return p.upgrades.increased(Card.WIDE_MIST, Cryo.MIST_RADIUS, .1); }
     static double dischargeRadius(Engine e, Engine.Player p) { return p.upgrades.increased(Card.WIDE_SPARK, e.settings.classes().voltDischargeRadius(), .1); }
     static double dischargeDamage(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeDamage() + 20 * p.upgrades.count(Card.LIVE_WIRE); }
-    static double dischargeStun(Engine e, Engine.Player p) { return e.settings.classes().voltDischargeStunDuration() + p.upgrades.count(Card.LONG_SHOCK); }
+    static double dischargeStun(Engine e, Engine.Player p) { return value(e, p, Card.LONG_SHOCK); }
     static int frostTicks(Engine.Player p) { return 60 * (1 + p.upgrades.count(Card.LASTING_FROST)); }
     static Card cadenceCard(Engine.Player p) { return Cryo.usesBeam(p) ? Card.FROST_PULSES : Card.QUICK_FEET; }
     static double beamWidth(Engine.Player p) { return Cryo.BEAM_WIDTH * (1 + .1 * p.upgrades.count(Card.WIDE_RAY)); }
     static double piercingFraction(Engine.Player p) { return Math.min(1, .5 + .1 * p.upgrades.count(Card.STRONG_PIERCING)); }
     static int growingColdStacks(Engine.Player p) { return Math.min(10, p.upgrades.count(Card.GROWING_COLD)); }
-    static double aceGuideRange(int count) { return AceTracer.GUIDE_RANGE * (10 + count) / 10.0; }
+    static double aceGuideRange(int count) { return Projectiles.GUIDE_RANGE * (10 + count) / 10.0; }
     static double aceTracerChancePercent(int count) { return AceTracer.BASE_CHANCE_PERCENT + .5 * Math.min(count, Card.HEATED_BELT.limit()); }
     static int aceFanMarkTicks(int count) { return AceTracer.DURATION + 18 * Math.min(count, Card.SUSTAINED_BARRAGE.limit()); }
+    static double queenAutoRateMultiplier(int count) { return 1 + .15 * count; }
     static boolean available(Engine.Player p, Card c) {
         return switch (c) {
             case QUICK_FEET -> !Cryo.usesBeam(p) && !SymbiotePassive.leech(p) && !VoltWeapon.active(p);
-            case BALLISTICS -> available(p, Card.QUICK_FEET) && !Ace.usesGuide(p);
+            case BALLISTICS -> available(p, Card.QUICK_FEET) && !Ace.usesGuide(p) && !Ace.usesDiscs(p);
             case LEAD_SIGHT -> Ace.usesGuide(p);
-            case RED_BULL -> !Ace.usesSingleTracer(p) && !Ace.usesFan(p);
+            case RED_BULL -> !Ace.usesSingleTracer(p) && !Ace.usesFan(p) && !Ace.launchesDiscs(p);
             case HEATED_BELT -> Ace.usesSingleTracer(p);
             case SUSTAINED_BARRAGE -> Ace.usesFan(p);
+            case BALANCED_RIM -> Ace.usesDiscs(p);
+            case HEAVY_RIM -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.LAUNCH_CIRCUIT;
+            case EXTENDED_CIRCUIT -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.RETURN_TRAJECTORY;
+            case REINFORCED_TEETH -> Ace.launchesDiscs(p) && p.equipped == MetaProgress.Node.CIRCULAR_SAW;
             case IMPULSE_ACCELERATOR -> !VoltWeapon.active(p);
             case ARC_WIDTH, ARC_REACH, ARC_POWER -> VoltWeapon.active(p);
             case RETURN_POWER -> VoltWeapon.active(p) && p.equipped == MetaProgress.Node.RETURN_CURRENT;
@@ -144,6 +156,10 @@ final class Upgrades {
             case SPRAWLING_COLONY -> p.kit.kind == Symbiote.DEFINITION && p.equipped == MetaProgress.Node.OVERGROWTH;
             case FROST_PULSES, WIDE_RAY, GROWING_COLD -> Cryo.usesBeam(p);
             case STRONG_PIERCING -> Cryo.usesBeam(p) && p.equipped == MetaProgress.Node.WINTER_BEAM;
+            case KEEN_ANTENNAE -> p.kit.kind == Queen.DEFINITION && p.equipped.swarmOffense();
+            case WATCH_VOLLEY -> p.kit.kind == Queen.DEFINITION && p.equipped == MetaProgress.Node.LOCKED_IN;
+            case TIGHT_FORMATION -> p.kit.kind == Queen.DEFINITION && p.equipped.swarmDefense();
+            case LAST_BULWARK -> p.kit.kind == Queen.DEFINITION && p.equipped == MetaProgress.Node.LAST_STAND;
             default -> true;
         };
     }
@@ -200,14 +216,12 @@ final class Upgrades {
         classes.put("symbioteInsatiableSeconds", value(e, p, Card.FAST_METABOLISM));
         classes.put("aceMaxStacks", inertiaCap(e, p)); classes.put("aceECooldown", value(e, p, Card.OVERCLOCKED_REACTOR));
         classes.put("queenMaxBrood", broodCap(e, p)); classes.put("queenSpawnInterval", broodTicks(e, p) / 60.0);
-        classes.put("queenShieldCharges", value(e, p, Card.DENSE_SWARM));
         classes.put("voltDischargeRadius", dischargeRadius(e, p)); classes.put("voltDischargeDamage", dischargeDamage(e, p));
         classes.put("voltDischargeStunDuration", dischargeStun(e, p));
         classes.put("symbioteMaxDamageBonusPercent", balance.symbioteMaxDamageBonusPercent() + 20 * p.upgrades.count(Card.VITAL_SURGE));
         classes.put("symbioteQDamageBonusPercent", balance.symbioteQDamageBonusPercent() + 10 * p.upgrades.count(Card.DEEP_MARK));
         classes.put("aceStackDamagePercent", value(e, p, Card.IMPACT_INERTIA));
         classes.put("queenCompanionDamageMultiplier", value(e, p, Card.SELECT_BROOD));
-        classes.put("queenFocusDamageMultiplier", value(e, p, Card.COORDINATED_FIRE));
         classes.put("cryoQCooldown", value(e, p, Card.COLD_FRONT));
         classes.put("cryoFreezeDamagePercent", value(e, p, Card.DEEP_CHILL));
         classes.put("voltChargedDamageMultiplier", value(e, p, Card.HIGH_VOLTAGE));
@@ -222,8 +236,6 @@ final class Upgrades {
         result.put("inertiaSeconds", value(e, p, Card.COASTING));
         result.put("afterburnSpeedPercent", value(e, p, Card.AFTERBURN_THRUST));
         result.put("overloadMaxSeconds", value(e, p, Card.RED_ZONE));
-        result.put("focusSeconds", value(e, p, Card.HOLD_FORMATION));
-        result.put("shieldRadius", value(e, p, Card.WIDE_SHIELD));
         result.put("mistSeconds", value(e, p, Card.DENSE_MIST));
         result.put("freezeSeconds", value(e, p, Card.PERMAFROST));
         result.put("healingReceivedPercent", value(e, p, Card.GOOD_ABSORPTION));
@@ -242,6 +254,14 @@ final class Upgrades {
         if (Ace.usesGuide(p)) result.put("aceGuideRange", value(e, p, Card.LEAD_SIGHT));
         if (Ace.usesSingleTracer(p) || Ace.usesFan(p)) result.put("aceTracerChancePercent", value(e, p, Card.HEATED_BELT));
         if (Ace.usesFan(p)) result.put("aceFanMarkSeconds", value(e, p, Card.SUSTAINED_BARRAGE));
+        if (Ace.usesDiscs(p)) result.put("aceDiscOrbitRadius", value(e, p, Card.BALANCED_RIM));
+        if (Ace.launchesDiscs(p)) result.put("aceDiscLaunchDamagePercent", value(e, p, Card.HEAVY_RIM));
+        if (available(p, Card.EXTENDED_CIRCUIT)) result.put("aceDiscReturnRange", value(e, p, Card.EXTENDED_CIRCUIT));
+        if (available(p, Card.REINFORCED_TEETH)) result.put("aceDiscSawDamagePercent", value(e, p, Card.REINFORCED_TEETH));
+        if (available(p, Card.KEEN_ANTENNAE)) result.put("queenGuideRange", value(e, p, Card.KEEN_ANTENNAE));
+        if (available(p, Card.WATCH_VOLLEY)) result.put("queenAutoRate", value(e, p, Card.WATCH_VOLLEY));
+        if (available(p, Card.TIGHT_FORMATION)) result.put("queenArmorPercent", value(e, p, Card.TIGHT_FORMATION));
+        if (available(p, Card.LAST_BULWARK)) result.put("queenLastStandSeconds", value(e, p, Card.LAST_BULWARK));
         result.put("common", cards(e, p, p.upgrades.common)); result.put("rare", cards(e, p, p.upgrades.rare));
         result.put("commonPick", p.upgrades.commonPick == null ? "" : p.upgrades.commonPick.name());
         result.put("rarePick", p.upgrades.rarePick == null ? "" : p.upgrades.rarePick.name());
@@ -276,6 +296,10 @@ final class Upgrades {
             case LEAD_SIGHT -> aceGuideRange(count);
             case HEATED_BELT -> aceTracerChancePercent(Ace.usesSingleTracer(p) ? count : 0);
             case SUSTAINED_BARRAGE -> aceFanMarkTicks(count) / 60.0;
+            case BALANCED_RIM -> s.aceDiscRadius() * (10 + Math.min(count, c.limit())) / 10;
+            case HEAVY_RIM -> AceDiscs.LAUNCH_DAMAGE_PERCENT + 200.0 * count;
+            case EXTENDED_CIRCUIT -> AceDiscs.RETURN_RANGE + 100.0 * Math.min(count, c.limit());
+            case REINFORCED_TEETH -> AceDiscs.SAW_DAMAGE_PERCENT + 100.0 * count;
             case RETURN_POWER -> Math.min(100, 50 + 10 * count);
             case STATIC_POWER -> finite(s.voltStaticDamage() + 5 * Math.min(10, count) + 20 * p.upgrades.count(Card.LIVE_WIRE));
             case WIDE_RAY -> Cryo.BEAM_WIDTH * (1 + .1 * count);
@@ -295,9 +319,6 @@ final class Upgrades {
             case AFTERBURN_THRUST -> 60 + 10 * count;
             case RED_ZONE -> 8 + count;
             case SELECT_BROOD -> finite(s.queenCompanionDamageMultiplier() * (1 + .12 * count));
-            case HOLD_FORMATION -> 6 + count;
-            case COORDINATED_FIRE -> s.queenFocusDamageMultiplier() + .2 * count;
-            case WIDE_SHIELD -> finite(Queen.SHIELD_RADIUS * (1 + .1 * count));
             case DENSE_MIST -> 6 + count;
             case COLD_FRONT -> cooldown(s.cryoQCooldown(), .9, count);
             case DEEP_CHILL -> s.cryoFreezeDamagePercent() + .1 * count;
@@ -316,13 +337,16 @@ final class Upgrades {
             case OVERCLOCKED_REACTOR -> Math.max(1, Math.round(Math.max(1.0 / 60, s.aceECooldown() * Math.pow(.8, count)) * 60)) / 60.0;
             case BIG_FAMILY -> s.queenMaxBrood() + count;
             case FAST_HATCHING -> Math.max(1, Math.round(s.queenSpawnInterval() * Math.pow(.9, count) * 60)) / 60.0;
-            case DENSE_SWARM -> s.queenShieldCharges() + count;
+            case KEEN_ANTENNAE -> Projectiles.GUIDE_RANGE * (10 + count) / 10;
+            case WATCH_VOLLEY -> Classes.rate(e, p, queenAutoRateMultiplier(count));
+            case TIGHT_FORMATION -> 10 + .5 * count;
+            case LAST_BULWARK -> 1 + .25 * count;
             case BITTER_COLD -> count;
             case WIDE_MIST -> finite(Cryo.MIST_RADIUS * (1 + .1 * count));
             case LASTING_FROST -> 1 + count;
             case WIDE_SPARK -> finite(s.voltDischargeRadius() * (1 + .1 * count));
             case LIVE_WIRE -> s.voltDischargeDamage() + 20 * count;
-            case LONG_SHOCK -> s.voltDischargeStunDuration() + count;
+            case LONG_SHOCK -> s.voltDischargeStunDuration() + .25 * Math.min(count, c.limit());
             case VITAL_SURGE -> s.symbioteMaxDamageBonusPercent() + 20 * count;
             case DEEP_MARK -> s.symbioteQDamageBonusPercent() + 10 * count;
             case FALLEN_ALLIES -> (SymbiotePassive.leech(p) ? 15 : .5) * count;

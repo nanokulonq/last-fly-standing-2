@@ -53,7 +53,7 @@ public final class Engine {
         long ricochetLife;
         boolean redirected;
         boolean sporeSpread;
-        double launchAngle;
+        double launchAngle, guideRange;
         int fanVolley;
         boolean pendingFlight;
     }
@@ -169,7 +169,7 @@ public final class Engine {
         if (state == State.PLAYING && !waveCleared && leaving != null && leaving.alive()) statistics.death(id);
         players.remove(id);
         damageTargets.remove(leaving);
-        if (leaving != null && leaving.kit instanceof Ace ace && ace.echoes != null) ace.echoes.clear();
+        if (leaving != null) leaving.kit.clearDeployables();
         pruneDamageTargets();
         classes.memberLost(this, id);
         if (host == id) host = players.keySet().stream().findFirst().orElse(0);
@@ -286,7 +286,20 @@ public final class Engine {
         }
         p.dashHeld = dash;
     }
-    boolean vulnerable(Player p) { return p.alive() && motionTick >= p.invulnerableUntil && (p.buff == null || motionTick >= p.buff.ghostUntil); }
+    boolean vulnerable(Player p) {
+        return p.alive() && motionTick >= p.invulnerableUntil && !p.kit.damageImmune(this)
+                && (p.buff == null || motionTick >= p.buff.ghostUntil);
+    }
+    Player spawnTaunt(Player owner, String name, double hp) {
+        var decoy = new Player(Integer.MIN_VALUE + ++nextEcho, name, false);
+        decoy.x = decoy.beforeX = owner.x;
+        decoy.y = decoy.beforeY = owner.y;
+        decoy.angle = owner.angle;
+        decoy.hp = hp;
+        decoy.inRound = true;
+        damageTargets.add(decoy);
+        return decoy;
+    }
     private void pruneDamageTargets() {
         if (damageTargets.size() > players.size()) damageTargets.removeIf(p -> p.id < 0 && !p.alive());
     }
@@ -351,9 +364,13 @@ public final class Engine {
             checkWaveClear();
             if (state != State.PLAYING || waveCleared) return;
             p.cooldown -= DT;
-            if (p.fire && !stunned) {
+            if (!stunned && (p.fire || p.kit.autoFire(this, p))) {
                 while (p.cooldown <= 0) {
-                    classes.shoot(this, p); p.cooldown += 1 / Classes.rate(this, p);
+                    boolean manualFire = p.fire;
+                    if (manualFire) classes.shoot(this, p);
+                    else classes.autoShoot(this, p);
+                    double rate = manualFire ? Classes.rate(this, p) : Classes.rate(this, p, p.kit.autoRate(this, p));
+                    p.cooldown += 1 / rate;
                     if (cinematic() || state != State.PLAYING || waveCleared) break;
                 }
             } else p.cooldown = Math.max(0, p.cooldown);
@@ -372,7 +389,9 @@ public final class Engine {
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i); double scale = b.team == 0 ? 1 : pickups.timeScale(this);
             b.redirected = false;
-            boolean guided = AceTracer.guide(this, b);
+            boolean guided = b.definition == Projectiles.GUIDED_COMPANION
+                    ? Projectiles.guide(this, b, b.guideRange, 14)
+                    : AceTracer.guide(this, b);
             if (b.ricochetTarget != null && targets.current(b.ricochetTarget, b.ricochetLife) && b.ricochetTarget.eligible()) {
                 double angle = Math.atan2(b.ricochetTarget.y() - b.y, b.ricochetTarget.x() - b.x), speed = Math.hypot(b.vx, b.vy);
                 b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
@@ -473,15 +492,20 @@ public final class Engine {
     }
 
     double damageBoss(CombatTarget target, double amount, int id, int style, int owner) {
-        return damageBossFinal(target, amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target), id, style, owner);
+        return damageBoss(target, amount, id, style, owner, target.x(), target.y(), 0);
+    }
+    double damageBoss(CombatTarget target, double amount, int id, int style, int owner, double x, double y, double angle) {
+        return damageBossFinal(target, amount * classes.bossDamage(this, owner, target) * classes.incomingDamage(this, target), id, style, owner, x, y, angle);
     }
     /** Amount already includes owner/target multipliers; encounter protections and actual HP loss still apply. */
     double damageBossFinal(CombatTarget target, double amount, int id, int style, int owner) {
-        double x = target.x(), y = target.y();
+        return damageBossFinal(target, amount, id, style, owner, target.x(), target.y(), 0);
+    }
+    private double damageBossFinal(CombatTarget target, double amount, int id, int style, int owner, double x, double y, double angle) {
         double damage = round(target.damage(amount));
         if (state == State.PLAYING) statistics.damage(owner, damage);
         classes.dealtDamage(this, owner, damage);
-        impacts.add(new Impact(id, x, y, 0, damage, tick, target.presentation, style));
+        impacts.add(new Impact(id, x, y, angle, damage, tick, target.presentation, style));
         return damage;
     }
 
@@ -528,6 +552,8 @@ public final class Engine {
         b.id = ++nextBullet; b.team = team; b.born = tick; b.owner = player == null ? 0 : player.id; b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
         b.x = x + Math.cos(angle) * offset; b.y = y + Math.sin(angle) * offset; b.damage = round(damage); b.age = 0;
         b.definition = definition;
+        b.guideRange = definition == Projectiles.GUIDED_COMPANION
+                ? Upgrades.value(this, player, Upgrades.Card.KEEN_ANTENNAE) : 0;
         b.launchAngle = angle; b.fanVolley = 0; b.pendingFlight = true;
         b.sporeSpread = definition == Projectiles.SPORE && player != null && player.equipped == MetaProgress.Node.OVERGROWTH;
         b.bounces = player == null ? 0 : player.kit.bounces(player);
@@ -583,13 +609,15 @@ public final class Engine {
         int arcBytes = VoltWeapon.frameBytes(this);
         int tracerMarks = AceTracer.frameCount(this), tracerBytes = tracerMarks == 0 ? 0 : 8 + tracerMarks * AceTracer.RECORD_BYTES;
         int echoCount = AceEcho.frameCount(this), echoBytes = echoCount == 0 ? 0 : 8 + echoCount * AceEcho.RECORD_BYTES;
-        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0) + (echoCount > 0 ? 1 : 0);
+        int discCount = AceDiscs.frameCount(this), discBytes = discCount == 0 ? 0 : 8 + discCount * AceDiscs.RECORD_BYTES;
+        int queenBytes = Queen.frameBytes(this);
+        int sectionCount = 5 + (pickupBytes > 0 ? 1 : 0) + (encounterBytes > 0 ? 1 : 0) + (voltBytes > 0 ? 1 : 0) + (symbioteBytes > 0 ? 1 : 0) + (cryoBytes > 0 ? 1 : 0) + (parasiteBytes > 0 ? 1 : 0) + (arcBytes > 0 ? 1 : 0) + (tracerMarks > 0 ? 1 : 0) + (echoCount > 0 ? 1 : 0) + (queenBytes > 0 ? 1 : 0) + (discCount > 0 ? 1 : 0);
         ByteBuffer b = ByteBuffer.allocate((sections ? FrameSections.HEADER_BYTES + sectionCount * FrameSections.SECTION_BYTES : 0) + 96 + encounter.arenaFrameBytes(this, snapshot) + actorCount * ACTOR_BYTES + projectiles.size() * 33
                 + removedIds.size() * 4 + hits.size() * 28
                 + classes.frameBytes(actorCount, projectiles.size(), hits.size())
                 + pickupBytes
                 + PLAYER_HIT_HEADER_BYTES + hurts.size() * 24
-                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes + echoBytes
+                + voltBytes + symbioteBytes + cryoBytes + parasiteBytes + arcBytes + tracerBytes + echoBytes + queenBytes + discBytes
                 + encounterBytes).order(ByteOrder.LITTLE_ENDIAN);
         if (sections) b.putInt(FrameSections.MAGIC).putInt(FrameSections.VERSION).putInt(sectionCount);
         int section = FrameSections.begin(b, sections, FrameSections.CORE);
@@ -668,6 +696,12 @@ public final class Engine {
         }
         if (echoCount > 0) {
             section = FrameSections.begin(b, sections, AceEcho.MAGIC); AceEcho.frame(this, b, echoCount); FrameSections.end(b, section);
+        }
+        if (queenBytes > 0) {
+            section = FrameSections.begin(b, sections, Queen.MAGIC); Queen.frame(this, b); FrameSections.end(b, section);
+        }
+        if (discCount > 0) {
+            section = FrameSections.begin(b, sections, AceDiscs.MAGIC); AceDiscs.frame(this, b, discCount); FrameSections.end(b, section);
         }
         if (b.hasRemaining()) throw new IllegalStateException("Frame size mismatch");
         if (!snapshot) encodedBulletScale = flightScale;

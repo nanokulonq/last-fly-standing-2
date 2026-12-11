@@ -1,7 +1,7 @@
 import { ARENA_WIDTH, ARENA_HEIGHT } from './arenaGeometry.mjs';
 import { frameReader, FrameSection } from './frameSections.mjs';
 import { isClassId } from './classDefinitions.mjs';
-import { isProjectileStyle } from './projectiles.mjs';
+import { isProjectileStyle, ProjectileStyle } from './projectiles.mjs';
 
 export const MAX_PLAYERS = 10;
 export const BrunoPhase = Object.freeze({ dormant: 0, intro: 1, approach: 2, warning: 3, firing: 4, cooldown: 5, outro: 6, complete: 7, reviving: 8 });
@@ -36,6 +36,11 @@ export const isCutscene = (bruno, fight, kirill = -1, mentor = -1, vlad = -1) =>
 export const isBrunoActive = phase => phase >= BrunoPhase.approach && phase <= BrunoPhase.cooldown;
 export const idleKit = () => ({ kind: 0, blinkSerial: 0, stacks: 0, brood: 0, shield: 0, qReady: 0, eReady: 0, qUntil: 0, eUntil: 0, mistX: 0, mistY: 0, mistUntil: 0 });
 export const idleFrost = () => ({ stacks: 0, freezeUntil: 0, freezePower: 0, scale: 1 });
+export const queenDiveTicks = 30, queenPoisonTicks = 300, queenShellLimit = 4;
+export const idleQueen = () => ({
+  strikes: /** @type {Array<{boss:number,owner:number,impactAt:number,brood:number,originX:number,originY:number,x:number,y:number}>} */ ([]),
+  shells: /** @type {Array<{id:number,owner:number,x:number,y:number,angle:number,hp:number,maxHp:number}>} */ ([]),
+});
 export const idleSymbiote = () => ({
   states: /** @type {Map<number,{id:number,bonus:number,boss:number,markUntil:number,x:number,y:number,rx:number,ry:number,ally:number,linkUntil:number}>} */ (new Map()),
   heals: /** @type {Array<{source:number,recipient:number,tick:number,amount:number,kind:number}>} */ ([]),
@@ -163,7 +168,10 @@ export function decodeFrame(buffer) {
     return f;
   };
   const frost = { timur: frostState(), bruno: frostState() };
-  for (const shot of shots) { shot.kind = int(); if (!isProjectileStyle(shot.kind)) throw new Error('Invalid projectile style'); }
+  for (const shot of shots) {
+    shot.kind = int();
+    if (!isProjectileStyle(shot.kind) || shot.kind === ProjectileStyle.aceDisc) throw new Error('Invalid projectile style');
+  }
   for (const hit of impacts) {
     hit.kind = int();
     if (!isProjectileStyle(hit.kind) || hit.boss < 0 || hit.boss > YAROSLAV_BOSS) throw new Error('Invalid impact style or boss');
@@ -511,8 +519,51 @@ export function decodeFrame(buffer) {
       ownerCounts.set(echo.owner, owned); seen.add(echo.id); aceEchoes.push(echo);
     }
   }
+  const queen = idleQueen();
+  if (reader.optional(FrameSection.queen)) {
+    if (int() !== FrameSection.queen) throw new Error('Invalid Queen section');
+    const inArena = (x, y) => x >= 0 && x <= ARENA_WIDTH && y >= 0 && y <= ARENA_HEIGHT;
+    const count = int(), bosses = new Set();
+    if (count < 0 || count > 16 || count * 32 + 4 > reader.remaining()) throw new Error('Invalid Swarm Strike count');
+    for (let i = 0; i < count; i++) {
+      const strike = { boss: int(), owner: int(), impactAt: int(), brood: int(), originX: float(), originY: float(), x: float(), y: float() };
+      if (strike.boss < 0 || strike.boss > YAROSLAV_BOSS || bosses.has(strike.boss) || strike.owner <= 0
+          || strike.impactAt < queenDiveTicks || strike.impactAt > motionTick + queenDiveTicks || strike.impactAt + queenPoisonTicks <= motionTick
+          || strike.brood < 1 || strike.brood > 10012 || !inArena(strike.originX, strike.originY)
+          || !inArena(strike.x, strike.y)) throw new Error('Invalid Swarm Strike state');
+      bosses.add(strike.boss);
+      queen.strikes.push(strike);
+    }
+    const shells = int(), ids = new Set(), ownerCounts = new Map();
+    if (shells < 0 || shells > MAX_PLAYERS * queenShellLimit || shells * 28 > reader.remaining() || count + shells === 0)
+      throw new Error('Invalid Molt shell count');
+    for (let i = 0; i < shells; i++) {
+      const shell = { id: int(), owner: int(), x: float(), y: float(), angle: float(), hp: float(), maxHp: float() };
+      const actor = actors.find(a => a.id === shell.owner), owned = (ownerCounts.get(shell.owner) ?? 0) + 1;
+      if (!actor || actor.kit.kind !== 1 || owned > queenShellLimit || ids.has(shell.id) || shell.id <= 0
+          || !inArena(shell.x, shell.y) || Math.abs(shell.angle) > Math.PI + .000001
+          || shell.hp <= 0 || shell.hp > shell.maxHp || shell.maxHp > 100000000) throw new Error('Invalid Molt shell state');
+      ids.add(shell.id);
+      ownerCounts.set(shell.owner, owned);
+      queen.shells.push(shell);
+    }
+  }
+  const aceDiscs = /** @type {Array<{owner:number,slot:number,mode:number,x:number,y:number,angle:number}>} */ ([]);
+  if (reader.optional(FrameSection.aceDiscs)) {
+    if (int() !== FrameSection.aceDiscs) throw new Error('Invalid Ace disc section');
+    const count = int(), seen = new Set();
+    if (count < 1 || count > MAX_PLAYERS * 3 || count * 24 > reader.remaining()) throw new Error('Invalid Ace disc count');
+    for (let i = 0; i < count; i++) {
+      const disc = { owner: int(), slot: int(), mode: int(), x: float(), y: float(), angle: float() };
+      const actor = actors.find(a => a.id === disc.owner), key = `${disc.owner}:${disc.slot}`;
+      if (!actor || actor.kit.kind !== 0 || actor.hp <= 0 || seen.has(key) || disc.slot < 0 || disc.slot > 2
+          || disc.mode < 1 || disc.mode > 4 || disc.x < 0 || disc.x > ARENA_WIDTH || disc.y < 0 || disc.y > ARENA_HEIGHT
+          || Math.abs(disc.angle) > Math.PI + .000001) throw new Error('Invalid Ace disc state');
+      seen.add(key); aceDiscs.push(disc);
+    }
+  }
   reader.finish();
-  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks, aceEchoes };
+  return { ...frame, tongue, timurAttacks, impacts, playerHits, mouthOpenUntil, swallowedTick, arrowCount, arrows, removedArrows, bruno, motionTick, frost, fightPhase, fightTime, turnstileCount, turnstiles, removedTurnstiles, kickTime, kickLeft: kickLeft === 1, pickups, kirill, mentor, vlad, volt, symbiote, cryo, parasites, arc, aceMarks, aceEchoes, queen, aceDiscs };
 }
 export function movement(keys) {
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

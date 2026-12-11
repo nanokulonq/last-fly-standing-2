@@ -38,6 +38,10 @@ Snapshots display current guided flight and mark charge without replaying impact
 
 [AceEchoVfx.ts](../frontend/src/AceEchoVfx.ts) reuses the Ace fly textures for cyan translucent, animated silhouettes with expanding rings at birth and disappearance. Shot flashes use the echo's authoritative last-shot tick and angle. Echo bolts have a violet-blue trail and use their own compatible projectile pool. Parting Gift echoes fade in when first observed, show their confirmed HP in a compact bar and fade out when the server removes them. Flight, motion and fades follow the arena clock. Resets hide and recycle the bounded rigs. The echo style routes muzzle presentation to the silhouette via echo state rather than to the owning player's fly. The [generated icons](../docs/SKILL_ART.md#ace-kinetic-echo) identify the nodes, HUD and rewards.
 
+### Ace disc effects
+
+[AceDiscVfx.ts](../frontend/src/AceDiscVfx.ts) displays pooled rotating blades at confirmed world positions. Orbit has a short lime wake, outbound discs have a long wake, and returning discs turn mint. Embedded blades spin faster and scatter sparks until they break. Observed mode changes and confirmed contacts use bounded ring and spark effects. Disc damage shares the continuous per-target labels. Snapshots show current discs without replaying launch events, and clearing combat or changing epoch recycles all disc views. The [generated icons](../docs/SKILL_ART.md#ace-kinetic-discs) identify the nodes, HUD and rewards.
+
 ## Flies
 
 [Fly.ts](../frontend/src/Fly.ts) uses a Container with exactly three Sprites: supplied body and two mirrored wings over the thorax. Load/cache the original [body](../frontend/public/assets/fly/fly_body.svg)/[wing](../frontend/public/assets/fly/fly_wing.svg) and class pairs once across players/remounts: [ACE](../frontend/public/assets/fly/acefly_body.svg)/[wing](../frontend/public/assets/fly/acefly_wing.svg), [QUEEN](../frontend/public/assets/fly/queenfly_body.svg)/[wing](../frontend/public/assets/fly/queenfly_wing.svg), [CRYO](../frontend/public/assets/fly/cryofly_body.svg)/[wing](../frontend/public/assets/fly/cryofly_wing.svg), [VOLT](../frontend/public/assets/fly/electricfly_body.svg)/[wing](../frontend/public/assets/fly/electricfly_wing.svg), [SYMBIOTE](../frontend/public/assets/fly/symbiotefly_body.svg)/[wing](../frontend/public/assets/fly/symbiotefly_wing.svg). Actor snapshot kit kind selects the class pair; texture swaps reuse all three sprites. Companions and pickup decoys retain the original artwork. Keep explicit SVG width/height equal to viewBox dimensions to avoid cross-browser raster-size differences; SVG gradients and ice glow are baked during texture loading.
@@ -68,7 +72,7 @@ Ice uses its own shared cached atlas and bounded effects in [ClassVfx.ts](../fro
 
 [VoltSkillVfx.ts](../frontend/src/VoltSkillVfx.ts) shares a 32-effect pool for radial electric arcs, sixteen sparks, a flash and an expanding ring. Passive and Blink arrival use the same discharge animation scaled to the authoritative event radius. Blink additionally flashes a departure portal and a brief stationary lightning trace: the actor itself snaps instantly and never travels along that trace. Overvoltage activation is compact; its sustained yellow aura and orbiting bolts follow the actor in [ClassVfx.ts](../frontend/src/ClassVfx.ts). Separate boss electric sparks and a STUNNED countdown use authoritative stun deadlines, without showing a spurious ice effect. Clear transient effects at existing lifecycle boundaries; shared textures survive arena remounts. The development [Volt harness](../frontend/tests/volt.html) previews discharge, instantaneous Blink, Overvoltage and powered shots.
 
-Companion views reuse fly rigs for orbit, aim-line and shield formations. Generated HUD ability icons live in [skills assets](../frontend/public/assets/skills/); prompts/provenance are in [SKILL_ART.md](../docs/SKILL_ART.md).
+Companion views reuse fly rigs for their normal orbit and Swarm Strike. Generated HUD ability icons live in [skills assets](../frontend/public/assets/skills/); prompts/provenance are in [SKILL_ART.md](../docs/SKILL_ART.md).
 
 ### Symbiote skill effects
 
@@ -124,7 +128,13 @@ Kirill's flight views reuse upright incoming question labels, gently wobbling ph
 
 [PickupVfx.ts](../frontend/src/PickupVfx.ts) shares supplied pickup SVGs and bounds drop/decoy/nuke/trail views. Decoys remain at their world anchor rather than following the collector. Replace/reuse saturated views and clear empty state without losing cached textures. Icon-only presentation belongs to [UI](ui.md#items-and-feedback).
 
-Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Hide unused views and keep all actual companions visible in orbit, line and shield layouts. Scale the cached mist and Defensive Swarm geometry to their personal authoritative radii, including the shield pulse and companion shield orbit.
+## Queen ability effects
+
+The class picker and the match HUD share the [Swarm Strike](../frontend/public/assets/skills/queen-swarm-strike.png) and [Molt](../frontend/public/assets/skills/queen-molt.png) icons.
+
+The [Brood passive upgrades](meta-progression.md#broodmother-extensions) have dedicated [icons](../docs/SKILL_ART.md#queen-passive-upgrades) shared by the Arsenal tree, achievement cards and notifications, the lobby class picker, and the match HUD.
+
+Class presentation in [ClassVfx.ts](../frontend/src/ClassVfx.ts) starts with twelve reusable companion rigs and lazily grows them for [card-upgraded swarms](upgrades.md#stat-composition), retaining rigs across wave resets and destroying them at arena teardown. Keep all idle companions visible in orbit and scale the cached Cryo mist to its personal authoritative radius. [QueenVfx.ts](../frontend/src/QueenVfx.ts) displays an interpolated dive from the cast origin to the latest authoritative target position, an impact burst, a poison ring and stationary shell rigs with HP bars. Draw up to 24 representative dive flies per target and reuse those rigs and the shell rigs across waves. The Molt aura follows the owner until the confirmed E deadline.
 
 ## Passive resource meters
 

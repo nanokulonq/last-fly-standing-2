@@ -2,12 +2,10 @@
   "section": "Broodmother",
   "fields": [
     {"path":"classes.queenDamageMultiplier","default":1,"min":0,"max":100,"order":6,"label":"Weapon damage","unit":"×","step":0.1,"category":"classes"},
-    {"path":"classes.queenQCooldown","default":12,"min":0.1,"max":600,"order":7,"label":"Q · On Target! cooldown","unit":"sec","step":0.1,"category":"classes"},
-    {"path":"classes.queenECooldown","default":40,"min":0.1,"max":600,"order":8,"label":"E · Defensive Swarm cooldown","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.queenQCooldown","default":15,"min":0.1,"max":600,"order":7,"label":"Q · Swarm Strike cooldown","unit":"sec","step":0.1,"category":"classes"},
+    {"path":"classes.queenECooldown","default":30,"min":0.1,"max":600,"order":8,"label":"E · Molt cooldown","unit":"sec","step":0.1,"category":"classes"},
     {"path":"classes.queenMaxBrood","default":3,"min":1,"max":12,"order":9,"integer":true,"label":"Companion limit","unit":"units","step":1,"category":"classes"},
     {"path":"classes.queenSpawnInterval","default":3,"min":0.1,"max":600,"order":10,"label":"Companion growth interval","unit":"sec","step":0.1,"category":"classes"},
-    {"path":"classes.queenCompanionDamageMultiplier","default":0.5,"min":0,"max":100,"order":11,"label":"Companion damage","unit":"×","step":0.1,"category":"classes"},
-    {"path":"classes.queenFocusDamageMultiplier","default":2,"min":0,"max":100,"order":12,"label":"Q · On Target! damage","unit":"×","step":0.1,"category":"classes"},
-    {"path":"classes.queenShieldCharges","default":3,"min":1,"max":10,"order":13,"integer":true,"label":"E · Charges per companion","unit":"charges","step":1,"category":"classes"}
+    {"path":"classes.queenCompanionDamageMultiplier","default":0.5,"min":0,"max":100,"order":11,"label":"Companion damage","unit":"×","step":0.1,"category":"classes"}
   ]
 }

@@ -8,17 +8,23 @@ final class Ace extends FlyClass {
     int stacks, stackUntil, overloadStart, dashHitsUntil;
     AceTracer tracer;
     AceEcho echoes;
+    AceDiscs discs;
     Ace() { super(DEFINITION); }
     @Override void resetState(ClassSettings settings, int now) {
         stacks = stackUntil = overloadStart = dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
-        if (echoes != null) echoes.clear();
+        clearDeployables();
     }
     @Override void died(Engine e, Engine.Player p) {
+        if (overload(e)) eReady -= eUntil - e.motionTick;
         super.died(e, p);
         dashHitsUntil = 0;
         if (tracer != null) tracer.clear();
+        clearDeployables();
+    }
+    @Override void clearDeployables() {
         if (echoes != null) echoes.clear();
+        if (discs != null) discs.clear();
     }
     static boolean usesGuide(Engine.Player p) {
         return p.kit.kind == DEFINITION && switch (p.equipped) {
@@ -30,6 +36,8 @@ final class Ace extends FlyClass {
         return p.kit.kind == DEFINITION && (p.equipped == MetaProgress.Node.TRACER_BELT || p.equipped == MetaProgress.Node.ZEROED_TARGET);
     }
     static boolean usesFan(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped == MetaProgress.Node.WIDE_FRONT; }
+    static boolean usesDiscs(Engine.Player p) { return p.kit.kind == DEFINITION && p.equipped.discs(); }
+    static boolean launchesDiscs(Engine.Player p) { return usesDiscs(p) && p.equipped != MetaProgress.Node.KINETIC_DISCS; }
     boolean full(Engine e, Engine.Player p) { return stacks == Upgrades.inertiaCap(e, p) && e.motionTick < stackUntil; }
     boolean overload(Engine e) { return e.motionTick < eUntil; }
     private boolean afterburner(Engine e) { return e.motionTick < qUntil; }
@@ -43,7 +51,8 @@ final class Ace extends FlyClass {
         if (tracer != null) tracer.prune(e);
     }
     @Override void aimWeapon(Engine e, Engine.Player p) {
-        if (echoes != null) echoes.step(e, p);
+        if (echoes != null) echoes.step(e, p, Classes.rate(e, p, inertiaRate()));
+        if (discs != null) discs.step(e, p, stacks);
     }
     private AceEcho echoes() {
         if (echoes == null) echoes = new AceEcho();
@@ -54,6 +63,7 @@ final class Ace extends FlyClass {
         e.statistics.aceDash(p.id);
         dashHitsUntil = e.motionTick + AceEcho.DASH_WINDOW;
         if (p.equipped.echo()) echoes().spawn(e, p);
+        if (discs != null) discs.launch(p);
     }
     @Override boolean weapon(Engine e, Engine.Player p) {
         if (!usesGuide(p) || !full(e, p)) return super.weapon(e, p);
@@ -72,7 +82,15 @@ final class Ace extends FlyClass {
         e.statistics.aceHit(p.id, full, e.motionTick < dashHitsUntil);
         if (p.equipped == MetaProgress.Node.COORDINATED_VOLLEY_II) echoes().onHit(e, p);
         addInertia(e, p);
-        if (overload(e)) eUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
+        if (p.equipped.discs() && actual > 0 && !e.cinematic()) {
+            if (discs == null) discs = new AceDiscs();
+            discs.charge(e, p);
+        }
+        if (overload(e)) {
+            int extendedUntil = Math.min(overloadStart + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.RED_ZONE)), eUntil + 12);
+            eReady += extendedUntil - eUntil;
+            eUntil = extendedUntil;
+        }
         if (!full || target == null || !e.targets.current(target, life) || !target.eligible() || e.cinematic()) return;
         if (shot.definition == Projectiles.TRACER && p.equipped == MetaProgress.Node.ZEROED_TARGET
                 || shot.definition == Projectiles.FAN_TRACER && p.equipped == MetaProgress.Node.WIDE_FRONT) {
@@ -86,14 +104,18 @@ final class Ace extends FlyClass {
         qReady = e.motionTick + e.settings.classes().qTicks(kind); qUntil = e.motionTick + 240 + 60 * p.upgrades.count(Upgrades.Card.EXTRA_TANK);
     }
     @Override void castE(Engine e, Engine.Player p, double x, double y) {
-        eReady = e.motionTick + Math.max(1, (int)Math.round(p.upgrades.reduced(Upgrades.Card.OVERCLOCKED_REACTOR, e.settings.classes().aceECooldown(), .8) * 60)); overloadStart = e.motionTick;
-        eUntil = e.motionTick + 240; stacks = Upgrades.inertiaCap(e, p); stackUntil = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COASTING));
+        overloadStart = e.motionTick;
+        eUntil = overloadStart + 240;
+        eReady = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.OVERCLOCKED_REACTOR));
+        stacks = Upgrades.inertiaCap(e, p);
+        stackUntil = eUntil + Upgrades.ticks(Upgrades.value(e, p, Upgrades.Card.COASTING));
     }
     @Override double speed(Engine e, Engine.Player p) { return afterburner(e) ? 1 + Upgrades.value(e, p, Upgrades.Card.AFTERBURN_THRUST) / 100 : 1; }
     @Override double dashCost(Engine e, Engine.Player p) { return afterburner(e) ? .5 : 1; }
     @Override double regen(Engine e, Engine.Player p) { return afterburner(e) ? 1.5 : 1; }
+    private double inertiaRate() { return 1 + .08 * stacks; }
     @Override double rate(Engine e, Engine.Player p) {
-        return (1 + .08 * stacks) * (overload(e) ? e.settings.classes().aceOverloadRate() : 1);
+        return inertiaRate() * (overload(e) ? e.settings.classes().aceOverloadRate() : 1);
     }
     @Override double damage(Engine e, Engine.Player p) {
         return 1 + Upgrades.value(e, p, Upgrades.Card.IMPACT_INERTIA) / 100 * stacks;
