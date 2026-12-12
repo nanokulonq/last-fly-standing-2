@@ -32,7 +32,7 @@ Every match start/restart immediately initializes the first wave and enters `PLA
 
 Outside the [start/wave countdown](#initialization-and-boundaries) and between-wave card choices, simulation/network ticks continue during `PLAYING`, including cutscenes; total match duration includes cutscenes and all waves. Both pauses freeze simulation/motion ticks, duration and survival statistics. Simulation and motion ticks are local to the current wave. The motion tick advances only outside cutscenes and shared pauses. Use motion time for player movement, flight, dash/immunity, stamina regeneration, pickup timers/history and class timers. Boss-local slow scaling is described in [classes](classes.md).
 
-All cutscenes pause controls, movement, dash, firing, damage and motion timers. Entry clears held movement/fire/dash requests so input cannot accumulate through a pause. See [Timur and Bruno](encounters.md), [arena hazards](hazards.md) and [Kirill](kirill.md#final-phase) for flight clearing and absorption. Music continues throughout a connected active match, including wave transitions; see [UI](ui.md#music).
+All cutscenes pause controls, movement, dash, firing, damage and motion timers. Entry clears held movement/fire/dash requests so input cannot accumulate through a pause. See [Timur and Bruno](encounters.md), [arena hazards](hazards.md) and [Kirill](kirill.md#final-phase) for flight clearing and absorption. [Music](ui.md#music) uses a separate presentation clock.
 
 ## End and cleanup
 

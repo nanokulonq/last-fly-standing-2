@@ -1,4 +1,4 @@
-/** @typedef {{ track: string, serial: number, position: number, receivedAt?: number }} MusicState */
+/** @typedef {{ track: string, serial: number, position: number, loop?: boolean, receivedAt?: number }} MusicState */
 
 /**
  * Follow the room's track and monotonic playback position. Local media events never select a track.
@@ -15,11 +15,16 @@ export function createMusicPlayer(audio, tracks, activationTarget, now = () => p
   let pending;
   audio.preload = 'metadata';
 
-  function seek() {
-    if (!state || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-    const position = Math.min(audio.duration, Math.max(0, state.position + (now() - state.receivedAt) / 1000));
-    if (Math.abs(audio.currentTime - position) > .5) audio.currentTime = position;
+  function seek(force = false) {
+    const duration = audio.duration;
+    if (!state || !Number.isFinite(duration) || duration <= 0) return;
+    const elapsed = Math.max(0, state.position + (now() - state.receivedAt) / 1000);
+    const position = audio.loop ? elapsed % duration : Math.min(duration, elapsed);
+    const drift = Math.abs(audio.currentTime - position);
+    if (force || (audio.loop ? Math.min(drift, duration - drift) : drift) > .5) audio.currentTime = position;
   }
+
+  function seekOnMetadata() { seek(true); }
 
   function play() {
     if (!state || failed || disposed || pending || audio.ended) return;
@@ -53,6 +58,7 @@ export function createMusicPlayer(audio, tracks, activationTarget, now = () => p
     if (nextKey !== key) {
       key = nextKey; pending = undefined; failed = blocked = false;
       audio.pause();
+      audio.loop = next?.loop === true;
       if (next) audio.src = tracks[next.track];
       else audio.removeAttribute('src');
       audio.load();
@@ -62,13 +68,13 @@ export function createMusicPlayer(audio, tracks, activationTarget, now = () => p
 
   function dispose() {
     sync(null); disposed = true;
-    audio.removeEventListener('loadedmetadata', seek);
+    audio.removeEventListener('loadedmetadata', seekOnMetadata);
     audio.removeEventListener('error', fail);
     activationTarget.removeEventListener('click', activate, { capture: true });
     activationTarget.removeEventListener('keydown', activate, { capture: true });
   }
 
-  audio.addEventListener('loadedmetadata', seek);
+  audio.addEventListener('loadedmetadata', seekOnMetadata);
   audio.addEventListener('error', fail);
   activationTarget.addEventListener('click', activate, { capture: true });
   activationTarget.addEventListener('keydown', activate, { capture: true });

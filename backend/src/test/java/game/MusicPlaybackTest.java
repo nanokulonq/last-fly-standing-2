@@ -6,32 +6,101 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MusicPlaybackTest {
+    private static final long SECOND = 1_000_000_000L;
     private final List<MusicPlayback.Track> tracks = List.of(new MusicPlayback.Track("a.mp3", 10), new MusicPlayback.Track("nested/b.ogg", 10), new MusicPlayback.Track("c.wav", 10));
 
     @Test void sharedClockCyclesWithoutRepeatsAndIgnoresSimulationTime() {
         var music = new MusicPlayback(tracks, new Random(7));
-        music.start(0);
         var selected = new ArrayList<String>();
         for (int i = 0; i < 12; i++) {
-            music.update(true, i * 10_000_000_000L);
+            music.update("MENTOR", 1, i * 10_000_000_000L);
             var state = music.snapshot(i * 10_000_000_000L + 3_000_000_000L);
             selected.add(state.track()); assertEquals(i + 1, state.serial()); assertEquals(3, state.position());
             if (i > 0) assertNotEquals(selected.get(i - 1), state.track());
         }
         for (int i = 0; i < 12; i += 3) assertEquals(Set.of("a.mp3", "nested/b.ogg", "c.wav"), new HashSet<>(selected.subList(i, i + 3)));
-        assertFalse(music.update(true, 115_000_000_000L));
-        assertTrue(music.update(false, 116_000_000_000L)); assertNull(music.snapshot(116_000_000_000L));
-        music.start(117_000_000_000L); assertEquals(0, music.snapshot(117_000_000_000L).position());
+        assertFalse(music.update("MENTOR", 1, 115 * SECOND));
+        assertTrue(music.update(null, 1, 116 * SECOND)); assertNull(music.snapshot(116 * SECOND));
+        music.update("MENTOR", 2, 117 * SECOND); assertEquals(0, music.snapshot(117 * SECOND).position());
         assertNotEquals(selected.getLast(), music.snapshot(117_000_000_000L).track());
     }
 
     @Test void emptyAndSingleTrackPlaylistsAndLongSuspensionsRemainBounded() {
-        var empty = new MusicPlayback(List.of(), new Random()); empty.start(0);
-        assertFalse(empty.update(true, Long.MAX_VALUE)); assertNull(empty.snapshot(0));
-        var only = new MusicPlayback(List.of(tracks.getFirst()), new Random()); only.start(0);
-        assertTrue(only.update(true, Long.MAX_VALUE));
+        var empty = new MusicPlayback(List.of(), new Random());
+        assertFalse(empty.update("MENTOR", 1, Long.MAX_VALUE)); assertNull(empty.snapshot(0));
+        var only = new MusicPlayback(List.of(tracks.getFirst()), new Random()); only.update("MENTOR", 1, 0);
+        assertTrue(only.update("MENTOR", 1, Long.MAX_VALUE));
         assertEquals(2, only.snapshot(Long.MAX_VALUE).serial()); assertEquals(0, only.snapshot(Long.MAX_VALUE).position());
-        only.start(Long.MAX_VALUE); assertEquals(3, only.snapshot(Long.MAX_VALUE).serial());
+        only.update("VLAD", 2, Long.MAX_VALUE); assertEquals(3, only.snapshot(Long.MAX_VALUE).serial());
+    }
+
+    @Test void bossPrefixesReserveThemesAndStartOneLoopPerWave() {
+        var themes = Map.of("MENTOR", "bosses/Mentor-theme.ogg", "VLAD", "VladTheme.mp3",
+                "TIMUR", "timur.wav", "KIRILL", "bosses/Zhukov phase 1.flac");
+        var catalog = themes.values().stream().map(id -> new MusicPlayback.Track(id, 4)).toList();
+        var music = new MusicPlayback(catalog, new Random(7));
+        int epoch = 0;
+        for (var entry : themes.entrySet()) {
+            long now = ++epoch * 30 * SECOND;
+            assertTrue(music.update(entry.getKey(), epoch, now));
+            assertEquals(new MusicPlayback.State(entry.getValue(), epoch, 0, true), music.snapshot(now));
+            assertFalse(music.update(entry.getKey(), epoch, now + 21 * SECOND));
+            assertEquals(new MusicPlayback.State(entry.getValue(), epoch, 21, true), music.snapshot(now + 21 * SECOND));
+        }
+        var timurOnly = new MusicPlayback(List.of(new MusicPlayback.Track("timur.wav", 4)), new Random(1));
+        timurOnly.update("TIMUR", 1, 0);
+        assertTrue(timurOnly.update("KIRILL", 2, SECOND));
+        assertNull(timurOnly.snapshot(SECOND));
+    }
+
+    @Test void everyWaveReselectsMusicAndFallbackNeverUsesAnotherBossTheme() {
+        var catalog = new ArrayList<>(tracks);
+        catalog.add(new MusicPlayback.Track("timur.wav", 4));
+        var music = new MusicPlayback(catalog, new Random(7));
+        music.update("MENTOR", 1, 0);
+        var mentor = music.snapshot(0);
+        assertTrue(music.update("VLAD", 2, SECOND));
+        var vlad = music.snapshot(SECOND);
+        assertNotEquals(mentor.track(), vlad.track());
+        assertEquals(0, vlad.position());
+        assertFalse(vlad.loop());
+        music.update("TIMUR", 3, 2 * SECOND);
+        assertEquals(new MusicPlayback.State("timur.wav", 3, 0, true), music.snapshot(2 * SECOND));
+        music.update("KIRILL", 4, 3 * SECOND);
+        var kirill = music.snapshot(3 * SECOND);
+        assertTrue(tracks.stream().anyMatch(track -> track.id().equals(kirill.track())));
+        assertEquals(new MusicPlayback.State(kirill.track(), 4, 0, false), kirill);
+    }
+
+    @Test void roomChangesMusicWhenTheNextWaveStartsAfterUpgrades() throws Exception {
+        var server = new GameServer(); server.shutdown(); assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
+        var room = new GameServer.Room(); room.code = "ABCDEF"; room.music = new MusicPlayback(tracks, new Random(1)); server.rooms.put(room.code, room);
+        var host = peer(1);
+        var player = room.engine.join(1, host.auth.username, 1); room.peers.put(1, host); host.room = room;
+        var messages = new ArrayList<String>();
+        var subscription = host.output.asFlux().subscribe(v -> { if (v instanceof String s) messages.add(s); });
+        try {
+            server.command(host, "{\"type\":\"start\"}");
+            var first = server.json.readTree(messages.getLast()).path("music");
+            var engine = room.engine;
+            while (engine.startCountdown() >= 0) engine.step();
+            engine.waveCleared = true;
+            engine.upgrades.open(engine);
+            server.broadcast(room);
+            var choosing = server.json.readTree(messages.getLast());
+            assertTrue(choosing.path("choosingUpgrades").asBoolean());
+            assertEquals(first.path("serial"), choosing.path("music").path("serial"));
+            server.command(host, "{\"type\":\"upgrade\",\"epoch\":%d,\"wave\":1,\"card\":\"%s\"}"
+                    .formatted(engine.epoch, player.upgrades.common.getFirst().name()));
+            server.accumulator = Engine.DT; server.lastTick = System.nanoTime(); server.pulse();
+            var started = server.json.readTree(messages.getLast());
+            assertEquals(2, started.path("wave").asInt());
+            assertEquals(1, started.path("startCountdown").asInt());
+            var second = started.path("music");
+            assertNotEquals(first.path("track"), second.path("track"));
+            assertEquals(first.path("serial").asLong() + 1, second.path("serial").asLong());
+            assertEquals(0, second.path("position").asDouble());
+        } finally { subscription.dispose(); }
     }
 
     @Test void roomPeersLateJoinAndPongReceiveAuthoritativeMusicAndResultsClearIt() throws Exception {

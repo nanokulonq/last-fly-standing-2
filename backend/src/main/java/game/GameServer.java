@@ -170,7 +170,7 @@ public class GameServer implements WebSocketHandler {
                 }
                 case "start" -> {
                     for (Peer member : p.room.peers.values()) if (member.auth != null) e.players.get(member.id).progress = member.auth.progress;
-                    e.start(p.id); p.room.music.start(System.nanoTime()); broadcast(p.room); sendFrame(p.room);
+                    e.start(p.id); broadcast(p.room); sendFrame(p.room);
                 }
                 case "surrender" -> { e.surrender(p.id); sendFrame(p.room); broadcast(p.room); }
                 case "lobby" -> { e.lobby(p.id); broadcast(p.room); }
@@ -236,7 +236,7 @@ public class GameServer implements WebSocketHandler {
         try {
             Engine e = r.engine;
             long now = System.nanoTime();
-            r.music.update(e.state == Engine.State.PLAYING, now);
+            refreshMusic(r, now);
             Map<String, Object> info = new LinkedHashMap<>(Map.of("type", "room", "code", r.code, "host", e.host,
                     "state", e.state.name(), "epoch", e.epoch, "elapsed", e.elapsed, "settings", e.settings, "encounter", e.encounter.id(),
                     "players", e.players.values().stream().map(p -> Map.of("id", p.id, "name", p.name, "inRound", p.inRound, "class", p.kit.kind.name(), "upgrades", e.upgrades.snapshot(e, p), "ability", p.equipped.name())).toList()));
@@ -255,11 +255,15 @@ public class GameServer implements WebSocketHandler {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
     private void updateMusic(Room room, long now) throws com.fasterxml.jackson.core.JsonProcessingException {
-        if (!room.music.update(room.engine.state == Engine.State.PLAYING, now)) return;
+        if (!refreshMusic(room, now)) return;
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("type", "music"); message.put("music", room.music.snapshot(now));
         String text = json.writeValueAsString(message);
         room.peers.values().forEach(peer -> peer.send(text));
+    }
+    private boolean refreshMusic(Room room, long now) {
+        Engine e = room.engine;
+        return room.music.update(e.state == Engine.State.PLAYING ? e.encounter.id() : null, e.epoch, now);
     }
     void disconnect(Peer p) {
         p.closed = true;
