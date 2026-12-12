@@ -12,7 +12,7 @@ import type { Progression } from './progression';
 export type ClassName = 'ACE' | 'QUEEN' | 'CRYO' | 'VOLT' | 'SYMBIOTE';
 export type Encounter = 'TIMUR' | 'KIRILL' | 'MENTOR' | 'VLAD';
 export type MatchResult = { id: number; name: string; damage: number; survivalSeconds: number };
-export type MusicState = { track: string; serial: number; position: number; receivedAt?: number };
+export type MusicState = { track: string; serial: number; position: number; loop?: boolean; receivedAt?: number };
 export type Room = { music?: MusicState | null; code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'VICTORY' | 'DEFEAT'; epoch: number; elapsed: number; wave: number; startCountdown?: number; choosingUpgrades?: boolean; mode: 'WAVES' | 'BOSS'; selectedBoss: Encounter; matchResults: MatchResult[]; bossMaxHp: number; brunoMaxHp: number; settings: Settings; encounter: Encounter; players: { id: number; name: string; inRound: boolean; class: ClassName; upgrades?: Progression; ability?: string }[] };
 export type Actor = ReturnType<typeof decodeFrame>['actors'][number];
 export type Tongue = { phase: number; time: number; target: number; attackId: number; strikeX: number; strikeY: number; tipX: number; tipY: number };

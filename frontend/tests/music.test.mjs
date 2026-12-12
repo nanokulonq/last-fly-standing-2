@@ -35,6 +35,26 @@ test('peers and late joins follow the same authoritative track and position', ()
   for (const peer of [host, guest]) { peer.music.sync(sample(0, 2, 'b')); assert.equal(peer.audio.src, 'b.ogg'); peer.music.dispose(); }
 });
 
+test('boss themes loop at the shared position and reset for a new wave', () => {
+  const { audio, music, advance } = setup();
+  music.sync({ ...sample(243), loop: true });
+  audio.metadata();
+  assert.equal(audio.loop, true);
+  assert.equal(audio.currentTime, 3);
+  advance(120000);
+  music.refresh();
+  assert.equal(audio.currentTime, 3);
+  assert.equal(audio.played.length, 1);
+  music.sync({ ...sample(0, 2), loop: true });
+  audio.metadata();
+  assert.equal(audio.loop, true);
+  assert.equal(audio.currentTime, 0);
+  music.sync(sample(0, 3, 'b'));
+  assert.equal(audio.loop, false);
+  assert.equal(audio.src, 'b.ogg');
+  music.dispose();
+});
+
 test('volume and clock samples preserve playback; drift and stalled tabs catch up', async () => {
   const { audio, music, advance } = setup(); music.sync(sample(12)); audio.metadata(); await Promise.resolve();
   music.setVolume(.05); music.sync(sample(12)); assert.equal(audio.currentTime, 12); assert.equal(audio.played.length, 1);
