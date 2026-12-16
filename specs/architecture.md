@@ -14,6 +14,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 
 | Boundary | Implementation |
 | --- | --- |
+| Team defense rooms | [Tower Defense](tower-defense.md) uses the same fixed-step loop and socket service with its own simulation, protocol and Pixi view. The encounter, settings and combat registry contracts apply to Classic. |
 | Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
 | OIDC, profiles, sessions and migrations | [Authentication ownership](authentication.md#socket-lifecycle-and-ownership) |
 | Encounter registry factories, room-owned fight state and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); ownership and extension contract in [waves](waves.md#adding-a-boss) |

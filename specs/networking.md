@@ -4,6 +4,8 @@ Owns messages, binary layout, delta/event ownership and client synchronization. 
 
 ## Transport and control messages
 
+`create.game` selects `CLASSIC` (default when absent) or `TOWER_DEFENSE`. Unknown values fail creation. Joining by code follows the existing room. Identity, connection limits, welcome, ping and leave are shared. [Tower Defense](tower-defense.md#network-and-extension-points) uses JSON snapshots and frames with `welcome.snapshot` false. The combat messages, settings, music and binary contracts below describe Classic.
+
 `surrender` has no additional fields. Only the current host may send it during `PLAYING`, under [game-loop rules](game-loop.md#states-and-outcomes). Success immediately sends the final combat frame followed by the defeat room/results broadcast to all members. Invalid requests return an error without changing the match.
 
 Use raw native WebSocket at `/ws`, always from the browser's current origin, with `ws`/`wss` matching page protocol. Before upgrade, require the exact configured public Origin (scheme/hostname/port), an unexpired session and a completed profile under [authentication](authentication.md#socket-lifecycle-and-ownership). The development proxy forwards `/ws` and `/api`; production proxying preserves the public Host header. `/api/health` exposes public service health.

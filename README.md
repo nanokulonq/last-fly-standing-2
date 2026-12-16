@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-Cooperative top-down browser bullet hell for 1–10 players. Survive endless shuffled boss waves together or choose a single boss battle. See [match modes](specs/game-loop.md#states-and-outcomes), [waves](specs/waves.md) and [accounts/persistence](specs/authentication.md). Rooms live in memory; profiles and sessions use local SQLite.
+Choose a game before creating a private room. In Classic, 1–10 players survive [endless waves](specs/waves.md) or fight a [single boss](specs/game-loop.md#states-and-outcomes). In the [Tower Defense prototype](specs/tower-defense.md), 1–12 players defend six team corridors. Rooms live in memory. [Profiles and sessions](specs/authentication.md) use local SQLite.
 
 ## Documentation
 

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { Client } from './client.mjs';
+
+const clients = [];
+async function open() {
+  const c = await new Client({ role: 'user' }).open();
+  clients.push(c);
+  return c;
+}
+async function join(host) {
+  const c = await open();
+  c.send({ type: 'join', code: host.room.code });
+  await c.wait(v => v.room);
+  return c;
+}
+async function rejected(client, command) {
+  const from = client.messages.length;
+  client.send(command);
+  await client.wait(c => c.messages.slice(from).some(m => m.type === 'error'));
+}
+
+try {
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room?.game === 'TOWER_DEFENSE');
+  const guest = await join(host);
+  guest.send({ type: 'team', team: 5 });
+  await host.wait(c => c.room.players[1]?.team === 5);
+  await rejected(guest, { type: 'start' });
+  await rejected(host, { type: 'class', class: 'CRYO' });
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const epoch = host.room.epoch;
+  const build = { type: 'build', tower: 'BASIC', team: 0, cell: 0, epoch };
+  host.send(build);
+  guest.send({ ...build, team: 5 });
+  await guest.wait(c => c.room.players.every(p => p.gold === 900));
+  await rejected(host, { ...build, cell: .1 });
+  await rejected(guest, { ...build, cell: 1 });
+  const spectator = await join(host);
+  assert.equal(spectator.room.players.at(-1).team, -1);
+  assert.equal(spectator.room.frame.actors.length, 2);
+  assert.equal(spectator.room.areas[5].towers.length, 1);
+  await rejected(spectator, { ...build, cell: 2 });
+  await rejected(spectator, { type: 'team', team: 1 });
+  host.send({ type: 'input', epoch, seq: 1, dx: 1, dy: 0 });
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x > 735));
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
+  assert.deepEqual(spectator.room.frame.enemies.map(e => e.team), [0, 5]);
+  assert.equal(host.frames, 0);
+  await host.close();
+  await guest.wait(c => c.room.host === guest.id);
+  guest.send({ type: 'surrender' });
+  await spectator.wait(c => c.room.state === 'DEFEAT');
+  guest.send({ type: 'start' });
+  await spectator.wait(c => c.room.epoch > epoch);
+  assert.equal(spectator.room.frame.actors.length, 2);
+  assert.equal(spectator.room.players[1].team, 0);
+  assert.ok(spectator.room.areas.every(a => !a.towers.length));
+  guest.send({ type: 'surrender' });
+  guest.send({ type: 'lobby' });
+  await guest.wait(c => c.room.state === 'LOBBY');
+  for (let i = 0; i < 10; i++) await join(guest);
+  await guest.wait(c => c.room.players.length === 12);
+  await rejected(await open(), { type: 'join', code: guest.room.code });
+  guest.send({ type: 'start' });
+  await spectator.wait(c => c.room.frame.actors.length === 12);
+  assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
+  console.log('Tower Defense room, construction, spectating, host migration, restart and capacity passed');
+} finally {
+  await Promise.all(clients.map(c => c.close()));
+}

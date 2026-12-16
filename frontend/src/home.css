@@ -39,6 +39,11 @@
 .menu-card--leaders .menu-icon { color: #e4ce8d; background: #e4ce8d0b; border-color: #e4ce8d2b; }
 .card-arrow { font-size: 26px; margin-left: auto; color: #a4b596; align-self: flex-start; }
 .play-options { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.game-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px,100%),1fr)); gap: 10px; margin: 22px 0; }
+.game-options button { display: grid; align-content: start; gap: 6px; padding: 18px 12px; text-align: left; background: #10180f; color: inherit; border: 1px solid #46533c; border-radius: 12px; }
+.game-options button:hover, .game-options button[aria-pressed=true] { border-color: var(--lime); }
+.game-options button[aria-pressed=true] { background: #304126; color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
+.game-options small { color: #b6c4ac; }
 .play-option { display: flex; flex-direction: column; align-items: stretch; padding: 32px; border-radius: 18px; }
 .play-option:first-child { background: radial-gradient(ellipse at 100% 0, #35472b, transparent 70%), var(--panel); border-color: #526944; }
 .option-symbol { font-size: 32px; color: var(--lime); margin-bottom: 25px; }

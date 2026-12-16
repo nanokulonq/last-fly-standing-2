@@ -4,13 +4,15 @@ Owns invitations, room membership, host authority and joining/disconnecting. Imp
 
 ## Membership and host
 
-Private rooms use six-character invite codes and accept up to ten connected members (`Engine.MAX_PLAYERS`). Require a completed [authenticated profile](authentication.md) and use its username, never a name from `create`/`join`. Reject missing/full rooms and another connection of the same account in one room. The first member is host; disconnect transfers host to the next connected member, including a waiting member. Delete empty rooms. Server replacement loses rooms. Rejoining creates a new game member, while the persistent account remains the same.
+Private rooms use six-character invite codes. Classic accepts up to ten connected members (`Engine.MAX_PLAYERS`). [Tower Defense](tower-defense.md#membership-and-outcomes) defines its own capacity, team assignments, late joins and outcomes. Require a completed [authenticated profile](authentication.md) and use its username, never a name from `create`/`join`. Reject missing/full rooms and another connection of the same account in one room. The first member is host; disconnect transfers host to the next connected member, including a waiting member. Delete empty rooms. Server replacement loses rooms. Rejoining creates a new game member, while the persistent account remains the same.
 
-Only the host may start/restart, [surrender a running match](game-loop.md#states-and-outcomes) or return results to the lobby. A host of either account role chooses [waves or a specific boss](game-loop.md#states-and-outcomes) in the lobby. Shared balance editing requires the [settings permission](authentication.md#roles). In endless mode the server chooses each encounter through [endless waves](waves.md); the lobby exposes settings for all encounters. All players share one player settings record. Personal [class selection](classes.md#selection-and-casting) is independent of host authority.
+Only the host may start/restart, [surrender a running match](game-loop.md#states-and-outcomes) or return results to the lobby. In Classic, a host of either account role chooses [waves or a specific boss](game-loop.md#states-and-outcomes) in the lobby. Shared balance editing requires the [settings permission](authentication.md#roles). In endless mode the server chooses each encounter through [endless waves](waves.md); the lobby exposes settings for all encounters. All players share one player settings record. Personal [class selection](classes.md#selection-and-casting) is independent of host authority.
 
 Codes provide invitations; [sign-in and session validation](authentication.md) provide authentication. Session expiry/logout use ordinary disconnect cleanup.
 
 ## Join timing
+
+Classic follows these timing rules. For team rooms see [Tower Defense](tower-defense.md#membership-and-outcomes).
 
 - In the lobby, join the roster and participate at the next match start.
 - During play, reserve a place and watch the live arena as a waiting spectator. The member has no current-round actor participation, input, targeting, collection/revival eligibility or effect on the living-player count.

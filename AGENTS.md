@@ -4,7 +4,7 @@ Read this file before every task. It applies to the entire repository; explicit 
 
 ## Project and principles
 
-Cooperative top-down browser bullet hell for 1–10 players, with private rooms and an authoritative server. Players control flies surviving endless boss waves.
+Browser game with private rooms and an authoritative server. Classic is a cooperative top-down bullet hell for 1–10 players. Tower Defense is a separate team defense prototype for 1–12 players.
 
 - Backend: Java 25, Spring Boot 4, WebFlux/Reactor Netty, raw WebSocket and the Gradle wrapper.
 - Frontend: TypeScript, React, PixiJS, Zustand, Vite and native WebSocket. Dependency manifests own exact versions.
@@ -34,6 +34,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 
 | Task | Read |
 | --- | --- |
+| Tower Defense teams, waves, building, camera and messages | [Tower Defense](specs/tower-defense.md) |
 | Round start, restart, outcomes, pause/reset semantics | [Game loop](specs/game-loop.md) |
 | Endless waves, boss ordering, wave recovery, registering bosses | [Waves](specs/waves.md) |
 | Movement, aiming, dash, stamina, health, death | [Player](specs/player.md) |

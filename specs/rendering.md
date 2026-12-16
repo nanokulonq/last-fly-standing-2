@@ -1,5 +1,7 @@
 # Rendering and asset contracts
 
+The encounter rendering contracts cover Classic. [Tower Defense](tower-defense.md#presentation-and-controls) uses a separate Pixi view with the same resource cleanup obligations.
+
 Owns visual rigs, animation composition, texture caching, pooling and teardown. [Arena.tsx](../frontend/src/Arena.tsx) integrates registered views. Layout/health semantics belong to [UI](ui.md); authoritative hitboxes and flight belong to [combat](combat.md) and [hazards](hazards.md).
 
 World layers, including projectile muzzle/impact effects and encounter overlays, share one panning container under the [arena camera contract](arena.md). A single arena mask clips presentation to the floor; the boundary wall remains outside the masked content. Encounter views fill a reused camera cue with their scene focus/timing. View updates and server synchronization remain in world coordinates, including entities outside the viewport; panning does not remove simulation/network state. Arena teardown owns the container, wall and mask, while encounter views own the floor sprites and view modules retain their normal reset/destroy responsibilities.

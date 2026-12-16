@@ -4,6 +4,7 @@ export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
+import { receiveDefense, receiveFrame, useDefense } from './defense';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleQueen, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
@@ -80,7 +81,7 @@ export function send(message: object) {
   if (socket?.readyState !== WebSocket.OPEN) return;
   const text = JSON.stringify(message); socket.send(text); metrics.outgoing += new TextEncoder().encode(text).length;
 }
-export async function connect(code?: string) {
+export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' = 'CLASSIC') {
   if (useGame.getState().connecting || useGame.getState().connected) return;
   useGame.setState({ connecting: true, error: '' });
   try {
@@ -92,7 +93,8 @@ export async function connect(code?: string) {
   const ws = new WebSocket(url); socket = ws; ws.binaryType = 'arraybuffer';
   let expectsSnapshot = false, snapshotTick = -1, snapshotMotionTick = -1;
   ws.onopen = () => {
-    useGame.setState({ connected: true, connecting: false }); send({ type: code ? 'join' : 'create', code, binaryVersion: 2 });
+    useGame.setState({ connected: true, connecting: false });
+    send(code ? { type: 'join', code, binaryVersion: 2 } : { type: 'create', game, binaryVersion: 2 });
     heartbeat = setInterval(() => {
       send({ type: 'ping', time: performance.now() }); metrics.inRate = metrics.incoming / 2; metrics.outRate = metrics.outgoing / 2;
       metrics.incoming = metrics.outgoing = 0;
@@ -191,13 +193,22 @@ export async function connect(code?: string) {
       expectsSnapshot = message.snapshot === true;
       useGame.setState({ id: message.id, canEditSettings: message.canEditSettings === true });
     }
-    if (message.type === 'error') { useGame.setState({ error: message.message }); if (!useGame.getState().room) disconnect(false); }
+    if (message.type === 'error') {
+      useGame.setState({ error: message.message });
+      if (!useGame.getState().room && !useDefense.getState().room) disconnect(false);
+    }
     if (message.type === 'pong') {
       const roundTrip = Math.max(0, performance.now() - message.time);
       useGame.setState({ ping: Math.round(roundTrip) });
       if ('music' in message) receiveMusic(message.music, Math.min(roundTrip / 2, 1000));
     }
     if (message.type === 'music') receiveMusic(message.music);
+    if (message.type === 'defense') receiveFrame(message);
+    if (message.type === 'room' && message.game === 'TOWER_DEFENSE') {
+      if (useDefense.getState().room?.code !== message.code) history.replaceState(null, '', `/?room=${message.code}`);
+      receiveDefense(message);
+      return;
+    }
     if (message.type === 'room') {
       const previousRoom = useGame.getState().room;
       if (previousRoom?.code !== message.code || world.epoch !== message.epoch || message.state === 'LOBBY') {
@@ -220,11 +231,12 @@ export async function connect(code?: string) {
     resetGameSounds(false);
     clearInterval(heartbeat); socket = null; clearHazards(); clearFight(); clearBruno(); clearClasses();
     combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;
-    useGame.setState(s => ({ connecting: false, connected: false, canEditSettings: false, error: s.room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
+    useGame.setState(s => ({ connecting: false, connected: false, canEditSettings: false, error: s.room || useDefense.getState().room ? 'Connection lost. Use the invite link to rejoin.' : s.error || 'Connection closed. Please try again.' }));
     void refreshAuth().then(user => { if (!user) useGame.setState({ error: 'Session expired. Please sign in again.' }); }).catch(() => {});
   };
 }
 export function disconnect(reset = true) {
+  receiveDefense(null);
   resetGameSounds(false);
   clearInterval(heartbeat); const old = socket; socket = null; leaveConnection(old); world.shots.clear(); clearHazards(); clearFight(); clearBruno(); clearClasses();
   combatEvents.shots.length = combatEvents.impacts.length = combatEvents.playerHits.length = combatEvents.volt.length = combatEvents.heals.length = 0;

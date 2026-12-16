@@ -18,7 +18,7 @@ export function applyDocumentLanguage() {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = language;
   const description = document.querySelector('meta[name="description"]');
-  description?.setAttribute('content', t('A cooperative boss fight for 1–10 players.'));
+  description?.setAttribute('content', t('Classic boss battles for 1–10 players or Tower Defense for 1–12 players.'));
 }
 
 /** English source keys with positional placeholders; values never become translation keys. */

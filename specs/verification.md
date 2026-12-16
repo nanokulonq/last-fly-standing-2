@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[TowerDefenseTest](../backend/src/test/java/game/TowerDefenseTest.java) covers team capacity, building races, gold, wave clearance, area elimination, spectators, input expiry and catalog substitution. Run `npm --prefix frontend run test:td` against the [auth fixture](#authentication-checks) for [real WebSocket checks](../frontend/tests/tower-defense-integration.mjs) including a full room and a rejected thirteenth connection. In the browser check mode selection, team switching, independent edge camera, Q placement and range, HP and rewards, results, restart and lobby.
+
 [AdminSettingsTest](../backend/src/test/java/game/AdminSettingsTest.java) covers ordinary host/guest rejection, forged/expired/revoked/missing permissions, admin host/guest balance changes, countdown/play lock, results editing and role-independent host mode/start rights. Run `npm --prefix frontend run test:admin` against the [auth fixture](#authentication-checks) for real-session/socket permission, broadcast and host-migration checks.
 
 [AuthDatabaseTest](../backend/src/test/java/game/AuthDatabaseTest.java) covers migrations/reopen, stable issuer/subject identity, concurrent normalized username claims, session hashing/rotation/logout/expiry and default/manual roles. [TelegramLoginTest](../backend/src/test/java/game/TelegramLoginTest.java) covers browser binding, one-use state, flow capacity, invite validation and production cookies. HTTP/socket authentication checks are described [below](#authentication-checks).

@@ -74,11 +74,22 @@ export function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; 
 
 function PlayView({ invite }: { invite: string }) {
   const [input, setInput] = useState(invite);
+  const [game, setGame] = useState<'CLASSIC' | 'TOWER_DEFENSE'>('CLASSIC');
   const connecting = useGame(s => s.connecting || s.connected);
   const code = parseRoomCode(input);
-  function enter(roomCode?: string) { if (!connecting) void connect(roomCode); }
+  function enter(roomCode?: string) { if (!connecting) void connect(roomCode, game); }
   return <div className="play-options">
-    <section className="play-option panel"><span className="option-symbol" aria-hidden="true">＋</span><h2>{t('Create a room')}</h2><p>{t('Play solo or invite friends. Choose waves or a boss battle.')}</p><button className="primary" disabled={connecting} onClick={() => enter()}>{connecting ? t('Connecting…') : t('Create a room')}<span aria-hidden="true">→</span></button></section>
+    <section className="play-option panel"><span className="option-symbol" aria-hidden="true">＋</span><h2>{t('Create a room')}</h2>
+      <div className="game-options" role="group" aria-label={t('Game mode')}>
+        <button disabled={connecting} aria-pressed={game === 'CLASSIC'} onClick={() => setGame('CLASSIC')}>
+          <strong>Classic</strong><small>{t('Boss fights · 1–10 players')}</small>
+        </button>
+        <button disabled={connecting} aria-pressed={game === 'TOWER_DEFENSE'} onClick={() => setGame('TOWER_DEFENSE')}>
+          <strong>Tower Defense</strong><small>{t('6 teams · 1–12 players')}</small>
+        </button>
+      </div>
+      <button className="primary" disabled={connecting} onClick={() => enter()}>{connecting ? t('Connecting…') : t('Create a room')}<span aria-hidden="true">→</span></button>
+    </section>
     <form className="play-option panel" onSubmit={event => { event.preventDefault(); if (code) enter(code); }}><span className="option-symbol" aria-hidden="true">↗</span><h2>{t('Join a room')}</h2><p>{t('Enter a six-character room code or paste an invite link.')}</p><label htmlFor="room-code">{t('Room code or invite link')}</label><input id="room-code" value={input} onChange={event => setInput(event.target.value)} placeholder="ABCDEF" autoComplete="off" spellCheck={false} aria-describedby="room-code-help" aria-invalid={input.trim() !== '' && !code}/><small id="room-code-help">{input.trim() && !code ? t('Use a six-character code or a valid invite link.') : code ? t`Room ${code}` : t('Ask the host for an invite.')}</small><button className="secondary" type="submit" disabled={connecting || !code}>{connecting ? t('Connecting…') : t('Join a room')}<span aria-hidden="true">→</span></button></form>
   </div>;
 }
@@ -89,7 +100,7 @@ function Dashboard({ username, userId, invite }: { username: string; userId: num
   function navigate(next: Screen) { setScreen(next); }
   useEffect(() => { heading.current?.focus(); }, [screen]);
   return <main className="home-shell">
-    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><PlayerName key={username} username={username}/><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–10 players')}</span>}</div>
+    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><PlayerName key={username} username={username}/><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–12 players')}</span>}</div>
     {screen === 'home' ? <nav className="home-grid" aria-label={t('Main menu')}>
       <button className="menu-card menu-card--play" onClick={() => navigate('play')}><div className="menu-card-copy"><span className="menu-icon"><MenuIcon kind="play"/></span><h2>{t('Play')}</h2><p>{t('Create a room or join your squad')}</p><span className="card-action">{t('Choose a room')} <span aria-hidden="true">→</span></span></div><div className="menu-fly-scene" aria-hidden="true"><div className="menu-orbit"/><FlyArt className="menu-fly"/><span className="scene-shot scene-shot--one"/><span className="scene-shot scene-shot--two"/><span className="scene-shot scene-shot--three"/></div></button>
       <button className="menu-card menu-card--locked" onClick={() => navigate('arsenal')}><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span aria-hidden="true">→</span></button>
