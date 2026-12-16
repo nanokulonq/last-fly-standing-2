@@ -1,5 +1,7 @@
 # Game loop
 
+These are Classic rules. [Tower Defense](tower-defense.md#waves-and-building) has its own wave clock, rewards and outcomes.
+
 Owns match states, wave boundaries and shared pause/reset semantics. Implementation: [Engine.java](../backend/src/main/java/game/Engine.java), with transport/state broadcasts in [GameServer.java](../backend/src/main/java/game/GameServer.java).
 
 ## States and outcomes

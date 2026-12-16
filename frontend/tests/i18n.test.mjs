@@ -62,7 +62,7 @@ test('document language and description follow the selection', () => {
     assert.match(description, /Совместная/);
     setLanguage('en');
     assert.equal(document.documentElement.lang, 'en');
-    assert.equal(description, 'A cooperative boss fight for 1–10 players.');
+    assert.equal(description, 'Classic boss battles for 1–10 players or Tower Defense for 1–12 players.');
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;

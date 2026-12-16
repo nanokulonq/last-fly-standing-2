@@ -23,6 +23,8 @@ import { LanguageSwitch, useLanguage } from './LanguageSwitch';
 import { KeyBindingSettings, useBoundKey } from './KeyBindingSettings';
 import './style.css';
 import './home.css';
+import { useDefense } from './defense';
+import { DefenseLobby, DefenseMatch } from './TowerDefense';
 import { loadAuth, logout, useAuth } from './auth';
 
 applyDocumentLanguage();
@@ -84,7 +86,7 @@ const lobbySections = [['class', 'Your class'], ['arsenal', 'Arsenal'], ['statis
 type LobbySection = typeof lobbySections[number][0];
 
 function Lobby(audio: AudioVolumeProps) {
-  const { room, id } = useGame(); const [copied, setCopied] = useState(false);
+  const { room, id } = useGame();
   const [section, setSection] = useState<LobbySection>('class');
   const userId = useAuth(state => state.user?.id ?? 0);
   const q = useBoundKey('q'), e = useBoundKey('e');
@@ -94,10 +96,6 @@ function Lobby(audio: AudioVolumeProps) {
   }, []);
   if (!room) return null;
   const host = room.host === id;
-  async function copy() {
-    try { await navigator.clipboard.writeText(`${location.origin}/?room=${room!.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
-    catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
-  }
   return <main className="lobby"><div className="page-heading lobby-heading"><h1>{t("Lobby")}</h1><AudioVolumes {...audio}/></div><div className="lobby-layout"><aside className="room-panel panel"><div className="panel-heading"><h2>{t("Players")}</h2><span className="count">{room.players.length} / {MAX_PLAYERS}</span></div>
     <div className="players-list">
       {Array.from({ length: MAX_PLAYERS }, (_, i) => {
@@ -109,7 +107,7 @@ function Lobby(audio: AudioVolumeProps) {
         </div>;
       })}
     </div>
-    <div className="invite-section"><label>{t("ROOM CODE")}</label><div className="room-code">{room.code}<span>{t("PRIVATE")}</span></div><label htmlFor="invite">{t("INVITE LINK")}</label><input id="invite" className="invite-link" readOnly value={`${location.origin}/?room=${room.code}`} onFocus={e => e.currentTarget.select()}/><button className="secondary" onClick={copy}>{copied ? t("✓ Link copied") : t("▣ Copy invite link")}</button></div></aside>
+    <Invite code={room.code}/></aside>
       <section className="setup-panel panel">
         <MatchPicker/>
         <nav className="lobby-nav" aria-label={t("Lobby sections")}>{lobbySections.map(([key, label]) =>
@@ -161,6 +159,18 @@ function Cutscene() {
   return <div className="bruno-cutscene bruno-cutscene--lower" data-scene={scene}>
     <p role="status"><small className="cutscene-speaker">{t("Timur")}</small><span lang="ru">{line}</span></p>
   </div>;
+}
+
+function Invite({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${location.origin}/?room=${code}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { useGame.setState({ error: 'Clipboard unavailable. Select and copy the invite link below.' }); }
+  }
+  return <div className="invite-section"><label>{t("ROOM CODE")}</label><div className="room-code">{code}<span>{t("PRIVATE")}</span></div>
+    <label htmlFor="invite">{t("INVITE LINK")}</label><input id="invite" className="invite-link" readOnly value={url} onFocus={e => e.currentTarget.select()}/>
+    <button className="secondary" onClick={copy}>{copied ? t("✓ Link copied") : t("▣ Copy invite link")}</button></div>;
 }
 
 function SurrenderConfirmation({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
@@ -295,12 +305,14 @@ function App() {
   useEffect(() => { void loadAuth(); }, []);
   const auth = useAuth();
   useEffect(mountGameSounds, []);
-  const { room, error, connected, ping } = useGame();
+  const { room: classic, error, connected, ping } = useGame();
+  const defense = useDefense(s => s.room);
+  const room = classic ?? defense;
   const [volume, onVolumeChange] = useState(() => loadVolume(MUSIC_VOLUME_KEY, DEFAULT_MUSIC_VOLUME));
   const [soundVolume, onSoundVolumeChange] = useState(() => loadVolume(SOUND_VOLUME_KEY, DEFAULT_SOUND_VOLUME));
   useEffect(() => { saveVolume(MUSIC_VOLUME_KEY, volume); }, [volume]);
   useEffect(() => { setSoundVolume(soundVolume); saveVolume(SOUND_VOLUME_KEY, soundVolume); }, [soundVolume]);
-  useBackgroundMusic(connected && room?.state === 'PLAYING' ? room.music : null, volume);
+  useBackgroundMusic(connected && classic?.state === 'PLAYING' ? classic.music : null, volume);
   const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header>
@@ -313,7 +325,10 @@ function App() {
     {auth.error && <div className="error" role="alert"><span>{errorText(auth.error)}</span><button aria-label={t("Dismiss error")} onClick={() => useAuth.setState({ error: '' })}>×</button></div>}
     {error && <div className="error" role="alert"><span>{errorText(error)}</span><button aria-label={t("Dismiss error")} onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     <AchievementToast/>
-    {!room ? <Entry/> : room.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
+    {defense ? defense.state === 'LOBBY'
+      ? <DefenseLobby room={defense} invite={<Invite code={defense.code}/>}/>
+      : <DefenseMatch key={defense.epoch} room={defense} Confirmation={SurrenderConfirmation}/>
+      : !classic ? <Entry/> : classic.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>{t("Connection lost")}</h2><p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p><button className="primary" onClick={() => disconnect()}>{t("Back to start")}</button></section></div>}
     </div>;
 }

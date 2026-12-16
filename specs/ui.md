@@ -12,6 +12,8 @@ Cutscene dialogue and the five Mentor possession names retain their intentional 
 
 ## Entry and lobby
 
+On Play, choose Classic (default) or [Tower Defense](tower-defense.md#presentation-and-controls) before creating the room. Invitation joins always open the host's game. The class lobby, graphics preload, combat controls and boss HUD below apply to Classic.
+
 Entering the lobby starts [shared game graphics loading](rendering.md#view-registries) in the background without disabling lobby controls or changing match-start permissions.
 
 Use a dark, readable cartoon UI with concise factual copy, without marketing slogans, decorative captions or promotional footer. The header pairs the title with [the angled fly emblem](../frontend/public/assets/last-fly-mark.svg). Occupied slots use the menu fly on the existing colored backgrounds; empty slots show a plus.

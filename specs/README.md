@@ -6,6 +6,7 @@ These documents describe the current agreed behavior and architectural contracts
 
 | Specification | Scope and when to read |
 | --- | --- |
+| [Tower Defense](tower-defense.md) | Team areas, building, economy, enemy waves, observation, camera and mode-specific protocol. |
 | [Game loop](game-loop.md) | Room states, round boundaries, outcomes, cutscene clocks and reset obligations. |
 | [Endless waves](waves.md) | Shuffled boss cycles, wave counters, recovery and registering new bosses. |
 | [Player](player.md) | Movement, aiming, dash, stamina, health, death and input edge cases. |

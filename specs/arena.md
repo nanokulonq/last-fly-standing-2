@@ -1,5 +1,7 @@
 # Arena and camera
 
+This specification covers Classic. [Tower Defense](tower-defense.md#presentation-and-controls) uses an independent edge-panning camera and team-local geometry.
+
 Owns world dimensions, boundaries, the visible viewport and camera transitions. Server geometry: [ArenaBounds.java](../backend/src/main/java/game/ArenaBounds.java). Client geometry and camera math: [arenaGeometry.mjs](../frontend/src/arenaGeometry.mjs). Integration and layers: [Arena.tsx](../frontend/src/Arena.tsx).
 
 ## World and viewport
