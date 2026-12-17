@@ -71,6 +71,7 @@ export default {
   'Frost bounces to two neighbors for {0}% damage. All hits slow by 30% for 3s.': 'Мороз. Снаряд отскакивает к двум соседним врагам и наносит им {0}% урона. Все попадания замедляют на 30% на 3 с.',
   'Defense settings': 'Настройки обороны',
   'Initial enemy HP': 'Начальное здоровье врагов',
+  'HP multiplier per wave': 'Множитель HP за волну',
   'Burn duration (s)': 'Длительность горения (с)',
   'Hit damage': 'Урон за удар',
   'Burn DPS': 'Горение, урон/с',

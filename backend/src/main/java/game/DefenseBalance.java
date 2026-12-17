@@ -8,7 +8,7 @@ import java.util.List;
 import static game.DefenseContent.*;
 
 /** Installation-wide saved values. A match keeps one immutable snapshot. */
-record DefenseBalance(int enemyHp, int burnSeconds, double attacksPerSecond, List<Level> fire,
+record DefenseBalance(int enemyHp, double enemyHpMultiplier, int burnSeconds, double attacksPerSecond, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent) {
     static final JsonMapper JSON = JsonMapper.builder()
@@ -19,14 +19,18 @@ record DefenseBalance(int enemyHp, int burnSeconds, double attacksPerSecond, Lis
                     DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
 
-    static final DefenseBalance DEFAULT = new DefenseBalance(75, 3, 3.2, List.of(
-            new Level(10, 3, 360, 180, 175),
-            new Level(70, 21, 360, 180, 700),
-            new Level(490, 150, 360, 180, 2500),
-            new Level(4900, 1500, 360, 180, 8000)),
-            levels(180, 35, 245, 1720, 17200),
-            levels(5000, 50, 350, 2450, 24500),
-            levels(360, 20, 210, 1470, 14700), 50, 50);
+    static final DefenseBalance DEFAULT = defaults(1.214);
+
+    static DefenseBalance defaults(double enemyHpMultiplier) {
+        return new DefenseBalance(75, enemyHpMultiplier, 3, 3.2, List.of(
+                new Level(10, 3, 360, 180, 175),
+                new Level(70, 21, 360, 180, 700),
+                new Level(490, 150, 360, 180, 2500),
+                new Level(4900, 1500, 360, 180, 8000)),
+                levels(180, 35, 245, 1720, 17200),
+                levels(5000, 50, 350, 2450, 24500),
+                levels(360, 20, 210, 1470, 14700), 50, 50);
+    }
 
     private static List<SkillLevel> levels(int radius, int first, int second, int third, int fourth) {
         return List.of(new SkillLevel(first, 360, radius, 175), new SkillLevel(second, 360, radius, 700),
@@ -35,6 +39,8 @@ record DefenseBalance(int enemyHp, int burnSeconds, double attacksPerSecond, Lis
 
     DefenseBalance {
         if (enemyHp < 1 || enemyHp > 1_000_000 || burnSeconds < 1 || burnSeconds > 60 || fire.size() != 4
+                || !(enemyHpMultiplier >= 1 && enemyHpMultiplier <= 10)
+                || Math.round(enemyHpMultiplier * 1000) / 1000.0 != enemyHpMultiplier
                 || water.size() != 4 || electric.size() != 4 || frost.size() != 4
                 || floodPercent < 0 || floodPercent > 100 || bouncePercent < 0 || bouncePercent > 100
                 || !(attacksPerSecond >= .1 && attacksPerSecond <= 5)

@@ -140,7 +140,7 @@ class DefenseFireTest {
         var game = new TowerDefense(DefenseWaves.load());
         game.join(1, "Player");
         var defaults = DefenseBalance.DEFAULT;
-        var settings = new DefenseBalance(132, 5, 2.4, defaults.fire(), defaults.water(),
+        var settings = new DefenseBalance(132, 1.275, 5, 2.4, defaults.fire(), defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
         try {
             var local = db.loginLocal(null).block().session();
@@ -150,6 +150,7 @@ class DefenseFireTest {
             game.start(1, db.defenseBalance().block());
             db.saveDefenseBalance(admin, settings).block();
             assertEquals(75, game.snapshot("ABCDEF").enemy().hp());
+            assertEquals(1.214, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
         try {
@@ -157,6 +158,7 @@ class DefenseFireTest {
             game.surrender(1);
             game.start(1, reopened.defenseBalance().block());
             assertEquals(132, game.snapshot("ABCDEF").enemy().hp());
+            assertEquals(1.275, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
             game.build(1, game.epoch, 0, CELL, FIRE);
             assertEquals(25, game.lanes[0].towers[CELL].type.reloadTicks());
         } finally { reopened.close(); }

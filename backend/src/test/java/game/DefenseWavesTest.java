@@ -91,11 +91,21 @@ class DefenseWavesTest {
         for (var member : game.members.values()) assertEquals(407, member.gold); // 270 × 1.02 + 132
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
-        assertEquals(75 * Math.pow(1.168, 2), third.hp());
+        assertEquals(75 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
         for (var member : game.members.values()) assertEquals(552, member.gold);
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
+    }
+
+    @Test void savedMultiplierCompoundsAcrossRotationWithoutRoundingOrChangingOtherMatches() throws IOException {
+        var content = load("[" + FIRST + "," + SECOND + "]");
+        var scaled = content.withBalance(DefenseBalance.defaults(1.275)).wave();
+        assertEquals(75, scaled.apply(1).enemy().hp());
+        assertEquals(95.625, scaled.apply(2).enemy().hp(), 1e-10);
+        assertEquals(75 * Math.pow(1.275, 2), scaled.apply(3).enemy().hp());
+        assertEquals(75, content.withBalance(DefenseBalance.defaults(1)).wave().apply(8).enemy().hp());
+        assertEquals(75 * 1.214, content.wave().apply(2).enemy().hp());
     }
 
     @Test void onlyLastHitPaysAndAnAbsentBuilderDoesNotTransferBounties() throws IOException {
