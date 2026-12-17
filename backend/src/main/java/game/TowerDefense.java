@@ -299,7 +299,8 @@ final class TowerDefense {
     record Shot(int team, int cell, int target, double x, double y, int tick) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
-                    int wave, int spawnAt, Enemy enemy, MapRules rules, List<Player> players, List<Area> areas, Frame frame) {}
+                    int wave, int spawnAt, Enemy enemy, MapRules rules, List<Player> players, List<Area> areas, Frame frame,
+                    MusicPlayback.State music) {}
 
     Frame frame(boolean snapshot) {
         List<Position> actors = new ArrayList<>();
@@ -315,6 +316,10 @@ final class TowerDefense {
     }
 
     Snapshot snapshot(String code) {
+        return snapshot(code, null);
+    }
+
+    Snapshot snapshot(String code, MusicPlayback.State music) {
         List<Area> areas = new ArrayList<>();
         for (Lane lane : lanes) {
             List<Building> built = new ArrayList<>();
@@ -323,6 +328,6 @@ final class TowerDefense {
             areas.add(new Area(lane.hp, built));
         }
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt, enemy, content.rules(),
-                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.flyClass)).toList(), areas, frame(true));
+                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.flyClass)).toList(), areas, frame(true), music);
     }
 }

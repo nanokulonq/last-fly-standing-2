@@ -35,12 +35,14 @@ function ClassPicker({ flyClass }: { flyClass: FlyClass }) {
   </section>;
 }
 
-export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: ReactNode }) {
+type DefenseProps = { room: DefenseRoom; musicVolume: ReactNode };
+
+export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { invite: ReactNode }) {
   const id = useGame(s => s.id);
   const host = id === room.host;
   useEffect(() => { void loadDefenseArt().catch(() => {}); }, []);
   return <main className="lobby">
-    <div className="page-heading lobby-heading"><h1>Tower Defense</h1></div>
+    <div className="page-heading lobby-heading"><h1>Tower Defense</h1>{musicVolume}</div>
     <div className="lobby-layout">
       <aside className="room-panel panel td-invite">
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
@@ -84,7 +86,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
 
 type Confirmation = ComponentType<{ onCancel: () => void; onConfirm: () => void }>;
 
-export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confirmation: Confirmation }) {
+export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps & { Confirmation: Confirmation }) {
   const id = useGame(s => s.id);
   const connected = useGame(s => s.connected);
   const countdown = useDefense(s => s.countdown);
@@ -118,7 +120,10 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
           <Emblem element={room.enemy.element}/>{t(room.enemy.label)} · {t(elements[room.enemy.element].name)}
         </span>}
       </div>
-      {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
+      <div className="td-actions">
+        {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
+        {musicVolume}
+      </div>
     </div>
     <div className="td-bottom">
       <nav className="td-map" aria-label={t('Team areas')}>
@@ -156,6 +161,7 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start' })}>{t('Play again ')} ↻</button>
       </div> : <p>{t('Waiting for the host')}</p>}
+      <div className="result-music">{musicVolume}</div>
       <button className="text-button" onClick={() => disconnect()}>{t('Leave room')}</button>
     </section></div>}
   </main>;

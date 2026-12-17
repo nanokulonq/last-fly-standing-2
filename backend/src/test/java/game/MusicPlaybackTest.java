@@ -1,6 +1,8 @@
 package game;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +22,7 @@ class MusicPlaybackTest {
         }
         for (int i = 0; i < 12; i += 3) assertEquals(Set.of("a.mp3", "nested/b.ogg", "c.wav"), new HashSet<>(selected.subList(i, i + 3)));
         assertFalse(music.update("MENTOR", 1, 115 * SECOND));
-        assertTrue(music.update(null, 1, 116 * SECOND)); assertNull(music.snapshot(116 * SECOND));
+        assertTrue(music.stop()); assertNull(music.snapshot(116 * SECOND));
         music.update("MENTOR", 2, 117 * SECOND); assertEquals(0, music.snapshot(117 * SECOND).position());
         assertNotEquals(selected.getLast(), music.snapshot(117_000_000_000L).track());
     }
@@ -103,17 +105,42 @@ class MusicPlaybackTest {
         } finally { subscription.dispose(); }
     }
 
-    @Test void roomPeersLateJoinAndPongReceiveAuthoritativeMusicAndResultsClearIt() throws Exception {
+    @Test void defenseShufflesEveryFileIncludingAllBossThemesWithoutLooping() {
+        var files = List.of("bosses/Timur.wav", "timur-alt.wav", "mentor.ogg", "ordinary.mp3");
+        var music = MusicPlayback.shuffled(files.stream().map(id -> new MusicPlayback.Track(id, 1)).toList(), new Random(7));
+        String previous = null;
+        long now = 0;
+        for (int cycle = 0; cycle < 4; cycle++) {
+            var remaining = new HashSet<>(files);
+            for (int i = 0; i < files.size(); i++, now += SECOND) {
+                assertTrue(music.update(null, 1, now));
+                var sample = music.snapshot(now);
+                assertFalse(sample.loop());
+                assertTrue(remaining.remove(sample.track()));
+                assertNotEquals(previous, sample.track());
+                previous = sample.track();
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void roomPeersLateJoinAndPongReceiveAuthoritativeMusicAndResultsClearIt(boolean defense) throws Exception {
         var server = new GameServer(); server.shutdown(); assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
-        var room = new GameServer.Room(); room.code = "ABCDEF"; room.music = new MusicPlayback(tracks, new Random(1)); server.rooms.put(room.code, room);
         var host = peer(1); var guest = peer(2);
-        room.engine.join(1, host.auth.username, 1); room.peers.put(1, host); host.room = room;
+        var room = defense ? new GameServer.Room(new TowerDefense()) : new GameServer.Room();
+        room.code = "ABCDEF"; server.rooms.put(room.code, room);
+        room.music = defense ? MusicPlayback.shuffled(tracks, new Random(1)) : new MusicPlayback(tracks, new Random(1));
+        if (defense) room.defense.join(1, host.auth.username);
+        else room.engine.join(1, host.auth.username, 1);
+        room.peers.put(1, host); host.room = room;
         var hostMessages = new ArrayList<String>(); var guestMessages = new ArrayList<String>();
         var h = host.output.asFlux().subscribe(v -> { if (v instanceof String s) hostMessages.add(s); });
         var g = guest.output.asFlux().subscribe(v -> { if (v instanceof String s) guestMessages.add(s); });
         try {
             server.command(host, "{\"type\":\"start\"}");
-            var first = server.json.readTree(hostMessages.getLast()).path("music"); assertFalse(first.isNull());
+            var first = server.json.readTree(hostMessages.getLast()).path("music"); assertTrue(first.isObject());
+            if (defense) room.defense.wave++;
             server.command(guest, "{\"type\":\"join\",\"code\":\"ABCDEF\"}");
             var a = server.json.readTree(hostMessages.getLast()).path("music"); var b = server.json.readTree(guestMessages.getLast()).path("music");
             assertEquals(a, b); assertEquals(first.path("track"), b.path("track")); assertEquals(first.path("serial"), b.path("serial"));

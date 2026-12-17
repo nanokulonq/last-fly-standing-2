@@ -4,7 +4,7 @@ Owns messages, binary layout, delta/event ownership and client synchronization. 
 
 ## Transport and control messages
 
-`create.game` selects `CLASSIC` (default when absent) or `TOWER_DEFENSE`. Unknown values fail creation. Joining by code follows the existing room. Identity, connection limits, welcome, ping and leave are shared. [Tower Defense](tower-defense.md#network-and-extension-points) uses JSON snapshots and frames with `welcome.snapshot` false. The combat messages, settings, music and binary contracts below describe Classic.
+`create.game` selects `CLASSIC` (default when absent) or `TOWER_DEFENSE`. Unknown values fail creation. Joining by code follows the existing room. Identity, connection limits, welcome, ping, [music synchronization](#music-synchronization) and leave are shared. [Tower Defense](tower-defense.md#network-and-extension-points) uses JSON snapshots and frames with `welcome.snapshot` false. The combat messages, settings and binary contracts below describe Classic.
 
 `surrender` has no additional fields. Only the current host may send it during `PLAYING`, under [game-loop rules](game-loop.md#states-and-outcomes). Success immediately sends the final combat frame followed by the defeat room/results broadcast to all members. Invalid requests return an error without changing the match.
 
@@ -28,7 +28,7 @@ Actor and per-actor section counts are bounded by room capacity in both binary v
 
 ## Music synchronization
 
-Room JSON includes nullable `music` with `track`, `serial`, `position` and `loop`. `track` is a path relative to root `music/`, mapped to the client's build-time asset URL. `serial` increases on every selection, including playlist repetitions, new waves and match restarts. `position` is elapsed seconds since selection on the server's monotonic clock. A `loop` value of `true` marks a boss theme, whose elapsed position can exceed its duration without changing the serial. The current wave determines the shared selection, and playback time advances independently of simulation ticks. Music is null outside play and on waves without an applicable track.
+Room JSON includes nullable `music` with `track`, `serial`, `position` and `loop`. `track` is a path relative to root `music/`, mapped to the client's build-time asset URL. `serial` increases on every selection, including playlist repetitions, new Classic waves and match restarts. `position` is elapsed seconds since selection on the server's monotonic clock. A `loop` value of `true` marks a boss theme, whose elapsed position can exceed its duration without changing the serial. Playback time advances independently of simulation ticks. Music is null outside play or when no applicable track exists.
 
 A server `music` message carries the same nullable field on track transitions. Room broadcasts and late-join room JSON include a fresh sample. Existing two-second client pings receive `pong` with a fresh `music` sample when in a room, including during simulation pauses. No client command selects tracks. The client anchors samples to local monotonic receipt time; pong samples add half the measured round trip, capped at one second, to approximate transit time. Playback and lifecycle rules belong to [UI audio](ui.md#music). No binary record changes are required.
 

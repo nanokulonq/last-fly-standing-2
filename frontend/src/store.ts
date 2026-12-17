@@ -73,7 +73,10 @@ function musicSample(sample: MusicState | null | undefined, latency = 0): MusicS
 }
 function receiveMusic(sample: MusicState | null | undefined, latency = 0) {
   const room = useGame.getState().room;
-  if (room?.state === 'PLAYING') useGame.setState({ room: { ...room, music: musicSample(sample, latency) } });
+  const defense = useDefense.getState().room;
+  const music = musicSample(sample, latency);
+  if (room?.state === 'PLAYING') useGame.setState({ room: { ...room, music } });
+  else if (defense?.state === 'PLAYING') useDefense.setState({ room: { ...defense, music } });
 }
 let socket: WebSocket | null = null;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -204,6 +207,7 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
     }
     if (message.type === 'music') receiveMusic(message.music);
     if (message.type === 'defense') receiveFrame(message);
+    if (message.type === 'room') message.music = musicSample(message.music);
     if (message.type === 'room' && message.game === 'TOWER_DEFENSE') {
       if (useDefense.getState().room?.code !== message.code) history.replaceState(null, '', `/?room=${message.code}`);
       receiveDefense(message);
@@ -220,7 +224,6 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
         world.tongue = idleTongue(); world.previousTongue = idleTongue(); clearBruno(); world.motionTick = 0;
       }
       if (message.state !== 'PLAYING') { resetGameSounds(false); world.shots.clear(); clearHazards(); clearBruno(); clearClasses(); world.tongue = idleTongue(); world.previousTongue = idleTongue(); }
-      message.music = musicSample(message.music);
       useGame.setState({ room: message });
       history.replaceState(null, '', `/?room=${message.code}`);
     }
