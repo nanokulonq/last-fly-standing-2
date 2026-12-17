@@ -36,6 +36,8 @@ The game runs as a non-root container user. Services restart unless explicitly s
 
 ## Operations
 
+Compose mounts [Tower Defense waves](../content/td/waves.json) through the read-only `/game/content/td` directory. After [editing the rotation](../specs/tower-defense.md#wave-configuration), restart the game between matches with `docker compose restart game`. A standalone image uses the bundled rotation unless an external directory is mounted there. Image rollback leaves the mounted files unchanged.
+
 Run from the checkout:
 
 ```sh

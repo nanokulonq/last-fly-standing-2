@@ -28,6 +28,7 @@ public class GameServer implements WebSocketHandler {
     final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "game-loop"));
     final SecureRandom random = new SecureRandom();
     final List<MusicPlayback.Track> musicCatalog = MusicPlayback.loadCatalog();
+    final DefenseContent defenseContent = DefenseWaves.load();
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
@@ -127,7 +128,7 @@ public class GameServer implements WebSocketHandler {
                     room = switch (m.has("game") ? m.path("game").asText() : "CLASSIC") {
                         case "CLASSIC" -> new Room(new Engine(results -> authDatabase.recordMatch(results)
                                 .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
-                        case "TOWER_DEFENSE" -> new Room(new TowerDefense());
+                        case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent));
                         default -> throw new IllegalArgumentException("Unknown match mode.");
                     };
                     var musicRandom = new Random(random.nextLong());

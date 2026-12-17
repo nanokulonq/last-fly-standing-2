@@ -18,15 +18,35 @@ Host restart or lobby entry preserves existing team assignments and seats waitin
 
 [DefenseMap](../backend/src/main/java/game/DefenseMap.java) uses a uniform scale for the 1400 × 1123 [ward artwork](../frontend/public/assets/arenas/ward_background.webp) repeated for all teams. The painted floor bounds player movement. Measured columns and rows locate 288 independent build slots, one per cross. The two outer red doors are entrances. Mirrored routes follow the arrows and run side by side up the central corridor to the same green exit. The server samples quadratic bends and measures cumulative distance along each route.
 
-[DefenseContent](../backend/src/main/java/game/DefenseContent.java) defines the catalog, economy, goal health, spawn timing and wave selector. Preparation starts immediately and previews the upcoming enemy. Movement and building remain available throughout preparation and combat. On each release, one enemy emerges at each door of every active area. Thirty releases per wave give each defending team sixty independent enemies. Each advances at constant speed along its route, carrying any remaining distance through turns. On arrival each stays at the exit and damages the shared goal after each full attack interval.
+[DefenseContent](../backend/src/main/java/game/DefenseContent.java) defines the tower catalog, economy, enemy models and goal health. Preparation starts immediately and previews the upcoming enemy. Movement and building remain available throughout preparation and combat. On each release, one enemy emerges at each door of every active area. Each advances at constant speed along its route, carrying any remaining distance through turns. On arrival each stays at the exit and damages the shared goal after each full attack interval.
 
-Waves repeat Hot Timur (fire), AI Mentor (electricity), Frostbitten Alexander (frost) and Kirill the Diver (water). Maximum HP is 75 × 1.168^(n − 1) using the one-based match wave, including after the rotation wraps. Keep fractional HP in combat. Only a fresh match resets the exponent.
+Maximum HP is 75 × 1.168^(n − 1) using the one-based match wave, including after the rotation wraps. Keep fractional HP in combat. Only a fresh match resets the exponent.
 
 Starting on the tick after emergence, move each enemy before targeting. Each ready tower fires once at the nearest living enemy within Euclidean range. Ties favor earlier spawns, then the left entrance. Resolve instant damage in cell order before enemies attack the goal that tick. A dead enemy disappears. Once the final pair has spawned and all active routes are clear, grant the reward once to each surviving player and begin the next shared preparation period. Goals keep their damage. There is no final victory.
 
 Each element has one basic tower. Apply the tower's element against the enemy element independently of the builder and enemy model. Fire deals double damage to frost, frost to electricity, electricity to water and water to fire. Reversed pairs deal half damage. All other pairs use base damage.
 
 Any active teammate may buy a tower in any vacant build cell in their own area. The server validates epoch, area, cell, catalog ID, occupancy and personal balance before charging only the builder. The first accepted placement wins a race for a cell. Orders do not depend on avatar proximity.
+
+### Wave configuration
+
+[DefenseWaves](../backend/src/main/java/game/DefenseWaves.java) reads [content/td/waves.json](../content/td/waves.json) relative to the application working directory once at startup, before the simulation starts. A missing external file selects the copy packaged in the JAR. An invalid or unreadable file fails startup. All rooms and match restarts share the loaded rotation until the application restarts.
+
+Use a non-empty JSON array. Add one object per wave in play order. The list repeats from the beginning with no fixed number of entries. Each object requires exactly these five fields.
+
+| Field | Meaning |
+| --- | --- |
+| `countPerDoor` | Positive integer releases per entrance, bounded by [MAX_PER_DOOR](../backend/src/main/java/game/DefenseWaves.java). Each team faces twice this many enemies. |
+| `enemyType` | Model ID, one of `timur`, `mentor`, `alexander`, `kirill`. |
+| `element` | Independent of the model, one of `electric`, `frost`, `fire`, `water`. |
+| `speed` | Positive finite movement speed in map units per second. |
+| `spawnIntervalSeconds` | Seconds between releases, rounded to the nearest simulation tick. Allow at least one tick and keep the release schedule within the simulation clock. The first pair appears as preparation ends. |
+
+### Gold
+
+For match wave n, the base reward is G(n) = 60 × 1.10^(n − 1). The exponent continues across rotation boundaries. At shared clearance each surviving team receives two shares of G(n). Each member of a pair receives one share. A player alone at clearance receives both.
+
+Each kill immediately credits G(n) / `countPerDoor` to the builder of the tower that dealt the lethal hit. A departed builder's towers remain active without paying another player. Removing enemies on elimination awards nothing. Personal balances retain fractional earnings across kills, purchases and waves. Only whole gold is displayed and spendable. A new match resets both the balance and its fractional remainder.
 
 ## Presentation and controls
 
@@ -44,4 +64,4 @@ The [room selector](networking.md#transport-and-control-messages) routes command
 
 The `room` JSON snapshot contains `game: TOWER_DEFENSE`, code, host, state, epoch, nullable [music sample](networking.md#music-synchronization), reached wave, next spawn tick (zero during combat), rules, roster with personal gold, `flyClass` and team (−1 for waiting), areas with goal HP and built cells, and a non-consuming frame. The shared `enemy` describes the upcoming or active model, label, element, maximum HP and combat values (null in lobby). Rules include elemental towers, the `strongAgainst` map, tile size, `paths` with ordered route anchors before rounding (left then right, each from entrance to goal) and indexed build cell centers. Refresh the snapshot on membership, phase, economy, goal and construction changes. Ordinary `defense` JSON frames at 20 Hz contain epoch, tick, live actor positions, active enemy state and new shots only. Actors, enemies and shot endpoints carry both `x` and `y` local to their area. Enemy samples include `route`, remaining HP and a stable zero-based spawn slot `id` within the wave. Match shots by `team` and `target` (the same slot). Interpolate by team and slot across frames, including after earlier enemies disappear. Shot decoration is bounded by the map's cell count per broadcast. [Client state](../frontend/src/defense.ts) interpolates samples, suppresses shots at or before the join tick and clears on room/epoch changes.
 
-Add a tower definition with a stable ID, element and localized label to the catalog. Cost, range, damage and reload apply without transport changes. The wave selector maps the one-based wave to an enemy definition, including a boss with different health, speed or attack values. New attack mechanics require simulation logic. An elemental variant can reuse a model with a different label and element. [Verification](verification.md#automated-suites) covers catalog substitution and shared room behavior.
+Add a tower definition with a stable ID, element and localized label to the catalog. Cost, range, damage and reload apply without transport changes. Add waves using the [rotation file](#wave-configuration). A new model requires a server definition, localized label and client artwork and rig. New attack mechanics require simulation logic. [Verification](verification.md#automated-suites) covers catalog substitution and shared room behavior.

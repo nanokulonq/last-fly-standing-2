@@ -128,7 +128,7 @@ class MusicPlaybackTest {
     void roomPeersLateJoinAndPongReceiveAuthoritativeMusicAndResultsClearIt(boolean defense) throws Exception {
         var server = new GameServer(); server.shutdown(); assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
         var host = peer(1); var guest = peer(2);
-        var room = defense ? new GameServer.Room(new TowerDefense()) : new GameServer.Room();
+        var room = defense ? new GameServer.Room(new TowerDefense(server.defenseContent)) : new GameServer.Room();
         room.code = "ABCDEF"; server.rooms.put(room.code, room);
         room.music = defense ? MusicPlayback.shuffled(tracks, new Random(1)) : new MusicPlayback(tracks, new Random(1));
         if (defense) room.defense.join(1, host.auth.username);

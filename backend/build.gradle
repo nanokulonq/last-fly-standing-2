@@ -63,6 +63,7 @@ tasks.register('settingsBenchmark', JavaExec) {
 }
 tasks.named('processResources') {
     from('../frontend/dist') { into 'static' }
+    from('../content/td/waves.json') { into 'content/td' }
 }
 
 tasks.named('bootRun') { workingDir rootDir }

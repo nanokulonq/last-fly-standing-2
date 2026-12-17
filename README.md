@@ -23,6 +23,8 @@ Requires **JDK 25**, **Node.js 22.12+ or 24 LTS**, and internet access for initi
 
 Content parameter records and client controls are generated from [canonical definitions](specs/content-settings.md) automatically by Gradle and npm builds. Node.js is required for server builds too.
 
+To add a Tower Defense wave, copy an entry in [waves.json](content/td/waves.json), edit its [five fields](specs/tower-defense.md#wave-configuration) and restart the application. An existing JAR reads the file from the working directory on startup, so `.\start.ps1 -SkipBuild` picks up JSON edits without rebuilding.
+
 Open [the local game](http://localhost:8090/) and select **Sign in as test user**. [Telegram login](#telegram-login-setup) is optional on localhost. Create a room, select a mode and start a match. For controls, see [UI](specs/ui.md) and [game loop](specs/game-loop.md).
 
 If a JAR has already been built, `.\start.ps1 -SkipBuild` launches it. Rebuild after source changes. Use `Ctrl+C` to stop; `.\start.ps1 -Port 9000` selects another port. If script policy blocks launch, use `powershell -ExecutionPolicy Bypass -File .\start.ps1` for that process.
