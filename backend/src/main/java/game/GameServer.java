@@ -203,6 +203,7 @@ public class GameServer implements WebSocketHandler {
         TowerDefense game = p.room.defense;
         switch (type) {
             case "team" -> game.choose(p.id, integer(m, "team"));
+            case "shuffle" -> game.shuffle(p.id);
             case "start" -> game.reset(p.id, true);
             case "lobby" -> game.reset(p.id, false);
             case "surrender" -> game.surrender(p.id);
@@ -210,9 +211,9 @@ public class GameServer implements WebSocketHandler {
                 game.build(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText());
                 return;
             }
-            case "input" -> {
-                if (m.path("dx").isNumber() && m.path("dy").isNumber())
-                    game.input(p.id, integer(m, "epoch"), integer(m, "seq"), m.path("dx").doubleValue(), m.path("dy").doubleValue());
+            case "move" -> {
+                if (m.path("x").isNumber() && m.path("y").isNumber())
+                    game.move(p.id, integer(m, "epoch"), integer(m, "seq"), m.path("x").doubleValue(), m.path("y").doubleValue());
                 return;
             }
             default -> throw new IllegalArgumentException("Unknown message type.");

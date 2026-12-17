@@ -1,46 +1,32 @@
 import { Application } from 'pixi.js';
-import { movement } from './protocol.mjs';
+import { DefenseCamera } from './defenseCamera.mjs';
 import { send, useGame } from './store';
 import { useDefense, type DefenseRoom, type Point, type Tower } from './defense';
 import { DefenseView, PAD } from './DefenseView';
 
 type Controls = { blocked: boolean; selected: Tower | null; focus: number };
-const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 
-function freeCell(room: DefenseRoom, team: number, point: Point) {
-  const { columns, width, height, cells } = room.rules;
-  const x = point.x - team % columns * width, y = point.y - Math.floor(team / columns) * height;
-  const cell = cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
+function freeCell(room: DefenseRoom, team: number, { x, y }: Point) {
+  const cell = room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
   return room.areas[team]?.towers.some(b => b.cell === cell) ? -1 : cell;
 }
 
 export function mountDefense(host: HTMLDivElement, id: number, controls: Controls, select: (tower: Tower | null) => void) {
-  const app = new Application(), keys = new Set<string>();
+  const app = new Application();
   const initial = useDefense.getState().room!;
-  const { width, height, columns } = initial.rules;
   const team = initial.players.find(p => p.id === id)!.team;
   const first = team >= 0 ? team : Math.max(0, initial.areas.findIndex(a => a.hp > 0));
-  const center = (i: number) => ({ x: (i % columns + .5) * width, y: (Math.floor(i / columns) + .5) * height });
-  const camera = center(first);
-  let pointer: Point | null = null, target: Point | null = null;
-  let left = 0, top = 0, scale = 1, vx = 0, vy = 0, sequence = 0;
-  let initialized = false, disposed = false, moving = false;
+  const camera = new DefenseCamera(initial.rules, initial.areas.length, first);
+  let pointer: Point | null = null, captured: number | null = null;
+  let sequence = 0, initialized = false, disposed = false;
   function playable(room: DefenseRoom) {
     return !controls.blocked && room.state === 'PLAYING' && room.areas[team]?.hp > 0;
   }
-  function transmit() {
-    const room = useDefense.getState().room;
-    if (!room || room.epoch !== initial.epoch || room.state !== 'PLAYING') return;
-    if (!playable(room)) keys.clear();
-    const { dx, dy } = movement(keys);
-    if (!moving && !dx && !dy) return;
-    moving = !!(dx || dy);
-    send({ type: 'input', epoch: room.epoch, seq: ++sequence, dx, dy });
-  }
   function reset() {
-    pointer = target = null;
-    keys.clear(); vx = vy = 0;
-    transmit();
+    pointer = null;
+    camera.reset();
+    if (captured !== null && app.canvas.hasPointerCapture(captured)) app.canvas.releasePointerCapture(captured);
+    captured = null;
   }
   function keydown(event: KeyboardEvent) {
     const room = useDefense.getState().room;
@@ -51,19 +37,38 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       if (room.players.find(p => p.id === id)!.gold >= tower.cost) select(tower);
       else useGame.setState({ error: 'Not enough gold.' });
     }
-    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.code)) return;
-    event.preventDefault();
-    if (!event.repeat) { keys.add(event.code); transmit(); }
   }
-  function keyup(event: KeyboardEvent) { if (keys.delete(event.code)) transmit(); }
-  function move(event: PointerEvent) { pointer = { x: event.clientX, y: event.clientY }; }
+  function move(event: PointerEvent) {
+    if (event.pointerId === captured) {
+      if (!(event.buttons & 4) || controls.blocked) { reset(); return; }
+      camera.pan(event.clientX, event.clientY);
+    }
+    pointer = { x: event.clientX, y: event.clientY };
+  }
+  function release(event: PointerEvent) {
+    if (event.pointerId === captured) reset();
+  }
   function leave() { pointer = null; }
-  function world(p: Point) { return { x: left + p.x / scale, y: top + p.y / scale }; }
   function down(event: PointerEvent) {
     const room = useDefense.getState().room;
-    if (event.button === 2) { select(null); return; }
-    if (event.button !== 0 || !room || !playable(room) || !controls.selected) return;
-    const cell = freeCell(room, team, world({ x: event.clientX, y: event.clientY }));
+    if (!room || room.epoch !== initial.epoch || controls.blocked) return;
+    if (event.button === 1) {
+      event.preventDefault(); // Suppress browser autoscroll.
+      app.canvas.setPointerCapture(event.pointerId);
+      captured = event.pointerId;
+      camera.grab(event.clientX, event.clientY);
+      return;
+    }
+    if (!playable(room) || captured !== null) return;
+    const point = camera.local(team, { x: event.clientX, y: event.clientY });
+    if (event.button === 2) {
+      if (controls.selected) { select(null); return; }
+      if (point.x >= 0 && point.x <= room.rules.width && point.y >= 0 && point.y <= room.rules.height)
+        send({ type: 'move', epoch: room.epoch, seq: ++sequence, ...point });
+      return;
+    }
+    if (event.button !== 0 || !controls.selected) return;
+    const cell = freeCell(room, team, point);
     if (cell < 0) return;
     send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.selected.id });
     select(null);
@@ -77,60 +82,49 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const view = new DefenseView(initial);
     app.stage.addChild(view.root);
     app.canvas.addEventListener('pointerdown', down);
+    app.canvas.addEventListener('pointermove', move);
+    app.canvas.addEventListener('pointerleave', leave);
+    app.canvas.addEventListener('pointerup', release);
+    app.canvas.addEventListener('pointercancel', release);
+    app.canvas.addEventListener('lostpointercapture', release);
     app.ticker.add(clock => {
       const room = useDefense.getState().room;
       if (!room || disposed) return;
-      const dt = Math.min(.05, clock.deltaMS / 1000), ease = 1 - Math.exp(-12 * dt);
       const screen = app.screen;
-      scale = Math.min(screen.width / width, screen.height / height);
-      const w = screen.width / scale, h = screen.height / scale;
       if (controls.blocked) reset();
-      if (controls.focus >= 0) {
-        target = center(controls.focus); controls.focus = -1;
-        vx = vy = 0; pointer = null;
+      else if (controls.focus >= 0) {
+        reset();
+        camera.focus = camera.teamCenter(controls.focus);
+        controls.focus = -1;
       }
-      const edge = (v: number, size: number) => clamp((v - size + 30) / 26, 0, 1) - clamp((30 - v) / 26, 0, 1);
-      const dx = pointer ? edge(pointer.x, screen.width) : 0, dy = pointer ? edge(pointer.y, screen.height) : 0;
-      if (dx || dy) target = null;
-      if (target) {
-        camera.x += (target.x - camera.x) * ease;
-        camera.y += (target.y - camera.y) * ease;
-      } else {
-        vx += (dx * 1250 - vx) * ease; vy += (dy * 1250 - vy) * ease;
-        camera.x += vx * dt; camera.y += vy * dt;
-      }
-      // Keep every corridor reachable, including when a portrait screen is taller than the map.
-      camera.x = clamp(camera.x, width / 2, columns * width - width / 2);
-      camera.y = clamp(camera.y, height / 2, Math.ceil(room.areas.length / columns) * height - height / 2);
-      left = camera.x - w / 2; top = camera.y - h / 2;
+      camera.update(screen, Math.min(.05, clock.deltaMS / 1000));
+      const { left, top, scale } = camera;
       view.root.scale.set(scale);
       view.root.position.set(-left * scale, -top * scale);
       const selected = playable(room) ? controls.selected : null;
-      const hover = selected && pointer ? freeCell(room, team, world(pointer)) : -1;
-      app.canvas.style.cursor = selected ? hover >= 0 ? 'pointer' : 'crosshair' : 'default';
-      view.draw(room, id, left, top, w, h, selected, hover);
+      const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
+      app.canvas.style.cursor = captured !== null ? 'grabbing' : selected ? hover >= 0 ? 'pointer' : 'crosshair' : 'default';
+      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover);
     });
   }
 
   void init().catch(error => {
     if (!disposed) useGame.setState({ error: `WebGL could not start: ${error.message}` });
   });
-  const timer = setInterval(transmit, 1000 / 30);
   window.addEventListener('blur', reset);
   window.addEventListener('keydown', keydown);
-  window.addEventListener('keyup', keyup);
-  window.addEventListener('pointermove', move);
-  document.documentElement.addEventListener('pointerleave', leave);
   return () => {
     disposed = true;
-    clearInterval(timer);
+    reset();
     window.removeEventListener('blur', reset);
     window.removeEventListener('keydown', keydown);
-    window.removeEventListener('keyup', keyup);
-    window.removeEventListener('pointermove', move);
-    document.documentElement.removeEventListener('pointerleave', leave);
     if (initialized) {
       app.canvas.removeEventListener('pointerdown', down);
+      app.canvas.removeEventListener('pointermove', move);
+      app.canvas.removeEventListener('pointerleave', leave);
+      app.canvas.removeEventListener('pointerup', release);
+      app.canvas.removeEventListener('pointercancel', release);
+      app.canvas.removeEventListener('lostpointercapture', release);
       app.destroy(true, { children: true });
     }
   };

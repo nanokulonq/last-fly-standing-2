@@ -16,7 +16,16 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
         {invite}
       </aside>
       <section className="setup-panel panel td-setup">
-        <h2>{t('Choose a team')}</h2>
+        <div className="td-team-heading">
+          <h2>{t('Choose a team')}</h2>
+          <button className="secondary" disabled={!host} onClick={() => send({ type: 'shuffle' })}
+            title={host ? t('Shuffle players into pairs') : t('Only the host can do that.')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h2c5 0 9 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-2 5-4m4-5c2-2 3-3 5-3h2m-3-3 3 3-3 3"/>
+            </svg>
+            {t('Shuffle')}
+          </button>
+        </div>
         <p>{t('Protect one goal together. Each player has their own gold. You can start solo.')}</p>
         <div className="td-teams">
           {room.areas.map((_, team) => {
@@ -33,7 +42,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
           })}
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
-          <p>{t('WASD to move · Q and click to build · Screen edges to pan')}</p></div>
+          <p>{t('Right-click to move · Q and click to build · Drag with the middle button to pan')}</p></div>
           <button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t('Start match ')} ▶</button>
         </div>
       </section>
@@ -85,7 +94,7 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
           disabled={me.gold < tower.cost} onClick={() => select(selected?.id === tower.id ? null : tower)}>
           {i === 0 && <kbd>Q</kbd>} {t(tower.label)} <b>{tower.cost}</b>
         </button>)}
-        <small>{selected ? t('Click a free cell · Esc to cancel') : t('WASD to move · Screen edges to pan')}</small>
+        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : t('Right-click to move · Middle-drag to pan')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
