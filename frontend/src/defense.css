@@ -1,4 +1,16 @@
 .td-invite { align-self: start; }
+.td-skins { border-top: 1px solid #394536; padding: 18px 20px; text-align: left; }
+.td-skins > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.td-skins h2 { font-size: 15px; margin: 0; }
+.td-skins strong { color: var(--lime); font-size: 14px; }
+.td-skins [role=group] { margin: 12px 0 8px; flex-wrap: nowrap; }
+.td-skins button { flex: 1; min-width: 0; aspect-ratio: 1; border-radius: 10px; padding: 0; background: #101914; border: 1px solid #455444; }
+.td-skins button:is(:hover, [aria-pressed=true]) { background: #31452b; border-color: var(--lime); }
+.td-skins .class-portrait { display: block; width: 100%; height: auto; transition: transform .18s ease; }
+.td-skins button:hover .class-portrait { transform: translateY(-2px) scale(1.12); }
+.td-skins small { color: #b0bfa6; font-size: 12px; }
+.td-teams .class-portrait { width: 32px; height: 32px; }
+.td-end .td-skins { max-width: 340px; margin: 14px auto; padding: 14px 0; }
 .td-team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 20px 24px 12px; }
 .td-team-heading .secondary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 38px; font-size: 14px; }
 .td-setup > p { margin: 0 24px; color: #b0bfa6; line-height: 1.5; }

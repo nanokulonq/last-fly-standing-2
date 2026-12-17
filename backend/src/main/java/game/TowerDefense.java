@@ -11,6 +11,7 @@ final class TowerDefense {
         final int id;
         final String name;
         int team = -1, gold, sequence;
+        int skin = Classes.ACE.wireId();
         double x, y, targetX, targetY;
 
         Member(int id, String name) { this.id = id; this.name = name; }
@@ -24,7 +25,7 @@ final class TowerDefense {
 
     static final class Creep {
         final Enemy type;
-        int hp, attackAt;
+        int hp, attackAt, segment;
         final int spawnedAt;
         double x = PATH.getFirst().x(), y = PATH.getFirst().y();
 
@@ -36,17 +37,18 @@ final class TowerDefense {
 
         void advance(int tick) {
             // Absolute distance preserves speed and any remaining step across corners.
-            double progress = (tick - spawnedAt) * Engine.DT * type.speed() / TILE;
-            int segment = (int) progress;
-            if (segment >= PATH.size() - 1) {
+            double distance = (tick - spawnedAt) * Engine.DT * type.speed();
+            if (distance >= ROUTE.getLast().distance()) {
                 x = PATH.getLast().x();
                 y = PATH.getLast().y();
                 attackAt = tick + type.attackTicks();
                 return;
             }
-            Cell from = PATH.get(segment), to = PATH.get(segment + 1);
-            x = from.x() + (to.x() - from.x()) * (progress - segment);
-            y = from.y() + (to.y() - from.y()) * (progress - segment);
+            while (ROUTE.get(segment + 1).distance() < distance) segment++;
+            Knot from = ROUTE.get(segment), to = ROUTE.get(segment + 1);
+            double t = (distance - from.distance()) / (to.distance() - from.distance());
+            x = from.x() + (to.x() - from.x()) * t;
+            y = from.y() + (to.y() - from.y()) * t;
         }
     }
 
@@ -94,6 +96,14 @@ final class TowerDefense {
         if (state != Engine.State.LOBBY || team < 0 || team >= TEAMS || count(team) >= TEAM_SIZE)
             throw new IllegalArgumentException("Choose a free team slot in the lobby.");
         members.get(id).team = team;
+    }
+
+    void chooseSkin(int id, int skin) {
+        if (state != Engine.State.LOBBY && state != Engine.State.DEFEAT)
+            throw new IllegalArgumentException("Choose a fly before the match.");
+        if (Classes.ALL.stream().noneMatch(def -> def.wireId() == skin))
+            throw new IllegalArgumentException("Unknown class.");
+        members.get(id).skin = skin;
     }
 
     void shuffle(int id) {
@@ -248,7 +258,7 @@ final class TowerDefense {
     }
 
     // Only structural changes require the roster, economy and built cells.
-    record Player(int id, String name, int team, int gold) {}
+    record Player(int id, String name, int team, int gold, int skin) {}
     record Building(int cell, String type) {}
     record Area(int hp, List<Building> towers) {}
     record Position(int id, double x, double y) {}
@@ -278,6 +288,6 @@ final class TowerDefense {
             areas.add(new Area(lane.hp, built));
         }
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt, content.rules(),
-                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold)).toList(), areas, frame(true));
+                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.skin)).toList(), areas, frame(true));
     }
 }

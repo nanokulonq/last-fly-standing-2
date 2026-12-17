@@ -2,7 +2,8 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { send, useGame } from './store';
 import { useDefense, type DefenseRoom, type Point, type Tower } from './defense';
-import { DefenseView, PAD } from './DefenseView';
+import { DefenseView } from './DefenseView';
+import { loadDefenseArt, PAD } from './DefenseArt';
 
 type Controls = { blocked: boolean; selected: Tower | null; focus: number };
 
@@ -83,11 +84,13 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
   }
 
   async function init() {
-    await app.init({ resizeTo: host, background: '#0c1d1b', antialias: true, preference: 'webgl' });
+    const art = await loadDefenseArt();
+    if (disposed) return;
+    await app.init({ resizeTo: host, background: '#080c0b', antialias: true, preference: 'webgl' });
     if (disposed) { app.destroy(true, { children: true }); return; }
     initialized = true;
     host.appendChild(app.canvas);
-    const view = new DefenseView(initial);
+    const view = new DefenseView(initial, art);
     app.stage.addChild(view.root);
     app.canvas.addEventListener('wheel', wheel, { passive: false });
     app.canvas.addEventListener('pointerdown', down);
@@ -113,7 +116,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       const selected = playable(room) ? controls.selected : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       app.canvas.style.cursor = captured !== null ? 'grabbing' : selected ? hover >= 0 ? 'pointer' : 'crosshair' : 'default';
-      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover);
+      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000);
     });
   }
 

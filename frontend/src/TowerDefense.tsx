@@ -3,17 +3,38 @@ import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
 import { type DefenseRoom, type Tower, useDefense } from './defense';
 import { mountDefense } from './DefenseArena';
+import { loadDefenseArt } from './DefenseArt';
+import { ClassPortrait, classNames, kits } from './Classes';
+import { classDefinitions } from './classDefinitions.mjs';
 import './defense.css';
+
+function FlyPicker({ skin }: { skin: number }) {
+  return <section className="td-skins">
+    <div><h2>{t('Choose a fly')}</h2><strong>{t(kits[classNames[skin]].name)}</strong></div>
+    <div role="group" aria-label={t('Choose a fly')}>
+      {classDefinitions.map(({ id }) => {
+        const kind = classNames[id], name = t(kits[kind].name);
+        return <button key={id} type="button" aria-pressed={skin === id} aria-label={name} title={name}
+          onClick={() => { if (skin !== id) send({ type: 'skin', skin: id }); }}>
+          <ClassPortrait kind={kind}/>
+        </button>;
+      })}
+    </div>
+    <small>{t('Appearance only. All flies play the same.')}</small>
+  </section>;
+}
 
 export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: ReactNode }) {
   const id = useGame(s => s.id);
   const host = id === room.host;
+  useEffect(() => { void loadDefenseArt().catch(() => {}); }, []);
   return <main className="lobby">
     <div className="page-heading lobby-heading"><h1>Tower Defense</h1></div>
     <div className="lobby-layout">
       <aside className="room-panel panel td-invite">
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
         {invite}
+        <FlyPicker skin={room.players.find(p => p.id === id)!.skin}/>
       </aside>
       <section className="setup-panel panel td-setup">
         <div className="td-team-heading">
@@ -36,7 +57,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
               <strong>{t`Team ${team + 1}`}</strong>
               {Array.from({ length: room.rules.teamSize }, (_, i) => {
                 const p = members[i];
-                return <span key={i}>{p ? <><b>{p.name}</b>{p.id === id && t('(you)')}{p.id === room.host && <small>{t('HOST')}</small>}</> : <>＋ {t('Empty slot')}</>}</span>;
+                return <span key={i}>{p ? <><ClassPortrait kind={classNames[p.skin]}/><b>{p.name}</b>{p.id === id && t('(you)')}{p.id === room.host && <small>{t('HOST')}</small>}</> : <>＋ {t('Empty slot')}</>}</span>;
               })}
             </button>;
           })}
@@ -102,6 +123,7 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
     }}/>}
     {ended && <div className="results-backdrop"><section className="panel td-end">
       <h2>{t('Defeat')}</h2><p>Tower Defense · {t`Wave ${room.wave}`}</p>
+      <FlyPicker skin={me.skin}/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start' })}>{t('Play again ')} ↻</button>
