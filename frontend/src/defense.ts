@@ -4,12 +4,13 @@ import { getLanguage } from './i18n.mjs';
 
 export type Point = { x: number; y: number };
 export const BEAM_MS = 190;
+export const FLOOD_MS = 480;
 export const BOUNTY_MS = 1150;
-const goldFormats = {
+const amountFormats = {
   ru: new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }),
   en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
 };
-export const goldAmount = (value: number) => goldFormats[getLanguage()].format(value);
+export const formatAmount = (value: number) => amountFormats[getLanguage()].format(value);
 export const elements = {
   ELECTRIC: { key: 'Q', name: 'Electricity', color: 0xffd961, path: 'M14 1 3 14h7l-1 9 12-14h-8z' },
   FROST: { key: 'W', name: 'Frost', color: 0xb9f6ff, path: 'M12 1l2 7 6-2-4 6 4 6-6-2-2 7-2-7-6 2 4-6-4-6 6 2z' },
@@ -30,17 +31,24 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export type Choice = Element | Tower | number | null;
-export type FireLevel = { damage: number; burnDamage: number; cost: number; range: number; burnRadius: number };
-export type DefenseBalance = { enemyHp: number; burnSeconds: number; attacksPerSecond: number; fire: FireLevel[] };
-export const fireArt = (level: number) => `/assets/td/fire-${level}.svg`;
+type Tier = { damage: number; cost: number; range: number };
+type SkillLevel = Tier & { effectRadius: number };
+export type DefenseBalance = {
+  enemyHp: number; burnSeconds: number; attacksPerSecond: number; floodPercent: number; bouncePercent: number;
+  fire: (Tier & { burnDamage: number; burnRadius: number })[];
+  water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
+};
+export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost' } as const;
+export const towerArt = (element: Element, level: number) => `/assets/td/${towerKeys[element]}-${level}.svg`;
 export const useBalance = create<{ saved: DefenseBalance | null; pending: boolean; failed: boolean }>(
   () => ({ saved: null, pending: false, failed: false }));
 export type Tower = { id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
 export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; route: number; hp: number; burning?: boolean })[];
-  shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number })[];
+  enemies: (Point & { team: number; id: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean })[];
+  shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
+    links?: (Point & { target: number })[]; floodRadius?: number })[];
 };
 export type DefenseRoom = {
   music: MusicState | null;
@@ -58,6 +66,7 @@ export const useDefense = create<{ room: DefenseRoom | null; countdown: number; 
 export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
   beams: [] as (DefenseFrame['shots'][number] & { until: number })[],
+  floods: [] as (Point & { team: number; radius: number; until: number })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
 };
 
@@ -69,6 +78,7 @@ export function receiveDefense(room: DefenseRoom | null) {
     defenseWorld.previous = defenseWorld.current = null;
     defenseWorld.joinedAt = room?.frame.tick ?? 0;
     defenseWorld.beams.length = 0;
+    defenseWorld.floods.length = 0;
     defenseWorld.bounties.length = 0;
   }
   useDefense.setState({ room, countdown: 0 });
@@ -86,13 +96,16 @@ export function receiveFrame(frame: DefenseFrame) {
   world.current = frame;
   const now = performance.now();
   while (world.beams.length && world.beams[0].until <= now) world.beams.shift();
+  while (world.floods.length && world.floods[0].until <= now) world.floods.shift();
   while (world.bounties.length && world.bounties[0].until <= now) world.bounties.shift();
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
+    if (shot.floodRadius !== undefined && world.floods.length < room.areas.length * room.rules.cells.length)
+      world.floods.push({ x: shot.x, y: shot.y, team: shot.team, radius: shot.floodRadius, until: now + FLOOD_MS });
     if (shot.cell >= 0 && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, until: now + BEAM_MS });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
-      world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + goldAmount(shot.bounty), until: now + BOUNTY_MS });
+      world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + formatAmount(shot.bounty), until: now + BOUNTY_MS });
     }
   }
   const seconds = Math.max(0, Math.ceil((room.spawnAt - frame.tick) / 60));

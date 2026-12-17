@@ -55,6 +55,16 @@ final class AuthDatabase {
                 p.setString(1, DefenseBalance.JSON.writeValueAsString(DefenseBalance.DEFAULT));
                 p.executeUpdate();
             }
+            // Extend the original fire-only document once, preserving all saved fields.
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
+                    UPDATE defense_balance SET settings=json_patch(?, settings)
+                    WHERE id=1 AND json_type(settings,'$.fire')='array'
+                      AND json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
+                      AND json_type(settings,'$.frost') IS NULL
+                    """)) {
+                p.setString(1, DefenseBalance.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+                p.executeUpdate();
+            }
         } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }
     }
     private Connection connection() throws SQLException {

@@ -28,7 +28,7 @@ async function balanceRequest(client, settings) {
 }
 
 // Only change installation-wide values on the isolated auth fixture.
-async function checkFireBalance() {
+async function checkTowerBalance() {
   const host = await open(), admin = await open('admin');
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await host.wait(c => c.room);
@@ -43,10 +43,17 @@ async function checkFireBalance() {
   draft.fire[0].cost = 80;
   draft.fire[1].cost = 120;
   draft.fire[1].range = 500;
+  draft.water[2].effectRadius = 271;
+  draft.electric[0].damage = 40;
+  draft.frost[3].cost = 6000;
+  draft.floodPercent = 35;
+  draft.bouncePercent = 45;
   await rejected(host, { type: 'saveDefenseSettings', settings: draft, role: 'admin' });
   assert.ok((await balanceRequest(admin, { ...draft, enemyHp: 1.5 })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, attacksPerSecond: 0 })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, fire: draft.fire.slice(1) })).failed);
+  assert.ok((await balanceRequest(admin, { ...draft, bouncePercent: 101 })).failed);
+  assert.ok((await balanceRequest(admin, { ...draft, electric: draft.electric.slice(1) })).failed);
   assert.deepEqual((await balanceRequest(admin)).settings, original);
   const editor = await open('admin');
   editor.send({ type: 'create', game: 'TOWER_DEFENSE' });
@@ -56,6 +63,8 @@ async function checkFireBalance() {
     host.send({ type: 'start' });
     await admin.wait(c => c.room.state === 'PLAYING');
     assert.equal(admin.room.enemy.hp, 310);
+    assert.deepEqual(admin.room.rules.balance, draft);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'FIRE_BASIC').reloadTicks, 24);
     await rejected(admin, { type: 'saveDefenseSettings', settings: original });
     assert.deepEqual((await balanceRequest(editor, original)).settings, original);
@@ -112,7 +121,7 @@ try {
   assert.equal(cells.length, 288);
   assert.equal(paths.length, 2);
   const [path, right] = paths;
-  // Keep the first neutral enemy closest for all eight hits before the next pair draws fire.
+  // Keep the first neutral enemy closest until the second direct hit.
   const cell = cells.findIndex(p => p.y > path[0].y + 300 && Math.hypot(p.x - path[0].x, p.y - path[0].y) < 390);
   const build = { type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch };
   host.send(build);
@@ -152,7 +161,11 @@ try {
   assert.equal(spectator.room.enemy.model, 'TIMUR');
   assert.equal(spectator.room.enemy.element, 'NONE');
   assert.equal(spectator.room.enemy.label, 'Timur');
-  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 65);
+  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 40);
+  const flood = await spectator.wait(c => c.messages.find(m => m.type === 'defense' && m.shots.some(s => s.floodRadius)));
+  assert.equal(flood.enemies[0].hp, 22.5);
+  assert.equal(flood.shots[0].tick, shots[0].tick + 30);
+  assert.equal(flood.shots[0].y, shots[0].y);
   await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 327));
   assert.equal(spectator.room.areas[0].kills, 1);
   assert.equal(spectator.room.areas[5].kills, 1);
@@ -162,7 +175,7 @@ try {
   assert.deepEqual(paid.map(s => [s.team, s.target, s.bounty]), [[0, 0, 2], [5, 1, 2]]);
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
-  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [0, 1, 2, 3]);
+  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
   await spectator.wait(c => c.room.frame.tick >= 600);
   assert.equal(spectator.room.players[2].interest, 0);
   for (const player of spectator.room.players.slice(0, 2)) {
@@ -207,7 +220,7 @@ try {
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
   assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
-  if (process.env.GAME_TEST_AUTH_URL) await checkFireBalance();
+  if (process.env.GAME_TEST_AUTH_URL) await checkTowerBalance();
   console.log('Tower Defense room, shuffle, movement, construction, spectating, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));

@@ -1,7 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { flyPair } from './Fly';
 import { mentorTextures } from './Mentor';
-import { fireArt, flies, type FlyClass } from './defense';
+import { categories, towerArt, flies, type FlyClass } from './defense';
 import { walkerParts } from './DefenseEnemies';
 import { sharedLoad } from './sharedLoad.mjs';
 import type { DefenseRoom, Point } from './defense';
@@ -24,7 +24,7 @@ function lightTexture() {
 }
 
 export const loadDefenseArt = sharedLoad(async () => {
-  const [floor, skins, mentor, timur, kirill, shirt, fire, fireShot, burn] = await Promise.all([
+  const [floor, skins, mentor, timur, kirill, shirt, towers, fire, water, frost, lightning, flood, burn, slow, stun] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
       const pair = await flyPair(flies[id].skin);
@@ -35,12 +35,20 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/timur/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
-    Promise.all([1, 2, 3, 4].map(level => Assets.load<Texture>(fireArt(level)))),
+    Promise.all(categories.map(async element => [element, await Promise.all(
+      [1, 2, 3, 4].map(level => Assets.load<Texture>(towerArt(element, level))))] as const)),
     Assets.load<Texture>('/assets/td/fire-shot.svg'),
+    Assets.load<Texture>('/assets/td/water-shot.svg'),
+    Assets.load<Texture>('/assets/td/frost-shot.svg'),
+    Assets.load<Texture>('/assets/td/lightning.svg'),
+    Assets.load<Texture>('/assets/td/flood.svg'),
     Assets.load<Texture>('/assets/td/burn.svg'),
+    Assets.load<Texture>('/assets/td/slow.svg'),
+    Assets.load<Texture>('/assets/td/stun.svg'),
   ]);
   return {
-    floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor, fire, fireShot, burn,
+    floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor, towers: Object.fromEntries(towers),
+    shots: { FIRE: fire, WATER: water, FROST: frost, ELECTRIC: lightning }, flood, burn, slow, stun,
     timur: walkerParts(timur, 100, 180, 51, 134),
     kirill: walkerParts(kirill, 124, 184, 62, 137, shirt),
   };
@@ -108,39 +116,16 @@ export function pad(g: Graphics, { x, y }: Point, color: number) {
     .stroke({ color, width: 4, cap: 'round' });
 }
 
-// The pedestal and head are shared graphics contexts. Only the head tracks the enemy.
-export function turretParts(color: number) {
+export function pedestal() {
   const base = new Graphics();
   base.ellipse(0, 9, 47, 42).fill({ color: 0x060907, alpha: .75 });
   base.regularPoly(0, 0, 45, 8, Math.PI / 8).fill(0x46534c).stroke({ width: 5, color: ink });
   base.circle(0, 0, 35).fill(0x142522).stroke({ width: 3, color: 0x9ca89c });
   for (const x of [-27, 27]) for (const y of [-27, 27]) base.circle(x, y, 3).fill(0xd0d5bd);
-  const head = new Graphics();
-  head.roundRect(16, -10, 34, 20, 4).fill(0x819388).stroke({ width: 4, color: ink });
-  head.rect(40, -11, 10, 22).fill(ink);
-  head.rect(44, -7, 5, 14).fill(color);
-  head.circle(0, 0, 27).fill(0x394943).stroke({ width: 4, color: ink });
-  head.arc(0, 0, 22, .7, 2 * Math.PI - .7).stroke({ color, width: 4, cap: 'round' });
-  head.circle(0, 0, 14).fill(ink);
-  head.circle(0, 0, 10).fill(color);
-  head.circle(2, -3, 5).fill(0xffffff);
-  return { base, head };
+  return base;
 }
 
 export function turn(current: number, target: number, dt: number) {
   const delta = target - current;
   return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-18 * dt));
-}
-
-export function shot(g: Graphics, from: Point, to: Point, fade: number, color: number) {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  const x = from.x + Math.cos(angle) * 48, y = from.y + Math.sin(angle) * 48;
-  g.moveTo(x, y).lineTo(to.x, to.y).stroke({ width: 15, color, alpha: .32 * fade });
-  g.moveTo(x, y).lineTo(to.x, to.y).stroke({ width: 5, color: 0xfffce0, alpha: fade });
-  g.circle(x, y, 16 * fade).fill({ color, alpha: fade });
-  g.circle(to.x, to.y, 13 + 36 * (1 - fade)).stroke({ width: 5, color: 0xffda8b, alpha: fade });
-  for (let i = 0; i < 7; i++) {
-    const a = i * Math.PI * 2 / 7 + angle, r = (1 - fade) * (46 + i * 4);
-    g.circle(to.x + Math.cos(a) * r, to.y + Math.sin(a) * r, 5 * fade).fill(0xffedb5);
-  }
 }

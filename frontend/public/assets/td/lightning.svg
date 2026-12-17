@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 384 96">
+  <defs><path id="arc" d="M0 48 65 38 54 57 125 23 119 45 172 42 152 72 233 34 225 55 284 24 281 50 350 39 333 55 384 48"/></defs>
+  <g stroke-linejoin="round" fill="none">
+    <use href="#arc" stroke="#ff9e1b" stroke-width="33" opacity=".34"/>
+    <use href="#arc" stroke="#ffbf18" stroke-width="16"/>
+    <path d="M76 45 95 69 84 67 110 93M207 49 201 29 214 27 190 5M301 46 323 73 300 69 324 89" stroke="#ffdf52" stroke-width="6"/>
+    <use href="#arc" stroke="#fffeda" stroke-width="7"/>
+  </g>
+</svg>

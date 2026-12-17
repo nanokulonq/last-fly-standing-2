@@ -139,7 +139,9 @@ class DefenseFireTest {
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
         var game = new TowerDefense(DefenseWaves.load());
         game.join(1, "Player");
-        var settings = new DefenseBalance(132, 5, 2.4, DefenseBalance.DEFAULT.fire());
+        var defaults = DefenseBalance.DEFAULT;
+        var settings = new DefenseBalance(132, 5, 2.4, defaults.fire(), defaults.water(),
+                defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
         try {
             var local = db.loginLocal(null).block().session();
             assertTrue(local.canEditSettings());

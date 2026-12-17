@@ -97,6 +97,8 @@ export class DefenseEnemy extends Container {
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
   private readonly flames: Sprite;
+  private readonly frost: Sprite;
+  private readonly stars: Sprite;
 
   constructor(art: DefenseArt, enemy: Enemy) {
     super();
@@ -113,15 +115,29 @@ export class DefenseEnemy extends Container {
     this.flames = this.addChild(new Sprite(art.burn));
     this.flames.anchor.set(.5, 1);
     this.flames.y = 56;
+    this.frost = this.addChild(new Sprite(art.slow));
+    this.frost.anchor.set(.5, 1);
+    this.frost.scale.set(.86);
+    this.frost.y = 57;
+    this.stars = this.addChild(new Sprite(art.stun));
+    this.stars.anchor.set(.5, 1);
+    this.stars.scale.set(.77);
   }
 
-  update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number, burning = false) {
+  update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number,
+         burning = false, slowed = false, stunned = false) {
+    this.frost.visible = slowed;
+    this.stars.visible = stunned;
+    if (stunned) {
+      this.stars.y = -48 + 5 * Math.sin(time * 16);
+      this.stars.rotation = .16 * Math.cos(time * 13);
+    }
     this.flames.visible = burning;
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
-    this.pose(time, !attacking);
+    this.pose(time, !attacking && !stunned);
     this.body.tint = hit ? 0xff958b : 0xffffff;
-    if (attacking) this.body.y -= 9 * flash;
+    if (attacking && !stunned) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));
     if (this.aura && this.particles) {
       this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);
