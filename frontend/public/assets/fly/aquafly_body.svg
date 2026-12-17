@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="tide" x2=".4" y2="1">
+      <stop stop-color="#99fffa"/><stop offset=".48" stop-color="#139ccb"/><stop offset="1" stop-color="#2a3d9b"/>
+    </linearGradient>
+    <radialGradient id="pearl" cx=".32" cy=".31" r=".73">
+      <stop stop-color="#ddffff"/><stop offset=".45" stop-color="#55ffe1"/><stop offset="1" stop-color="#03aecc"/>
+    </radialGradient>
+    <g id="side">
+      <path d="M90 95 59 83 32 104Q15 102 13 119Q23 132 42 116L63 101 91 114Z" fill="url(#tide)"/>
+      <path d="M88 138 54 149 38 173Q15 180 24 197Q38 202 51 185L66 165 94 158Z" fill="url(#tide)"/>
+      <path d="M104 146 84 185Q66 201 82 211Q95 215 102 191L116 161Z" fill="url(#tide)"/>
+      <path d="M98 44Q93 18 71 16" fill="none"/>
+      <circle cx="71" cy="16" r="10" fill="url(#pearl)" stroke-width="3.5"/>
+      <circle cx="68" cy="13" r="3" fill="white" stroke="none"/>
+    </g>
+    <g id="eye">
+      <ellipse cx="84" cy="70" rx="28" ry="36" transform="rotate(22 84 70)" fill="url(#pearl)"/>
+      <path d="M68 66Q71 49 87 47" fill="none" stroke="#fff" stroke-width="8"/>
+      <circle cx="71" cy="80" r="4" fill="#fff" stroke="none"/>
+      <path d="M79 95Q93 95 101 72" fill="none" stroke="#00889e" stroke-width="4"/>
+    </g>
+  </defs>
+  <g stroke="#122954" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#side"/><use href="#side" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M120 229C54 211 71 134 87 106H153C169 134 186 211 120 229Z" fill="url(#tide)"/>
+    <path d="M80 152Q98 171 120 156T160 155M84 179Q100 198 120 183T156 182M97 205Q108 216 122 207T143 205" stroke="#19377b" stroke-width="9" fill="none"/>
+    <path d="M120 142C115 158 98 169 99 183A21 21 0 0 0 141 183C142 169 125 158 120 142Z" fill="url(#pearl)" stroke-width="4"/>
+    <path d="M110 185Q108 178 116 171" stroke="#fff" fill="none"/>
+    <ellipse cx="120" cy="112" rx="45" ry="36" fill="#1e59a4"/>
+    <path d="M120 28C45 17 42 112 120 119C198 112 195 17 120 28Z" fill="url(#tide)"/>
+    <use href="#eye"/><use href="#eye" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M105 34Q118 6 140 21Q123 19 124 36Q128 51 117 54Z" fill="#a2fff5" stroke-width="3"/>
+    <path d="M94 118Q120 96 146 118Q120 158 94 118Z" fill="#77dff9"/>
+    <circle cx="120" cy="121" r="10" stroke="#1b65ac" stroke-width="3" fill="url(#pearl)"/>
+    <path d="M44 76 37 62M196 76 203 62" fill="none" stroke="#60e9fb"/>
+  </g>
+</svg>

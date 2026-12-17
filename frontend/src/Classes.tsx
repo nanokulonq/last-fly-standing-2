@@ -77,7 +77,11 @@ const classSkins: Record<ClassName, string> = { ACE: 'acefly', QUEEN: 'queenfly'
 const passiveIcons: Record<ClassName, string> = { ACE: 'inertia', QUEEN: 'brood', CRYO: 'frost', VOLT: 'capacitor', SYMBIOTE: 'lifeforce' };
 
 export function ClassPortrait({ kind }: { kind: ClassName }) {
-  const skin = `/assets/fly/${classSkins[kind]}`;
+  return <FlyPortrait name={classSkins[kind]}/>;
+}
+
+export function FlyPortrait({ name }: { name: string }) {
+  const skin = `/assets/fly/${name}`;
   return <svg className="class-portrait" viewBox="-40 -40 320 320" aria-hidden="true">
     <image href={`${skin}_body.svg`} width="240" height="240"/>
     <g transform="translate(107 115) rotate(32)"><image href={`${skin}_wing.svg`} x="-108" y="-12" width="120" height="150"/></g>

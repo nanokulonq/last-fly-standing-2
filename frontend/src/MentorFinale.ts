@@ -35,10 +35,33 @@ class EyeView {
 function heart() {
   return new Graphics().moveTo(0, 5).bezierCurveTo(-22,-7,-13,-20,0,-10).bezierCurveTo(13,-20,22,-7,0,5).fill(0xff4869);
 }
+export class AlexanderRig extends Container {
+  private readonly pilot: Container;
+
+  constructor(art: { alexander: Texture; table: Texture }) {
+    super();
+    this.pivot.set(250, 265);
+    const table = this.addChild(new Sprite(art.table));
+    table.position.set(126, 235);
+    table.width = 245; table.height = 95;
+    this.pilot = this.addChild(new Container());
+    this.pilot.pivot.set(250, 260); this.pilot.position.set(250, 260);
+    const character = this.pilot.addChild(new Sprite(art.alexander));
+    character.position.set(108, 0);
+    character.width = 270; character.height = 268;
+  }
+
+  pose(time: number, neutral: boolean) {
+    const cycle = (1 - Math.cos(time * Math.PI)) / 2;
+    this.rotation = neutral ? 0 : (-3 + 6 * cycle) * Math.PI / 180;
+    this.y = 105 + (neutral ? 0 : -5 - 18 * cycle);
+    this.pilot.rotation = neutral ? 0 : (2 - 4 * cycle) * Math.PI / 180;
+  }
+}
+
 export class MentorFinaleView {
   readonly body = new Container(); readonly effects = new Container(); readonly flights = new Container();
-  private readonly craft = this.body.addChild(new Container());
-  private readonly pilot: Container;
+  private readonly craft: AlexanderRig;
   private readonly transfer = this.effects.addChild(new Container());
   private readonly link = this.transfer.addChild(new Sprite(Texture.WHITE));
   private readonly hearts = Array.from({length: 9},()=>this.transfer.addChild(heart()));
@@ -53,10 +76,7 @@ export class MentorFinaleView {
   private readonly primary = new EyeView(); private readonly secondary = new EyeView();
   private readonly active = new Map<number,Sprite>(); private readonly pool: Sprite[]=[];
   constructor(private readonly art: {alexander:Texture;table:Texture;plane:Texture}) {
-    this.craft.pivot.set(250,265);
-    const table=this.craft.addChild(new Sprite(art.table)); table.position.set(126,235); table.width=245; table.height=95;
-    this.pilot=this.craft.addChild(new Container());
-    const character=this.pilot.addChild(new Sprite(art.alexander)); character.position.set(108,0); character.width=270; character.height=268;
+    this.craft = this.body.addChild(new AlexanderRig(art));
     this.link.tint=0xf02c50; this.link.anchor.set(0,.5); this.link.height=4;
     this.effects.addChild(this.primary.root,this.secondary.root); this.reset();
   }
@@ -73,11 +93,7 @@ export class MentorFinaleView {
     this.body.position.set(s.assistantX,s.assistantY); this.body.scale.set(.65*s.assistantFacing,.65);
     // The supplied craft/pilot counterbalance uses a two-second ease-in-out cycle.
     // Hold a neutral pose during lasers so the authoritative eye origins stay exact.
-    const neutral=s.assistantEyes.phase!==0, cycle=(1-Math.cos(s.flightTime*Math.PI))/2;
-    const roll=neutral?0:(-3+6*cycle)*Math.PI/180;
-    this.craft.rotation=roll; this.craft.y=105+(neutral?0:-5-18*cycle);
-    this.pilot.pivot.set(250,260); this.pilot.position.set(250,260);
-    this.pilot.rotation=neutral?0:(2-4*cycle)*Math.PI/180;
+    this.craft.pose(s.flightTime, s.assistantEyes.phase !== 0);
     this.transfer.visible=s.phase===1&&age>=4.5&&age<6.5;
     const dx=c.bossX-s.assistantX,dy=c.bossY-s.assistantY;
     this.link.position.set(s.assistantX,s.assistantY-35); this.link.width=Math.hypot(dx,dy); this.link.rotation=Math.atan2(dy,dx);

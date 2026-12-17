@@ -2,18 +2,18 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { useDefense, type DefenseRoom, type Point, type Tower } from './defense';
+import { categories, elements, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; selected: Tower | null; focus: number };
+type Controls = { blocked: boolean; choice: Choice; focus: number };
 
 function freeCell(room: DefenseRoom, team: number, { x, y }: Point) {
   const cell = room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
   return room.areas[team]?.towers.some(b => b.cell === cell) ? -1 : cell;
 }
 
-export function mountDefense(host: HTMLDivElement, id: number, controls: Controls, select: (tower: Tower | null) => void) {
+export function mountDefense(host: HTMLDivElement, id: number, controls: Controls, select: (choice: Choice) => void) {
   const app = new Application();
   const initial = useDefense.getState().room!;
   const team = initial.players.find(p => p.id === id)!.team;
@@ -36,10 +36,10 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const room = useDefense.getState().room;
     if (!room || !playable(room) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') select(null);
-    if (event.code === 'KeyQ' && !event.repeat) {
-      const tower = room.rules.towers[0];
-      if (room.players.find(p => p.id === id)!.gold >= tower.cost) select(tower);
-      else useGame.setState({ error: 'Not enough gold.' });
+    const category = categories.find(e => event.code === 'Key' + elements[e].key);
+    if (category && !event.repeat) {
+      movement.cancel();
+      select(controls.choice === category ? null : category);
     }
   }
   function move(event: PointerEvent) {
@@ -54,7 +54,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (event.pointerId === captured) reset();
     if (event.pointerId !== movement.pointerId) return;
     const room = useDefense.getState().room;
-    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && !controls.selected)
+    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && !controls.choice)
       movement.release({ x: event.clientX, y: event.clientY });
     else movement.cancel();
   }
@@ -81,14 +81,14 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (!playable(room) || captured !== null) return;
     pointer = { x: event.clientX, y: event.clientY };
     if (event.button === 2) {
-      if (controls.selected) { select(null); return; }
+      if (controls.choice) { select(null); return; }
       movement.press(event.pointerId, pointer, performance.now());
       return;
     }
-    if (event.button !== 0 || !controls.selected) return;
+    if (event.button !== 0 || !controls.choice || typeof controls.choice === 'string') return;
     const cell = freeCell(room, team, camera.local(team, pointer));
     if (cell < 0) return;
-    send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.selected.id });
+    send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.choice.id });
     select(null);
   }
 
@@ -119,12 +119,12 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
         controls.focus = -1;
       }
       camera.update(screen, Math.min(.05, clock.deltaMS / 1000));
-      if (!playable(room) || controls.selected) movement.cancel();
+      if (!playable(room) || controls.choice) movement.cancel();
       else if (movement.pointerId !== null) movement.update(pointer, performance.now());
       const { left, top, scale } = camera;
       view.root.scale.set(scale);
       view.root.position.set(-left * scale, -top * scale);
-      const selected = playable(room) ? controls.selected : null;
+      const selected = playable(room) && typeof controls.choice !== 'string' ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       app.canvas.style.cursor = captured !== null ? 'grabbing' : selected ? hover >= 0 ? 'pointer' : 'crosshair' : 'default';
       view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000);

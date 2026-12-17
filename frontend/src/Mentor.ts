@@ -23,7 +23,7 @@ function knee(t: number) {
 function part(texture: Texture, x: number, y: number) {
   const root = new Container(); root.pivot.set(x, y); root.position.set(x, y); root.addChild(new Sprite(texture)); return root;
 }
-class MentorRig extends Container {
+export class MentorRig extends Container {
   private readonly body = this.addChild(new Container());
   private readonly leftLeg: Container; private readonly rightLeg: Container;
   private readonly leftShin: Container; private readonly rightShin: Container;
@@ -39,7 +39,7 @@ class MentorRig extends Container {
     this.leftArm = this.body.addChild(part(art.armL, 145, 126));
     this.head = this.body.addChild(part(art.headbob, 180, 111));
   }
-  pose(state: MentorFrame, walkTime: number, weight: number) {
+  pose(state: Pick<MentorFrame, 'facing'>, walkTime: number, weight: number) {
     this.scale.set(.65 * state.facing, .65);
     const t = (walkTime / .94) % 1, opposite = (t + .5) % 1;
     this.body.y = -5 * (1 - Math.cos(t * Math.PI * 4)) / 2 * weight;

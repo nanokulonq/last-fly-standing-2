@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { BEAM_MS, defenseWorld, type DefenseRoom, type Point, type Tower } from './defense';
-import { colors, Crawler, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
-import { classDefinition } from './classDefinitions.mjs';
+import { BEAM_MS, defenseWorld, categories, elements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { colors, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
+import { DefenseEnemy } from './DefenseEnemies';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
 
@@ -40,36 +40,49 @@ function idleAim(p: Point, paths: Point[][]) {
   return angle;
 }
 
-type Mount = { base: Graphics; head: Graphics; range: number; born: number; fired: number };
+type Mount = { base: Graphics; head: Graphics; range: number; color: number; born: number; fired: number };
 
 class AreaView extends Container {
   readonly ward: Ward;
   readonly pads = new Graphics();
   readonly mounts = new Map<number, Mount>();
-  readonly crawlers: Crawler[];
+  readonly crowd = new Container();
+  readonly hits = new Set<number>();
+  readonly prior = new Map<number, Enemy>();
+  private model = '';
   readonly enemies: (Enemy | undefined)[] = [];
   readonly overlay = new Graphics();
-  readonly preview: Container;
-  readonly parts: ReturnType<typeof turretParts>;
+  readonly previews = new Map<Element, ReturnType<typeof turretParts> & { root: Container }>();
   readonly structures = new Container();
   highlighted = false;
 
-  constructor(art: DefenseArt, room: DefenseRoom, readonly team: number) {
+  constructor(readonly art: DefenseArt, room: DefenseRoom, readonly team: number) {
     super();
     const { columns, width, height } = room.rules;
     this.position.set(team % columns * width, Math.floor(team / columns) * height);
     this.ward = this.addChild(new Ward(art, room.rules, room.areas[team].hp));
-    this.parts = turretParts(colors[team]);
-    this.preview = new Container();
-    this.preview.addChild(this.parts.base, this.parts.head);
-    this.preview.alpha = .75;
-    this.crawlers = room.rules.paths.map(() => {
-      const crawler = new Crawler(art.glow);
-      crawler.visible = false;
-      return crawler;
-    });
-    this.addChild(this.pads, this.structures, this.preview, ...this.crawlers, this.overlay);
+    this.addChild(this.pads, this.structures);
+    for (const element of categories) {
+      const parts = turretParts(elements[element].color);
+      const root = this.addChild(new Container());
+      root.addChild(parts.base, parts.head);
+      root.alpha = .75;
+      root.visible = false;
+      this.previews.set(element, { root, ...parts });
+    }
+    this.addChild(this.crowd, this.overlay);
     this.refresh(room, false, 0);
+  }
+
+  resetCrowd(enemy: DefenseRoom['enemy']) {
+    const model = enemy ? enemy.model + enemy.element : '';
+    if (model !== this.model) {
+      for (const rig of this.crowd.removeChildren()) rig.destroy({ children: true });
+      this.model = model;
+    }
+    for (const rig of this.crowd.children) rig.visible = false;
+    this.hits.clear();
+    this.prior.clear();
   }
 
   refresh(room: DefenseRoom, highlighted: boolean, now: number) {
@@ -80,13 +93,14 @@ class AreaView extends Container {
     this.pads.clear();
     for (const { cell, type } of buildings) {
       if (this.mounts.has(cell)) continue;
-      const p = cells[cell], range = towers.find(t => t.id === type)!.range;
-      const base = this.structures.addChild(this.parts.base.clone());
-      const head = this.structures.addChild(this.parts.head.clone());
+      const p = cells[cell], { range, element } = towers.find(t => t.id === type)!;
+      const parts = this.previews.get(element)!;
+      const base = this.structures.addChild(parts.base.clone());
+      const head = this.structures.addChild(parts.head.clone());
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = idleAim(p, paths);
-      this.mounts.set(cell, { base, head, range, born: now, fired: -Infinity });
+      this.mounts.set(cell, { base, head, range, color: elements[element].color, born: now, fired: -Infinity });
     }
     if (highlighted) cells.forEach((cell, i) => {
       if (!this.mounts.has(i)) pad(this.pads, cell, colors[this.team]);
@@ -115,9 +129,9 @@ class Pilot extends Container {
   private fly: Fly;
   private heading = -Math.PI / 2;
 
-  constructor(art: DefenseArt, skin: number) {
+  constructor(art: DefenseArt, flyClass: FlyClass) {
     super();
-    this.fly = this.addChild(new Fly(art.flies, classDefinition(skin).skin));
+    this.fly = this.addChild(new Fly(art.flies[flyClass]));
     this.fly.scale.set(1.18);
   }
 
@@ -140,7 +154,7 @@ export class DefenseView {
   constructor(room: DefenseRoom, art: DefenseArt) {
     this.areas = room.areas.map((_, team) => this.root.addChild(new AreaView(art, room, team)));
     for (const p of room.players) if (p.team >= 0)
-      this.pilots.set(p.id, this.areas[p.team].addChild(new Pilot(art, p.skin)));
+      this.pilots.set(p.id, this.areas[p.team].addChild(new Pilot(art, p.flyClass)));
   }
 
   private label(value: string, x: number, y: number, color = 0xffffff) {
@@ -167,23 +181,24 @@ export class DefenseView {
     this.used = 0;
     for (const pilot of this.pilots.values()) pilot.visible = false;
     for (const layer of this.areas) {
-      const { team, x: ox, y: oy, crawlers, enemies, preview } = layer;
+      const { team, x: ox, y: oy, crowd, enemies, hits } = layer;
       layer.visible = ox < left + w && ox + width > left && oy < top + h && oy + height > top;
       if (!layer.visible) continue;
       const area = room.areas[team], color = colors[team], g = layer.overlay.clear();
       enemies.fill(undefined);
+      layer.resetCrowd(room.enemy);
+      if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
       let spawning = room.spawnAt > 0;
       for (const enemy of current.enemies) if (enemy.team === team) {
-        enemies[enemy.route] = enemy;
+        enemies[enemy.id] = enemy;
         const door = paths[enemy.route][0];
         if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
       }
       const flash = layer.ward.update(time, area.hp, spawning);
       layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
-      preview.visible = false;
+      for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
       if (!area.hp) {
-        for (const crawler of crawlers) crawler.visible = false;
         g.rect(0, 0, width, height).fill({ color: 0x050b0a, alpha: .73 });
         const occupied = room.players.some(p => p.team === team);
         this.label(occupied ? t('Goal destroyed') : t('Empty area'), ox + width / 2, oy + height / 2);
@@ -193,7 +208,8 @@ export class DefenseView {
       this.label(`${area.hp} / ${goalHp}`, ox + width / 2, oy + 151);
 
       if (layer.highlighted && selected && hover >= 0) {
-        const { x, y } = cells[hover];
+        const { x, y } = cells[hover], color = elements[selected.element].color;
+        const preview = layer.previews.get(selected.element)!.root;
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
         preview.position.set(x, y);
         preview.visible = true;
@@ -201,32 +217,34 @@ export class DefenseView {
         preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : idleAim(cells[hover], paths);
       }
 
-      let hits = 0;
       for (const beam of beams) if (beam.team === team && beam.until > now) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (mount && mount.fired < beam.until - BEAM_MS) {
           mount.fired = beam.until - BEAM_MS;
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
-        hits |= 1 << beam.route;
-        shot(g, cell, beam, (beam.until - now) / BEAM_MS, color);
+        hits.add(beam.target);
+        shot(g, cell, beam, (beam.until - now) / BEAM_MS, mount?.color ?? color);
       }
       layer.animateTowers(now, dt);
-      for (const [route, crawler] of crawlers.entries()) {
-        const enemy = enemies[route];
-        if (!enemy) { crawler.visible = false; continue; }
-        const path = paths[route], door = path[0], goal = path[path.length - 1];
-        const prior = previous?.enemies.find(e => e.team === team && e.route === route);
+      let used = 0;
+      const wave = room.enemy;
+      if (!wave) continue;
+      for (const enemy of enemies) {
+        if (!enemy) continue;
+        const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
+        const prior = layer.prior.get(enemy.id);
         const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
         const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
-        const angle = prior && (prior.x !== enemy.x || prior.y !== enemy.y)
-          ? Math.atan2(enemy.y - prior.y, enemy.x - prior.x) : x === goal.x ? -Math.PI / 2 : Math.PI / 2;
-        crawler.position.set(x, y);
-        crawler.update(time, angle, dt, !!(hits & (1 << route)), Math.hypot(x - door.x, y - door.y) + 10,
+        if (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100) continue;
+        const rig = crowd.children[used++] as DefenseEnemy ?? crowd.addChild(new DefenseEnemy(layer.art, wave));
+        rig.visible = true;
+        rig.position.set(x, y);
+        rig.update(time + enemy.id * .37, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
           x === goal.x && y === goal.y, flash);
-        const labelX = x + Math.sign(x - width / 2) * Math.max(0, 86 - Math.abs(x - width / 2));
-        health(g, labelX, y + 50, enemy.hp / enemy.maxHp, 0xff8476);
-        this.label(`${enemy.hp} / ${enemy.maxHp}`, ox + labelX, oy + y + 92);
+        g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
+        g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(elements[wave.element].color);
+        if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);
       }
     }
     for (const actor of current.actors) {

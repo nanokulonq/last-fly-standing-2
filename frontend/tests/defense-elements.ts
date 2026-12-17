@@ -1,0 +1,38 @@
+import { Application, Text } from 'pixi.js';
+import { loadDefenseArt } from '../src/DefenseArt';
+import { DefenseEnemy } from '../src/DefenseEnemies';
+import { Fly } from '../src/Fly';
+import { elements, flies, type FlyClass } from '../src/defense';
+
+const app = new Application();
+await app.init({ width: 900, height: 700, antialias: true, background: '#192321' });
+document.body.appendChild(app.canvas);
+const art = await loadDefenseArt();
+const actors: Fly[] = [], enemies: DefenseEnemy[] = [];
+const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL'] as const;
+for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
+  const x = 115 + col * 222, { element, name } = flies[id];
+  const pilot = app.stage.addChild(new Fly(art.flies[id]));
+  pilot.scale.set(1.18);
+  actors.push(pilot);
+  const title = app.stage.addChild(new Text({ text: name, style: { fill: elements[element].color, fontSize: 20 } }));
+  title.anchor.set(.5);
+  title.position.set(x, 120);
+  for (const [row, model] of models.entries()) {
+    const definition = { element, model, label: model, hp: 75 };
+    const rig = app.stage.addChild(new DefenseEnemy(art, definition));
+    rig.position.set(x, 207 + row * 137);
+    enemies.push(rig);
+  }
+}
+app.ticker.add(clock => {
+  actors.forEach((fly, col) => {
+    fly.update(clock.deltaMS / 1000, -Math.PI / 2, true);
+    fly.position.set(115 + col * 222, 54 + fly.motion.bob);
+  });
+  const time = performance.now() / 1000;
+  const attacking = document.querySelector<HTMLInputElement>('#attacking')!.checked;
+  const flash = Math.max(0, 1 - (time % 1) * 2.8);
+  for (const enemy of enemies) enemy.update(time, false, 100, attacking, flash);
+});
+document.querySelector('#status')!.textContent = 'Each column applies one element to every enemy model.';

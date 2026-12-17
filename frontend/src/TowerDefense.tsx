@@ -1,26 +1,37 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { type DefenseRoom, type Tower, useDefense } from './defense';
+import { categories, elements, flies, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
-import { ClassPortrait, classNames, kits } from './Classes';
-import { classDefinitions } from './classDefinitions.mjs';
+import { FlyPortrait } from './Classes';
 import './defense.css';
 
-function FlyPicker({ skin }: { skin: number }) {
+function badgeColor(element: Element) {
+  return '#' + elements[element].color.toString(16);
+}
+
+function Emblem({ element }: { element: Element }) {
+  return <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+    <path d={elements[element].path} fill={badgeColor(element)}/>
+  </svg>;
+}
+
+function ClassPicker({ flyClass }: { flyClass: FlyClass }) {
+  const current = flies[flyClass];
   return <section className="td-skins">
-    <div><h2>{t('Choose a fly')}</h2><strong>{t(kits[classNames[skin]].name)}</strong></div>
-    <div role="group" aria-label={t('Choose a fly')}>
-      {classDefinitions.map(({ id }) => {
-        const kind = classNames[id], name = t(kits[kind].name);
-        return <button key={id} type="button" aria-pressed={skin === id} aria-label={name} title={name}
-          onClick={() => { if (skin !== id) send({ type: 'skin', skin: id }); }}>
-          <ClassPortrait kind={kind}/>
+    <div><h2>{t('Choose your class')}</h2><strong style={{ color: badgeColor(current.element) }}>{t(current.name)} · {t(elements[current.element].name)}</strong></div>
+    <div role="group" aria-label={t('Choose your class')}>
+      {(Object.keys(flies) as FlyClass[]).map(id => {
+        const { name, skin, element } = flies[id];
+        return <button key={id} type="button" aria-pressed={flyClass === id} aria-label={t(name)} title={t(name)}
+          style={{ color: badgeColor(element) }}
+          onClick={() => { if (flyClass !== id) send({ type: 'class', class: id }); }}>
+          <FlyPortrait name={skin}/><Emblem element={element}/>
         </button>;
       })}
     </div>
-    <small>{t('Appearance only. All flies play the same.')}</small>
+    <small>{t('All classes can build every tower. The tower determines the damage type.')}</small>
   </section>;
 }
 
@@ -34,7 +45,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
       <aside className="room-panel panel td-invite">
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
         {invite}
-        <FlyPicker skin={room.players.find(p => p.id === id)!.skin}/>
+        <ClassPicker flyClass={room.players.find(p => p.id === id)!.flyClass}/>
       </aside>
       <section className="setup-panel panel td-setup">
         <div className="td-team-heading">
@@ -57,13 +68,13 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
               <strong>{t`Team ${team + 1}`}</strong>
               {Array.from({ length: room.rules.teamSize }, (_, i) => {
                 const p = members[i];
-                return <span key={i}>{p ? <><ClassPortrait kind={classNames[p.skin]}/><b>{p.name}</b>{p.id === id && t('(you)')}{p.id === room.host && <small>{t('HOST')}</small>}</> : <>＋ {t('Empty slot')}</>}</span>;
+                return <span key={i}>{p ? <><FlyPortrait name={flies[p.flyClass].skin}/><b>{p.name}</b>{p.id === id && t('(you)')}{p.id === room.host && <small>{t('HOST')}</small>}</> : <>＋ {t('Empty slot')}</>}</span>;
               })}
             </button>;
           })}
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
-          <p>{t('Right-click to move or hold to follow the cursor · Q and click to build · Middle-drag to pan · Scroll to zoom')}</p></div>
+          <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
           <button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t('Start match ')} ▶</button>
         </div>
       </section>
@@ -77,16 +88,19 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
   const id = useGame(s => s.id);
   const connected = useGame(s => s.connected);
   const countdown = useDefense(s => s.countdown);
-  const [selected, select] = useState<Tower | null>(null);
+  const [choice, select] = useState<Choice>(null);
+  const category = typeof choice === 'string' ? choice : null;
+  const selected = typeof choice === 'object' ? choice : null;
+  const { strongAgainst } = room.rules;
   const [confirm, setConfirm] = useState(false);
   const host = room.host === id, ended = room.state !== 'PLAYING';
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
   const canvas = useRef<HTMLDivElement>(null);
-  const controls = useRef({ blocked: false, selected, focus: -1 });
+  const controls = useRef({ blocked: false, choice, focus: -1 });
   controls.current.blocked = confirm || ended || !connected;
-  controls.current.selected = active ? selected : null;
+  controls.current.choice = active ? choice : null;
   useEffect(() => {
     if (!active || confirm || ended) select(null);
     if (!host || ended) setConfirm(false);
@@ -100,6 +114,9 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
         <strong>{countdown ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave}`}</strong>
         {area && <span>{t`Team ${me.team + 1}`} · ♥ {area.hp}/{room.rules.goalHp}</span>}
         {active && <b>{t`${me.gold} gold`}</b>}
+        {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
+          <Emblem element={room.enemy.element}/>{t(room.enemy.label)} · {t(elements[room.enemy.element].name)}
+        </span>}
       </div>
       {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
     </div>
@@ -111,11 +128,22 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
         </button>)}
       </nav>
       {active ? <div className="td-tools">
-        {room.rules.towers.map((tower, i) => <button key={tower.id} aria-pressed={selected?.id === tower.id}
-          disabled={me.gold < tower.cost} onClick={() => select(selected?.id === tower.id ? null : tower)}>
-          {i === 0 && <kbd>Q</kbd>} {t(tower.label)} <b>{tower.cost}</b>
-        </button>)}
-        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : t('Click or hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
+        {category && <div className="td-options">
+          {room.rules.towers.filter(tower => tower.element === category).map(tower =>
+            <button key={tower.id} disabled={me.gold < tower.cost} onClick={() => select(tower)}>
+              <Emblem element={category}/>
+              <span>{t(tower.label)}<small>{t`${tower.damage} damage · ${60 / tower.reloadTicks} attacks/s`}</small></span>
+              <b>{t`${tower.cost} gold`}</b>
+            </button>)}
+          <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
+        </div>}
+        <div className="td-categories">
+          {categories.map(e => <button key={e} aria-pressed={(category ?? selected?.element) === e}
+            style={{ color: badgeColor(e) }} onClick={() => select(category === e ? null : e)}>
+            <kbd>{elements[e].key}</kbd><Emblem element={e}/><span>{t(elements[e].name)}</span>
+          </button>)}
+        </div>
+        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click or hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
@@ -123,7 +151,7 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
     }}/>}
     {ended && <div className="results-backdrop"><section className="panel td-end">
       <h2>{t('Defeat')}</h2><p>Tower Defense · {t`Wave ${room.wave}`}</p>
-      <FlyPicker skin={me.skin}/>
+      <ClassPicker flyClass={me.flyClass}/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start' })}>{t('Play again ')} ↻</button>
