@@ -103,7 +103,7 @@ class TowerDefenseTest {
     }
 
     @Test void everyClassCanUseEveryTowerAndOnlyTowerAndEnemyElementsDetermineDamage() {
-        int[][] damage = {{10, 5, 10, 20}, {20, 10, 5, 10}, {10, 20, 10, 5}, {5, 10, 20, 10}};
+        int[][] damage = {{10, 5, 10, 20, 10}, {20, 10, 5, 10, 10}, {10, 20, 10, 5, 10}, {5, 10, 20, 10, 10}};
         for (DefenseClass fly : DefenseClass.values()) for (Element element : Element.values()) {
             var enemy = new Enemy("TIMUR", "Test", element, 75, 70, 1, 60);
             var custom = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 1, SPAWN_INTERVAL)));

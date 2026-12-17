@@ -29,6 +29,23 @@ class DefenseWavesTest {
         for (int i = 0; i < ticks; i++) game.step();
     }
 
+    @Test void neutralWavesUsePlainNamesAndDoNotAddTowerMatchups() throws IOException {
+        var content = load("[" + SECOND.replace("electric", "none") + "]");
+        var enemy = content.wave().apply(1).enemy();
+        assertEquals(Element.NONE, enemy.element());
+        assertEquals("Kirill", enemy.label());
+        assertFalse(content.rules().strongAgainst().containsKey(Element.NONE));
+        assertFalse(content.rules().strongAgainst().containsValue(Element.NONE));
+    }
+
+    @Test void enemyTitlesFollowTheElementAcrossModels() {
+        assertEquals("Mentor", EnemyType.MENTOR.enemy(Element.NONE, 1, 100).label());
+        assertEquals("AI Kirill", EnemyType.KIRILL.enemy(Element.ELECTRIC, 1, 100).label());
+        assertEquals("Hot Timur", EnemyType.TIMUR.enemy(Element.FIRE, 1, 100).label());
+        assertEquals("Hot Alexander", EnemyType.ALEXANDER.enemy(Element.FIRE, 1, 100).label());
+        assertEquals("Mentor the Diver", EnemyType.MENTOR.enemy(Element.WATER, 1, 100).label());
+    }
+
     @Test void rotationIsFrozenForNewRoomsAndRestartsUntilReloaded() throws IOException {
         DefenseContent initial = load("[" + FIRST + "," + SECOND + "]");
         DefenseContent updated = load("[" + SECOND + "]");
@@ -38,7 +55,7 @@ class DefenseWavesTest {
         game.reset(1, true);
         var preview = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", preview.model());
-        assertEquals("Timur", preview.label());
+        assertEquals("Frostbitten Timur", preview.label());
         assertEquals(Element.FROST, preview.element());
         assertEquals(91.5, preview.speed());
         advance(game, BREAK_TICKS + 14);

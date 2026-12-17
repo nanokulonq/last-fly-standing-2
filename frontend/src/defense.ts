@@ -18,6 +18,10 @@ export const elements = {
 };
 export type Element = keyof typeof elements;
 export const categories = Object.keys(elements) as Element[];
+export const enemyElements = {
+  ...elements,
+  NONE: { name: 'No element', color: 0xe1e6e8 },
+};
 export const flies = {
   VOLT: { name: 'Volt', skin: 'electricfly', element: 'ELECTRIC' },
   CRYO: { name: 'Cryofly', skin: 'cryofly', element: 'FROST' },
@@ -37,7 +41,7 @@ export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
   wave: number; waveSize: number; spawnAt: number; frame: DefenseFrame;
-  enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL'; label: string; element: Element; hp: number } | null;
+  enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL'; label: string; element: keyof typeof enemyElements; hp: number } | null;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[] };
   players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass }[];

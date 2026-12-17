@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, enemyElements, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
 import './defense.css';
 
-function badgeColor(element: Element) {
-  return '#' + elements[element].color.toString(16);
+function badgeColor(element: keyof typeof enemyElements) {
+  return '#' + enemyElements[element].color.toString(16);
 }
 
 function Emblem({ element }: { element: Element }) {
@@ -135,7 +135,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
         </div>
         {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
-          <Emblem element={room.enemy.element}/>{t(room.enemy.label)} · {t(elements[room.enemy.element].name)}
+          {room.enemy.element !== 'NONE' && <Emblem element={room.enemy.element}/>}
+          {t(room.enemy.label)} · {t(enemyElements[room.enemy.element].name)}
         </span>}
         {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
           <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{room.waveSize}</strong></div>

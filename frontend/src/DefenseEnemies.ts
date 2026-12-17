@@ -94,19 +94,21 @@ function motes(element: Element) {
 export class DefenseEnemy extends Container {
   private readonly body = new Container();
   private readonly pose: (time: number, moving: boolean) => void;
-  private readonly aura: Sprite;
-  private readonly particles: Graphics;
+  private readonly aura?: Sprite;
+  private readonly particles?: Graphics;
 
   constructor(art: DefenseArt, enemy: Enemy) {
     super();
     this.addChild(new Graphics().ellipse(0, 53, 33, 10).fill({ color: 0x11151d, alpha: .55 }));
-    this.aura = this.addChild(new Sprite(art.glow));
-    this.aura.anchor.set(.5);
-    this.aura.tint = elements[enemy.element].color;
-    this.aura.width = 148; this.aura.height = 177;
-    this.aura.blendMode = 'add';
+    if (enemy.element !== 'NONE') {
+      this.aura = this.addChild(new Sprite(art.glow));
+      this.aura.anchor.set(.5);
+      this.aura.tint = elements[enemy.element].color;
+      this.aura.width = 148; this.aura.height = 177;
+      this.aura.blendMode = 'add';
+    }
     this.pose = character(this.addChild(this.body), enemy.model, art);
-    this.particles = this.addChild(motes(enemy.element));
+    if (enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
   }
 
   update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number) {
@@ -115,8 +117,10 @@ export class DefenseEnemy extends Container {
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));
-    this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);
-    this.particles.y = 6 * Math.sin(time * 4);
-    this.particles.alpha = .76 + .23 * Math.cos(time * 7);
+    if (this.aura && this.particles) {
+      this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);
+      this.particles.y = 6 * Math.sin(time * 4);
+      this.particles.alpha = .76 + .23 * Math.cos(time * 7);
+    }
   }
 }

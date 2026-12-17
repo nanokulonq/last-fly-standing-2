@@ -2,14 +2,14 @@
   {
     "countPerDoor": 30,
     "enemyType": "timur",
-    "element": "fire",
+    "element": "none",
     "speed": 100,
     "spawnIntervalSeconds": 1.5
   },
   {
     "countPerDoor": 30,
     "enemyType": "mentor",
-    "element": "electric",
+    "element": "none",
     "speed": 100,
     "spawnIntervalSeconds": 1.5
   },
