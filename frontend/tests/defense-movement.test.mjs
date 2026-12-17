@@ -8,8 +8,10 @@ const start = { x: 400, y: 225 };
 const end = { x: 500, y: 325 };
 
 function setup() {
-  const camera = new DefenseCamera({ width: 2160, height: 3097, columns: 3 }, 6, 4);
+  const camera = new DefenseCamera({ width: 3920, height: 3144, columns: 3 }, 6, 4);
   camera.update(screen, .016);
+  camera.wheel(-600, 400, 0);
+  camera.update(screen, 1);
   const orders = [];
   const movement = new DefenseMovement(camera, 4, 3, order => orders.push(order));
   return { camera, orders, movement };
@@ -18,12 +20,12 @@ function setup() {
 test('right hold sends immediately, coalesces movement and finishes at the release point', () => {
   const { movement, orders } = setup();
   movement.press(1, start, 0);
-  assert.deepEqual(orders, [{ type: 'move', epoch: 3, seq: 1, x: 1080, y: 450 }]);
+  assert.deepEqual(orders, [{ type: 'move', epoch: 3, seq: 1, x: 1960, y: 450 }]);
   movement.update({ x: 450, y: 280 }, 20);
   movement.update(end, 50);
   movement.update(end, 100);
   assert.equal(orders.length, 2);
-  assert.deepEqual(orders[1], { type: 'move', epoch: 3, seq: 2, x: 1280, y: 650 });
+  assert.deepEqual(orders[1], { type: 'move', epoch: 3, seq: 2, x: 2160, y: 650 });
   movement.release(start);
   movement.update(end, 200);
   assert.equal(orders.length, 3);

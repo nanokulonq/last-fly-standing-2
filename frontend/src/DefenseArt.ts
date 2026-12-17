@@ -40,11 +40,13 @@ function light(texture: Texture, x: number, y: number, w: number, h: number, tin
 }
 
 export class Ward extends Container {
-  private alarm: Sprite;
+  private alarms: Sprite[];
+  private thresholds: Sprite[];
   private exit: Sprite;
+  private impact: Sprite;
   private lamps: Sprite[];
   private hp: number;
-  private hit = 0;
+  private hit = -Infinity;
 
   constructor(art: DefenseArt, rules: DefenseRoom['rules'], hp: number) {
     super();
@@ -52,23 +54,31 @@ export class Ward extends Container {
     const floor = this.addChild(new Sprite(art.floor));
     floor.width = rules.width;
     floor.height = rules.height;
-    const path = rules.path;
-    this.alarm = this.addChild(light(art.glow, path[0].x, 38, 300, 184, 0xff5030));
-    this.exit = this.addChild(light(art.glow, path[path.length - 1].x, 38, 300, 184, 0xbaff83));
-    this.lamps = [[427, 28], [1727, 28], [626, 2890], [1530, 2890]]
-      .map(([x, y]) => this.addChild(light(art.glow, x, y, 392, 209, 0xffefa8)));
+    const { paths, width, height } = rules;
+    const fixture = (x: number, y: number, w: number, h: number, tint: number) =>
+      this.addChild(light(art.glow, x, y * height / 1123, w, h, tint));
+    this.alarms = paths.map(([door]) => fixture(door.x, 19, 300, 180, 0xff4a21));
+    this.thresholds = paths.map(([door]) => fixture(door.x, 96, 266, 300, 0xff5926));
+    this.exit = fixture(width / 2, 19, 300, 180, 0xbaff83);
+    this.impact = fixture(width / 2, 88, 350, 285, 0xff4821);
+    this.lamps = [[197, 12], [510, 12], [887, 12], [1197, 12], [339, 1043], [1048, 1043]]
+      .map(([x, y]) => fixture(x * width / 1400, y, 390, 180, 0xffefa8));
   }
 
   update(time: number, hp: number, spawning: boolean) {
     if (hp < this.hp) this.hit = time;
     this.hp = hp;
     const flash = Math.max(0, 1 - (time - this.hit) * 2.8);
-    this.alarm.alpha = spawning ? .55 + .35 * Math.sin(time * 10) : .22 + .1 * Math.sin(time * 3);
+    const pulse = .5 + .5 * Math.sin(time * 10);
+    for (const alarm of this.alarms) alarm.alpha = spawning ? .3 + .6 * pulse : .2 + .08 * Math.sin(time * 3);
+    for (const threshold of this.thresholds) threshold.alpha = spawning ? .12 + .3 * pulse : 0;
     this.exit.tint = flash > 0 ? 0xff4930 : 0xbaff83;
     this.exit.alpha = .25 + flash * .7 + .05 * Math.sin(time * 2);
+    this.impact.alpha = flash * .85;
     this.lamps.forEach((lamp, i) => {
       lamp.alpha = .13 + .025 * Math.sin(time * 2 + i) + .015 * Math.sin(time * 19 + i * 5);
     });
+    return flash;
   }
 }
 
@@ -132,12 +142,13 @@ export class Crawler extends Container {
     this.eye = this.addChild(light(glow, 24, 0, 86, 86, 0xff4526));
   }
 
-  update(time: number, direction: number, dt: number, hit: boolean, arrival: number) {
+  update(time: number, direction: number, dt: number, hit: boolean, arrival: number, attacking: boolean, flash: number) {
     this.rotation = this.visible ? turn(this.rotation, direction, dt) : direction;
     this.visible = true;
-    const stride = Math.sin(time * 18);
+    const stride = attacking ? .2 * Math.sin(time * 5) : Math.sin(time * 18);
     this.legs.forEach((leg, i) => { leg.rotation = (i % 2 ? 1 : -1) * stride * .32; });
-    this.shell.x = stride * 1.5;
+    this.shell.x = stride * 1.5 + (attacking ? 16 * flash : 0);
+    this.eye.x = 24 + this.shell.x;
     this.eye.alpha = hit ? 1 : .62 + .18 * Math.sin(time * 6);
     this.shell.tint = hit ? 0xff967e : 0xffffff;
     this.scale.set(Math.min(1, .4 + arrival / 50) * (hit ? .93 : 1));

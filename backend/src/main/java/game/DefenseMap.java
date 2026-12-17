@@ -3,60 +3,43 @@ package game;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One local team area. Arrows lead from the entrance on the top edge to the goal. */
+/** Local coordinates for one team, measured on ward_background.webp. */
 final class DefenseMap {
-    private static final List<String> PLAN = List.of(
-            "---v-G---",
-            "-..v.^..-",
-            "-..v.^..-",
-            "-v<<.^<<-",
-            "-v.....^-",
-            "-v.>>v.^-",
-            "-v.^.v.^-",
-            "->>^.v.^-",
-            "-....v.^-",
-            "-v<<<<.^-",
-            "-v.....^-",
-            "->>>>>>^-",
-            "---------");
     static final int TILE = 240;
-    static final int WIDTH = 2160, HEIGHT = (int) Math.round(WIDTH * 4095.0 / 2856);
-    // Measured first cross and spacing in ward_background.webp, in world units.
-    private static final double STEP_X = 119.75, STEP_Y = 118.88;
-    private static int x(double column) { return (int) Math.round(299 + column * STEP_X); }
-    private static int y(double row) { return (int) Math.round(303 + row * STEP_Y); }
-    record Cell(int x, int y) {}
-    static final List<Cell> PATH = tracePath();
-    static final List<Cell> CELLS = buildCells();
-    record Knot(double x, double y, double distance) {}
-    static final List<Knot> ROUTE = roundTurns(PATH);
+    private static int world(int pixel) { return (int) Math.round(pixel * 2.8); }
+    static final int WIDTH = world(1400), HEIGHT = world(1123);
+    static final int LEFT = world(138), RIGHT = world(1261), TOP = world(98), BOTTOM = world(1022);
 
-    private static List<Cell> tracePath() {
-        List<Cell> path = new ArrayList<>();
-        int x = PLAN.getFirst().indexOf('v'), y = 0;
-        while (path.size() < PLAN.size() * PLAN.getFirst().length()) {
-            path.add(new Cell(x(2 * (x - 1) + .5), y == 0 ? 204 : y(2 * (y - 1) + .5)));
-            switch (PLAN.get(y).charAt(x)) {
-                case 'v' -> y++;
-                case '^' -> y--;
-                case '<' -> x--;
-                case '>' -> x++;
-                case 'G' -> { return List.copyOf(path); }
-                default -> throw new IllegalStateException("Broken defense route");
-            }
-        }
-        throw new IllegalStateException("Loop in defense route");
+    record Cell(int x, int y) {}
+    record Knot(double x, double y, double distance) {}
+    private static Cell at(int x, int y) { return new Cell(world(x), world(y)); }
+
+    // Mirror about the center of the painted floor. Leave room for both bodies at the exit.
+    private static List<List<Cell>> paths() {
+        List<Cell> left = List.of(at(355, 98), at(355, 313), at(179, 313), at(179, 652),
+                at(354, 652), at(354, 483), at(526, 483), at(526, 821), at(179, 821),
+                at(179, 986), at(680, 986), at(680, 98));
+        List<Cell> right = left.stream().map(p -> new Cell(world(1399) - p.x, p.y)).toList();
+        return List.of(left, right);
     }
 
+    static final List<List<Cell>> PATHS = paths();
+    static final List<List<Knot>> ROUTES = PATHS.stream().map(DefenseMap::roundTurns).toList();
+    static final List<Cell> CELLS = buildCells();
+
     private static List<Cell> buildCells() {
+        // Each dot covers two columns and two rows. Only the plot pattern is symmetric.
+        String[] half = {"..-...", "..-...", "---...", "-.....", "-.---.",
+                         "-.-.-.", "---.-.", "....-.", "-----.", "-....."};
+        int[] columns = {158, 202, 245, 289, 332, 376, 419, 462, 505, 547, 590, 633,
+                         766, 809, 851, 895, 937, 979, 1023, 1067, 1110, 1154, 1198, 1241};
+        int[] rows = {141, 178, 213, 250, 292, 335, 378, 420, 463, 505,
+                      548, 590, 632, 674, 716, 758, 800, 842, 884, 926};
         List<Cell> cells = new ArrayList<>();
-        for (int row = 0; row < PLAN.size(); row++) {
-            String line = PLAN.get(row);
-            for (int col = 0; col < line.length(); col++) {
-                if (line.charAt(col) != '.') continue;
-                for (int dy = 0; dy < 2; dy++)
-                    for (int dx = 0; dx < 2; dx++)
-                        cells.add(new Cell(x(2 * (col - 1) + dx), y(2 * (row - 1) + dy)));
+        for (int row = 0; row < rows.length; row++) {
+            for (int col = 0; col < columns.length; col++) {
+                int plot = Math.min(col, columns.length - 1 - col) / 2;
+                if (half[row / 2].charAt(plot) == '.') cells.add(at(columns[col], rows[row]));
             }
         }
         return List.copyOf(cells);
