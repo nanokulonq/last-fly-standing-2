@@ -29,6 +29,10 @@ try {
   await rejected(guest, { type: 'shuffle' });
   await rejected(guest, { type: 'start' });
   await rejected(host, { type: 'class', class: 'CRYO' });
+  await rejected(host, { type: 'skin', skin: 42 });
+  host.send({ type: 'skin', skin: 2 });
+  guest.send({ type: 'skin', skin: 2 });
+  await guest.wait(c => c.room.players.every(p => p.skin === 2));
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
@@ -42,6 +46,9 @@ try {
   await rejected(host, { ...build, cell: .1 });
   await rejected(guest, { ...build, cell: 1 });
   const spectator = await join(host);
+  assert.deepEqual(spectator.room.players.map(p => p.skin), [2, 2, 0]);
+  await rejected(host, { type: 'skin', skin: 3 });
+  await rejected(spectator, { type: 'skin', skin: 1 });
   assert.equal(spectator.room.players.at(-1).team, -1);
   assert.equal(spectator.room.frame.actors.length, 2);
   assert.equal(spectator.room.areas[5].towers.length, 1);
@@ -61,10 +68,13 @@ try {
   await guest.wait(c => c.room.host === guest.id);
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
+  spectator.send({ type: 'skin', skin: 3 });
+  await guest.wait(c => c.room.players[1].skin === 3);
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
   assert.equal(spectator.room.frame.actors.length, 2);
   assert.equal(spectator.room.players[1].team, 0);
+  assert.equal(spectator.room.players[1].skin, 3);
   assert.ok(spectator.room.areas.every(a => !a.towers.length));
   guest.send({ type: 'surrender' });
   guest.send({ type: 'lobby' });

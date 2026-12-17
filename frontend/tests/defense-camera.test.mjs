@@ -4,7 +4,7 @@ import { DefenseCamera } from '../src/defenseCamera.mjs';
 
 const rules = { width: 1600, height: 900, columns: 3 };
 const screen = { width: 800, height: 450 };
-const winding = { width: 2160, height: 3120, columns: 3 };
+const winding = { width: 2160, height: 3097, columns: 3 };
 
 function settle(camera, viewport = screen) {
   for (let i = 0; i < 80; i++) camera.update(viewport, .05);
@@ -24,7 +24,7 @@ test('wheel starts at the old scale and smoothly fits one whole area, including 
       const { width, height } = viewport;
       assert.ok(Math.abs(camera.scale - Math.min(width / winding.width, height / winding.height)) < 1e-8);
       const center = camera.local(team, { x: width / 2, y: height / 2 });
-      assert.ok(Math.abs(center.x - 1080) < .001 && Math.abs(center.y - 1560) < .001);
+      assert.ok(Math.abs(center.x - 1080) < .001 && Math.abs(center.y - 1548.5) < .001);
     }
   }
 });
@@ -33,18 +33,18 @@ test('zoom-in keeps a build cell under the pointer and drag can reach the last c
   const camera = new DefenseCamera(winding, 6, 1);
   camera.wheel(600, 400, 225);
   settle(camera);
-  const pointer = { x: 400 + (660 - 1080) * camera.scale, y: 225 + (1140 - 1560) * camera.scale };
+  const pointer = { x: 400 + (658 - 1080) * camera.scale, y: 225 + (1135 - 1548.5) * camera.scale };
   camera.wheel(-1200, pointer.x, pointer.y);
   for (let i = 0; i < 30; i++) {
     camera.update(screen, .05);
     const point = camera.local(1, pointer);
-    assert.ok(Math.abs(point.x - 660) < .001 && Math.abs(point.y - 1140) < .001);
+    assert.ok(Math.abs(point.x - 658) < .001 && Math.abs(point.y - 1135) < .001);
   }
   assert.equal(camera.scale, .5);
   camera.grab(400, 225);
   camera.pan(-5000, -5000);
   camera.update(screen, .05);
-  assert.deepEqual(camera.local(5, { x: 800, y: 450 }), { x: 2160, y: 3120 });
+  assert.deepEqual(camera.local(5, { x: 800, y: 450 }), { x: 2160, y: 3097 });
 });
 
 test('drag holds the grabbed world point under the cursor and stops on release', () => {

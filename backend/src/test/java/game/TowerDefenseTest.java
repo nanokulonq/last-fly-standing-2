@@ -16,37 +16,65 @@ class TowerDefenseTest {
     @Test void routeAndFourIndependentSlotsPerPlotCoverTheInterior() {
         var rules = game.snapshot("ABCDEF").rules();
         assertEquals(9 * TILE, rules.width());
-        assertEquals(13 * TILE, rules.height());
-        assertEquals(45, rules.path().size());
+        assertEquals(3097, rules.height());
         assertEquals(45, rules.path().stream().distinct().count());
-        assertEquals(new Cell(840, 120), rules.path().getFirst());
-        assertEquals(new Cell(1320, 120), rules.path().getLast());
-        assertEquals(136, rules.cells().size());
-        for (int row = 1; row <= 11; row++) {
-            for (int col = 1; col <= 7; col++) {
-                boolean road = PATH.contains(new Cell(col * TILE + 120, row * TILE + 120));
-                for (int x : new int[]{60, 180})
-                    for (int y : new int[]{60, 180})
-                        assertEquals(!road, CELLS.contains(new Cell(col * TILE + x, row * TILE + y)));
+        assertEquals(new Cell(838, 204), rules.path().getFirst());
+        assertEquals(new Cell(1317, 204), rules.path().getLast());
+        assertEquals(136, rules.cells().stream().distinct().count());
+        // Compare every build anchor with the measured rows and columns of painted crosses.
+        int[] columns = {299, 419, 538, 658, 778, 898, 1018, 1137, 1257, 1377, 1497, 1616, 1735, 1856};
+        int[] rows = {303, 422, 540, 660, 778, 897, 1017, 1135, 1254, 1373,
+                1492, 1611, 1730, 1848, 1967, 2086, 2205, 2324, 2443, 2562};
+        int[] counts = {10, 10, 2, 10, 4, 6, 4, 10, 2, 10};
+        for (int i = 0; i < rows.length; i++) {
+            int y = rows[i];
+            var row = CELLS.stream().filter(p -> Math.abs(p.y() - y) <= 1).toList();
+            assertEquals(counts[i / 2], row.size());
+            for (Cell cell : row) {
+                assertTrue(java.util.Arrays.stream(columns).anyMatch(x -> Math.abs(cell.x() - x) <= 1));
+                assertTrue(PATH.stream().noneMatch(p -> Math.abs(p.x() - cell.x()) < 119
+                        && Math.abs(p.y() - cell.y()) < 118));
             }
         }
     }
 
     @Test void enemyTurnsWithoutLosingDistanceAndShotsUseBothCoordinates() {
         join(1); game.reset(1, true);
-        build(1, 0, CELLS.indexOf(new Cell(540, 1140)));
-        advance(BREAK_TICKS + 600);
+        Cell tower = new Cell(539, 1135);
+        build(1, 0, CELLS.indexOf(tower));
+        advance(BREAK_TICKS + 520);
         var creep = game.lanes[0].enemy;
-        assertEquals(840, creep.x, .001);
-        assertEquals(820, creep.y, .001);
+        assertTrue(creep.x < 838 && creep.x > 758 && creep.y > 758 && creep.y < 838);
         assertTrue(game.shots.isEmpty());
-        advance(120);
-        assertEquals(720, creep.x, .001);
-        assertEquals(840, creep.y, .001);
+        double x = creep.x, y = creep.y;
+        for (int i = 0; i < 120; i++) {
+            game.step();
+            assertEquals(DUMMY.speed() * Engine.DT, Math.hypot(creep.x - x, creep.y - y), .01);
+            x = creep.x;
+            y = creep.y;
+        }
         var shot = game.frame(false).shots().getFirst();
-        assertEquals(840, shot.y(), .001);
-        assertTrue(Math.hypot(shot.x() - 540, shot.y() - 1140) <= BASIC.range());
+        assertEquals(838, shot.y(), .001);
+        assertTrue(Math.hypot(shot.x() - tower.x(), shot.y() - tower.y()) <= BASIC.range());
         assertEquals(9, creep.hp);
+    }
+
+    @Test void skinsAreSharedCosmeticsWithoutClassLimitsOrMatchChanges() {
+        join(2);
+        for (var definition : Classes.ALL) game.chooseSkin(1, definition.wireId());
+        assertThrows(IllegalArgumentException.class, () -> game.chooseSkin(1, 999));
+        for (int id = 1; id <= 2; id++) game.chooseSkin(id, Classes.CRYO.wireId());
+        game.shuffle(1);
+        game.reset(1, true);
+        assertThrows(IllegalArgumentException.class, () -> game.chooseSkin(1, Classes.ACE.wireId()));
+        for (var player : game.snapshot("ABCDEF").players()) {
+            assertEquals(Classes.CRYO.wireId(), player.skin());
+            assertEquals(START_GOLD, player.gold());
+        }
+        game.surrender(1);
+        game.chooseSkin(2, Classes.QUEEN.wireId());
+        game.reset(1, true);
+        assertEquals(Classes.QUEEN.wireId(), game.members.get(2).skin);
     }
 
     @Test void catalogCanScheduleABossAndOfferAnotherTowerWithoutChangingRoomRules() {
@@ -55,7 +83,7 @@ class TowerDefenseTest {
         var catalog = new DefenseContent(java.util.List.of(BASIC, extra), wave -> wave == 2 ? boss : DUMMY);
         TowerDefense custom = new TowerDefense(catalog);
         custom.join(1, "Host"); custom.reset(1, true);
-        custom.build(1, custom.epoch, 0, CELLS.indexOf(new Cell(660, 300)), extra.id());
+        custom.build(1, custom.epoch, 0, CELLS.indexOf(new Cell(658, 303)), extra.id());
         for (int i = 0; i < 2 * BREAK_TICKS + 2; i++) custom.step();
         var snapshot = custom.snapshot("ABCDEF");
         assertEquals(extra, snapshot.rules().towers().getLast());
@@ -99,8 +127,8 @@ class TowerDefenseTest {
 
     @Test void waitsForAllLanesAndPaysEachSurvivorExactlyOnce() {
         join(3); game.reset(1, true);
-        build(1, 0, CELLS.indexOf(new Cell(660, 300)));
-        build(2, 0, CELLS.indexOf(new Cell(660, 420)));
+        build(1, 0, CELLS.indexOf(new Cell(658, 303)));
+        build(2, 0, CELLS.indexOf(new Cell(658, 422)));
         advance(299);
         assertEquals(0, game.wave);
         game.step();
@@ -116,8 +144,8 @@ class TowerDefenseTest {
         assertNull(game.lanes[0].enemy);
         assertEquals(0, game.spawnAt);
         assertEquals(900, game.members.get(2).gold);
-        build(3, 1, CELLS.indexOf(new Cell(540, 1140)));
-        advance(400);
+        build(3, 1, CELLS.indexOf(new Cell(539, 1135)));
+        advance(300);
         assertEquals(10, game.lanes[1].enemy.hp);
         while (game.spawnAt == 0 && game.tick < 3000) game.step();
         assertEquals(game.tick + 300, game.spawnAt);
@@ -131,8 +159,8 @@ class TowerDefenseTest {
 
     @Test void damageStartsOneSecondAfterArrivalAndOnlyLastLossEndsPlay() {
         join(3); game.reset(1, true);
-        build(1, 0, CELLS.indexOf(new Cell(660, 540)));
-        int travel = (int)Math.ceil((PATH.size() - 1) * TILE * 60.0 / DUMMY.speed());
+        build(1, 0, CELLS.indexOf(new Cell(658, 541)));
+        int travel = (int)Math.ceil(ROUTE.getLast().distance() * 60.0 / DUMMY.speed());
         advance(BREAK_TICKS + travel + 59);
         assertEquals(PATH.getLast().x(), game.lanes[1].enemy.x);
         assertEquals(PATH.getLast().y(), game.lanes[1].enemy.y);
