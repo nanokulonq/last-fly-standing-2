@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, flies, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
@@ -86,6 +86,22 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
 
 type Confirmation = ComponentType<{ onCancel: () => void; onConfirm: () => void }>;
 
+function GoldMeter({ player, rules }: { player: DefenseRoom['players'][number]; rules: DefenseRoom['rules'] }) {
+  const elapsed = useDefense(s => s.interestTick);
+  const seconds = Math.ceil((rules.interestTicks - elapsed) / 60);
+  return <div className="td-bank">
+    <b><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9" fill="#e49a32" stroke="#ffe293" strokeWidth="1.5"/>
+      <circle cx="10" cy="10" r="6.5" fill="#ffd266" stroke="#b87722"/>
+      <path d="M10 5 13.5 10 10 15 6.5 10Z" fill="#aa691e"/>
+    </svg>{t`${goldAmount(player.gold)} gold`}</b>
+    <div className="td-interest">
+      <div><span>{t('Interest')} {rules.interestPercent}%</span><b>+{goldAmount(player.interest)}</b><time>{t`${seconds}s`}</time></div>
+      <progress aria-label={t('Interest')} max={rules.interestTicks} value={elapsed}/>
+    </div>
+  </div>;
+}
+
 export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps & { Confirmation: Confirmation }) {
   const id = useGame(s => s.id);
   const connected = useGame(s => s.connected);
@@ -99,6 +115,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
+  const cleared = room.wave > 0 && room.spawnAt > 0;
   const canvas = useRef<HTMLDivElement>(null);
   const controls = useRef({ blocked: false, choice, focus: -1 });
   controls.current.blocked = confirm || ended || !connected;
@@ -113,12 +130,18 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     <div ref={canvas} className="td-canvas" aria-label={t('Tower Defense map')}/>
     {!ended && <><div className="td-top">
       <div className="td-info">
-        <strong>{countdown ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave}`}</strong>
-        {area && <span>{t`Team ${me.team + 1}`} · ♥ {area.hp}/{room.rules.goalHp}</span>}
-        {active && <b>{t`${me.gold} gold`}</b>}
+        <div className="td-stat">
+          <strong>{countdown ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave}`}</strong>
+          {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
+        </div>
         {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
           <Emblem element={room.enemy.element}/>{t(room.enemy.label)} · {t(elements[room.enemy.element].name)}
         </span>}
+        {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
+          <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{room.waveSize}</strong></div>
+          <div className="td-stat"><span>{cleared ? t`Wave ${room.wave} cleared` : t('Wave reward')}</span>
+            <b>+{goldAmount(area.waveGold)}</b></div>
+        </div>}
       </div>
       <div className="td-actions">
         {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
@@ -133,6 +156,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         </button>)}
       </nav>
       {active ? <div className="td-tools">
+        <GoldMeter player={me} rules={room.rules}/>
         {category && <div className="td-options">
           {room.rules.towers.filter(tower => tower.element === category).map(tower =>
             <button key={tower.id} disabled={me.gold < tower.cost} onClick={() => select(tower)}>

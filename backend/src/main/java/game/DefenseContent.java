@@ -14,7 +14,8 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
 
     static final int TEAMS = 6, TEAM_SIZE = 2, COLUMNS = 3;
     static final int GOAL_HP = 100;
-    static final int START_GOLD = 1000, BREAK_TICKS = 5 * 60;
+    static final int START_GOLD = 250, BREAK_TICKS = 5 * 60;
+    static final int INTEREST_TICKS = 10 * 60, INTEREST_PERCENT = 2;
 
     static double waveReward(int number) {
         return 60 * Math.pow(1.10, number - 1);
@@ -47,7 +48,7 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
     }
 
     private static Tower basic(Element element, String label) {
-        return new Tower(element.name() + "_BASIC", label, element, 100, 360, 10, 30);
+        return new Tower(element.name() + "_BASIC", label, element, 175, 360, 10, 30);
     }
 
     enum EnemyType {
@@ -70,11 +71,12 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
             basic(Element.FIRE, "Fire tower"), basic(Element.WATER, "Water tower"));
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
-                    int goalHp, int teamSize, List<Cell> cells, List<Tower> towers,
+                    int goalHp, int teamSize, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,
                     java.util.Map<Element, Element> strongAgainst) {}
     MapRules rules() {
         var strengths = new java.util.EnumMap<Element, Element>(Element.class);
         for (Element e : Element.values()) strengths.put(e, e.strongAgainst());
-        return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE, CELLS, towers, strengths);
+        return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE,
+                INTEREST_TICKS, INTEREST_PERCENT, CELLS, towers, strengths);
     }
 }

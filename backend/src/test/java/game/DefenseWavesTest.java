@@ -62,19 +62,21 @@ class DefenseWavesTest {
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
         advance(game, BREAK_TICKS + 1);
-        assertEquals(908, game.members.get(1).gold);
+        assertEquals(158, game.members.get(1).gold);
+        assertEquals(14, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.spawnAt);
         advance(game, 6 * 15);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        for (var member : game.members.values()) assertEquals(1020, member.gold);
+        for (var member : game.members.values()) assertEquals(270, member.gold);
         assertEquals("KIRILL", game.snapshot("ABCDEF").enemy().model());
         advance(game, BREAK_TICKS + 1);
-        for (var member : game.members.values()) assertEquals(1152, member.gold);
+        assertEquals(2, game.snapshot("ABCDEF").waveSize());
+        for (var member : game.members.values()) assertEquals(407, member.gold); // 270 × 1.02 + 132
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
         assertEquals(75 * Math.pow(1.168, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(1297, member.gold);
+        for (var member : game.members.values()) assertEquals(552, member.gold);
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }
@@ -89,12 +91,19 @@ class DefenseWavesTest {
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
         advance(game, BREAK_TICKS + 1);
-        assertEquals(900, game.members.get(1).gold);
-        assertEquals(960, game.members.get(2).gold);
+        assertEquals(150, game.members.get(1).gold);
+        assertEquals(210, game.members.get(2).gold);
+        assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
+        assertEquals(0, game.frame(false).shots().getFirst().bounty());
+        assertEquals(60, game.frame(false).shots().getLast().bounty());
+        assertEquals(1, game.snapshot("ABCDEF").areas().getFirst().kills());
         game.leave(2);
         game.step();
         assertTrue(game.frame(true).enemies().isEmpty());
-        assertEquals(1020, game.members.get(1).gold);
+        assertEquals(270, game.members.get(1).gold);
+        assertEquals(0, game.frame(false).shots().getLast().bounty());
+        assertEquals(2, game.snapshot("ABCDEF").areas().getFirst().kills());
+        assertEquals(120, game.snapshot("ABCDEF").areas().getFirst().waveGold());
     }
 
     @Test void invalidConfigurationFailsWithoutFallingBackToBundledWaves() {
