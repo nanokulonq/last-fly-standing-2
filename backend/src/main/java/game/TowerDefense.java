@@ -3,6 +3,7 @@ package game;
 import java.util.*;
 
 import static game.DefenseContent.*;
+import static game.DefenseMap.*;
 
 /** A room's simulation, owned exclusively by the fixed-step game loop. */
 final class TowerDefense {
@@ -24,8 +25,29 @@ final class TowerDefense {
     static final class Creep {
         final Enemy type;
         int hp, attackAt;
-        double x = SPAWN_X;
-        Creep(Enemy type) { this.type = type; hp = type.hp(); }
+        final int spawnedAt;
+        double x = PATH.getFirst().x(), y = PATH.getFirst().y();
+
+        Creep(Enemy type, int tick) {
+            this.type = type;
+            hp = type.hp();
+            spawnedAt = tick;
+        }
+
+        void advance(int tick) {
+            // Absolute distance preserves speed and any remaining step across corners.
+            double progress = (tick - spawnedAt) * Engine.DT * type.speed() / TILE;
+            int segment = (int) progress;
+            if (segment >= PATH.size() - 1) {
+                x = PATH.getLast().x();
+                y = PATH.getLast().y();
+                attackAt = tick + type.attackTicks();
+                return;
+            }
+            Cell from = PATH.get(segment), to = PATH.get(segment + 1);
+            x = from.x() + (to.x() - from.x()) * (progress - segment);
+            y = from.y() + (to.y() - from.y()) * (progress - segment);
+        }
     }
 
     static final class Lane {
@@ -113,8 +135,8 @@ final class TowerDefense {
             if (m.team < 0) seat(m);
             m.gold = START_GOLD;
             m.sequence = 0;
-            m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -65 : 65);
-            m.targetY = m.y = ROAD_Y + 255;
+            m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -TILE : TILE) / 2.0;
+            m.targetY = m.y = 2 * TILE;
             if (start) lanes[m.team].hp = GOAL_HP;
         }
     }
@@ -134,8 +156,9 @@ final class TowerDefense {
         Member m = members.get(id);
         if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || seq <= m.sequence
                 || !Double.isFinite(x) || !Double.isFinite(y) || x < 0 || y < 0 || x > WIDTH || y > HEIGHT) return;
-        m.targetX = Math.clamp(x, 30, WIDTH - 30);
-        m.targetY = Math.clamp(y, 30, HEIGHT - 30);
+        int inset = TILE + 30;
+        m.targetX = Math.clamp(x, inset, WIDTH - inset);
+        m.targetY = Math.clamp(y, inset, HEIGHT - inset);
         m.sequence = seq;
     }
 
@@ -172,7 +195,7 @@ final class TowerDefense {
         if (spawnAt > 0) {
             if (tick < spawnAt) return;
             Enemy type = content.wave().apply(++wave);
-            for (Lane lane : lanes) if (lane.hp > 0) lane.enemy = new Creep(type);
+            for (Lane lane : lanes) if (lane.hp > 0) lane.enemy = new Creep(type, tick);
             spawnAt = 0;
             dirty = true;
             return;
@@ -185,12 +208,9 @@ final class TowerDefense {
     }
 
     private void fight(int team, Lane lane, Creep creep) {
-        if (creep.x < GOAL_X) {
-            creep.x = Math.min(GOAL_X, creep.x + creep.type.speed() * Engine.DT);
-            if (creep.x == GOAL_X) creep.attackAt = tick + creep.type.attackTicks();
-        }
+        if (creep.attackAt == 0) creep.advance(tick);
         fireTowers(team, lane, creep);
-        if (creep.hp > 0 && creep.x == GOAL_X && tick >= creep.attackAt) {
+        if (creep.hp > 0 && creep.attackAt > 0 && tick >= creep.attackAt) {
             creep.attackAt = tick + creep.type.attackTicks();
             lane.hp -= creep.type.damage();
             if (lane.hp <= 0) lane.eliminate();
@@ -203,9 +223,9 @@ final class TowerDefense {
             Turret turret = lane.towers[i];
             if (turret == null || turret.readyAt > tick) continue;
             Cell cell = CELLS.get(i);
-            if (Math.hypot(cell.x() - creep.x, cell.y() - ROAD_Y) > turret.type.range()) continue;
+            if (Math.hypot(cell.x() - creep.x, cell.y() - creep.y) > turret.type.range()) continue;
             turret.readyAt = tick + turret.type.reloadTicks();
-            if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, creep.x, tick));
+            if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, creep.x, creep.y, tick));
             creep.hp -= turret.type.damage();
             if (creep.hp <= 0) { lane.enemy = null; return; }
         }
@@ -232,8 +252,8 @@ final class TowerDefense {
     record Building(int cell, String type) {}
     record Area(int hp, List<Building> towers) {}
     record Position(int id, double x, double y) {}
-    record Target(int team, String type, double x, int hp, int maxHp) {}
-    record Shot(int team, int cell, double x, int tick) {}
+    record Target(int team, String type, double x, double y, int hp, int maxHp) {}
+    record Shot(int team, int cell, double x, double y, int tick) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
                     int wave, int spawnAt, MapRules rules, List<Player> players, List<Area> areas, Frame frame) {}
@@ -244,7 +264,7 @@ final class TowerDefense {
         List<Target> enemies = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
             Creep c = lanes[i].enemy;
-            if (c != null) enemies.add(new Target(i, c.type.id(), c.x, c.hp, c.type.hp()));
+            if (c != null) enemies.add(new Target(i, c.type.id(), c.x, c.y, c.hp, c.type.hp()));
         }
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots));
     }

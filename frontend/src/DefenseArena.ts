@@ -49,6 +49,14 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (event.pointerId === captured) reset();
   }
   function leave() { pointer = null; }
+  function wheel(event: WheelEvent) {
+    event.preventDefault();
+    if (controls.blocked || captured !== null) return;
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 :
+      event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? app.screen.height : 1;
+    pointer = { x: event.clientX, y: event.clientY };
+    camera.wheel(event.deltaY * unit, pointer.x, pointer.y);
+  }
   function down(event: PointerEvent) {
     const room = useDefense.getState().room;
     if (!room || room.epoch !== initial.epoch || controls.blocked) return;
@@ -81,6 +89,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     host.appendChild(app.canvas);
     const view = new DefenseView(initial);
     app.stage.addChild(view.root);
+    app.canvas.addEventListener('wheel', wheel, { passive: false });
     app.canvas.addEventListener('pointerdown', down);
     app.canvas.addEventListener('pointermove', move);
     app.canvas.addEventListener('pointerleave', leave);
@@ -119,6 +128,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     window.removeEventListener('blur', reset);
     window.removeEventListener('keydown', keydown);
     if (initialized) {
+      app.canvas.removeEventListener('wheel', wheel);
       app.canvas.removeEventListener('pointerdown', down);
       app.canvas.removeEventListener('pointermove', move);
       app.canvas.removeEventListener('pointerleave', leave);

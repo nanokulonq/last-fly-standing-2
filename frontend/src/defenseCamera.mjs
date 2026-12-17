@@ -1,3 +1,7 @@
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+// Preserve the original TD framing at the closest distance.
+const CLOSE_WIDTH = 1600, CLOSE_HEIGHT = 900;
+
 /** Camera and click projection use the same CSS-pixel viewport, even while focusing a team. */
 export class DefenseCamera {
   constructor({ width, height, columns }, teams, first) {
@@ -6,6 +10,9 @@ export class DefenseCamera {
     this.columns = columns;
     this.rows = Math.ceil(teams / columns);
     this.center = this.teamCenter(first);
+    this.center.y -= (height - CLOSE_HEIGHT) / 2;
+    this.zoom = this.target = 0;
+    this.anchor = null;
     this.scale = 1;
     this.left = this.top = 0;
     this.reset();
@@ -15,31 +22,59 @@ export class DefenseCamera {
     return { x: (team % this.columns + .5) * this.width, y: (Math.floor(team / this.columns) + .5) * this.height };
   }
 
-  reset() { this.drag = this.focus = null; }
+  reset() {
+    this.target = this.zoom;
+    this.anchor = this.drag = this.focus = null;
+  }
+
+  wheel(delta, x, y) {
+    if (this.drag || !delta) return;
+    this.target = clamp(this.target + delta / 600, 0, 1);
+    this.focus = null;
+    this.anchor = delta < 0 ? { x, y } : null;
+    if (this.target === 1) {
+      const col = Math.floor(this.center.x / this.width), row = Math.floor(this.center.y / this.height);
+      this.focus = this.teamCenter(row * this.columns + col);
+    }
+  }
 
   grab(x, y) {
-    this.focus = null;
+    this.reset();
     this.drag = { x, y };
   }
 
   pan(x, y) {
     if (!this.drag) return;
-    const { width, height, columns, rows, center, drag, scale } = this;
-    center.x = Math.max(width / 2, Math.min((columns - .5) * width, center.x + (drag.x - x) / scale));
-    center.y = Math.max(height / 2, Math.min((rows - .5) * height, center.y + (drag.y - y) / scale));
+    const { center, drag, scale } = this;
+    center.x += (drag.x - x) / scale;
+    center.y += (drag.y - y) / scale;
     drag.x = x;
     drag.y = y;
   }
 
   update(screen, dt) {
+    const ease = 1 - Math.exp(-12 * dt);
+    const close = Math.min(screen.width / CLOSE_WIDTH, screen.height / CLOSE_HEIGHT);
+    const far = Math.min(screen.width / this.width, screen.height / this.height);
+    const before = close * (far / close) ** this.zoom;
+    this.zoom += (this.target - this.zoom) * ease;
+    if (Math.abs(this.zoom - this.target) < .001) this.zoom = this.target;
+    this.scale = close * (far / close) ** this.zoom;
+    if (this.anchor) {
+      const shift = 1 / before - 1 / this.scale;
+      this.center.x += (this.anchor.x - screen.width / 2) * shift;
+      this.center.y += (this.anchor.y - screen.height / 2) * shift;
+    }
     if (this.focus) {
-      const ease = 1 - Math.exp(-12 * dt);
       this.center.x += (this.focus.x - this.center.x) * ease;
       this.center.y += (this.focus.y - this.center.y) * ease;
     }
-    this.scale = Math.min(screen.width / this.width, screen.height / this.height);
-    this.left = this.center.x - screen.width / (2 * this.scale);
-    this.top = this.center.y - screen.height / (2 * this.scale);
+    const halfW = screen.width / (2 * this.scale), halfH = screen.height / (2 * this.scale);
+    const dx = Math.min(halfW, this.width / 2), dy = Math.min(halfH, this.height / 2);
+    this.center.x = clamp(this.center.x, dx, this.columns * this.width - dx);
+    this.center.y = clamp(this.center.y, dy, this.rows * this.height - dy);
+    this.left = this.center.x - halfW;
+    this.top = this.center.y - halfH;
   }
 
   local(team, point) {

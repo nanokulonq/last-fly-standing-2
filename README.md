@@ -1,6 +1,6 @@
 # Last Fly Standing
 
-Choose a game before creating a private room. In Classic, 1–10 players survive [endless waves](specs/waves.md) or fight a [single boss](specs/game-loop.md#states-and-outcomes). In the [Tower Defense prototype](specs/tower-defense.md), 1–12 players defend six team corridors. Rooms live in memory. [Profiles and sessions](specs/authentication.md) use local SQLite.
+Choose a game before creating a private room. In Classic, 1–10 players survive [endless waves](specs/waves.md) or fight a [single boss](specs/game-loop.md#states-and-outcomes). In the [Tower Defense prototype](specs/tower-defense.md), 1–12 players defend six team areas with winding enemy routes. Rooms live in memory. [Profiles and sessions](specs/authentication.md) use local SQLite.
 
 ## Documentation
 

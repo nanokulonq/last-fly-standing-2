@@ -42,7 +42,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
           })}
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
-          <p>{t('Right-click to move · Q and click to build · Drag with the middle button to pan')}</p></div>
+          <p>{t('Right-click to move · Q and click to build · Middle-drag to pan · Scroll to zoom')}</p></div>
           <button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t('Start match ')} ▶</button>
         </div>
       </section>
@@ -94,7 +94,7 @@ export function DefenseMatch({ room, Confirmation }: { room: DefenseRoom; Confir
           disabled={me.gold < tower.cost} onClick={() => select(selected?.id === tower.id ? null : tower)}>
           {i === 0 && <kbd>Q</kbd>} {t(tower.label)} <b>{tower.cost}</b>
         </button>)}
-        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : t('Right-click to move · Middle-drag to pan')}</small>
+        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : t('Right-click to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {

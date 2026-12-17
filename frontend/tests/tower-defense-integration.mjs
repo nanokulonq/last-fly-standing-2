@@ -32,7 +32,10 @@ try {
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
-  const build = { type: 'build', tower: 'BASIC', team: 0, cell: 0, epoch };
+  const { cells, path } = host.room.rules;
+  assert.equal(cells.length, 136);
+  const cell = cells.findIndex(p => Math.hypot(p.x - path[0].x, p.y - path[0].y) < 360);
+  const build = { type: 'build', tower: 'BASIC', team: 0, cell, epoch };
   host.send(build);
   guest.send({ ...build, team: 5 });
   await guest.wait(c => c.room.players.every(p => p.gold === 900));
@@ -45,9 +48,13 @@ try {
   await rejected(spectator, { ...build, cell: 2 });
   await rejected(spectator, { type: 'team', team: 1 });
   await rejected(host, { type: 'shuffle' });
-  host.send({ type: 'move', epoch, seq: 1, x: 1200, y: 180 });
-  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x === 1200 && m.actors[0].y === 180));
+  host.send({ type: 'move', epoch, seq: 1, x: 1200, y: 600 });
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x === 1200 && m.actors[0].y === 600));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
+  const shot = spectator.messages.find(m => m.type === 'defense' && m.shots.length).shots[0];
+  assert.equal(shot.x, path[0].x);
+  assert.ok(shot.y > path[0].y);
+  assert.equal(spectator.room.frame.enemies[0].y, path[0].y);
   assert.deepEqual(spectator.room.frame.enemies.map(e => e.team), [0, 5]);
   assert.equal(host.frames, 0);
   await host.close();
