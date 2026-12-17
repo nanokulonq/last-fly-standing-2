@@ -1,6 +1,7 @@
 package game;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntFunction;
 import static game.DefenseMap.*;
 
@@ -22,20 +23,14 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
     }
 
     enum Element {
-        ELECTRIC, FROST, FIRE, WATER;
+        ELECTRIC, FROST, FIRE, WATER, NONE;
 
-        Element strongAgainst() {
-            return switch (this) {
-                case ELECTRIC -> WATER;
-                case FROST -> ELECTRIC;
-                case FIRE -> FROST;
-                case WATER -> FIRE;
-            };
-        }
+        static final Map<Element, Element> STRONG_AGAINST = Map.of(
+                ELECTRIC, WATER, FROST, ELECTRIC, FIRE, FROST, WATER, FIRE);
 
         double multiplier(Element target) {
-            if (strongAgainst() == target) return 2;
-            if (target.strongAgainst() == this) return .5;
+            if (STRONG_AGAINST.get(this) == target) return 2;
+            if (STRONG_AGAINST.get(target) == this) return .5;
             return 1;
         }
     }
@@ -52,15 +47,22 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
     }
 
     enum EnemyType {
-        TIMUR, MENTOR, ALEXANDER, KIRILL;
+        TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill");
+
+        private final String baseName;
+
+        EnemyType(String baseName) {
+            this.baseName = baseName;
+        }
 
         Enemy enemy(Element element, int number, double speed) {
             double hp = 75 * Math.pow(1.168, number - 1);
-            String label = switch (this) {
-                case TIMUR -> element == Element.FIRE ? "Hot Timur" : "Timur";
-                case MENTOR -> "AI Mentor";
-                case ALEXANDER -> element == Element.FROST ? "Frostbitten Alexander" : "Alexander";
-                case KIRILL -> element == Element.WATER ? "Kirill the Diver" : "Kirill";
+            String label = switch (element) {
+                case NONE -> baseName;
+                case ELECTRIC -> "AI " + baseName;
+                case FROST -> "Frostbitten " + baseName;
+                case FIRE -> "Hot " + baseName;
+                case WATER -> baseName + " the Diver";
             };
             return new Enemy(name(), label, element, hp, speed, 1, 60);
         }
@@ -72,11 +74,9 @@ record DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,
-                    java.util.Map<Element, Element> strongAgainst) {}
+                    Map<Element, Element> strongAgainst) {}
     MapRules rules() {
-        var strengths = new java.util.EnumMap<Element, Element>(Element.class);
-        for (Element e : Element.values()) strengths.put(e, e.strongAgainst());
         return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE,
-                INTEREST_TICKS, INTEREST_PERCENT, CELLS, towers, strengths);
+                INTEREST_TICKS, INTEREST_PERCENT, CELLS, towers, Element.STRONG_AGAINST);
     }
 }

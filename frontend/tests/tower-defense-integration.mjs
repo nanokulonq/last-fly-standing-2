@@ -47,10 +47,11 @@ try {
   assert.equal(cells.length, 288);
   assert.equal(paths.length, 2);
   const [path, right] = paths;
-  const cell = cells.findIndex(p => Math.hypot(p.x - path[0].x, p.y - path[0].y) < 360);
+  // Keep the first neutral enemy closest for all eight hits before the next pair draws fire.
+  const cell = cells.findIndex(p => p.y > path[0].y + 300 && Math.hypot(p.x - path[0].x, p.y - path[0].y) < 390);
   const build = { type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch };
   host.send(build);
-  const rightCell = cells.findIndex(p => Math.hypot(p.x - right[0].x, p.y - right[0].y) < 360);
+  const rightCell = cells.findIndex(p => p.y === cells[cell].y && p.x - right[0].x === path[0].x - cells[cell].x);
   guest.send({ ...build, team: 5, cell: rightCell });
   await guest.wait(c => c.room.players.every(p => p.gold === 325 && p.interest === 6.5));
   await rejected(host, { ...build, cell: .1 });
@@ -84,8 +85,9 @@ try {
   assert.deepEqual(spectator.room.frame.enemies.map(e => [e.team, e.route, e.x]),
     [[0, 0, path[0].x], [0, 1, right[0].x], [5, 0, path[0].x], [5, 1, right[0].x]]);
   assert.equal(spectator.room.enemy.model, 'TIMUR');
-  assert.equal(spectator.room.enemy.element, 'FIRE');
-  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 55);
+  assert.equal(spectator.room.enemy.element, 'NONE');
+  assert.equal(spectator.room.enemy.label, 'Timur');
+  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 65);
   await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 327));
   assert.equal(spectator.room.areas[0].kills, 1);
   assert.equal(spectator.room.areas[5].kills, 1);

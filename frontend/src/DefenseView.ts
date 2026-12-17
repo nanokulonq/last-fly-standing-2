@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { BEAM_MS, BOUNTY_MS, defenseWorld, categories, elements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { BEAM_MS, BOUNTY_MS, defenseWorld, categories, elements, enemyElements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { Fly } from './Fly';
@@ -244,7 +244,7 @@ export class DefenseView {
         rig.update(time + enemy.id * .37, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
           x === goal.x && y === goal.y, flash);
         g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
-        g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(elements[wave.element].color);
+        g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);
         if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);
       }
     }

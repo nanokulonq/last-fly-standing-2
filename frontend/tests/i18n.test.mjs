@@ -106,7 +106,9 @@ test('catalog covers UI templates, content descriptors, drops and every server u
   const defense = await readFile(new URL('../../backend/src/main/java/game/DefenseContent.java', import.meta.url), 'utf8');
   for (const match of defense.matchAll(/basic\(Element\.\w+, "([^"]+)"/g)) keys.add(match[1]);
   const enemyLabels = defense.split('enum EnemyType')[1].split('return new Enemy')[0];
-  for (const match of enemyLabels.matchAll(/"([^"]+)"/g)) keys.add(match[1]);
+  for (const [, name] of enemyLabels.matchAll(/\w+\("([^"]+)"\)/g)) {
+    for (const label of [name, `AI ${name}`, `Frostbitten ${name}`, `Hot ${name}`, `${name} the Diver`]) keys.add(label);
+  }
   const upgrades = (await readFile(new URL('../../backend/src/main/java/game/Upgrades.java', import.meta.url), 'utf8')).split('final String owner')[0];
   for (const match of upgrades.matchAll(/\w+\((?:null|"[A-Z]+"), "([^"]+)", "([^"]+)", "([^"]+)"\)/g)) for (const key of match.slice(1)) keys.add(key);
   assert.deepEqual([...keys].filter(key => key && !Object.hasOwn(ru, key)), []);

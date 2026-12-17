@@ -24,7 +24,7 @@ Maximum HP is 75 × 1.168^(n − 1) using the one-based match wave, including af
 
 Starting on the tick after emergence, move each enemy before targeting. Each ready tower fires once at the nearest living enemy within Euclidean range. Ties favor earlier spawns, then the left entrance. Resolve instant damage in cell order before enemies attack the goal that tick. A dead enemy disappears. Once the final pair has spawned and all active routes are clear, grant the reward once to each surviving player and begin the next shared preparation period. Goals keep their damage. There is no final victory.
 
-Each element has one basic tower. Apply the tower's element against the enemy element independently of the builder and enemy model. Fire deals double damage to frost, frost to electricity, electricity to water and water to fire. Reversed pairs deal half damage. All other pairs use base damage.
+Each of the four elements has one basic tower. Apply the tower's element against the enemy element independently of the builder and enemy model. Fire deals double damage to frost, frost to electricity, electricity to water and water to fire. Reversed pairs deal half damage. All other pairs use base damage. Enemies with no element take each tower's base damage (×1). Only enemies can use `NONE`, which has no entry in `strongAgainst`.
 
 Any active teammate may buy a tower in any vacant build cell in their own area. The server validates epoch, area, cell, catalog ID, occupancy and personal balance before charging only the builder. The first accepted placement wins a race for a cell. Orders do not depend on avatar proximity.
 
@@ -38,7 +38,7 @@ Use a non-empty JSON array. Add one object per wave in play order. The list repe
 | --- | --- |
 | `countPerDoor` | Positive integer releases per entrance, bounded by [MAX_PER_DOOR](../backend/src/main/java/game/DefenseWaves.java). Each team faces twice this many enemies. |
 | `enemyType` | Model ID, one of `timur`, `mentor`, `alexander`, `kirill`. |
-| `element` | Independent of the model, one of `electric`, `frost`, `fire`, `water`. |
+| `element` | Independent of the model, one of `none`, `electric`, `frost`, `fire`, `water`. Use `none` for an ordinary enemy. |
 | `speed` | Positive finite movement speed in map units per second. |
 | `spawnIntervalSeconds` | Seconds between releases, rounded to the nearest simulation tick. Allow at least one tick and keep the release schedule within the simulation clock. The first pair appears as preparation ends. |
 
@@ -53,6 +53,8 @@ For match wave n, the base reward is G(n) = 60 × 1.10^(n − 1). The exponent c
 Each kill immediately credits G(n) / `countPerDoor` to the builder of the tower that dealt the lethal hit. A departed builder's towers remain active without paying another player. Removing enemies on elimination awards nothing. Personal balances retain fractional earnings across kills, purchases and waves. Only whole gold is displayed and spendable. A new match resets both the balance and its fractional remainder.
 
 ## Presentation and controls
+
+The wave preview and combat HUD use the same localized enemy label. The model supplies the base name. Electricity adds “AI”, frost adds “Frostbitten”, fire adds “Hot” and water adds “the Diver” to any model. Ordinary enemies keep their base name, show “No element” in the HUD and have a neutral health bar without an elemental emblem, glow or particles.
 
 The wave panel tracks the team's kills against all enemies from both doors. Only lethal hits count. Before clearance the panel shows the personal reward for the current team size. During the next preparation it retains the completed count and actual payout, even if a teammate leaves. The counter resets with the next wave's first pair. The tower toolbar shows personal gold, the Interest rate, estimated next payment, a countdown and a progress bar driven by server ticks. Display reward amounts to at most two decimal places. Yellow numbers rise and fade at paid kills in all visible areas. They show the bounty paid to the tower owner, independent of the viewer.
 
