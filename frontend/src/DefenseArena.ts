@@ -1,5 +1,6 @@
 import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
+import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
 import { useDefense, type DefenseRoom, type Point, type Tower } from './defense';
 import { DefenseView } from './DefenseView';
@@ -18,13 +19,15 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
   const team = initial.players.find(p => p.id === id)!.team;
   const first = team >= 0 ? team : Math.max(0, initial.areas.findIndex(a => a.hp > 0));
   const camera = new DefenseCamera(initial.rules, initial.areas.length, first);
+  const movement = new DefenseMovement(camera, team, initial.epoch, send);
   let pointer: Point | null = null, captured: number | null = null;
-  let sequence = 0, initialized = false, disposed = false;
+  let initialized = false, disposed = false;
   function playable(room: DefenseRoom) {
     return !controls.blocked && room.state === 'PLAYING' && room.areas[team]?.hp > 0;
   }
   function reset() {
     pointer = null;
+    movement.cancel();
     camera.reset();
     if (captured !== null && app.canvas.hasPointerCapture(captured)) app.canvas.releasePointerCapture(captured);
     captured = null;
@@ -40,6 +43,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     }
   }
   function move(event: PointerEvent) {
+    if (event.pointerId === movement.pointerId && !(event.buttons & 2)) movement.cancel();
     if (event.pointerId === captured) {
       if (!(event.buttons & 4) || controls.blocked) { reset(); return; }
       camera.pan(event.clientX, event.clientY);
@@ -48,8 +52,13 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
   }
   function release(event: PointerEvent) {
     if (event.pointerId === captured) reset();
+    if (event.pointerId !== movement.pointerId) return;
+    const room = useDefense.getState().room;
+    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && !controls.selected)
+      movement.release({ x: event.clientX, y: event.clientY });
+    else movement.cancel();
   }
-  function leave() { pointer = null; }
+  function leave() { pointer = null; movement.cancel(); }
   function wheel(event: WheelEvent) {
     event.preventDefault();
     if (controls.blocked || captured !== null) return;
@@ -62,6 +71,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const room = useDefense.getState().room;
     if (!room || room.epoch !== initial.epoch || controls.blocked) return;
     if (event.button === 1) {
+      movement.cancel();
       event.preventDefault(); // Suppress browser autoscroll.
       app.canvas.setPointerCapture(event.pointerId);
       captured = event.pointerId;
@@ -69,15 +79,14 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       return;
     }
     if (!playable(room) || captured !== null) return;
-    const point = camera.local(team, { x: event.clientX, y: event.clientY });
+    pointer = { x: event.clientX, y: event.clientY };
     if (event.button === 2) {
       if (controls.selected) { select(null); return; }
-      if (point.x >= 0 && point.x <= room.rules.width && point.y >= 0 && point.y <= room.rules.height)
-        send({ type: 'move', epoch: room.epoch, seq: ++sequence, ...point });
+      movement.press(event.pointerId, pointer, performance.now());
       return;
     }
     if (event.button !== 0 || !controls.selected) return;
-    const cell = freeCell(room, team, point);
+    const cell = freeCell(room, team, camera.local(team, pointer));
     if (cell < 0) return;
     send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.selected.id });
     select(null);
@@ -110,6 +119,8 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
         controls.focus = -1;
       }
       camera.update(screen, Math.min(.05, clock.deltaMS / 1000));
+      if (!playable(room) || controls.selected) movement.cancel();
+      else if (movement.pointerId !== null) movement.update(pointer, performance.now());
       const { left, top, scale } = camera;
       view.root.scale.set(scale);
       view.root.position.set(-left * scale, -top * scale);

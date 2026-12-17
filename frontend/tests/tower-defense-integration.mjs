@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { Client } from './client.mjs';
+import { DefenseCamera } from '../src/defenseCamera.mjs';
+import { DefenseMovement } from '../src/defenseMovement.mjs';
 
 const clients = [];
 async function open() {
@@ -55,7 +57,15 @@ try {
   await rejected(spectator, { ...build, cell: 2 });
   await rejected(spectator, { type: 'team', team: 1 });
   await rejected(host, { type: 'shuffle' });
-  host.send({ type: 'move', epoch, seq: 1, x: 1200, y: 600 });
+  const camera = new DefenseCamera(host.room.rules, host.room.areas.length, 0);
+  camera.update({ width: 1600, height: 900 }, .016);
+  const movement = new DefenseMovement(camera, 0, epoch, order => host.send(order));
+  const startX = host.room.frame.actors[0].x;
+  movement.press(1, { x: 320, y: 480 }, 0);
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x < startX));
+  const target = { x: 1200 - camera.left, y: 600 - camera.top };
+  movement.update(target, 100);
+  movement.release(target);
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x === 1200 && m.actors[0].y === 600));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
   const shot = spectator.messages.find(m => m.type === 'defense' && m.shots.length).shots[0];
