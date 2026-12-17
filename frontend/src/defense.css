@@ -41,11 +41,26 @@
   background: #0d1b19ed;
 }
 .td-actions .music-volume input { grid-column: 2; }
-.td-info { display: grid; grid-template-columns: auto auto; gap: 5px 12px; max-width: 28vw; padding: 10px 14px; font-size: 14px; }
-.td-info span { grid-row: 2; grid-column: 1 / -1; }
-.td-info .td-wave { display: flex; align-items: center; gap: 5px; grid-row: 3; }
+.td-info { display: grid; gap: 5px; width: min(250px, 30vw); padding: 10px 14px; font-size: 14px; }
+.td-stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.td-life { color: #ffaba2; white-space: nowrap; font-size: .92em; }
+.td-wave { display: flex; align-items: center; gap: 5px; font-size: .94em; }
+.td-wave svg { flex: none; }
+.td-score { display: grid; gap: 3px; border-top: 1px solid #415348; padding-top: 6px; color: #c0d0c3; font-size: .94em; }
+.td-score.cleared .td-stat:last-child { color: var(--lime); font-weight: 700; }
+.td-score.cleared .td-stat:last-child::before { content: '✓'; }
+.td-score.cleared .td-stat:last-child span { flex: 1; }
 .td-info strong { color: var(--lime); }
 .td-info b, .td-tools b { color: #ffda78; }
+.td-bank { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 2px 6px 5px; font-variant-numeric: tabular-nums; }
+.td-bank > b { display: flex; gap: 6px; align-items: center; font-size: 16px; }
+.td-interest { flex: 1 1 150px; font-size: 12px; color: #d3ddce; }
+.td-interest div { display: flex; align-items: baseline; gap: 6px; }
+.td-interest time { margin-left: auto; white-space: nowrap; }
+.td-interest progress { display: block; appearance: none; width: 100%; height: 5px; background: #394539; border: 0; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.td-interest progress::-webkit-progress-bar { background: transparent; }
+.td-interest progress::-webkit-progress-value { background: #ffd266; border-radius: 4px; }
+.td-interest progress::-moz-progress-bar { background: #ffd266; border-radius: 4px; }
 .td-map { display: grid; grid-template-columns: repeat(3, 54px); gap: 6px; padding: 9px; }
 .td-map button { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid #475f53; background: #263d36; color: #e7f2eb; height: 34px; }
 .td-map button[data-alive=false] { color: #95a29c; background: #15241e; }
@@ -80,7 +95,10 @@
   .td-teams button { padding: 10px; }
   .td-top, .td-bottom { left: 8px; right: 8px; font-size: 12px; }
   .td-top { top: 8px; }
-  .td-info { font-size: 12px; max-width: 56vw; }
+  .td-info { font-size: 12px; width: min(210px, 56vw); }
+  .td-bank { padding: 1px 3px 4px; gap: 4px 8px; }
+  .td-bank > b { font-size: 13px; }
+  .td-interest { font-size: 11px; }
   .td-categories { grid-template-columns: repeat(4, 1fr); }
   .td-categories span { position: absolute; clip-path: inset(50%); }
   .td-tools .td-categories button { gap: 0; }

@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { BEAM_MS, defenseWorld, categories, elements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { BEAM_MS, BOUNTY_MS, defenseWorld, categories, elements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { Fly } from './Fly';
@@ -165,14 +165,15 @@ export class DefenseView {
       text.anchor.set(.5);
       this.labels.push(this.root.addChild(text));
     }
-    text.visible = true; text.text = value; text.style.fill = color;
+    text.visible = true; text.alpha = 1; text.text = value; text.style.fill = color;
     text.scale.set(Math.max(1, Math.min(2, .52 / this.root.scale.x)));
     text.position.set(x, y);
+    return text;
   }
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
        selected: Tower | null, hover: number, dt: number) {
-    const { current, previous, received, beams } = defenseWorld;
+    const { current, previous, received, beams, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
     const mix = Math.min(1, (now - received) / 50);
@@ -264,6 +265,17 @@ export class DefenseView {
         g.poly([x - 11, v, x + 11, v, x, v + 13]).fill(color).stroke({ width: 2, color: ink });
       }
       this.label(player.name, layer.x + x, layer.y + y + 67, color);
+    }
+    for (const payout of bounties) {
+      const layer = this.areas[payout.team];
+      if (!layer.visible || payout.until <= now) continue;
+      const age = 1 - (payout.until - now) / BOUNTY_MS;
+      const scale = this.root.scale.x;
+      const x = layer.x + payout.x, y = layer.y + payout.y - (18 + 46 * (1 - (1 - age) ** 2)) / scale;
+      if (x < left - 80 || x > left + w + 80 || y < top - 80 || y > top + h + 80) continue;
+      const text = this.label(payout.label, x, y, 0xffdf48);
+      text.scale.set((.83 + .18 * Math.sin(Math.min(1, age * 4) * Math.PI)) / scale);
+      text.alpha = Math.min(1, (1 - age) * 3);
     }
     for (let i = this.used; i < this.labels.length; i++) this.labels[i].visible = false;
   }

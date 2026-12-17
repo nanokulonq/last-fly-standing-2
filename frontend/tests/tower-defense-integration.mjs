@@ -38,6 +38,11 @@ try {
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
+  assert.equal(host.room.waveSize, 60);
+  assert.equal(host.room.areas[0].waveGold, 120);
+  assert.equal(host.room.rules.interestTicks, 600);
+  assert.equal(host.room.rules.interestPercent, 2);
+  assert.ok(host.room.players.every(p => p.gold === 250 && p.interest === 5));
   const { cells, paths } = host.room.rules;
   assert.equal(cells.length, 288);
   assert.equal(paths.length, 2);
@@ -47,7 +52,7 @@ try {
   host.send(build);
   const rightCell = cells.findIndex(p => Math.hypot(p.x - right[0].x, p.y - right[0].y) < 360);
   guest.send({ ...build, team: 5, cell: rightCell });
-  await guest.wait(c => c.room.players.every(p => p.gold === 900));
+  await guest.wait(c => c.room.players.every(p => p.gold === 75 && p.interest === 1.5));
   await rejected(host, { ...build, cell: .1 });
   await rejected(guest, { ...build, cell: 1 });
   const spectator = await join(host);
@@ -81,10 +86,23 @@ try {
   assert.equal(spectator.room.enemy.model, 'TIMUR');
   assert.equal(spectator.room.enemy.element, 'FIRE');
   assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 55);
-  await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 902));
+  await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 77));
+  assert.equal(spectator.room.areas[0].kills, 1);
+  assert.equal(spectator.room.areas[5].kills, 1);
+  assert.deepEqual(spectator.room.frame.shots, []);
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.some(s => s.bounty)));
+  const paid = spectator.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty);
+  assert.deepEqual(paid.map(s => [s.team, s.target, s.bounty]), [[0, 0, 2], [5, 1, 2]]);
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
-  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
+  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [0, 1, 2, 3]);
+  await spectator.wait(c => c.room.frame.tick >= 600);
+  assert.equal(spectator.room.players[2].interest, 0);
+  for (const player of spectator.room.players.slice(0, 2)) {
+    const balance = 75 + 2 * spectator.room.areas[player.team].kills;
+    assert.equal(player.gold, Math.floor(balance * 1.02));
+    assert.ok(Math.abs(player.interest - balance * 1.02 * .02) < 1e-8);
+  }
   assert.equal(host.frames, 0);
   await host.close();
   await guest.wait(c => c.room.host === guest.id);
@@ -94,6 +112,9 @@ try {
   await guest.wait(c => c.room.players[1].flyClass === 'AQUARIUS');
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
+  assert.equal(spectator.room.areas[0].waveGold, 120);
+  assert.equal(spectator.room.areas[0].kills, 0);
+  assert.ok(spectator.room.players.every(p => p.gold === 250));
   assert.equal(spectator.room.frame.actors.length, 2);
   assert.equal(spectator.room.players[1].team, 0);
   assert.equal(spectator.room.players[1].flyClass, 'AQUARIUS');
@@ -117,6 +138,7 @@ try {
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.frame.actors.length === 12);
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
+  assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   console.log('Tower Defense room, shuffle, movement, construction, spectating, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));
