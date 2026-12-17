@@ -32,6 +32,7 @@ public class GameServer implements WebSocketHandler {
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
+        PendingBalance start;
         Map<Integer, Peer> peers = new LinkedHashMap<>();
         MusicPlayback music = new MusicPlayback(List.of(), new Random());
         Room() { this(new Engine()); }
@@ -41,6 +42,7 @@ public class GameServer implements WebSocketHandler {
     }
     static final class Peer {
         AuthSession auth;
+        PendingBalance settings;
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
@@ -150,7 +152,7 @@ public class GameServer implements WebSocketHandler {
                 p.auth.inRoom = true;
                 boolean snapshot = room.defense == null && room.state() != Engine.State.LOBBY;
                 p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
-                        "canEditSettings", p.auth.canEditSettings())));
+                        "canEditSettings", room.defense == null ? p.auth.canEditSettings() : p.auth.canEditDefense())));
                 broadcast(room);
                 if (snapshot) p.send(room.engine.snapshotFrame(p.binaryVersion == 2));
                 return;
@@ -208,11 +210,54 @@ public class GameServer implements WebSocketHandler {
             case "team" -> game.choose(p.id, integer(m, "team"));
             case "class" -> game.chooseClass(p.id, m.path("class").asText());
             case "shuffle" -> game.shuffle(p.id);
-            case "start" -> game.reset(p.id, true);
-            case "lobby" -> game.reset(p.id, false);
+            case "start" -> {
+                game.requireReset(p.id);
+                if (p.room.start != null) return;
+                if (authDatabase == null) game.reset(p.id, true);
+                else {
+                    p.room.start = new PendingBalance(p, authDatabase.defenseBalance().toFuture());
+                    return;
+                }
+            }
+            case "defenseSettings", "saveDefenseSettings" -> {
+                if (p.auth == null || !p.auth.canEditDefense())
+                    throw new IllegalArgumentException("You do not have permission to change match settings.");
+                if (game.state == Engine.State.PLAYING)
+                    throw new IllegalArgumentException("Wait until the match ends.");
+                if (p.room.start != null || p.settings != null) {
+                    sendBalance(p, null);
+                    return;
+                }
+                Mono<DefenseBalance> request;
+                if (type.equals("defenseSettings")) request = authDatabase.defenseBalance();
+                else {
+                    DefenseBalance balance;
+                    try {
+                        balance = Objects.requireNonNull(DefenseBalance.JSON.treeToValue(m.path("settings"), DefenseBalance.class));
+                    } catch (Exception ex) {
+                        sendBalance(p, null);
+                        return;
+                    }
+                    request = authDatabase.saveDefenseBalance(p.auth, balance);
+                }
+                p.settings = new PendingBalance(p, request.toFuture());
+                return;
+            }
+            case "lobby" -> {
+                if (p.room.start != null) return;
+                game.reset(p.id, false);
+            }
             case "surrender" -> game.surrender(p.id);
             case "build" -> {
                 game.build(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText());
+                return;
+            }
+            case "upgradeTower" -> {
+                game.upgrade(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
+                return;
+            }
+            case "sellTower" -> {
+                game.sell(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
             case "move" -> {
@@ -223,6 +268,39 @@ public class GameServer implements WebSocketHandler {
             default -> throw new IllegalArgumentException("Unknown message type.");
         }
         broadcast(p.room);
+    }
+
+    // At most one editor request per peer and one start per room. Only the game loop consumes completions.
+    private record PendingBalance(Peer peer, CompletableFuture<DefenseBalance> result) {
+        DefenseBalance completed() {
+            try { return result.getNow(null); }
+            catch (CompletionException ex) {
+                System.err.println("Could not access defense settings: " + ex.getCause());
+                return null;
+            }
+        }
+    }
+
+    private void sendBalance(Peer peer, DefenseBalance balance) {
+        try {
+            peer.send(json.writeValueAsString(balance == null ? Map.of("type", "defenseSettings", "failed", true)
+                    : Map.of("type", "defenseSettings", "settings", balance)));
+        } catch (Exception ex) { peer.closed = true; }
+    }
+
+    private void finishStart(Room room) throws com.fasterxml.jackson.core.JsonProcessingException {
+        PendingBalance start = room.start;
+        if (!start.result.isDone()) return;
+        room.start = null;
+        Peer p = start.peer;
+        if (p.closed || p.room != room || p.id != room.defense.host || !p.auth.valid()) return;
+        DefenseBalance balance = start.completed();
+        if (balance == null) {
+            p.send(json.writeValueAsString(Map.of("type", "error", "message", "Could not load defense settings.")));
+            return;
+        }
+        room.defense.start(p.id, balance);
+        broadcast(room);
     }
 
     private void requireSettingsPermission(Peer peer) {
@@ -250,7 +328,12 @@ public class GameServer implements WebSocketHandler {
                 if (p.auth != null && !p.auth.valid()) p.closed = true;
                 if (now - p.lastSeen > 20_000_000_000L || (p.room == null && now - p.connected > 15_000_000_000L)) p.closed = true;
                 if (p.closed) disconnect(p);
+                else if (p.settings != null && p.settings.result.isDone()) {
+                    sendBalance(p, p.settings.completed());
+                    p.settings = null;
+                }
             }
+            for (Room room : rooms.values()) if (room.start != null) finishStart(room);
             int steps = 0;
             while (accumulator >= Engine.DT && steps++ < 5) {
                 for (Room room : rooms.values()) {

@@ -1,7 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { flyPair } from './Fly';
 import { mentorTextures } from './Mentor';
-import { flies, type FlyClass } from './defense';
+import { fireArt, flies, type FlyClass } from './defense';
 import { walkerParts } from './DefenseEnemies';
 import { sharedLoad } from './sharedLoad.mjs';
 import type { DefenseRoom, Point } from './defense';
@@ -24,7 +24,7 @@ function lightTexture() {
 }
 
 export const loadDefenseArt = sharedLoad(async () => {
-  const [floor, skins, mentor, timur, kirill, shirt] = await Promise.all([
+  const [floor, skins, mentor, timur, kirill, shirt, fire, fireShot, burn] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
       const pair = await flyPair(flies[id].skin);
@@ -35,9 +35,12 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/timur/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
+    Promise.all([1, 2, 3, 4].map(level => Assets.load<Texture>(fireArt(level)))),
+    Assets.load<Texture>('/assets/td/fire-shot.svg'),
+    Assets.load<Texture>('/assets/td/burn.svg'),
   ]);
   return {
-    floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor,
+    floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor, fire, fireShot, burn,
     timur: walkerParts(timur, 100, 180, 51, 134),
     kirill: walkerParts(kirill, 124, 184, 62, 137, shirt),
   };

@@ -30,16 +30,21 @@ final class TowerDefense {
     }
 
     static final class Turret {
-        final Tower type;
-        final int owner;
-        int readyAt;
-        Turret(Tower type, int owner) { this.type = type; this.owner = owner; }
+        Tower type;
+        int owner, invested;
+        double readyAt;
+        final BitSet fireHits = new BitSet();
+        int level = 1;
+        Turret(Tower type, int owner) { this.type = type; this.owner = owner; invested = type.cost(); }
+        double refund() { return invested * .8; }
     }
 
     static final class Creep {
         final Enemy type;
         double hp;
         int attackAt, segment;
+        int burnUntil, nextBurn, burnOwner;
+        double burnDamage;
         final int spawnedAt;
         final List<Knot> route;
         double x, y;
@@ -89,7 +94,7 @@ final class TowerDefense {
     boolean dirty;
     final List<Shot> shots = new ArrayList<>();
 
-    private final DefenseContent content;
+    private DefenseContent content;
     TowerDefense(DefenseContent content) {
         this.content = content;
         Arrays.setAll(lanes, i -> new Lane());
@@ -159,9 +164,19 @@ final class TowerDefense {
         }
     }
 
-    void reset(int id, boolean start) {
+    void requireReset(int id) {
         if (id != host) throw new IllegalArgumentException("Only the host can do that.");
         if (state == Engine.State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
+    }
+
+    void start(int id, DefenseBalance balance) {
+        requireReset(id);
+        content = content.withBalance(balance);
+        reset(id, true);
+    }
+
+    void reset(int id, boolean start) {
+        requireReset(id);
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
         tick = wave = spawned = nextPairAt = 0;
@@ -230,6 +245,39 @@ final class TowerDefense {
         dirty = true;
     }
 
+    private Turret ownedTower(int id, int epoch, int team, int cell, int level) {
+        Member m = members.get(id);
+        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || team != m.team
+                || cell < 0 || cell >= CELLS.size())
+            throw new IllegalArgumentException("Cannot change this tower.");
+        Turret turret = lanes[team].towers[cell];
+        if (turret == null || turret.level != level || (turret.owner != id && members.containsKey(turret.owner)))
+            throw new IllegalArgumentException("Cannot change this tower.");
+        return turret;
+    }
+
+    void sell(int id, int epoch, int team, int cell, int level) {
+        Turret turret = ownedTower(id, epoch, team, cell, level);
+        members.get(id).earn(turret.refund());
+        lanes[team].towers[cell] = null;
+        dirty = true;
+    }
+
+    void upgrade(int id, int epoch, int team, int cell, int level) {
+        Turret turret = ownedTower(id, epoch, team, cell, level);
+        Member m = members.get(id);
+        if (!turret.type.id().equals("FIRE_BASIC") || level >= content.balance().fire().size())
+            throw new IllegalArgumentException("Cannot upgrade this tower.");
+        Tower next = content.balance().fireTower(level);
+        if (m.gold < next.cost()) throw new IllegalArgumentException("Not enough gold.");
+        m.gold -= next.cost();
+        turret.type = next;
+        turret.invested += next.cost();
+        turret.level++;
+        turret.owner = id;
+        dirty = true;
+    }
+
     void step() {
         if (state != Engine.State.PLAYING) return;
         tick++;
@@ -250,6 +298,7 @@ final class TowerDefense {
             for (Lane lane : lanes) if (lane.hp > 0) {
                 lane.kills = 0;
                 lane.clearedReward = 0;
+                for (Turret turret : lane.towers) if (turret != null) turret.fireHits.clear();
                 if (lane.enemies.length != waveSize) lane.enemies = new Creep[waveSize];
             }
             nextPairAt = tick;
@@ -269,10 +318,21 @@ final class TowerDefense {
 
     private void fight(int team, Lane lane) {
         boolean occupied = false;
-        for (Creep creep : lane.enemies) {
+        for (int slot = 0; slot < spawned; slot++) {
+            Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
-            occupied = true;
             if (creep.attackAt == 0) creep.advance(tick);
+            if (creep.nextBurn == tick) {
+                creep.nextBurn += 60;
+                creep.hp -= creep.burnDamage;
+                if (creep.hp <= 0) {
+                    double paid = kill(lane, slot, creep.burnOwner);
+                    if (paid > 0) recordShot(team, -1, slot, creep, paid);
+                    continue;
+                }
+            }
+            if (creep.burnUntil == tick) creep.nextBurn = 0;
+            occupied = true;
         }
         if (!occupied) return;
 
@@ -294,20 +354,15 @@ final class TowerDefense {
             }
             if (target < 0) continue;
             Creep creep = lane.enemies[target];
-            turret.readyAt = tick + turret.type.reloadTicks();
-            double paid = 0;
-            creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
-            if (creep.hp <= 0) {
-                lane.enemies[target] = null;
-                lane.kills++;
-                dirty = true;
-                Member owner = members.get(turret.owner);
-                if (owner != null) {
-                    owner.earn(bounty);
-                    paid = bounty;
-                }
+            // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
+            turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
+            if (turret.type.id().equals("FIRE_BASIC")) {
+                if (turret.fireHits.get(target)) ignite(lane, creep, turret);
+                else turret.fireHits.set(target);
             }
-            if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, target, creep.x, creep.y, tick, paid));
+            creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
+            double paid = creep.hp <= 0 ? kill(lane, target, turret.owner) : 0;
+            recordShot(team, i, target, creep, paid);
         }
 
         for (Creep creep : lane.enemies) {
@@ -317,6 +372,39 @@ final class TowerDefense {
             dirty = true;
             if (lane.hp <= 0) { lane.eliminate(); break; }
         }
+    }
+
+    private void ignite(Lane lane, Creep target, Turret turret) {
+        var level = content.balance().fire().get(turret.level - 1);
+        if (level.burnDamage() == 0) return;
+        int radiusSquared = level.burnRadius() * level.burnRadius();
+        for (int slot = 0; slot < spawned; slot++) {
+            Creep c = lane.enemies[slot];
+            if (c == null || c.spawnedAt == tick) continue;
+            double dx = target.x - c.x, dy = target.y - c.y;
+            if (dx * dx + dy * dy > radiusSquared) continue;
+            double damage = level.burnDamage() * Element.FIRE.multiplier(c.type.element());
+            if (c.nextBurn == 0 || damage > c.burnDamage) {
+                c.burnOwner = turret.owner;
+                c.burnDamage = damage;
+            }
+            if (c.nextBurn == 0) c.nextBurn = tick + 60;
+            c.burnUntil = tick + content.balance().burnSeconds() * 60;
+        }
+    }
+
+    private double kill(Lane lane, int slot, int ownerId) {
+        lane.enemies[slot] = null;
+        lane.kills++;
+        dirty = true;
+        Member owner = members.get(ownerId);
+        if (owner == null) return 0;
+        owner.earn(bounty);
+        return bounty;
+    }
+
+    private void recordShot(int team, int cell, int target, Creep creep, double paid) {
+        if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, cell, target, creep.x, creep.y, tick, paid));
     }
 
     private void checkWave() {
@@ -346,10 +434,11 @@ final class TowerDefense {
 
     // Only structural changes require the roster, economy and built cells.
     record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass) {}
-    record Building(int cell, String type) {}
+    record Building(int cell, String type, int level, int owner, double refund) {}
     record Area(int hp, int kills, double waveGold, List<Building> towers) {}
     record Position(int id, double x, double y) {}
-    record Target(int team, int id, int route, double x, double y, double hp) {}
+    record Target(int team, int id, int route, double x, double y, double hp,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) double bounty) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
@@ -365,7 +454,7 @@ final class TowerDefense {
             if (lanes[i].hp <= 0) continue;
             for (int slot = 0; slot < spawned; slot++) {
                 Creep c = lanes[i].enemies[slot];
-                if (c != null) enemies.add(new Target(i, slot, slot % ROUTES.size(), c.x, c.y, c.hp));
+                if (c != null) enemies.add(new Target(i, slot, slot % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0));
             }
         }
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots));
@@ -380,8 +469,10 @@ final class TowerDefense {
         for (int team = 0; team < lanes.length; team++) {
             Lane lane = lanes[team];
             List<Building> built = new ArrayList<>();
-            for (int i = 0; i < lane.towers.length; i++)
-                if (lane.towers[i] != null) built.add(new Building(i, lane.towers[i].type.id()));
+            for (int i = 0; i < lane.towers.length; i++) {
+                Turret turret = lane.towers[i];
+                if (turret != null) built.add(new Building(i, turret.type.id(), turret.level, turret.owner, turret.refund()));
+            }
             double waveGold = lane.hp <= 0 ? 0 : lane.clearedReward > 0 ? lane.clearedReward : personalReward(team);
             areas.add(new Area(lane.hp, lane.kills, waveGold, built));
         }

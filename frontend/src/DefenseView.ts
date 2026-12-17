@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BEAM_MS, BOUNTY_MS, defenseWorld, categories, elements, enemyElements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
@@ -40,7 +40,29 @@ function idleAim(p: Point, paths: Point[][]) {
   return angle;
 }
 
-type Mount = { base: Graphics; head: Graphics; range: number; color: number; born: number; fired: number };
+type Mount = { base: Graphics; head: Container; range: number; color: number; born: number; fired: number;
+  type: string; level: number; projectile?: Sprite };
+
+function fireHead(texture: Texture) {
+  const head = new Container();
+  const fly = head.addChild(new Sprite(texture));
+  fly.anchor.set(.5);
+  fly.rotation = Math.PI / 2;
+  fly.width = fly.height = 111;
+  return head;
+}
+
+function fireShot(sprite: Sprite, g: Graphics, from: Point, to: Point, age: number) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const start = Math.min(.5, 40 / Math.max(1, Math.hypot(dx, dy)));
+  const t = start + (1 - start) * Math.min(1, age / .75);
+  sprite.visible = true;
+  sprite.rotation = Math.atan2(dy, dx);
+  sprite.position.set(from.x + dx * t, from.y + dy * t);
+  sprite.alpha = Math.min(1, (1 - age) * 4);
+  if (age >= .75) g.circle(to.x, to.y, 26 + 100 * (age - .75))
+    .fill({ color: 0xff7322, alpha: .5 * sprite.alpha }).stroke({ width: 5, color: 0xffde5c, alpha: sprite.alpha });
+}
 
 class AreaView extends Container {
   readonly ward: Ward;
@@ -54,6 +76,8 @@ class AreaView extends Container {
   readonly overlay = new Graphics();
   readonly previews = new Map<Element, ReturnType<typeof turretParts> & { root: Container }>();
   readonly structures = new Container();
+  readonly shots = new Container();
+  private buildings?: DefenseRoom['areas'][number]['towers'];
   highlighted = false;
 
   constructor(readonly art: DefenseArt, room: DefenseRoom, readonly team: number) {
@@ -66,11 +90,15 @@ class AreaView extends Container {
       const parts = turretParts(elements[element].color);
       const root = this.addChild(new Container());
       root.addChild(parts.base, parts.head);
+      if (element === 'FIRE') {
+        parts.head.visible = false;
+        root.addChild(fireHead(art.fire[0]));
+      }
       root.alpha = .75;
       root.visible = false;
       this.previews.set(element, { root, ...parts });
     }
-    this.addChild(this.crowd, this.overlay);
+    this.addChild(this.crowd, this.shots, this.overlay);
     this.refresh(room, false, 0);
   }
 
@@ -88,23 +116,47 @@ class AreaView extends Container {
   refresh(room: DefenseRoom, highlighted: boolean, now: number) {
     const { cells, towers, paths } = room.rules;
     const buildings = room.areas[this.team].towers;
-    if (this.mounts.size === buildings.length && highlighted === this.highlighted) return;
+    if (this.buildings === buildings && highlighted === this.highlighted) return;
+    this.buildings = buildings;
     this.highlighted = highlighted;
     this.pads.clear();
-    for (const { cell, type } of buildings) {
-      if (this.mounts.has(cell)) continue;
-      const p = cells[cell], { range, element } = towers.find(t => t.id === type)!;
+    const remaining = new Set(this.mounts.keys());
+    for (const { cell, type, level } of buildings) {
+      const current = this.mounts.get(cell);
+      if (current?.type === type && current.level === level) { remaining.delete(cell); continue; }
+      const p = cells[cell], tower = towers.find(t => t.id === type)!;
+      const { element } = tower;
+      const fire = type === 'FIRE_BASIC' ? room.rules.balance.fire[level - 1] : null;
       const parts = this.previews.get(element)!;
       const base = this.structures.addChild(parts.base.clone());
-      const head = this.structures.addChild(parts.head.clone());
+      const head = this.structures.addChild(fire ? fireHead(this.art.fire[level - 1]) : parts.head.clone());
+      const projectile = fire ? this.shots.addChild(new Sprite(this.art.fireShot)) : undefined;
+      if (projectile) {
+        projectile.anchor.set(.76, .5);
+        projectile.scale.set(.42 + level * .055);
+        projectile.visible = false;
+      }
       base.position.copyFrom(p);
       head.position.copyFrom(p);
-      head.rotation = idleAim(p, paths);
-      this.mounts.set(cell, { base, head, range, color: elements[element].color, born: now, fired: -Infinity });
+      head.rotation = current?.head.rotation ?? idleAim(p, paths);
+      this.mounts.set(cell, { type, level, base, head, projectile, range: fire?.range ?? tower.range,
+        color: elements[element].color, born: now, fired: -Infinity });
+      if (current) this.removeMount(current);
+      remaining.delete(cell);
+    }
+    for (const cell of remaining) {
+      this.removeMount(this.mounts.get(cell)!);
+      this.mounts.delete(cell);
     }
     if (highlighted) cells.forEach((cell, i) => {
       if (!this.mounts.has(i)) pad(this.pads, cell, colors[this.team]);
     });
+  }
+
+  private removeMount(mount: Mount) {
+    mount.base.destroy();
+    mount.head.destroy({ children: true });
+    mount.projectile?.destroy();
   }
 
   animateTowers(now: number, dt: number) {
@@ -172,7 +224,7 @@ export class DefenseView {
   }
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
-       selected: Tower | null, hover: number, dt: number) {
+       selected: Tower | null, hover: number, dt: number, inspected: number) {
     const { current, previous, received, beams, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
@@ -218,14 +270,24 @@ export class DefenseView {
         preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : idleAim(cells[hover], paths);
       }
 
+      const focus = mine === team ? layer.mounts.get(inspected) : null;
+      if (focus) {
+        const { x, y } = focus.base;
+        g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
+        g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
+      }
+      for (const child of layer.shots.children) child.visible = false;
       for (const beam of beams) if (beam.team === team && beam.until > now) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
-        if (mount && mount.fired < beam.until - BEAM_MS) {
+        if (!mount) continue;
+        if (mount.fired < beam.until - BEAM_MS) {
           mount.fired = beam.until - BEAM_MS;
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
-        hits.add(beam.target);
-        shot(g, cell, beam, (beam.until - now) / BEAM_MS, mount?.color ?? color);
+        const fade = (beam.until - now) / BEAM_MS;
+        if (!mount.projectile || fade <= .25) hits.add(beam.target);
+        if (mount.projectile) fireShot(mount.projectile, g, cell, enemies[beam.target] ?? beam, 1 - fade);
+        else shot(g, cell, beam, fade, mount.color);
       }
       layer.animateTowers(now, dt);
       let used = 0;
@@ -242,7 +304,7 @@ export class DefenseView {
         rig.visible = true;
         rig.position.set(x, y);
         rig.update(time + enemy.id * .37, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
-          x === goal.x && y === goal.y, flash);
+          x === goal.x && y === goal.y, flash, enemy.burning);
         g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
         g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);
         if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);

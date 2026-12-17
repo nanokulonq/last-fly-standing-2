@@ -29,12 +29,17 @@ export const flies = {
   AQUARIUS: { name: 'Aquarius', skin: 'aquafly', element: 'WATER' },
 } as const;
 export type FlyClass = keyof typeof flies;
-export type Choice = Element | Tower | null;
+export type Choice = Element | Tower | number | null;
+export type FireLevel = { damage: number; burnDamage: number; cost: number; range: number; burnRadius: number };
+export type DefenseBalance = { enemyHp: number; burnSeconds: number; attacksPerSecond: number; fire: FireLevel[] };
+export const fireArt = (level: number) => `/assets/td/fire-${level}.svg`;
+export const useBalance = create<{ saved: DefenseBalance | null; pending: boolean; failed: boolean }>(
+  () => ({ saved: null, pending: false, failed: false }));
 export type Tower = { id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
 export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; route: number; hp: number })[];
+  enemies: (Point & { team: number; id: number; route: number; hp: number; burning?: boolean })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number })[];
 };
 export type DefenseRoom = {
@@ -43,9 +48,9 @@ export type DefenseRoom = {
   wave: number; waveSize: number; spawnAt: number; frame: DefenseFrame;
   enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL'; label: string; element: keyof typeof enemyElements; hp: number } | null;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
-    goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[] };
+    goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass }[];
-  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string }[] }[];
+  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number }[] }[];
 };
 
 export const useDefense = create<{ room: DefenseRoom | null; countdown: number; interestTick: number }>(
@@ -58,6 +63,8 @@ export const defenseWorld = {
 
 export function receiveDefense(room: DefenseRoom | null) {
   const prior = useDefense.getState().room;
+  if (!room || prior?.code !== room.code || room.state === 'PLAYING' && prior?.state !== 'PLAYING')
+    useBalance.setState({ saved: null, pending: false, failed: false });
   if (!room || prior?.code !== room.code || prior.epoch !== room.epoch || room.state !== 'PLAYING') {
     defenseWorld.previous = defenseWorld.current = null;
     defenseWorld.joinedAt = room?.frame.tick ?? 0;
@@ -82,7 +89,8 @@ export function receiveFrame(frame: DefenseFrame) {
   while (world.bounties.length && world.bounties[0].until <= now) world.bounties.shift();
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
-    if (world.beams.length < room.areas.length * room.rules.cells.length) world.beams.push({ ...shot, until: now + BEAM_MS });
+    if (shot.cell >= 0 && world.beams.length < room.areas.length * room.rules.cells.length)
+      world.beams.push({ ...shot, until: now + BEAM_MS });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
       world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + goldAmount(shot.bounty), until: now + BOUNTY_MS });
     }

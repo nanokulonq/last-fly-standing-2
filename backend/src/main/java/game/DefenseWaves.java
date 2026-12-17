@@ -31,8 +31,8 @@ final class DefenseWaves {
                 throw new IllegalArgumentException("spawnIntervalSeconds must allow at least one tick and fit the wave clock");
         }
 
-        Wave wave(int number) {
-            return new Wave(enemyType.enemy(element, number, speed), countPerDoor,
+        Wave wave(int number, int startingHp) {
+            return new Wave(enemyType.enemy(element, number, speed, startingHp), countPerDoor,
                     (int) Math.round(spawnIntervalSeconds / Engine.DT));
         }
     }
@@ -60,7 +60,8 @@ final class DefenseWaves {
             for (int i = 0; i < values.length; i++)
                 if (values[i] == null) throw new IOException("Missing wave " + (i + 1));
             List<Definition> waves = List.of(values);
-            return new DefenseContent(TOWERS, number -> waves.get((number - 1) % waves.size()).wave(number));
+            return new DefenseContent(TOWERS, (number, hp) -> waves.get((number - 1) % waves.size()).wave(number, hp),
+                    DefenseBalance.DEFAULT);
         } catch (IOException ex) {
             throw new IllegalStateException("Invalid TD waves in " + (bundled ? "bundled " + FILE : file) + ": " + ex.getMessage(), ex);
         }

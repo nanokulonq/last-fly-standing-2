@@ -50,6 +50,11 @@ final class AuthDatabase {
             try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("PRAGMA journal_mode=WAL"); }
             Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration")
                     .cleanDisabled(true).validateMigrationNaming(true).load().migrate();
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
+                    "INSERT OR IGNORE INTO defense_balance(id, settings) VALUES (1, ?)")) {
+                p.setString(1, DefenseBalance.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+                p.executeUpdate();
+            }
         } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }
     }
     private Connection connection() throws SQLException {
@@ -59,6 +64,28 @@ final class AuthDatabase {
         return c;
     }
     <T> Mono<T> execute(Callable<T> action) { return Mono.fromCallable(action).subscribeOn(io); }
+
+    Mono<DefenseBalance> defenseBalance() {
+        return execute(() -> {
+            try (Connection c = connection(); Statement s = c.createStatement();
+                 ResultSet rows = s.executeQuery("SELECT settings FROM defense_balance WHERE id=1")) {
+                if (!rows.next()) throw new SQLException("Missing defense balance");
+                return Objects.requireNonNull(DefenseBalance.JSON.readValue(rows.getString(1), DefenseBalance.class));
+            }
+        });
+    }
+
+    Mono<DefenseBalance> saveDefenseBalance(AuthSession auth, DefenseBalance balance) {
+        return execute(() -> {
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
+                    "UPDATE defense_balance SET settings=? WHERE id=1")) {
+                if (!auth.canEditDefense()) throw new AuthFailure(403, "You do not have permission to change match settings.");
+                p.setString(1, DefenseBalance.JSON.writeValueAsString(balance));
+                if (p.executeUpdate() != 1) throw new SQLException("Missing defense balance");
+                return balance;
+            }
+        });
+    }
     String randomToken() { byte[] bytes = new byte[32]; random.nextBytes(bytes); return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
     static String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }

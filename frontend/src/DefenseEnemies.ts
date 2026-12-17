@@ -96,6 +96,7 @@ export class DefenseEnemy extends Container {
   private readonly pose: (time: number, moving: boolean) => void;
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
+  private readonly flames: Sprite;
 
   constructor(art: DefenseArt, enemy: Enemy) {
     super();
@@ -109,9 +110,14 @@ export class DefenseEnemy extends Container {
     }
     this.pose = character(this.addChild(this.body), enemy.model, art);
     if (enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
+    this.flames = this.addChild(new Sprite(art.burn));
+    this.flames.anchor.set(.5, 1);
+    this.flames.y = 56;
   }
 
-  update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number) {
+  update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number, burning = false) {
+    this.flames.visible = burning;
+    if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
     this.pose(time, !attacking);
     this.body.tint = hit ? 0xff958b : 0xffffff;

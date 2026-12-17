@@ -4,8 +4,8 @@ import { DefenseCamera } from '../src/defenseCamera.mjs';
 import { DefenseMovement } from '../src/defenseMovement.mjs';
 
 const clients = [];
-async function open() {
-  const c = await new Client({ role: 'user' }).open();
+async function open(role = 'user') {
+  const c = await new Client({ role }).open();
   clients.push(c);
   return c;
 }
@@ -19,6 +19,71 @@ async function rejected(client, command) {
   const from = client.messages.length;
   client.send(command);
   await client.wait(c => c.messages.slice(from).some(m => m.type === 'error'));
+}
+
+async function balanceRequest(client, settings) {
+  const from = client.messages.length;
+  client.send(settings ? { type: 'saveDefenseSettings', settings } : { type: 'defenseSettings' });
+  return client.wait(c => c.messages.slice(from).find(m => m.type === 'defenseSettings'));
+}
+
+// Only change installation-wide values on the isolated auth fixture.
+async function checkFireBalance() {
+  const host = await open(), admin = await open('admin');
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  admin.send({ type: 'join', code: host.room.code });
+  await admin.wait(c => c.room);
+  assert.equal(host.messages.find(m => m.type === 'welcome').canEditSettings, false);
+  assert.equal(admin.messages.find(m => m.type === 'welcome').canEditSettings, true);
+  const original = (await balanceRequest(admin)).settings;
+  const draft = structuredClone(original);
+  draft.enemyHp = 310;
+  draft.attacksPerSecond = 2.5;
+  draft.fire[0].cost = 80;
+  draft.fire[1].cost = 120;
+  draft.fire[1].range = 500;
+  await rejected(host, { type: 'saveDefenseSettings', settings: draft, role: 'admin' });
+  assert.ok((await balanceRequest(admin, { ...draft, enemyHp: 1.5 })).failed);
+  assert.ok((await balanceRequest(admin, { ...draft, attacksPerSecond: 0 })).failed);
+  assert.ok((await balanceRequest(admin, { ...draft, fire: draft.fire.slice(1) })).failed);
+  assert.deepEqual((await balanceRequest(admin)).settings, original);
+  const editor = await open('admin');
+  editor.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await editor.wait(c => c.room);
+  try {
+    assert.deepEqual((await balanceRequest(admin, draft)).settings, draft);
+    host.send({ type: 'start' });
+    await admin.wait(c => c.room.state === 'PLAYING');
+    assert.equal(admin.room.enemy.hp, 310);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'FIRE_BASIC').reloadTicks, 24);
+    await rejected(admin, { type: 'saveDefenseSettings', settings: original });
+    assert.deepEqual((await balanceRequest(editor, original)).settings, original);
+    const cell = { team: 0, cell: 0, epoch: admin.room.epoch };
+    host.send({ ...cell, type: 'build', tower: 'FIRE_BASIC' });
+    await admin.wait(c => c.room.areas[0].towers.length);
+    assert.equal(admin.room.players[0].gold, 170);
+    const upgrade = { ...cell, type: 'upgradeTower', level: 1 };
+    await rejected(admin, upgrade);
+    host.send(upgrade);
+    await admin.wait(c => c.room.areas[0].towers[0]?.level === 2);
+    assert.equal(admin.room.players[0].gold, 50);
+    assert.equal(admin.room.rules.balance.fire[1].range, 500);
+    await rejected(host, upgrade);
+    const sell = { ...cell, type: 'sellTower', level: 2 };
+    await rejected(admin, sell);
+    host.send(sell);
+    await admin.wait(c => !c.room.areas[0].towers.length);
+    assert.equal(admin.room.players[0].gold, 210);
+    host.send({ type: 'surrender' });
+    await host.wait(c => c.room.state === 'DEFEAT');
+    host.send({ type: 'start' });
+    await host.wait(c => c.room.epoch > cell.epoch);
+    assert.equal(host.room.enemy.hp, original.enemyHp);
+    assert.deepEqual(host.room.rules.balance, original);
+  } finally {
+    await balanceRequest(editor, original);
+  }
 }
 
 try {
@@ -142,6 +207,7 @@ try {
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
   assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
+  if (process.env.GAME_TEST_AUTH_URL) await checkFireBalance();
   console.log('Tower Defense room, shuffle, movement, construction, spectating, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));
