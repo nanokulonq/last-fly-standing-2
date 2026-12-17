@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.*;
 
-/** Room-owned presentation clock, reselected at wave boundaries. */
+/** Room-owned presentation clock. An epoch spans a Classic wave or a whole defense match. */
 final class MusicPlayback {
     record Track(String id, double duration) {}
     record State(String track, long serial, double position, boolean loop) {}
@@ -32,12 +32,22 @@ final class MusicPlayback {
     private final Random random;
     private final ArrayDeque<Track> queue = new ArrayDeque<>();
     private Track current, previous;
-    private int waveEpoch = -1;
+    private int playbackEpoch = -1;
     private boolean loop;
     private long started, serial;
 
-    MusicPlayback(List<Track> tracks, Random random) {
+    private MusicPlayback(Random random) {
         this.random = random;
+    }
+
+    static MusicPlayback shuffled(List<Track> tracks, Random random) {
+        var music = new MusicPlayback(random);
+        music.playlist.addAll(tracks);
+        return music;
+    }
+
+    MusicPlayback(List<Track> tracks, Random random) {
+        this(random);
         for (var track : tracks) {
             String filename = track.id().substring(track.id().lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
             String encounter = BOSS_PREFIXES.entrySet().stream().filter(entry -> filename.startsWith(entry.getKey()))
@@ -47,16 +57,17 @@ final class MusicPlayback {
         }
     }
 
+    boolean stop() {
+        boolean changed = current != null;
+        current = null; queue.clear(); playbackEpoch = -1; loop = false;
+        return changed;
+    }
+
     boolean update(String encounter, int epoch, long now) {
-        if (encounter == null) {
+        if (epoch != playbackEpoch) {
             boolean changed = current != null;
-            current = null; queue.clear(); waveEpoch = -1; loop = false;
-            return changed;
-        }
-        if (epoch != waveEpoch) {
-            boolean changed = current != null;
-            waveEpoch = epoch; queue.clear();
-            Track theme = themes.get(encounter);
+            playbackEpoch = epoch; queue.clear();
+            Track theme = encounter == null ? null : themes.get(encounter);
             current = null;
             loop = theme != null;
             if (loop) select(theme, now);

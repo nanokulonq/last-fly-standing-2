@@ -312,7 +312,8 @@ function App() {
   const [soundVolume, onSoundVolumeChange] = useState(() => loadVolume(SOUND_VOLUME_KEY, DEFAULT_SOUND_VOLUME));
   useEffect(() => { saveVolume(MUSIC_VOLUME_KEY, volume); }, [volume]);
   useEffect(() => { setSoundVolume(soundVolume); saveVolume(SOUND_VOLUME_KEY, soundVolume); }, [soundVolume]);
-  useBackgroundMusic(connected && classic?.state === 'PLAYING' ? classic.music : null, volume);
+  useBackgroundMusic(connected && room?.state === 'PLAYING' ? room.music : null, volume);
+  const musicVolume = <AudioVolume label="Music" volume={volume} onVolumeChange={onVolumeChange} compact={defense?.state === 'PLAYING'}/>;
   const audio = { volume, onVolumeChange, soundVolume, onSoundVolumeChange };
   const inMatch = room !== null && room.state !== 'LOBBY';
   return <div className={`app${inMatch ? ' app--match' : ''}`}>{!inMatch && <header>
@@ -326,8 +327,8 @@ function App() {
     {error && <div className="error" role="alert"><span>{errorText(error)}</span><button aria-label={t("Dismiss error")} onClick={() => useGame.setState({ error: '' })}>×</button></div>}
     <AchievementToast/>
     {defense ? defense.state === 'LOBBY'
-      ? <DefenseLobby room={defense} invite={<Invite code={defense.code}/>}/>
-      : <DefenseMatch key={defense.epoch} room={defense} Confirmation={SurrenderConfirmation}/>
+      ? <DefenseLobby room={defense} invite={<Invite code={defense.code}/>} musicVolume={musicVolume}/>
+      : <DefenseMatch key={defense.epoch} room={defense} Confirmation={SurrenderConfirmation} musicVolume={musicVolume}/>
       : !classic ? <Entry/> : classic.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
     {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>{t("Connection lost")}</h2><p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p><button className="primary" onClick={() => disconnect()}>{t("Back to start")}</button></section></div>}
     </div>;

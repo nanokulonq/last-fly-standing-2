@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MusicState } from './store';
 
 export type Point = { x: number; y: number };
 export const BEAM_MS = 190;
@@ -26,6 +27,7 @@ export type DefenseFrame = {
   shots: (Point & { team: number; target: number; cell: number; tick: number })[];
 };
 export type DefenseRoom = {
+  music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
   wave: number; spawnAt: number; frame: DefenseFrame;
   enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL'; label: string; element: Element; hp: number } | null;
