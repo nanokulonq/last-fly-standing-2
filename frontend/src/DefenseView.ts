@@ -10,13 +10,44 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
   if (fraction > 0) g.roundRect(x - 57, y + 4, 114 * fraction, 10, 5).fill(color);
 }
 
+type Enemy = DefenseRoom['frame']['enemies'][number];
+
+function nearestTarget(point: Point, enemies: (Enemy | undefined)[], range: number) {
+  let target: Enemy | undefined, nearest = Infinity;
+  for (const enemy of enemies) {
+    if (!enemy) continue;
+    const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
+    if (distance > range || distance >= nearest) continue;
+    target = enemy;
+    nearest = distance;
+  }
+  return target;
+}
+
+// Idle barrels face the closest point on either corridor, even along long straights.
+function idleAim(p: Point, paths: Point[][]) {
+  let angle = 0, nearest = Infinity;
+  for (const path of paths) for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const x = Math.max(Math.min(a.x, b.x), Math.min(p.x, Math.max(a.x, b.x)));
+    const y = Math.max(Math.min(a.y, b.y), Math.min(p.y, Math.max(a.y, b.y)));
+    const distance = Math.hypot(x - p.x, y - p.y);
+    if (distance < nearest) {
+      nearest = distance;
+      angle = Math.atan2(y - p.y, x - p.x);
+    }
+  }
+  return angle;
+}
+
 type Mount = { base: Graphics; head: Graphics; range: number; born: number; fired: number };
 
 class AreaView extends Container {
   readonly ward: Ward;
   readonly pads = new Graphics();
   readonly mounts = new Map<number, Mount>();
-  readonly crawler: Crawler;
+  readonly crawlers: Crawler[];
+  readonly enemies: (Enemy | undefined)[] = [];
   readonly overlay = new Graphics();
   readonly preview: Container;
   readonly parts: ReturnType<typeof turretParts>;
@@ -32,14 +63,17 @@ class AreaView extends Container {
     this.preview = new Container();
     this.preview.addChild(this.parts.base, this.parts.head);
     this.preview.alpha = .75;
-    this.crawler = new Crawler(art.glow);
-    this.crawler.visible = false;
-    this.addChild(this.pads, this.structures, this.preview, this.crawler, this.overlay);
+    this.crawlers = room.rules.paths.map(() => {
+      const crawler = new Crawler(art.glow);
+      crawler.visible = false;
+      return crawler;
+    });
+    this.addChild(this.pads, this.structures, this.preview, ...this.crawlers, this.overlay);
     this.refresh(room, false, 0);
   }
 
   refresh(room: DefenseRoom, highlighted: boolean, now: number) {
-    const { cells, towers, path } = room.rules;
+    const { cells, towers, paths } = room.rules;
     const buildings = room.areas[this.team].towers;
     if (this.mounts.size === buildings.length && highlighted === this.highlighted) return;
     this.highlighted = highlighted;
@@ -51,9 +85,7 @@ class AreaView extends Container {
       const head = this.structures.addChild(this.parts.head.clone());
       base.position.copyFrom(p);
       head.position.copyFrom(p);
-      const distance = (a: Point) => Math.hypot(p.x - a.x, p.y - a.y);
-      const nearest = path.reduce((a, b) => distance(a) < distance(b) ? a : b);
-      head.rotation = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+      head.rotation = idleAim(p, paths);
       this.mounts.set(cell, { base, head, range, born: now, fired: -Infinity });
     }
     if (highlighted) cells.forEach((cell, i) => {
@@ -61,14 +93,15 @@ class AreaView extends Container {
     });
   }
 
-  animateTowers(enemy: Point | undefined, now: number, dt: number) {
+  animateTowers(now: number, dt: number) {
     for (const mount of this.mounts.values()) {
       const { base, head, range, born, fired } = mount;
       const age = born === 0 ? 1 : Math.min(1, (now - born) / 320);
       const rise = 1 - (1 - age) ** 3 + .11 * Math.sin(age * Math.PI);
       if (age < 1) this.overlay.circle(base.x, base.y, 30 + 40 * age)
         .stroke({ width: 4, color: colors[this.team], alpha: 1 - age });
-      if (enemy && Math.hypot(enemy.x - base.x, enemy.y - base.y) <= range) {
+      const enemy = nearestTarget(base, this.enemies, range);
+      if (enemy && now - fired >= BEAM_MS) {
         const aim = Math.atan2(enemy.y - base.y, enemy.x - base.x);
         head.rotation = turn(head.rotation, aim, dt);
       }
@@ -129,61 +162,72 @@ export class DefenseView {
     if (!current) return;
     const now = performance.now(), time = now / 1000;
     const mix = Math.min(1, (now - received) / 50);
-    const { cells, path, width, height, goalHp } = room.rules;
-    const goal = path[path.length - 1];
+    const { cells, paths, width, height, goalHp } = room.rules;
     const mine = room.players.find(p => p.id === id)?.team;
     this.used = 0;
     for (const pilot of this.pilots.values()) pilot.visible = false;
     for (const layer of this.areas) {
-      const { team, x: ox, y: oy, crawler, preview } = layer;
+      const { team, x: ox, y: oy, crawlers, enemies, preview } = layer;
       layer.visible = ox < left + w && ox + width > left && oy < top + h && oy + height > top;
       if (!layer.visible) continue;
       const area = room.areas[team], color = colors[team], g = layer.overlay.clear();
-      const enemy = current.enemies.find(e => e.team === team);
-      layer.ward.update(time, area.hp, room.spawnAt > 0 || !!enemy && enemy.y < 380 && enemy.x === path[0].x);
+      enemies.fill(undefined);
+      let spawning = room.spawnAt > 0;
+      for (const enemy of current.enemies) if (enemy.team === team) {
+        enemies[enemy.route] = enemy;
+        const door = paths[enemy.route][0];
+        if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
+      }
+      const flash = layer.ward.update(time, area.hp, spawning);
       layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
       preview.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
       if (!area.hp) {
-        crawler.visible = false;
+        for (const crawler of crawlers) crawler.visible = false;
         g.rect(0, 0, width, height).fill({ color: 0x050b0a, alpha: .73 });
         const occupied = room.players.some(p => p.team === team);
         this.label(occupied ? t('Goal destroyed') : t('Empty area'), ox + width / 2, oy + height / 2);
         continue;
       }
-      health(g, goal.x, 145, area.hp / goalHp, color);
-      this.label(`${area.hp} / ${goalHp}`, ox + goal.x, oy + 105);
+      health(g, width / 2, 186, area.hp / goalHp, color);
+      this.label(`${area.hp} / ${goalHp}`, ox + width / 2, oy + 151);
 
       if (layer.highlighted && selected && hover >= 0) {
         const { x, y } = cells[hover];
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
         preview.position.set(x, y);
         preview.visible = true;
-        preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : -Math.PI / 2;
+        const enemy = nearestTarget(cells[hover], enemies, selected.range);
+        preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : idleAim(cells[hover], paths);
       }
 
-      let hit = false;
+      let hits = 0;
       for (const beam of beams) if (beam.team === team && beam.until > now) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (mount && mount.fired < beam.until - BEAM_MS) {
           mount.fired = beam.until - BEAM_MS;
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
-        hit = true;
+        hits |= 1 << beam.route;
         shot(g, cell, beam, (beam.until - now) / BEAM_MS, color);
       }
-      layer.animateTowers(enemy, now, dt);
-      if (enemy) {
-        const prior = previous?.enemies.find(e => e.team === team);
+      layer.animateTowers(now, dt);
+      for (const [route, crawler] of crawlers.entries()) {
+        const enemy = enemies[route];
+        if (!enemy) { crawler.visible = false; continue; }
+        const path = paths[route], door = path[0], goal = path[path.length - 1];
+        const prior = previous?.enemies.find(e => e.team === team && e.route === route);
         const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
         const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
         const angle = prior && (prior.x !== enemy.x || prior.y !== enemy.y)
           ? Math.atan2(enemy.y - prior.y, enemy.x - prior.x) : x === goal.x ? -Math.PI / 2 : Math.PI / 2;
         crawler.position.set(x, y);
-        crawler.update(time, angle, dt, hit, Math.hypot(x - path[0].x, y - path[0].y) + 10);
-        health(g, x, y + 50, enemy.hp / enemy.maxHp, 0xff8476);
-        this.label(`${enemy.hp} / ${enemy.maxHp}`, ox + x, oy + y + 92);
-      } else crawler.visible = false;
+        crawler.update(time, angle, dt, !!(hits & (1 << route)), Math.hypot(x - door.x, y - door.y) + 10,
+          x === goal.x && y === goal.y, flash);
+        const labelX = x + Math.sign(x - width / 2) * Math.max(0, 86 - Math.abs(x - width / 2));
+        health(g, labelX, y + 50, enemy.hp / enemy.maxHp, 0xff8476);
+        this.label(`${enemy.hp} / ${enemy.maxHp}`, ox + labelX, oy + y + 92);
+      }
     }
     for (const actor of current.actors) {
       const player = room.players.find(p => p.id === actor.id);

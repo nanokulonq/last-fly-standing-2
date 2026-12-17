@@ -6,7 +6,7 @@ export default {
   'Choose a team': 'Выберите команду',
   'Appearance only. All flies play the same.': 'Облик мухи не влияет на игру.',
   'Choose a fly before the match.': 'Выберите муху до начала матча.',
-  'Protect one goal together. Each player has their own gold. You can start solo.': 'Защищайте общую цель. У каждого игрока своё золото. Можно начинать в одиночку.',
+  'Defend the central exit against waves from both doors. Each player has their own gold. You can start solo.': 'Защитите центральный выход от врагов из обеих дверей. У каждого игрока своё золото. Можно начинать в одиночку.',
   'Team {0}': 'Команда {0}',
   'Shuffle': 'Перемешать',
   'Shuffle players into pairs': 'Случайно распределить игроков по парам',

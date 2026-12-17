@@ -10,7 +10,7 @@ export class DefenseCamera {
     this.columns = columns;
     this.rows = Math.ceil(teams / columns);
     this.center = this.teamCenter(first);
-    this.center.y -= (height - CLOSE_HEIGHT) / 2;
+    this.initial = true;
     this.zoom = this.target = 0;
     this.anchor = null;
     this.scale = 1;
@@ -56,6 +56,13 @@ export class DefenseCamera {
     const ease = 1 - Math.exp(-12 * dt);
     const close = Math.min(screen.width / CLOSE_WIDTH, screen.height / CLOSE_HEIGHT);
     const far = Math.min(screen.width / this.width, screen.height / this.height);
+    // Show both entrances on the first frame, preserving the original close zoom for building.
+    if (this.initial) {
+      this.initial = false;
+      const start = Math.min(close, screen.width / this.width);
+      this.zoom = this.target = far < close ? Math.log(start / close) / Math.log(far / close) : 0;
+      this.center.y -= Math.max(0, this.height - screen.height / start) / 2;
+    }
     const before = close * (far / close) ** this.zoom;
     this.zoom += (this.target - this.zoom) * ease;
     if (Math.abs(this.zoom - this.target) < .001) this.zoom = this.target;

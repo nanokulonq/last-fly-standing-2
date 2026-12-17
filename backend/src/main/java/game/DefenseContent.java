@@ -24,9 +24,9 @@ record DefenseContent(List<Tower> towers, IntFunction<Enemy> wave) {
     // One enemy per active corridor. Substitute a boss definition on its scheduled wave.
     static final DefenseContent DEFAULT = new DefenseContent(List.of(BASIC), number -> DUMMY);
 
-    record MapRules(int columns, int width, int height, int tile, List<Cell> path,
+    record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, List<Cell> cells, List<Tower> towers) {}
     MapRules rules() {
-        return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATH, GOAL_HP, TEAM_SIZE, CELLS, towers);
+        return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE, CELLS, towers);
     }
 }

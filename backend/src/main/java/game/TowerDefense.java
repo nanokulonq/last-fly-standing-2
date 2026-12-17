@@ -27,9 +27,13 @@ final class TowerDefense {
         final Enemy type;
         int hp, attackAt, segment;
         final int spawnedAt;
-        double x = PATH.getFirst().x(), y = PATH.getFirst().y();
+        final List<Knot> route;
+        double x, y;
 
-        Creep(Enemy type, int tick) {
+        Creep(Enemy type, int tick, List<Knot> route) {
+            this.route = route;
+            x = route.getFirst().x();
+            y = route.getFirst().y();
             this.type = type;
             hp = type.hp();
             spawnedAt = tick;
@@ -38,14 +42,14 @@ final class TowerDefense {
         void advance(int tick) {
             // Absolute distance preserves speed and any remaining step across corners.
             double distance = (tick - spawnedAt) * Engine.DT * type.speed();
-            if (distance >= ROUTE.getLast().distance()) {
-                x = PATH.getLast().x();
-                y = PATH.getLast().y();
+            if (distance >= route.getLast().distance()) {
+                x = route.getLast().x();
+                y = route.getLast().y();
                 attackAt = tick + type.attackTicks();
                 return;
             }
-            while (ROUTE.get(segment + 1).distance() < distance) segment++;
-            Knot from = ROUTE.get(segment), to = ROUTE.get(segment + 1);
+            while (route.get(segment + 1).distance() < distance) segment++;
+            Knot from = route.get(segment), to = route.get(segment + 1);
             double t = (distance - from.distance()) / (to.distance() - from.distance());
             x = from.x() + (to.x() - from.x()) * t;
             y = from.y() + (to.y() - from.y()) * t;
@@ -54,10 +58,10 @@ final class TowerDefense {
 
     static final class Lane {
         int hp;
-        Creep enemy;
+        final Creep[] enemies = new Creep[ROUTES.size()];
         final Turret[] towers = new Turret[CELLS.size()];
 
-        void eliminate() { hp = 0; enemy = null; }
+        void eliminate() { hp = 0; Arrays.fill(enemies, null); }
     }
 
     final Map<Integer, Member> members = new LinkedHashMap<>();
@@ -166,9 +170,9 @@ final class TowerDefense {
         Member m = members.get(id);
         if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || seq <= m.sequence
                 || !Double.isFinite(x) || !Double.isFinite(y) || x < 0 || y < 0 || x > WIDTH || y > HEIGHT) return;
-        int inset = TILE + 30;
-        m.targetX = Math.clamp(x, inset, WIDTH - inset);
-        m.targetY = Math.clamp(y, inset, HEIGHT - inset);
+        int margin = 30;
+        m.targetX = Math.clamp(x, LEFT + margin, RIGHT - margin);
+        m.targetY = Math.clamp(y, TOP + margin, BOTTOM - margin);
         m.sequence = seq;
     }
 
@@ -205,46 +209,61 @@ final class TowerDefense {
         if (spawnAt > 0) {
             if (tick < spawnAt) return;
             Enemy type = content.wave().apply(++wave);
-            for (Lane lane : lanes) if (lane.hp > 0) lane.enemy = new Creep(type, tick);
+            for (Lane lane : lanes) if (lane.hp > 0)
+                Arrays.setAll(lane.enemies, route -> new Creep(type, tick, ROUTES.get(route)));
             spawnAt = 0;
             dirty = true;
             return;
         }
-        for (int i = 0; i < TEAMS; i++) {
-            Lane lane = lanes[i];
-            if (lane.enemy != null) fight(i, lane, lane.enemy);
-        }
+        for (int i = 0; i < TEAMS; i++) if (lanes[i].hp > 0) fight(i, lanes[i]);
         checkWave();
     }
 
-    private void fight(int team, Lane lane, Creep creep) {
-        if (creep.attackAt == 0) creep.advance(tick);
-        fireTowers(team, lane, creep);
-        if (creep.hp > 0 && creep.attackAt > 0 && tick >= creep.attackAt) {
-            creep.attackAt = tick + creep.type.attackTicks();
-            lane.hp -= creep.type.damage();
-            if (lane.hp <= 0) lane.eliminate();
-            dirty = true;
+    private void fight(int team, Lane lane) {
+        boolean occupied = false;
+        for (Creep creep : lane.enemies) {
+            if (creep == null) continue;
+            occupied = true;
+            if (creep.attackAt == 0) creep.advance(tick);
         }
-    }
+        if (!occupied) return;
 
-    private void fireTowers(int team, Lane lane, Creep creep) {
         for (int i = 0; i < lane.towers.length; i++) {
             Turret turret = lane.towers[i];
             if (turret == null || turret.readyAt > tick) continue;
             Cell cell = CELLS.get(i);
-            if (Math.hypot(cell.x() - creep.x, cell.y() - creep.y) > turret.type.range()) continue;
+            int target = -1;
+            double nearest = Double.POSITIVE_INFINITY;
+            for (int route = 0; route < lane.enemies.length; route++) {
+                Creep creep = lane.enemies[route];
+                if (creep == null) continue;
+                double distance = Math.hypot(cell.x() - creep.x, cell.y() - creep.y);
+                if (distance <= turret.type.range() && distance < nearest) {
+                    target = route;
+                    nearest = distance;
+                }
+            }
+            if (target < 0) continue;
+            Creep creep = lane.enemies[target];
             turret.readyAt = tick + turret.type.reloadTicks();
-            if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, creep.x, creep.y, tick));
+            if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, target, creep.x, creep.y, tick));
             creep.hp -= turret.type.damage();
-            if (creep.hp <= 0) { lane.enemy = null; return; }
+            if (creep.hp <= 0) lane.enemies[target] = null;
+        }
+
+        for (Creep creep : lane.enemies) {
+            if (creep == null || creep.attackAt == 0 || tick < creep.attackAt) continue;
+            creep.attackAt = tick + creep.type.attackTicks();
+            lane.hp -= creep.type.damage();
+            dirty = true;
+            if (lane.hp <= 0) { lane.eliminate(); break; }
         }
     }
 
     private void checkWave() {
         boolean alive = false;
         for (Lane lane : lanes) {
-            if (lane.enemy != null) return;
+            for (Creep creep : lane.enemies) if (creep != null) return;
             if (lane.hp > 0) alive = true;
         }
         if (!alive) {
@@ -262,8 +281,8 @@ final class TowerDefense {
     record Building(int cell, String type) {}
     record Area(int hp, List<Building> towers) {}
     record Position(int id, double x, double y) {}
-    record Target(int team, String type, double x, double y, int hp, int maxHp) {}
-    record Shot(int team, int cell, double x, double y, int tick) {}
+    record Target(int team, int route, String type, double x, double y, int hp, int maxHp) {}
+    record Shot(int team, int cell, int route, double x, double y, int tick) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
                     int wave, int spawnAt, MapRules rules, List<Player> players, List<Area> areas, Frame frame) {}
@@ -273,8 +292,10 @@ final class TowerDefense {
         for (Member m : members.values()) if (active(m)) actors.add(new Position(m.id, m.x, m.y));
         List<Target> enemies = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
-            Creep c = lanes[i].enemy;
-            if (c != null) enemies.add(new Target(i, c.type.id(), c.x, c.y, c.hp, c.type.hp()));
+            for (int route = 0; route < lanes[i].enemies.length; route++) {
+                Creep c = lanes[i].enemies[route];
+                if (c != null) enemies.add(new Target(i, route, c.type.id(), c.x, c.y, c.hp, c.type.hp()));
+            }
         }
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots));
     }

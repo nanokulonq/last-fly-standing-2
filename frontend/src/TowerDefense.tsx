@@ -47,7 +47,7 @@ export function DefenseLobby({ room, invite }: { room: DefenseRoom; invite: Reac
             {t('Shuffle')}
           </button>
         </div>
-        <p>{t('Protect one goal together. Each player has their own gold. You can start solo.')}</p>
+        <p>{t('Defend the central exit against waves from both doors. Each player has their own gold. You can start solo.')}</p>
         <div className="td-teams">
           {room.areas.map((_, team) => {
             const members = room.players.filter(p => p.team === team);

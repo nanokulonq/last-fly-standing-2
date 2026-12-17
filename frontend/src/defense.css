@@ -30,7 +30,7 @@
 .td-info, .td-watch, .td-map, .td-tools { background: #0d1b19ed; border: 1px solid #51685b; border-radius: 15px; box-shadow: 0 6px 14px #06120d40; }
 .td-info, .td-watch { padding: 14px 20px; font-variant-numeric: tabular-nums; }
 .td-top { align-items: start; }
-.td-info { display: grid; grid-template-columns: auto auto; gap: 6px 18px; max-width: 28vw; }
+.td-info { display: grid; grid-template-columns: auto auto; gap: 5px 12px; max-width: 28vw; padding: 10px 14px; font-size: 14px; }
 .td-info span { grid-row: 2; grid-column: 1 / -1; }
 .td-info strong { color: var(--lime); }
 .td-info b, .td-tools b { color: #ffda78; }
@@ -39,15 +39,20 @@
 .td-map button[data-alive=false] { color: #95a29c; background: #15241e; }
 .td-map span { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--lime); }
 .td-map .mine, .td-map button:hover { border-color: var(--lime); color: var(--lime); }
-.td-tools { display: grid; padding: 10px; gap: 8px; text-align: center; }
+.td-tools { display: grid; width: min(100%, 240px); padding: 8px; gap: 6px; text-align: center; }
 .td-tools button { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #6c9053; background: #2b452f; color: white; font-weight: 700; border-radius: 9px; padding: 9px 14px; }
 .td-tools kbd { background: var(--lime); color: #192311; padding: 4px 8px; border-radius: 5px; }
 .td-tools button[aria-pressed=true], .td-tools button:hover { border-color: var(--lime); background: #406339; }
-.td-tools small { color: #bed0bd; padding: 0 5px; font-size: 12px; }
+.td-tools small { color: #bed0bd; padding: 0 5px; font-size: 12px; text-wrap: balance; }
 .td-end { text-align: center; padding: 32px; }
 .td-end p, .td-end .text-button { margin-top: 16px; }
 @media (max-width: 1200px) { .td-teams { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-@media (max-width: 1150px) {
+@media (max-width: 1250px) {
+  .td-top, .td-bottom { left: 12px; right: 12px; }
+  .td-top { top: 10px; }
+  .td-bottom { bottom: 10px; }
+  .td-tools { width: min(100%, 208px); font-size: 14px; padding: 7px; gap: 5px; }
+  .td-tools button { padding: 6px 10px; }
   .td-info { padding: 10px 12px; font-size: 13px; gap: 5px 10px; }
 }
 @media (max-width: 650px), (max-height: 530px) {
@@ -60,7 +65,7 @@
   .td-info, .td-watch, .td-top .surrender-button { padding: 8px; gap: 5px 12px; }
   .td-map { grid-template-columns: repeat(3, 30px); padding: 5px; gap: 3px; }
   .td-map button { height: 25px; padding: 0; }
-  .td-tools { padding: 5px; gap: 3px; }
+  .td-tools { padding: 5px; gap: 3px; font-size: 12px; }
   .td-tools button { padding: 4px 6px; }
   .td-tools small { font-size: 10px; }
 }

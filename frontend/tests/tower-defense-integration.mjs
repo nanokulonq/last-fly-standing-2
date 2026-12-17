@@ -38,12 +38,15 @@ try {
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
-  const { cells, path } = host.room.rules;
-  assert.equal(cells.length, 136);
+  const { cells, paths } = host.room.rules;
+  assert.equal(cells.length, 288);
+  assert.equal(paths.length, 2);
+  const [path, right] = paths;
   const cell = cells.findIndex(p => Math.hypot(p.x - path[0].x, p.y - path[0].y) < 360);
   const build = { type: 'build', tower: 'BASIC', team: 0, cell, epoch };
   host.send(build);
-  guest.send({ ...build, team: 5 });
+  const rightCell = cells.findIndex(p => Math.hypot(p.x - right[0].x, p.y - right[0].y) < 360);
+  guest.send({ ...build, team: 5, cell: rightCell });
   await guest.wait(c => c.room.players.every(p => p.gold === 900));
   await rejected(host, { ...build, cell: .1 });
   await rejected(guest, { ...build, cell: 1 });
@@ -63,16 +66,18 @@ try {
   const startX = host.room.frame.actors[0].x;
   movement.press(1, { x: 320, y: 480 }, 0);
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x < startX));
-  const target = { x: 1200 - camera.left, y: 600 - camera.top };
+  const target = { x: (1200 - camera.left) * camera.scale, y: (600 - camera.top) * camera.scale };
   movement.update(target, 100);
   movement.release(target);
-  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x === 1200 && m.actors[0].y === 600));
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && Math.abs(m.actors[0].x - 1200) < .01 && Math.abs(m.actors[0].y - 600) < .01));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
-  const shot = spectator.messages.find(m => m.type === 'defense' && m.shots.length).shots[0];
-  assert.equal(shot.x, path[0].x);
-  assert.ok(shot.y > path[0].y);
+  const { shots } = spectator.messages.find(m => m.type === 'defense' && m.shots.length);
+  assert.deepEqual(shots.map(s => [s.team, s.cell, s.route, s.x]),
+    [[0, cell, 0, path[0].x], [5, rightCell, 1, right[0].x]]);
+  assert.ok(shots.every(s => s.y > path[0].y));
   assert.equal(spectator.room.frame.enemies[0].y, path[0].y);
-  assert.deepEqual(spectator.room.frame.enemies.map(e => e.team), [0, 5]);
+  assert.deepEqual(spectator.room.frame.enemies.map(e => [e.team, e.route, e.x]),
+    [[0, 0, path[0].x], [0, 1, right[0].x], [5, 0, path[0].x], [5, 1, right[0].x]]);
   assert.equal(host.frames, 0);
   await host.close();
   await guest.wait(c => c.room.host === guest.id);
