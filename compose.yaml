@@ -18,6 +18,7 @@ services:
       JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError}"
     volumes:
       - ./data:/game/data
+      - ./content/td:/game/content/td:ro
     mem_limit: ${MEMORY_LIMIT:-1g}
     stop_grace_period: 30s
     cap_drop:

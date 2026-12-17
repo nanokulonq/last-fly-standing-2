@@ -81,6 +81,7 @@ try {
   assert.equal(spectator.room.enemy.model, 'TIMUR');
   assert.equal(spectator.room.enemy.element, 'FIRE');
   assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 55);
+  await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 902));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
   assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);

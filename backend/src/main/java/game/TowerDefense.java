@@ -11,16 +11,27 @@ final class TowerDefense {
         final int id;
         final String name;
         int team = -1, gold, sequence;
+        private double fractionalGold;
         DefenseClass flyClass = DefenseClass.VOLT;
         double x, y, targetX, targetY;
 
         Member(int id, String name) { this.id = id; this.name = name; }
+
+        boolean earn(double amount) {
+            // Carry sub-gold rewards across kills and waves, tolerating roundoff at integer boundaries.
+            fractionalGold += amount;
+            int whole = (int) (fractionalGold + 1e-9);
+            fractionalGold -= whole;
+            gold += whole;
+            return whole > 0;
+        }
     }
 
     static final class Turret {
         final Tower type;
+        final int owner;
         int readyAt;
-        Turret(Tower type) { this.type = type; }
+        Turret(Tower type, int owner) { this.type = type; this.owner = owner; }
     }
 
     static final class Creep {
@@ -59,7 +70,7 @@ final class TowerDefense {
 
     static final class Lane {
         int hp;
-        final Creep[] enemies = new Creep[WAVE_SIZE];
+        Creep[] enemies = new Creep[0];
         final Turret[] towers = new Turret[CELLS.size()];
 
         void eliminate() { hp = 0; Arrays.fill(enemies, null); }
@@ -70,12 +81,12 @@ final class TowerDefense {
     Engine.State state = Engine.State.LOBBY;
     int host, epoch, tick, wave, spawnAt;
     private int spawned, nextPairAt;
-    private Enemy enemy;
+    private Wave currentWave;
+    private double reward, bounty;
     boolean dirty;
     final List<Shot> shots = new ArrayList<>();
 
     private final DefenseContent content;
-    TowerDefense() { this(DefenseContent.DEFAULT); }
     TowerDefense(DefenseContent content) {
         this.content = content;
         Arrays.setAll(lanes, i -> new Lane());
@@ -147,13 +158,14 @@ final class TowerDefense {
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
         tick = wave = spawned = nextPairAt = 0;
-        enemy = start ? content.wave().apply(1) : null;
+        currentWave = start ? content.wave().apply(1) : null;
         spawnAt = start ? BREAK_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
         for (Member m : members.values()) {
             if (m.team < 0) seat(m);
             m.gold = START_GOLD;
+            m.fractionalGold = 0;
             m.sequence = 0;
             m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -TILE : TILE) / 2.0;
             m.targetY = m.y = 2 * TILE;
@@ -204,7 +216,7 @@ final class TowerDefense {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown tower."));
         if (m.gold < tower.cost()) throw new IllegalArgumentException("Not enough gold.");
         m.gold -= tower.cost();
-        lanes[team].towers[cell] = new Turret(tower);
+        lanes[team].towers[cell] = new Turret(tower, id);
         dirty = true;
     }
 
@@ -215,17 +227,21 @@ final class TowerDefense {
         if (spawnAt > 0) {
             if (tick < spawnAt) return;
             wave++;
+            reward = waveReward(wave);
+            bounty = reward / currentWave.countPerDoor();
             spawned = 0;
+            for (Lane lane : lanes) if (lane.hp > 0 && lane.enemies.length != currentWave.size())
+                lane.enemies = new Creep[currentWave.size()];
             nextPairAt = tick;
             spawnAt = 0;
             dirty = true;
         }
-        if (spawned < WAVE_SIZE && tick >= nextPairAt) {
+        if (spawned < currentWave.size() && tick >= nextPairAt) {
             for (var route : ROUTES) {
-                for (Lane lane : lanes) if (lane.hp > 0) lane.enemies[spawned] = new Creep(enemy, tick, route);
+                for (Lane lane : lanes) if (lane.hp > 0) lane.enemies[spawned] = new Creep(currentWave.enemy(), tick, route);
                 spawned++;
             }
-            nextPairAt = tick + SPAWN_INTERVAL;
+            nextPairAt = tick + currentWave.intervalTicks();
         }
         for (int i = 0; i < TEAMS; i++) if (lanes[i].hp > 0) fight(i, lanes[i]);
         checkWave();
@@ -261,7 +277,11 @@ final class TowerDefense {
             turret.readyAt = tick + turret.type.reloadTicks();
             if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, target, creep.x, creep.y, tick));
             creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
-            if (creep.hp <= 0) lane.enemies[target] = null;
+            if (creep.hp <= 0) {
+                lane.enemies[target] = null;
+                Member owner = members.get(turret.owner);
+                if (owner != null && owner.earn(bounty)) dirty = true;
+            }
         }
 
         for (Creep creep : lane.enemies) {
@@ -282,9 +302,9 @@ final class TowerDefense {
         if (!alive) {
             state = Engine.State.DEFEAT;
             dirty = true;
-        } else if (spawnAt == 0 && spawned == WAVE_SIZE) {
-            enemy = content.wave().apply(wave + 1);
-            for (Member m : members.values()) if (active(m)) m.gold += REWARD;
+        } else if (spawnAt == 0 && spawned == currentWave.size()) {
+            currentWave = content.wave().apply(wave + 1);
+            for (Member m : members.values()) if (active(m)) m.earn(count(m.team) == 1 ? 2 * reward : reward);
             spawnAt = tick + BREAK_TICKS;
             dirty = true;
         }
@@ -307,6 +327,7 @@ final class TowerDefense {
         for (Member m : members.values()) if (active(m)) actors.add(new Position(m.id, m.x, m.y));
         List<Target> enemies = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
+            if (lanes[i].hp <= 0) continue;
             for (int slot = 0; slot < spawned; slot++) {
                 Creep c = lanes[i].enemies[slot];
                 if (c != null) enemies.add(new Target(i, slot, slot % ROUTES.size(), c.x, c.y, c.hp));
@@ -327,7 +348,8 @@ final class TowerDefense {
                 if (lane.towers[i] != null) built.add(new Building(i, lane.towers[i].type.id()));
             areas.add(new Area(lane.hp, built));
         }
-        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt, enemy, content.rules(),
+        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt,
+                currentWave == null ? null : currentWave.enemy(), content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.flyClass)).toList(), areas, frame(true), music);
     }
 }

@@ -7,9 +7,12 @@ import static game.DefenseMap.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TowerDefenseTest {
-    static final Enemy FIRST = DEFAULT.wave().apply(1);
-    static final Tower ELECTRIC = DEFAULT.towers().getFirst();
-    final TowerDefense game = new TowerDefense();
+    // Keep geometry and combat scenarios reproducible when the editable wave list changes.
+    static final int SPAWN_INTERVAL = 144;
+    static final Enemy FIRST = EnemyType.TIMUR.enemy(Element.FIRE, 1, 70);
+    static final Tower ELECTRIC = TOWERS.getFirst();
+    final TowerDefense game = new TowerDefense(new DefenseContent(TOWERS, n ->
+            new Wave(n == 1 ? FIRST : EnemyType.MENTOR.enemy(Element.ELECTRIC, n, 70), 30, SPAWN_INTERVAL)));
 
     void advance(int steps) { for (int i = 0; i < steps; i++) game.step(); }
     void join(int n) { for (int i = 1; i <= n; i++) game.join(i, "Player " + i); }
@@ -103,10 +106,10 @@ class TowerDefenseTest {
         int[][] damage = {{10, 5, 10, 20}, {20, 10, 5, 10}, {10, 20, 10, 5}, {5, 10, 20, 10}};
         for (DefenseClass fly : DefenseClass.values()) for (Element element : Element.values()) {
             var enemy = new Enemy("TIMUR", "Test", element, 75, 70, 1, 60);
-            var custom = new TowerDefense(new DefenseContent(DEFAULT.towers(), n -> enemy));
+            var custom = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 1, SPAWN_INTERVAL)));
             custom.join(1, "Host");
             custom.chooseClass(1, fly.name());
-            for (Tower tower : DEFAULT.towers()) {
+            for (Tower tower : TOWERS) {
                 custom.reset(1, true);
                 custom.build(1, custom.epoch, 0, cell(289, 141), tower.id());
                 for (int i = 0; i <= BREAK_TICKS; i++) custom.step();
@@ -121,7 +124,8 @@ class TowerDefenseTest {
     @Test void catalogCanScheduleAnotherElementAndOfferAnExtraTower() {
         Tower extra = new Tower("TEST", "Test tower", Element.FIRE, 250, 400, 100, 30);
         Enemy boss = new Enemy("TIMUR", "Ice Timur", Element.FROST, 350, 40, 2, 60);
-        var catalog = new DefenseContent(java.util.List.of(ELECTRIC, extra), wave -> wave == 2 ? boss : FIRST);
+        var catalog = new DefenseContent(java.util.List.of(ELECTRIC, extra),
+                wave -> new Wave(wave == 2 ? boss : FIRST, 30, SPAWN_INTERVAL));
         TowerDefense custom = new TowerDefense(catalog);
         custom.join(1, "Host"); custom.reset(1, true);
         custom.build(1, custom.epoch, 0, cell(289, 141), extra.id());
@@ -129,30 +133,22 @@ class TowerDefenseTest {
         for (int i = 0; i < 2 * BREAK_TICKS + 29 * SPAWN_INTERVAL + 2; i++) custom.step();
         var snapshot = custom.snapshot("ABCDEF");
         assertEquals(extra, snapshot.rules().towers().getLast());
-        assertEquals(START_GOLD - 2 * extra.cost() + REWARD, snapshot.players().getFirst().gold());
+        assertEquals(START_GOLD - 2 * extra.cost() + 120 + 120, snapshot.players().getFirst().gold());
         assertEquals(2, snapshot.frame().enemies().size());
         assertEquals(boss, snapshot.enemy());
         for (var target : snapshot.frame().enemies()) assertEquals(150, target.hp());
     }
 
-    @Test void rotationScalesContinuouslyAndPaysOnlyAfterLastPair() {
+    @Test void paysOnlyAfterLastPair() {
         join(1); game.reset(1, true);
         for (int x : new int[]{289, 419, 979, 1110}) game.build(1, game.epoch, 0, cell(x, 141), "WATER_BASIC");
-        String[] models = {"TIMUR", "MENTOR", "ALEXANDER", "KIRILL"};
-        Element[] elements = {Element.FIRE, Element.ELECTRIC, Element.FROST, Element.WATER};
-        for (int n = 1; n <= 9; n++) {
-            Enemy enemy = DEFAULT.wave().apply(n);
-            assertEquals(models[(n - 1) % 4], enemy.model());
-            assertEquals(elements[(n - 1) % 4], enemy.element());
-            assertEquals(75 * Math.pow(1.168, n - 1), enemy.hp());
-        }
         advance(BREAK_TICKS + 31);
         assertTrue(game.frame(false).enemies().isEmpty());
         assertEquals(0, game.spawnAt);
-        assertEquals(600, game.members.get(1).gold);
+        assertEquals(604, game.members.get(1).gold);
         advance(29 * SPAWN_INTERVAL);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(700, game.members.get(1).gold);
+        assertEquals(840, game.members.get(1).gold);
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
         assertEquals(75 * 1.168, game.lanes[0].enemies[0].hp);
@@ -226,11 +222,13 @@ class TowerDefenseTest {
         advance(29 * SPAWN_INTERVAL + 60);
         assertEquals(60, game.frame(false).enemies().size());
         assertEquals(0, game.spawnAt);
-        assertEquals(600, game.members.get(1).gold);
+        assertEquals(720, game.members.get(1).gold);
+        assertEquals(1000, game.members.get(2).gold);
         game.leave(3);
         assertTrue(game.frame(false).enemies().isEmpty());
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(700, game.members.get(1).gold);
+        assertEquals(780, game.members.get(1).gold);
+        assertEquals(1060, game.members.get(2).gold);
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
         assertEquals(2, game.frame(false).enemies().size());
@@ -251,6 +249,7 @@ class TowerDefenseTest {
         assertEquals(0, game.lanes[1].hp);
         assertEquals(30, game.frame(false).enemies().size());
         assertEquals(1000, game.members.get(3).gold);
+        assertEquals(860, game.members.get(1).gold);
         assertEquals(1000, game.members.get(2).gold);
         assertThrows(IllegalArgumentException.class, () -> build(3, 1, 9));
         game.leave(1); game.leave(2);

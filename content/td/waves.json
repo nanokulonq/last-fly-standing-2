@@ -1,0 +1,30 @@
+[
+  {
+    "countPerDoor": 30,
+    "enemyType": "timur",
+    "element": "fire",
+    "speed": 70,
+    "spawnIntervalSeconds": 2.4
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "mentor",
+    "element": "electric",
+    "speed": 70,
+    "spawnIntervalSeconds": 2.4
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "alexander",
+    "element": "frost",
+    "speed": 70,
+    "spawnIntervalSeconds": 2.4
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "kirill",
+    "element": "water",
+    "speed": 70,
+    "spawnIntervalSeconds": 2.4
+  }
+]
