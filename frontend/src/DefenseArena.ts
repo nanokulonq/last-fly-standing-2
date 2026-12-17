@@ -6,10 +6,14 @@ import { categories, elements, useDefense, type Choice, type DefenseRoom, type P
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; choice: Choice; focus: number };
+type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E') => void };
 
-function freeCell(room: DefenseRoom, team: number, { x, y }: Point) {
-  const cell = room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
+function cellAt(room: DefenseRoom, { x, y }: Point) {
+  return room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
+}
+
+function freeCell(room: DefenseRoom, team: number, point: Point) {
+  const cell = cellAt(room, point);
   return room.areas[team]?.towers.some(b => b.cell === cell) ? -1 : cell;
 }
 
@@ -36,6 +40,10 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const room = useDefense.getState().room;
     if (!room || !playable(room) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') select(null);
+    if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE')) {
+      if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : 'E');
+      return;
+    }
     const category = categories.find(e => event.code === 'Key' + elements[e].key);
     if (category && !event.repeat) {
       movement.cancel();
@@ -54,7 +62,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (event.pointerId === captured) reset();
     if (event.pointerId !== movement.pointerId) return;
     const room = useDefense.getState().room;
-    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && !controls.choice)
+    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && controls.choice === null)
       movement.release({ x: event.clientX, y: event.clientY });
     else movement.cancel();
   }
@@ -81,12 +89,17 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (!playable(room) || captured !== null) return;
     pointer = { x: event.clientX, y: event.clientY };
     if (event.button === 2) {
-      if (controls.choice) { select(null); return; }
+      if (controls.choice !== null) { select(null); return; }
       movement.press(event.pointerId, pointer, performance.now());
       return;
     }
-    if (event.button !== 0 || !controls.choice || typeof controls.choice === 'string') return;
-    const cell = freeCell(room, team, camera.local(team, pointer));
+    if (event.button !== 0) return;
+    const cell = cellAt(room, camera.local(team, pointer));
+    const built = room.areas[team].towers.some(b => b.cell === cell);
+    if (built || controls.choice === null || typeof controls.choice !== 'object') {
+      select(built && controls.choice !== cell ? cell : null);
+      return;
+    }
     if (cell < 0) return;
     send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.choice.id });
     select(null);
@@ -119,15 +132,16 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
         controls.focus = -1;
       }
       camera.update(screen, Math.min(.05, clock.deltaMS / 1000));
-      if (!playable(room) || controls.choice) movement.cancel();
+      if (!playable(room) || controls.choice !== null) movement.cancel();
       else if (movement.pointerId !== null) movement.update(pointer, performance.now());
       const { left, top, scale } = camera;
       view.root.scale.set(scale);
       view.root.position.set(-left * scale, -top * scale);
-      const selected = playable(room) && typeof controls.choice !== 'string' ? controls.choice : null;
+      const selected = playable(room) && typeof controls.choice === 'object' ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       app.canvas.style.cursor = captured !== null ? 'grabbing' : selected ? hover >= 0 ? 'pointer' : 'crosshair' : 'default';
-      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000);
+      const inspected = typeof controls.choice === 'number' ? controls.choice : -1;
+      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000, inspected);
     });
   }
 

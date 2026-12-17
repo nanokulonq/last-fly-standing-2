@@ -4,7 +4,7 @@ export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
-import { receiveDefense, receiveFrame, useDefense } from './defense';
+import { receiveDefense, receiveFrame, useBalance, useDefense } from './defense';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleQueen, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
@@ -207,6 +207,10 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
     }
     if (message.type === 'music') receiveMusic(message.music);
     if (message.type === 'defense') receiveFrame(message);
+    if (message.type === 'defenseSettings') {
+      if (message.failed) useBalance.setState({ pending: false, failed: true });
+      else useBalance.setState({ saved: message.settings, pending: false, failed: false });
+    }
     if (message.type === 'room') message.music = musicSample(message.music);
     if (message.type === 'room' && message.game === 'TOWER_DEFENSE') {
       if (useDefense.getState().room?.code !== message.code) history.replaceState(null, '', `/?room=${message.code}`);

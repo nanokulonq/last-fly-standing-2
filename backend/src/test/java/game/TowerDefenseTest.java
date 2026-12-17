@@ -113,7 +113,7 @@ class TowerDefenseTest {
                 custom.reset(1, true);
                 custom.build(1, custom.epoch, 0, cell(289, 141), tower.id());
                 for (int i = 0; i <= BREAK_TICKS; i++) custom.step();
-                assertEquals(30, tower.reloadTicks());
+                assertEquals(tower.element() == Element.FIRE ? 18.75 : 30, tower.reloadTicks());
                 assertEquals(10, tower.damage());
                 assertEquals(75 - damage[tower.element().ordinal()][element.ordinal()], custom.lanes[0].enemies[0].hp);
                 custom.surrender(1);

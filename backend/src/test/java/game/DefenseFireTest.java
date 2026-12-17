@@ -1,0 +1,162 @@
+package game;
+
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static game.DefenseContent.*;
+import static game.DefenseMap.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class DefenseFireTest {
+    private static final int CELL = CELLS.indexOf(new Cell(809, 395));
+    private static final String FIRE = "FIRE_BASIC";
+
+    private TowerDefense start(double hp) {
+        var enemy = new Enemy("TIMUR", "Timur", Element.NONE, hp, 60, 1, 60);
+        var game = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 2, 10)));
+        game.join(1, "Host");
+        game.reset(1, true);
+        game.build(1, 1, 0, CELL, FIRE);
+        for (int i = 0; i <= BREAK_TICKS; i++) game.step();
+        return game;
+    }
+
+    private void steps(TowerDefense game, int count) {
+        for (int i = 0; i < count; i++) game.step();
+    }
+
+    @Test void fractionalFireRateProducesSixteenShotsInFiveSeconds() {
+        var game = start(10000);
+        steps(game, 299);
+        assertEquals(16, game.shots.size());
+        for (int i = 0; i < game.shots.size(); i++)
+            assertEquals(BREAK_TICKS + 1 + Math.ceil(i * 18.75), game.shots.get(i).tick());
+        game.step();
+        assertEquals(17, game.shots.size());
+    }
+
+    @Test void repeatsIgniteNeighborsAndRefreshWithoutDelayingTicks() {
+        var game = start(100);
+        var enemies = game.lanes[0].enemies;
+        assertEquals(90, enemies[0].hp);
+        assertEquals(0, enemies[0].nextBurn);
+        steps(game, 18);
+        assertEquals(1, game.shots.size());
+        steps(game, 1);
+        assertEquals(80, enemies[0].hp);
+        assertEquals(game.tick + 60, enemies[0].nextBurn);
+        assertEquals(enemies[0].nextBurn, enemies[2].nextBurn);
+        assertEquals(0, enemies[1].nextBurn);
+        assertEquals(2, game.frame(true).enemies().stream().filter(TowerDefense.Target::burning).count());
+        steps(game, 60);
+        assertEquals(47, enemies[0].hp);
+        assertEquals(97, enemies[2].hp);
+        game.sell(1, 1, 0, CELL, 1);
+        steps(game, 180);
+        assertEquals(41, enemies[0].hp);
+        assertEquals(91, enemies[2].hp);
+        assertEquals(0, enemies[0].nextBurn);
+        steps(game, 60);
+        assertEquals(41, enemies[0].hp);
+    }
+
+    @Test void refreshBetweenDamageTicksKeepsFlamesUntilTheFullDeadline() {
+        var game = start(100);
+        steps(game, 38);
+        game.sell(1, 1, 0, CELL, 1);
+        steps(game, 179);
+        assertTrue(game.frame(true).enemies().getFirst().burning());
+        game.step();
+        assertFalse(game.frame(true).enemies().getFirst().burning());
+        assertEquals(61, game.lanes[0].enemies[0].hp);
+    }
+
+    @Test void differentTowersAndRebuildsNeedTheirOwnFirstHit() {
+        var game = start(100);
+        game.build(1, 1, 0, CELL - 1, FIRE);
+        game.step();
+        var first = game.lanes[0].enemies[0];
+        assertEquals(80, first.hp);
+        assertEquals(0, first.nextBurn);
+        game.sell(1, 1, 0, CELL, 1);
+        game.build(1, 1, 0, CELL, FIRE);
+        game.step();
+        assertEquals(70, first.hp);
+        assertEquals(0, first.nextBurn);
+    }
+
+    @Test void lethalRepeatStillBurnsNeighborsAndPaysOnceWithoutAnExtraProjectile() {
+        var game = start(20);
+        steps(game, 19);
+        assertNull(game.lanes[0].enemies[0]);
+        var neighbor = game.lanes[0].enemies[2];
+        assertTrue(neighbor.nextBurn > 0);
+        neighbor.hp = 3;
+        game.sell(1, 1, 0, CELL, 1);
+        int before = game.members.get(1).gold;
+        steps(game, 61);
+        assertEquals(2, game.lanes[0].kills);
+        assertEquals(before + 30, game.members.get(1).gold);
+        assertEquals(-1, game.shots.getLast().cell());
+        assertEquals(30, game.shots.getLast().bounty());
+    }
+
+    @Test void upgradesPreserveCooldownAndChargeEachTierOnceAndSaleIncludesAllInvestments() {
+        var game = start(100000);
+        var player = game.members.get(1);
+        assertThrows(IllegalArgumentException.class, () -> game.upgrade(1, 1, 0, CELL, 1));
+        player.gold = 11200;
+        var tower = game.lanes[0].towers[CELL];
+        for (int i = 1; i < 4; i++) {
+            int level = i;
+            game.upgrade(1, 1, 0, CELL, level);
+            assertThrows(IllegalArgumentException.class, () -> game.upgrade(1, 1, 0, CELL, level));
+            assertEquals(18.75, tower.type.reloadTicks());
+            assertEquals(i + 1, game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().level());
+        }
+        assertEquals(0, player.gold);
+        player.gold = 20000;
+        assertThrows(IllegalArgumentException.class, () -> game.upgrade(1, 1, 0, CELL, 4));
+        steps(game, 18);
+        assertEquals(1, game.shots.size());
+        game.step();
+        assertEquals(95090, game.lanes[0].enemies[0].hp);
+        assertEquals(1500, game.lanes[0].enemies[0].burnDamage);
+        assertThrows(IllegalArgumentException.class, () -> game.sell(1, 0, 0, CELL, 4));
+        assertThrows(IllegalArgumentException.class, () -> game.sell(1, 1, 0, CELL, 3));
+        game.sell(1, 1, 0, CELL, 4);
+        assertEquals(29100, player.gold);
+        assertThrows(IllegalArgumentException.class, () -> game.sell(1, 1, 0, CELL, 4));
+        game.build(1, 1, 0, CELL, "WATER_BASIC");
+        game.sell(1, 1, 0, CELL, 1);
+        assertEquals(29065, player.gold);
+    }
+
+    @Test void databasePersistsOnlyAdminSavesAndMatchKeepsItsSnapshot(@TempDir Path temp) {
+        var file = temp.resolve("game.sqlite");
+        var db = new AuthDatabase(file);
+        var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
+        var game = new TowerDefense(DefenseWaves.load());
+        game.join(1, "Player");
+        var settings = new DefenseBalance(132, 5, 2.4, DefenseBalance.DEFAULT.fire());
+        try {
+            var local = db.loginLocal(null).block().session();
+            assertTrue(local.canEditSettings());
+            assertThrows(AuthFailure.class, () -> db.saveDefenseBalance(local, settings).block());
+            assertEquals(DefenseBalance.DEFAULT, db.defenseBalance().block());
+            game.start(1, db.defenseBalance().block());
+            db.saveDefenseBalance(admin, settings).block();
+            assertEquals(75, game.snapshot("ABCDEF").enemy().hp());
+        } finally { db.close(); }
+        var reopened = new AuthDatabase(file);
+        try {
+            assertEquals(settings, reopened.defenseBalance().block());
+            game.surrender(1);
+            game.start(1, reopened.defenseBalance().block());
+            assertEquals(132, game.snapshot("ABCDEF").enemy().hp());
+            game.build(1, game.epoch, 0, CELL, FIRE);
+            assertEquals(25, game.lanes[0].towers[CELL].type.reloadTicks());
+        } finally { reopened.close(); }
+    }
+}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, enemyElements, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, enemyElements, fireArt, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
@@ -48,6 +49,7 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
         {invite}
         <ClassPicker flyClass={room.players.find(p => p.id === id)!.flyClass}/>
+        <DefenseSettings/>
       </aside>
       <section className="setup-panel panel td-setup">
         <div className="td-team-heading">
@@ -117,13 +119,27 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const active = area?.hp > 0;
   const cleared = room.wave > 0 && room.spawnAt > 0;
   const canvas = useRef<HTMLDivElement>(null);
-  const controls = useRef({ blocked: false, choice, focus: -1 });
+  const building = area?.towers.find(b => b.cell === choice);
+  const tower = building && room.rules.towers.find(t => t.id === building.type);
+  const { fire, burnSeconds } = room.rules.balance;
+  const current = building?.type === 'FIRE_BASIC' ? fire[building.level - 1] : undefined;
+  const next = building && current ? fire[building.level] : undefined;
+  const owned = building && (building.owner === id || !room.players.some(p => p.id === building.owner));
+  function action(key: 'Q' | 'E') {
+    if (!building || !owned || !active || ended || confirm || !connected) return;
+    if (key === 'Q' && (!next || me.gold < next.cost)) return;
+    send({ type: key === 'Q' ? 'upgradeTower' : 'sellTower', team: me.team,
+      epoch: room.epoch, cell: building.cell, level: building.level });
+    if (key === 'E') select(null);
+  }
+  const controls = useRef({ blocked: false, choice, focus: -1, action });
+  controls.current.action = action;
   controls.current.blocked = confirm || ended || !connected;
   controls.current.choice = active ? choice : null;
   useEffect(() => {
-    if (!active || confirm || ended) select(null);
+    if (!active || confirm || ended || (typeof choice === 'number' && !building)) select(null);
     if (!host || ended) setConfirm(false);
-  }, [active, confirm, ended, host]);
+  }, [active, confirm, ended, host, choice, building]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
   return <main className="match td-match" onContextMenu={e => e.preventDefault()}>
@@ -158,22 +174,44 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </nav>
       {active ? <div className="td-tools">
         <GoldMeter player={me} rules={room.rules}/>
+        {building && tower && <div className="td-options td-inspect">
+          <div className="td-built">
+            {current ? <img src={fireArt(building.level)} alt=""/> : <Emblem element={tower.element}/>}
+            <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
+              <small>{t`${(current ?? tower).damage} damage · ${goldAmount(60 / tower.reloadTicks)} attacks/s`}</small>
+              <small>{t('Attack range')} {(current ?? tower).range}</small>
+              {current && <small>{t`${current.burnDamage} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`}</small>}
+            </div>
+            <button aria-label={t('Close')} onClick={() => select(null)}>✕</button>
+          </div>
+          {owned ? <>
+            {next ? <button disabled={me.gold < next.cost} onClick={() => action('Q')}>
+              <kbd>Q</kbd><img src={fireArt(building.level + 1)} alt=""/>
+              <span>{t`Upgrade to level ${building.level + 1}`}<small>{t`${next.damage} damage · ${next.burnDamage} burn/s`}</small></span>
+              <b>{t`${goldAmount(next.cost)} gold`}</b>
+            </button> : <small>{t('Maximum level')}</small>}
+            <button className="td-sell" onClick={() => action('E')}>
+              <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${goldAmount(building.refund)} gold`}</b>
+            </button>
+          </> : <small>{t('Only the owner can change this tower.')}</small>}
+        </div>}
         {category && <div className="td-options">
           {room.rules.towers.filter(tower => tower.element === category).map(tower =>
             <button key={tower.id} disabled={me.gold < tower.cost} onClick={() => select(tower)}>
-              <Emblem element={category}/>
-              <span>{t(tower.label)}<small>{t`${tower.damage} damage · ${60 / tower.reloadTicks} attacks/s`}</small></span>
+              {tower.id === 'FIRE_BASIC' ? <img src={fireArt(1)} alt=""/> : <Emblem element={category}/>}
+              <span>{t(tower.label)}<small>{t`${tower.damage} damage · ${goldAmount(60 / tower.reloadTicks)} attacks/s`}</small></span>
               <b>{t`${tower.cost} gold`}</b>
             </button>)}
+          {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
           <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
         </div>}
-        <div className="td-categories">
+        {!building && <div className="td-categories">
           {categories.map(e => <button key={e} aria-pressed={(category ?? selected?.element) === e}
             style={{ color: badgeColor(e) }} onClick={() => select(category === e ? null : e)}>
             <kbd>{elements[e].key}</kbd><Emblem element={e}/><span>{t(elements[e].name)}</span>
           </button>)}
-        </div>
-        <small>{selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click or hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
+        </div>}
+        <small>{building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
@@ -182,6 +220,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {ended && <div className="results-backdrop"><section className="panel td-end">
       <h2>{t('Defeat')}</h2><p>Tower Defense · {t`Wave ${room.wave}`}</p>
       <ClassPicker flyClass={me.flyClass}/>
+      <DefenseSettings/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start' })}>{t('Play again ')} ↻</button>
