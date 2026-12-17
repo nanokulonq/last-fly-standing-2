@@ -122,7 +122,7 @@ class TowerDefenseTest {
     }
 
     @Test void catalogCanScheduleAnotherElementAndOfferAnExtraTower() {
-        Tower extra = new Tower("TEST", "Test tower", Element.FIRE, 125, 400, 100, 30);
+        Tower extra = new Tower("TEST", "Test tower", Element.FIRE, 250, 400, 100, 30);
         Enemy boss = new Enemy("TIMUR", "Ice Timur", Element.FROST, 350, 40, 2, 60);
         var catalog = new DefenseContent(java.util.List.of(ELECTRIC, extra),
                 wave -> new Wave(wave == 2 ? boss : FIRST, 1, SPAWN_INTERVAL));
@@ -173,6 +173,23 @@ class TowerDefenseTest {
         assertThrows(IllegalArgumentException.class, () -> game.choose(3, 0));
         advance(BREAK_TICKS);
         assertEquals(12, game.frame(false).enemies().size());
+    }
+
+    @Test void startingGoldUsesEachFinalTeamRosterAndDoesNotChangeOnDeparture() {
+        join(3);
+        game.reset(1, true);
+        assertEquals(250, game.members.get(1).gold);
+        assertEquals(250, game.members.get(2).gold);
+        assertEquals(500, game.members.get(3).gold);
+        game.leave(2);
+        assertEquals(250, game.members.get(1).gold);
+        game.join(4, "Waiting");
+        game.surrender(1);
+        game.reset(1, true);
+        assertEquals(0, game.members.get(4).team);
+        assertEquals(250, game.members.get(1).gold);
+        assertEquals(250, game.members.get(4).gold);
+        assertEquals(500, game.members.get(3).gold);
     }
 
     @Test void buildsAreAtomicPersonalAndBoundToTheCurrentGame() {

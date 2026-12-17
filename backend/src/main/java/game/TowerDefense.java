@@ -109,6 +109,10 @@ final class TowerDefense {
         return size;
     }
 
+    private int goldShares(int team) {
+        return count(team) == 1 ? 2 : 1;
+    }
+
     private void seat(Member m) {
         for (int i = 0; i < TEAMS; i++) if (count(i) < TEAM_SIZE) { m.team = i; return; }
     }
@@ -167,9 +171,10 @@ final class TowerDefense {
         spawnAt = start ? BREAK_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
+        // Seat every waiting player before evaluating the starting roster of each team.
+        for (Member m : members.values()) if (m.team < 0) seat(m);
         for (Member m : members.values()) {
-            if (m.team < 0) seat(m);
-            m.gold = START_GOLD;
+            m.gold = start ? START_GOLD * goldShares(m.team) : START_GOLD;
             m.fractionalGold = 0;
             m.sequence = 0;
             m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -TILE : TILE) / 2.0;
@@ -336,7 +341,7 @@ final class TowerDefense {
     }
 
     private double personalReward(int team) {
-        return reward * (count(team) == 1 ? 2 : 1);
+        return reward * goldShares(team);
     }
 
     // Only structural changes require the roster, economy and built cells.
