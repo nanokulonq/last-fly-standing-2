@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, enemyElements, fireArt, flies, goldAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, enemyElements, towerArt, towerKeys, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
@@ -96,9 +96,9 @@ function GoldMeter({ player, rules }: { player: DefenseRoom['players'][number]; 
       <circle cx="10" cy="10" r="9" fill="#e49a32" stroke="#ffe293" strokeWidth="1.5"/>
       <circle cx="10" cy="10" r="6.5" fill="#ffd266" stroke="#b87722"/>
       <path d="M10 5 13.5 10 10 15 6.5 10Z" fill="#aa691e"/>
-    </svg>{t`${goldAmount(player.gold)} gold`}</b>
+    </svg>{t`${formatAmount(player.gold)} gold`}</b>
     <div className="td-interest">
-      <div><span>{t('Interest')} {rules.interestPercent}%</span><b>+{goldAmount(player.interest)}</b><time>{t`${seconds}s`}</time></div>
+      <div><span>{t('Interest')} {rules.interestPercent}%</span><b>+{formatAmount(player.interest)}</b><time>{t`${seconds}s`}</time></div>
       <progress aria-label={t('Interest')} max={rules.interestTicks} value={elapsed}/>
     </div>
   </div>;
@@ -121,9 +121,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const canvas = useRef<HTMLDivElement>(null);
   const building = area?.towers.find(b => b.cell === choice);
   const tower = building && room.rules.towers.find(t => t.id === building.type);
-  const { fire, burnSeconds } = room.rules.balance;
-  const current = building?.type === 'FIRE_BASIC' ? fire[building.level - 1] : undefined;
-  const next = building && current ? fire[building.level] : undefined;
+  const balance = room.rules.balance;
+  const { fire, burnSeconds, floodPercent, bouncePercent } = balance;
+  const levels = tower && balance[towerKeys[tower.element]];
+  const current = building && levels?.[building.level - 1];
+  const next = building && levels?.[building.level];
+  const enemy = room.enemy?.element;
+  const multiplier = !tower || !enemy || enemy === 'NONE' ? 1 :
+    strongAgainst[tower.element] === enemy ? 2 : strongAgainst[enemy] === tower.element ? .5 : 1;
   const owned = building && (building.owner === id || !room.players.some(p => p.id === building.owner));
   function action(key: 'Q' | 'E') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
@@ -157,7 +162,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
           <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{room.waveSize}</strong></div>
           <div className="td-stat"><span>{cleared ? t`Wave ${room.wave} cleared` : t('Wave reward')}</span>
-            <b>+{goldAmount(area.waveGold)}</b></div>
+            <b>+{formatAmount(area.waveGold)}</b></div>
         </div>}
       </div>
       <div className="td-actions">
@@ -176,33 +181,45 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         <GoldMeter player={me} rules={room.rules}/>
         {building && tower && <div className="td-options td-inspect">
           <div className="td-built">
-            {current ? <img src={fireArt(building.level)} alt=""/> : <Emblem element={tower.element}/>}
+            <img src={towerArt(tower.element, building.level)} alt=""/>
             <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
-              <small>{t`${(current ?? tower).damage} damage · ${goldAmount(60 / tower.reloadTicks)} attacks/s`}</small>
+              {multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
+                {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
+              </small>}
+              <small>{t`${formatAmount((current ?? tower).damage * multiplier)} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small>
               <small>{t('Attack range')} {(current ?? tower).range}</small>
-              {current && <small>{t`${current.burnDamage} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`}</small>}
+              {current && <small>{'burnDamage' in current
+                ? t`${formatAmount(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
+                : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
+                : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
+                : t`Thunderstrike · 0.5s stun · ${current.effectRadius} radius`}</small>}
             </div>
             <button aria-label={t('Close')} onClick={() => select(null)}>✕</button>
           </div>
           {owned ? <>
             {next ? <button disabled={me.gold < next.cost} onClick={() => action('Q')}>
-              <kbd>Q</kbd><img src={fireArt(building.level + 1)} alt=""/>
-              <span>{t`Upgrade to level ${building.level + 1}`}<small>{t`${next.damage} damage · ${next.burnDamage} burn/s`}</small></span>
-              <b>{t`${goldAmount(next.cost)} gold`}</b>
+              <kbd>Q</kbd><img src={towerArt(tower.element, building.level + 1)} alt=""/>
+              <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnDamage' in next
+                ? t`${formatAmount(next.damage * multiplier)} damage · ${formatAmount(next.burnDamage * multiplier)} burn/s`
+                : t`${formatAmount(next.damage * multiplier)} damage · ${next.range} range`}</small></span>
+              <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
             <button className="td-sell" onClick={() => action('E')}>
-              <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${goldAmount(building.refund)} gold`}</b>
+              <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
           </> : <small>{t('Only the owner can change this tower.')}</small>}
         </div>}
         {category && <div className="td-options">
           {room.rules.towers.filter(tower => tower.element === category).map(tower =>
             <button key={tower.id} disabled={me.gold < tower.cost} onClick={() => select(tower)}>
-              {tower.id === 'FIRE_BASIC' ? <img src={fireArt(1)} alt=""/> : <Emblem element={category}/>}
-              <span>{t(tower.label)}<small>{t`${tower.damage} damage · ${goldAmount(60 / tower.reloadTicks)} attacks/s`}</small></span>
+              <img src={towerArt(category, 1)} alt=""/>
+              <span>{t(tower.label)}<small>{t`${tower.damage} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small></span>
               <b>{t`${tower.cost} gold`}</b>
             </button>)}
           {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
+          {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
+          {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s.')}</small>}
+          {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
           <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
         </div>}
         {!building && <div className="td-categories">

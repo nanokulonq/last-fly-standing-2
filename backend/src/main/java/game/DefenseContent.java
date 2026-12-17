@@ -15,8 +15,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
     IntFunction<Wave> wave() { return number -> rotation.apply(number, balance.enemyHp()); }
 
     DefenseContent withBalance(DefenseBalance saved) {
-        return new DefenseContent(towers.stream().map(t -> t.id().equals("FIRE_BASIC")
-                ? saved.fireTower(0) : t).toList(), rotation, saved);
+        return new DefenseContent(towers.stream().map(t -> t.basic()
+                ? saved.tower(t.element(), 0) : t).toList(), rotation, saved);
     }
 
     DefenseContent {
@@ -48,14 +48,12 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
     }
 
     enum DefenseClass { VOLT, CRYO, PYROMANCER, AQUARIUS }
-    record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {}
+    record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
+        boolean basic() { return id.equals(element.name() + "_BASIC"); }
+    }
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {}
     record Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
         int size() { return countPerDoor * ROUTES.size(); }
-    }
-
-    private static Tower basic(Element element, String label) {
-        return new Tower(element.name() + "_BASIC", label, element, 175, 360, 10, 30);
     }
 
     enum EnemyType {
@@ -85,8 +83,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
     }
 
     static final List<Tower> TOWERS = List.of(
-            basic(Element.ELECTRIC, "Electric tower"), basic(Element.FROST, "Frost tower"),
-            DefenseBalance.DEFAULT.fireTower(0), basic(Element.WATER, "Water tower"));
+            DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
+            DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0));
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,

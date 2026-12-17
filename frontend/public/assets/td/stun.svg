@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60">
+  <ellipse cx="60" cy="32" rx="50" ry="15" stroke="#ffcf32" stroke-width="5" fill="none"/>
+  <g fill="#fff77a" stroke="#924312" stroke-width="3" stroke-linejoin="round">
+    <path id="star" d="M21 5 27 18 42 21 30 31 33 46 21 38 8 46 11 31 1 21 15 18Z"/>
+    <use href="#star" x="76" y="6"/><path d="M65 3 43 31H56L52 56 77 22H64Z"/>
+  </g>
+</svg>

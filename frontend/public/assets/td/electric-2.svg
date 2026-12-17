@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="shell" x2=".28" y2="1">
+      <stop stop-color="#fff28a"/><stop offset=".48" stop-color="#ffac18"/><stop offset="1" stop-color="#c94612"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".78" y2=".6">
+      <stop stop-color="#fff28a"/><stop offset=".63" stop-color="#ffac18"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <radialGradient id="eye" cx=".28" cy=".28" r=".78">
+      <stop stop-color="white"/><stop offset=".48" stop-color="#fff8a8"/><stop offset="1" stop-color="#fcaf22"/>
+    </radialGradient>
+    <g id="side">
+      <path d="M87 128 55 148 44 173M101 141 75 174 72 189" fill="none" stroke-width="10"/>
+      <path d="M104 114 10 63 33 104 8 102 45 150 82 142Z" fill="url(#wing)"/>
+      <path d="M97 118 55 106 30 84M84 119 35 135" stroke="#e67718" stroke-width="5" fill="none"/>
+      <path d="M88 64 76 48 58 36" fill="none"/>
+      <path d="M58 46 36 36 48 34 43 17 69 34 57 35Z" fill="url(#eye)" stroke-width="5"/>
+    </g>
+    <g id="lens">
+      <path d="M108 80Q102 51 80 54Q52 59 57 94Q63 122 90 111Q107 104 108 80Z" fill="url(#eye)"/>
+      <path d="M69 83Q70 69 82 67" stroke="#fff" stroke-width="9" fill="none"/>
+      <circle cx="73" cy="96" r="4" fill="white" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#321d35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M84 113 67 169 89 163 85 193 103 187 120 218 137 187 155 193 151 163 173 169 156 113Z" fill="url(#shell)"/>
+    <path d="M82 143 120 161 158 143M91 166 120 182 149 166" fill="none" stroke-width="10"/>
+    <use href="#side"/><use href="#side" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M120 41C39 23 40 132 120 137C200 132 201 23 120 41Z" fill="url(#shell)"/>
+    <use href="#lens"/><use href="#lens" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M120 80 78 21 105 31 112 8 140 28 163 16 145 63Z" fill="url(#eye)" stroke-width="5"/>
+    <path d="M120 22 132 45 120 64 108 45Z" fill="white" stroke="#e67718" stroke-width="3"/>
+    <path d="M120 106 143 127 120 151 97 127Z" fill="url(#eye)"/>
+    <g transform="translate(120 176) scale(0.82)"><path d="M6-34-24 5H-5L-12 34 23-8H6L18-34Z" fill="#ffffa6" stroke="#673322" stroke-width="4"/></g>
+  </g>
+</svg>

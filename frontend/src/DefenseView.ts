@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { BEAM_MS, BOUNTY_MS, defenseWorld, categories, elements, enemyElements, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
-import { colors, type DefenseArt, ink, pad, shot, turn, turretParts, Ward } from './DefenseArt';
+import { BEAM_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { colors, type DefenseArt, ink, pad, turn, pedestal, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
@@ -41,9 +41,9 @@ function idleAim(p: Point, paths: Point[][]) {
 }
 
 type Mount = { base: Graphics; head: Container; range: number; color: number; born: number; fired: number;
-  type: string; level: number; projectile?: Sprite };
+  type: string; level: number; element: Element };
 
-function fireHead(texture: Texture) {
+function flyHead(texture: Texture) {
   const head = new Container();
   const fly = head.addChild(new Sprite(texture));
   fly.anchor.set(.5);
@@ -52,16 +52,27 @@ function fireHead(texture: Texture) {
   return head;
 }
 
-function fireShot(sprite: Sprite, g: Graphics, from: Point, to: Point, age: number) {
+function projectile(sprite: Sprite, g: Graphics, from: Point, to: Point, age: number, color: number, scale: number) {
   const dx = to.x - from.x, dy = to.y - from.y;
-  const start = Math.min(.5, 40 / Math.max(1, Math.hypot(dx, dy)));
+  const start = Math.min(.5, 32 / Math.max(1, Math.hypot(dx, dy)));
   const t = start + (1 - start) * Math.min(1, age / .75);
-  sprite.visible = true;
+  sprite.anchor.set(.72, .5);
+  sprite.scale.set(scale);
   sprite.rotation = Math.atan2(dy, dx);
   sprite.position.set(from.x + dx * t, from.y + dy * t);
   sprite.alpha = Math.min(1, (1 - age) * 4);
   if (age >= .75) g.circle(to.x, to.y, 26 + 100 * (age - .75))
-    .fill({ color: 0xff7322, alpha: .5 * sprite.alpha }).stroke({ width: 5, color: 0xffde5c, alpha: sprite.alpha });
+    .fill({ color, alpha: .5 * sprite.alpha }).stroke({ width: 5, color: 0xffffff, alpha: sprite.alpha });
+}
+
+function lightning(sprite: Sprite, from: Point, to: Point, fade: number, scale: number) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  sprite.anchor.set(0, .5);
+  sprite.position.copyFrom(from);
+  sprite.rotation = Math.atan2(dy, dx);
+  const pulse = Math.floor(fade * 6) % 2;
+  sprite.scale.set(Math.hypot(dx, dy) / sprite.texture.width, scale * (pulse ? 1 : -.72));
+  sprite.alpha = Math.min(1, fade * 3) * (pulse ? 1 : .78);
 }
 
 class AreaView extends Container {
@@ -74,9 +85,10 @@ class AreaView extends Container {
   private model = '';
   readonly enemies: (Enemy | undefined)[] = [];
   readonly overlay = new Graphics();
-  readonly previews = new Map<Element, ReturnType<typeof turretParts> & { root: Container }>();
+  readonly previews = new Map<Element, { root: Container; base: Graphics }>();
   readonly structures = new Container();
   readonly shots = new Container();
+  private usedShots = 0;
   private buildings?: DefenseRoom['areas'][number]['towers'];
   highlighted = false;
 
@@ -87,16 +99,12 @@ class AreaView extends Container {
     this.ward = this.addChild(new Ward(art, room.rules, room.areas[team].hp));
     this.addChild(this.pads, this.structures);
     for (const element of categories) {
-      const parts = turretParts(elements[element].color);
+      const base = pedestal();
       const root = this.addChild(new Container());
-      root.addChild(parts.base, parts.head);
-      if (element === 'FIRE') {
-        parts.head.visible = false;
-        root.addChild(fireHead(art.fire[0]));
-      }
+      root.addChild(base, flyHead(art.towers[element][0]));
       root.alpha = .75;
       root.visible = false;
-      this.previews.set(element, { root, ...parts });
+      this.previews.set(element, { root, base });
     }
     this.addChild(this.crowd, this.shots, this.overlay);
     this.refresh(room, false, 0);
@@ -126,20 +134,14 @@ class AreaView extends Container {
       if (current?.type === type && current.level === level) { remaining.delete(cell); continue; }
       const p = cells[cell], tower = towers.find(t => t.id === type)!;
       const { element } = tower;
-      const fire = type === 'FIRE_BASIC' ? room.rules.balance.fire[level - 1] : null;
+      const tier = room.rules.balance[towerKeys[element]][level - 1];
       const parts = this.previews.get(element)!;
       const base = this.structures.addChild(parts.base.clone());
-      const head = this.structures.addChild(fire ? fireHead(this.art.fire[level - 1]) : parts.head.clone());
-      const projectile = fire ? this.shots.addChild(new Sprite(this.art.fireShot)) : undefined;
-      if (projectile) {
-        projectile.anchor.set(.76, .5);
-        projectile.scale.set(.42 + level * .055);
-        projectile.visible = false;
-      }
+      const head = this.structures.addChild(flyHead(this.art.towers[element][level - 1]));
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, level, base, head, projectile, range: fire?.range ?? tower.range,
+      this.mounts.set(cell, { type, level, base, head, element, range: tier.range,
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -156,7 +158,18 @@ class AreaView extends Container {
   private removeMount(mount: Mount) {
     mount.base.destroy();
     mount.head.destroy({ children: true });
-    mount.projectile?.destroy();
+  }
+
+  resetShots() {
+    for (let i = 0; i < this.usedShots; i++) this.shots.children[i].visible = false;
+    this.usedShots = 0;
+  }
+
+  effect(texture: Texture) {
+    const sprite = this.shots.children[this.usedShots++] as Sprite ?? this.shots.addChild(new Sprite(texture));
+    sprite.texture = texture;
+    sprite.visible = true;
+    return sprite;
   }
 
   animateTowers(now: number, dt: number) {
@@ -225,7 +238,7 @@ export class DefenseView {
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
        selected: Tower | null, hover: number, dt: number, inspected: number) {
-    const { current, previous, received, beams, bounties } = defenseWorld;
+    const { current, previous, received, beams, floods, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
     const mix = Math.min(1, (now - received) / 50);
@@ -276,7 +289,16 @@ export class DefenseView {
         g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
         g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
       }
-      for (const child of layer.shots.children) child.visible = false;
+      layer.resetShots();
+      for (const wave of floods) if (wave.team === team && wave.until > now) {
+        const sprite = layer.effect(layer.art.flood);
+        const fade = (wave.until - now) / FLOOD_MS;
+        sprite.anchor.set(.5);
+        sprite.position.set(wave.x, wave.y);
+        sprite.rotation = (1 - fade) * .8;
+        sprite.scale.set(wave.radius / 168 * (1 - .85 * fade ** 3));
+        sprite.alpha = Math.min(1, fade * 2);
+      }
       for (const beam of beams) if (beam.team === team && beam.until > now) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (!mount) continue;
@@ -285,9 +307,24 @@ export class DefenseView {
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
         const fade = (beam.until - now) / BEAM_MS;
-        if (!mount.projectile || fade <= .25) hits.add(beam.target);
-        if (mount.projectile) fireShot(mount.projectile, g, cell, enemies[beam.target] ?? beam, 1 - fade);
-        else shot(g, cell, beam, fade, mount.color);
+        const texture = layer.art.shots[mount.element], end = enemies[beam.target] ?? beam;
+        const scale = .42 + mount.level * .055;
+        if (mount.element === 'ELECTRIC') {
+          hits.add(beam.target);
+          lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
+          for (const link of beam.links ?? [])
+            lightning(layer.effect(texture), end, enemies[link.target] ?? link, fade, scale);
+        } else {
+          const age = (1 - fade) * (beam.links?.length ? 1.8 : 1);
+          if (age < 1) projectile(layer.effect(texture), g, cell, end, age, mount.color, scale);
+          if (age >= .75) {
+            hits.add(beam.target);
+            for (const link of beam.links ?? []) {
+              projectile(layer.effect(texture), g, end, enemies[link.target] ?? link, (age - .75) / 1.05, mount.color, scale * .8);
+              if (age > 1.5) hits.add(link.target);
+            }
+          }
+        }
       }
       layer.animateTowers(now, dt);
       let used = 0;
@@ -304,7 +341,7 @@ export class DefenseView {
         rig.visible = true;
         rig.position.set(x, y);
         rig.update(time + enemy.id * .37, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
-          x === goal.x && y === goal.y, flash, enemy.burning);
+          x === goal.x && y === goal.y, flash, enemy.burning, enemy.slowed, enemy.stunned);
         g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
         g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);
         if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);
