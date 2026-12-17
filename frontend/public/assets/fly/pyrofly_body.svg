@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="shell" x2=".28" y2="1">
+      <stop stop-color="#ffce56"/><stop offset=".42" stop-color="#ff5729"/><stop offset="1" stop-color="#9f1640"/>
+    </linearGradient>
+    <radialGradient id="ember" cx=".35" cy=".24" r=".8">
+      <stop stop-color="#fffde1"/><stop offset=".5" stop-color="#ffe045"/><stop offset="1" stop-color="#ff6927"/>
+    </radialGradient>
+    <g id="legs" fill="#81223b">
+      <path d="M92 96 55 84 32 102Q16 103 12 119Q26 128 43 114L60 101 90 114Z"/>
+      <path d="M87 136 52 149 34 175Q19 178 19 195Q36 200 47 186L64 163 94 156Z"/>
+      <path d="M97 156 82 190Q68 199 73 213Q88 214 96 199L111 163Z"/>
+      <path d="M27 113 40 104M32 188 42 178M82 204 87 198" stroke="#ff9e38" fill="none"/>
+    </g>
+    <g id="eye">
+      <path d="M108 59Q101 33 79 38Q55 42 54 74Q53 100 76 102Q99 103 108 59Z" fill="url(#ember)"/>
+      <path d="M66 70Q65 55 81 49" stroke="#fff" stroke-width="8" fill="none"/>
+      <circle cx="68" cy="82" r="4" fill="white" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#41172c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#legs"/><use href="#legs" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M80 111Q54 186 120 231Q186 186 160 111Z" fill="url(#shell)"/>
+    <path d="M79 152Q120 175 161 152M84 178Q120 199 156 178M98 202Q120 216 142 202" fill="none" stroke-width="10"/>
+    <path d="M119 213Q85 203 103 164L110 177Q128 157 120 137Q144 157 136 183L145 174Q151 206 119 213Z" fill="url(#ember)" stroke="#ff5c22" stroke-width="3"/>
+    <path d="M119 209Q108 202 122 182Q135 204 119 209" stroke="none" fill="#fffada"/>
+    <ellipse cx="120" cy="111" rx="47" ry="37" fill="#721b37"/>
+    <path d="M96 45Q93 24 72 15M144 45Q147 24 168 15" fill="none"/>
+    <path d="M80 23Q63 27 66 6Q86 7 80 23M160 23Q177 27 174 6Q154 7 160 23" fill="url(#ember)" stroke-width="3"/>
+    <path d="M120 32C42 14 43 117 120 123C197 117 198 14 120 32Z" fill="url(#shell)"/>
+    <use href="#eye"/><use href="#eye" transform="translate(240 0) scale(-1 1)"/>
+    <path d="M120 65Q99 55 100 27L113 36Q124 23 119 6Q146 28 120 65Z" fill="url(#ember)" stroke="#8c2831" stroke-width="3"/>
+    <path d="M95 115 120 103 145 115 120 143Z" fill="#ffb331"/>
+    <path d="M120 113 130 119 120 132 110 119Z" stroke="none" fill="#fff7c0"/>
+  </g>
+</svg>

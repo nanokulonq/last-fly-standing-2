@@ -11,7 +11,7 @@ final class TowerDefense {
         final int id;
         final String name;
         int team = -1, gold, sequence;
-        int skin = Classes.ACE.wireId();
+        DefenseClass flyClass = DefenseClass.VOLT;
         double x, y, targetX, targetY;
 
         Member(int id, String name) { this.id = id; this.name = name; }
@@ -25,7 +25,8 @@ final class TowerDefense {
 
     static final class Creep {
         final Enemy type;
-        int hp, attackAt, segment;
+        double hp;
+        int attackAt, segment;
         final int spawnedAt;
         final List<Knot> route;
         double x, y;
@@ -58,7 +59,7 @@ final class TowerDefense {
 
     static final class Lane {
         int hp;
-        final Creep[] enemies = new Creep[ROUTES.size()];
+        final Creep[] enemies = new Creep[WAVE_SIZE];
         final Turret[] towers = new Turret[CELLS.size()];
 
         void eliminate() { hp = 0; Arrays.fill(enemies, null); }
@@ -68,6 +69,8 @@ final class TowerDefense {
     final Lane[] lanes = new Lane[TEAMS];
     Engine.State state = Engine.State.LOBBY;
     int host, epoch, tick, wave, spawnAt;
+    private int spawned, nextPairAt;
+    private Enemy enemy;
     boolean dirty;
     final List<Shot> shots = new ArrayList<>();
 
@@ -102,12 +105,14 @@ final class TowerDefense {
         members.get(id).team = team;
     }
 
-    void chooseSkin(int id, int skin) {
+    void chooseClass(int id, String name) {
         if (state != Engine.State.LOBBY && state != Engine.State.DEFEAT)
-            throw new IllegalArgumentException("Choose a fly before the match.");
-        if (Classes.ALL.stream().noneMatch(def -> def.wireId() == skin))
+            throw new IllegalArgumentException("Choose a class before the match.");
+        try {
+            members.get(id).flyClass = DefenseClass.valueOf(name);
+        } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Unknown class.");
-        members.get(id).skin = skin;
+        }
     }
 
     void shuffle(int id) {
@@ -141,7 +146,8 @@ final class TowerDefense {
         if (state == Engine.State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
-        tick = wave = 0;
+        tick = wave = spawned = nextPairAt = 0;
+        enemy = start ? content.wave().apply(1) : null;
         spawnAt = start ? BREAK_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
@@ -208,12 +214,18 @@ final class TowerDefense {
         for (Member m : members.values()) if (active(m)) advanceMember(m);
         if (spawnAt > 0) {
             if (tick < spawnAt) return;
-            Enemy type = content.wave().apply(++wave);
-            for (Lane lane : lanes) if (lane.hp > 0)
-                Arrays.setAll(lane.enemies, route -> new Creep(type, tick, ROUTES.get(route)));
+            wave++;
+            spawned = 0;
+            nextPairAt = tick;
             spawnAt = 0;
             dirty = true;
-            return;
+        }
+        if (spawned < WAVE_SIZE && tick >= nextPairAt) {
+            for (var route : ROUTES) {
+                for (Lane lane : lanes) if (lane.hp > 0) lane.enemies[spawned] = new Creep(enemy, tick, route);
+                spawned++;
+            }
+            nextPairAt = tick + SPAWN_INTERVAL;
         }
         for (int i = 0; i < TEAMS; i++) if (lanes[i].hp > 0) fight(i, lanes[i]);
         checkWave();
@@ -222,7 +234,7 @@ final class TowerDefense {
     private void fight(int team, Lane lane) {
         boolean occupied = false;
         for (Creep creep : lane.enemies) {
-            if (creep == null) continue;
+            if (creep == null || creep.spawnedAt == tick) continue;
             occupied = true;
             if (creep.attackAt == 0) creep.advance(tick);
         }
@@ -234,12 +246,13 @@ final class TowerDefense {
             Cell cell = CELLS.get(i);
             int target = -1;
             double nearest = Double.POSITIVE_INFINITY;
-            for (int route = 0; route < lane.enemies.length; route++) {
-                Creep creep = lane.enemies[route];
-                if (creep == null) continue;
-                double distance = Math.hypot(cell.x() - creep.x, cell.y() - creep.y);
-                if (distance <= turret.type.range() && distance < nearest) {
-                    target = route;
+            for (int slot = 0; slot < spawned; slot++) {
+                Creep creep = lane.enemies[slot];
+                if (creep == null || creep.spawnedAt == tick) continue;
+                double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
+                double distance = dx * dx + dy * dy;
+                if (distance <= turret.type.range() * turret.type.range() && distance < nearest) {
+                    target = slot;
                     nearest = distance;
                 }
             }
@@ -247,7 +260,7 @@ final class TowerDefense {
             Creep creep = lane.enemies[target];
             turret.readyAt = tick + turret.type.reloadTicks();
             if (shots.size() < TEAMS * CELLS.size()) shots.add(new Shot(team, i, target, creep.x, creep.y, tick));
-            creep.hp -= turret.type.damage();
+            creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
             if (creep.hp <= 0) lane.enemies[target] = null;
         }
 
@@ -269,7 +282,8 @@ final class TowerDefense {
         if (!alive) {
             state = Engine.State.DEFEAT;
             dirty = true;
-        } else if (spawnAt == 0) {
+        } else if (spawnAt == 0 && spawned == WAVE_SIZE) {
+            enemy = content.wave().apply(wave + 1);
             for (Member m : members.values()) if (active(m)) m.gold += REWARD;
             spawnAt = tick + BREAK_TICKS;
             dirty = true;
@@ -277,24 +291,24 @@ final class TowerDefense {
     }
 
     // Only structural changes require the roster, economy and built cells.
-    record Player(int id, String name, int team, int gold, int skin) {}
+    record Player(int id, String name, int team, int gold, DefenseClass flyClass) {}
     record Building(int cell, String type) {}
     record Area(int hp, List<Building> towers) {}
     record Position(int id, double x, double y) {}
-    record Target(int team, int route, String type, double x, double y, int hp, int maxHp) {}
-    record Shot(int team, int cell, int route, double x, double y, int tick) {}
+    record Target(int team, int id, int route, double x, double y, double hp) {}
+    record Shot(int team, int cell, int target, double x, double y, int tick) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
-                    int wave, int spawnAt, MapRules rules, List<Player> players, List<Area> areas, Frame frame) {}
+                    int wave, int spawnAt, Enemy enemy, MapRules rules, List<Player> players, List<Area> areas, Frame frame) {}
 
     Frame frame(boolean snapshot) {
         List<Position> actors = new ArrayList<>();
         for (Member m : members.values()) if (active(m)) actors.add(new Position(m.id, m.x, m.y));
         List<Target> enemies = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
-            for (int route = 0; route < lanes[i].enemies.length; route++) {
-                Creep c = lanes[i].enemies[route];
-                if (c != null) enemies.add(new Target(i, route, c.type.id(), c.x, c.y, c.hp, c.type.hp()));
+            for (int slot = 0; slot < spawned; slot++) {
+                Creep c = lanes[i].enemies[slot];
+                if (c != null) enemies.add(new Target(i, slot, slot % ROUTES.size(), c.x, c.y, c.hp));
             }
         }
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots));
@@ -308,7 +322,7 @@ final class TowerDefense {
                 if (lane.towers[i] != null) built.add(new Building(i, lane.towers[i].type.id()));
             areas.add(new Area(lane.hp, built));
         }
-        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt, content.rules(),
-                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.skin)).toList(), areas, frame(true));
+        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, spawnAt, enemy, content.rules(),
+                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold, m.flyClass)).toList(), areas, frame(true));
     }
 }

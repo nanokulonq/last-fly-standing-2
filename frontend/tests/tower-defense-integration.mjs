@@ -30,11 +30,11 @@ try {
   await host.wait(c => c.room.players[1]?.team === 5);
   await rejected(guest, { type: 'shuffle' });
   await rejected(guest, { type: 'start' });
-  await rejected(host, { type: 'class', class: 'CRYO' });
+  await rejected(host, { type: 'class', class: 'ACE' });
   await rejected(host, { type: 'skin', skin: 42 });
-  host.send({ type: 'skin', skin: 2 });
-  guest.send({ type: 'skin', skin: 2 });
-  await guest.wait(c => c.room.players.every(p => p.skin === 2));
+  host.send({ type: 'class', class: 'PYROMANCER' });
+  guest.send({ type: 'class', class: 'PYROMANCER' });
+  await guest.wait(c => c.room.players.every(p => p.flyClass === 'PYROMANCER'));
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
@@ -43,7 +43,7 @@ try {
   assert.equal(paths.length, 2);
   const [path, right] = paths;
   const cell = cells.findIndex(p => Math.hypot(p.x - path[0].x, p.y - path[0].y) < 360);
-  const build = { type: 'build', tower: 'BASIC', team: 0, cell, epoch };
+  const build = { type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch };
   host.send(build);
   const rightCell = cells.findIndex(p => Math.hypot(p.x - right[0].x, p.y - right[0].y) < 360);
   guest.send({ ...build, team: 5, cell: rightCell });
@@ -51,9 +51,9 @@ try {
   await rejected(host, { ...build, cell: .1 });
   await rejected(guest, { ...build, cell: 1 });
   const spectator = await join(host);
-  assert.deepEqual(spectator.room.players.map(p => p.skin), [2, 2, 0]);
-  await rejected(host, { type: 'skin', skin: 3 });
-  await rejected(spectator, { type: 'skin', skin: 1 });
+  assert.deepEqual(spectator.room.players.map(p => p.flyClass), ['PYROMANCER', 'PYROMANCER', 'VOLT']);
+  await rejected(host, { type: 'class', class: 'AQUARIUS' });
+  await rejected(spectator, { type: 'class', class: 'CRYO' });
   assert.equal(spectator.room.players.at(-1).team, -1);
   assert.equal(spectator.room.frame.actors.length, 2);
   assert.equal(spectator.room.areas[5].towers.length, 1);
@@ -72,24 +72,30 @@ try {
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && Math.abs(m.actors[0].x - 1200) < .01 && Math.abs(m.actors[0].y - 600) < .01));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
   const { shots } = spectator.messages.find(m => m.type === 'defense' && m.shots.length);
-  assert.deepEqual(shots.map(s => [s.team, s.cell, s.route, s.x]),
+  assert.deepEqual(shots.map(s => [s.team, s.cell, s.target, s.x]),
     [[0, cell, 0, path[0].x], [5, rightCell, 1, right[0].x]]);
   assert.ok(shots.every(s => s.y > path[0].y));
   assert.equal(spectator.room.frame.enemies[0].y, path[0].y);
   assert.deepEqual(spectator.room.frame.enemies.map(e => [e.team, e.route, e.x]),
     [[0, 0, path[0].x], [0, 1, right[0].x], [5, 0, path[0].x], [5, 1, right[0].x]]);
+  assert.equal(spectator.room.enemy.model, 'TIMUR');
+  assert.equal(spectator.room.enemy.element, 'FIRE');
+  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 55);
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
+  const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
+  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
   assert.equal(host.frames, 0);
   await host.close();
   await guest.wait(c => c.room.host === guest.id);
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
-  spectator.send({ type: 'skin', skin: 3 });
-  await guest.wait(c => c.room.players[1].skin === 3);
+  spectator.send({ type: 'class', class: 'AQUARIUS' });
+  await guest.wait(c => c.room.players[1].flyClass === 'AQUARIUS');
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
   assert.equal(spectator.room.frame.actors.length, 2);
   assert.equal(spectator.room.players[1].team, 0);
-  assert.equal(spectator.room.players[1].skin, 3);
+  assert.equal(spectator.room.players[1].flyClass, 'AQUARIUS');
   assert.ok(spectator.room.areas.every(a => !a.towers.length));
   guest.send({ type: 'surrender' });
   guest.send({ type: 'lobby' });

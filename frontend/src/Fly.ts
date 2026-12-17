@@ -3,15 +3,18 @@ import { FlyMotion } from './flyMotion.mjs';
 import { HitStagger, hitDefaults } from './hitStagger.mjs';
 import { sharedLoad } from './sharedLoad.mjs';
 
+export async function flyPair(name: string) {
+  const [body, wing] = await Promise.all([
+    Assets.load<Texture>(`/assets/fly/${name}_body.svg`),
+    Assets.load<Texture>(`/assets/fly/${name}_wing.svg`),
+  ]);
+  return { body, wing };
+}
+
 // Shared across players, epochs and Arena remounts; never destroy these textures.
 export const flyTextures = sharedLoad(() =>
-  Promise.all(['fly', 'acefly', 'queenfly', 'cryofly', 'electricfly', 'symbiotefly'].map(async name => {
-    const [body, wing] = await Promise.all([
-      Assets.load<Texture>(`/assets/fly/${name}_body.svg`),
-      Assets.load<Texture>(`/assets/fly/${name}_wing.svg`),
-    ]);
-    return { body, wing };
-  })).then(([base, ...skins]) => ({ ...base, skins })));
+  Promise.all(['fly', 'acefly', 'queenfly', 'cryofly', 'electricfly', 'symbiotefly'].map(flyPair))
+    .then(([base, ...skins]) => ({ ...base, skins })));
 
 const SCALE = .34;
 function hitTint(base: number, flash: number) {

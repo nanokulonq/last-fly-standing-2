@@ -203,7 +203,7 @@ public class GameServer implements WebSocketHandler {
         TowerDefense game = p.room.defense;
         switch (type) {
             case "team" -> game.choose(p.id, integer(m, "team"));
-            case "skin" -> game.chooseSkin(p.id, integer(m, "skin"));
+            case "class" -> game.chooseClass(p.id, m.path("class").asText());
             case "shuffle" -> game.shuffle(p.id);
             case "start" -> game.reset(p.id, true);
             case "lobby" -> game.reset(p.id, false);

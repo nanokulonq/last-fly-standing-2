@@ -1,5 +1,8 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { flyTextures } from './Fly';
+import { flyPair } from './Fly';
+import { mentorTextures } from './Mentor';
+import { flies, type FlyClass } from './defense';
+import { walkerParts } from './DefenseEnemies';
 import { sharedLoad } from './sharedLoad.mjs';
 import type { DefenseRoom, Point } from './defense';
 
@@ -21,10 +24,23 @@ function lightTexture() {
 }
 
 export const loadDefenseArt = sharedLoad(async () => {
-  const [floor, flies] = await Promise.all([
-    Assets.load<Texture>('/assets/arenas/ward_background.webp'), flyTextures(),
+  const [floor, skins, mentor, timur, kirill, shirt] = await Promise.all([
+    Assets.load<Texture>('/assets/arenas/ward_background.webp'),
+    Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
+      const pair = await flyPair(flies[id].skin);
+      const textures = { ...pair, skins: [] };
+      return [id, textures] as const;
+    })),
+    mentorTextures(),
+    Assets.load<Texture>('/assets/timur/character_idle.svg'),
+    Assets.load<Texture>('/assets/kirill/character_idle.svg'),
+    Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
   ]);
-  return { floor, flies, glow: lightTexture() };
+  return {
+    floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor,
+    timur: walkerParts(timur, 100, 180, 51, 134),
+    kirill: walkerParts(kirill, 124, 184, 62, 137, shirt),
+  };
 });
 export type DefenseArt = Awaited<ReturnType<typeof loadDefenseArt>>;
 
@@ -111,48 +127,6 @@ export function turretParts(color: number) {
 export function turn(current: number, target: number, dt: number) {
   const delta = target - current;
   return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-18 * dt));
-}
-
-/** A mechanical insect with three opposing pairs of legs and a warning light. */
-export class Crawler extends Container {
-  private legs: Graphics[] = [];
-  private shell: Graphics;
-  private eye: Sprite;
-
-  constructor(glow: Texture) {
-    super();
-    for (const side of [-1, 1]) for (let i = -1; i <= 1; i++) {
-      const leg = this.addChild(new Graphics());
-      leg.position.set(i * 16, side * 13);
-      leg.moveTo(0, 0).lineTo(i * 12, side * 15).lineTo(i * 15 - 5, side * 28)
-        .stroke({ width: 8, color: ink, join: 'round', cap: 'round' });
-      leg.circle(i * 12, side * 15, 3).fill(0xb78a60);
-      this.legs.push(leg);
-    }
-    const body = this.shell = this.addChild(new Graphics());
-    body.ellipse(-4, 0, 36, 26).fill(0x552820).stroke({ color: ink, width: 5 });
-    for (const x of [-21, -10, 1]) {
-      body.roundRect(x - 6, -21, 12, 42, 6).fill(0xab4930).stroke({ color: 0x3e201b, width: 3 });
-      body.rect(x - 3, -15, 6, 8).fill(0xee9a63);
-    }
-    body.circle(18, 0, 22).fill(0x323d38).stroke({ color: ink, width: 5 });
-    body.circle(22, 0, 14).fill(0x451b14).stroke({ color: 0xff9365, width: 3 });
-    body.circle(24, 0, 9).fill(0xff4626);
-    body.circle(26, -2, 5).fill(0xffecb0);
-    this.eye = this.addChild(light(glow, 24, 0, 86, 86, 0xff4526));
-  }
-
-  update(time: number, direction: number, dt: number, hit: boolean, arrival: number, attacking: boolean, flash: number) {
-    this.rotation = this.visible ? turn(this.rotation, direction, dt) : direction;
-    this.visible = true;
-    const stride = attacking ? .2 * Math.sin(time * 5) : Math.sin(time * 18);
-    this.legs.forEach((leg, i) => { leg.rotation = (i % 2 ? 1 : -1) * stride * .32; });
-    this.shell.x = stride * 1.5 + (attacking ? 16 * flash : 0);
-    this.eye.x = 24 + this.shell.x;
-    this.eye.alpha = hit ? 1 : .62 + .18 * Math.sin(time * 6);
-    this.shell.tint = hit ? 0xff967e : 0xffffff;
-    this.scale.set(Math.min(1, .4 + arrival / 50) * (hit ? .93 : 1));
-  }
 }
 
 export function shot(g: Graphics, from: Point, to: Point, fade: number, color: number) {
