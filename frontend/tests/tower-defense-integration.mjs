@@ -26,6 +26,7 @@ try {
   const guest = await join(host);
   guest.send({ type: 'team', team: 5 });
   await host.wait(c => c.room.players[1]?.team === 5);
+  await rejected(guest, { type: 'shuffle' });
   await rejected(guest, { type: 'start' });
   await rejected(host, { type: 'class', class: 'CRYO' });
   host.send({ type: 'start' });
@@ -43,8 +44,9 @@ try {
   assert.equal(spectator.room.areas[5].towers.length, 1);
   await rejected(spectator, { ...build, cell: 2 });
   await rejected(spectator, { type: 'team', team: 1 });
-  host.send({ type: 'input', epoch, seq: 1, dx: 1, dy: 0 });
-  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x > 735));
+  await rejected(host, { type: 'shuffle' });
+  host.send({ type: 'move', epoch, seq: 1, x: 1200, y: 180 });
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x === 1200 && m.actors[0].y === 180));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.shots.length));
   assert.deepEqual(spectator.room.frame.enemies.map(e => e.team), [0, 5]);
   assert.equal(host.frames, 0);
@@ -60,13 +62,23 @@ try {
   guest.send({ type: 'surrender' });
   guest.send({ type: 'lobby' });
   await guest.wait(c => c.room.state === 'LOBBY');
-  for (let i = 0; i < 10; i++) await join(guest);
+  for (let size = 3; size <= 12; size++) {
+    await join(guest);
+    if (size !== 6 && size !== 7) continue;
+    await guest.wait(c => c.room.players.length === size);
+    const before = guest.room;
+    guest.send({ type: 'shuffle' });
+    await guest.wait(c => c.room !== before);
+    await spectator.wait(c => JSON.stringify(c.room.players) === JSON.stringify(guest.room.players));
+    const teams = spectator.room.players.map(p => p.team).sort();
+    assert.deepEqual(teams, Array.from({ length: size }, (_, i) => Math.floor(i / 2)));
+  }
   await guest.wait(c => c.room.players.length === 12);
   await rejected(await open(), { type: 'join', code: guest.room.code });
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.frame.actors.length === 12);
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
-  console.log('Tower Defense room, construction, spectating, host migration, restart and capacity passed');
+  console.log('Tower Defense room, shuffle, movement, construction, spectating, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));
 }

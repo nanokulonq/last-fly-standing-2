@@ -9,8 +9,8 @@ final class TowerDefense {
     static final class Member {
         final int id;
         final String name;
-        int team = -1, gold, sequence, lastInput;
-        double x, y, dx, dy;
+        int team = -1, gold, sequence;
+        double x, y, targetX, targetY;
 
         Member(int id, String name) { this.id = id; this.name = name; }
     }
@@ -74,6 +74,22 @@ final class TowerDefense {
         members.get(id).team = team;
     }
 
+    void shuffle(int id) {
+        if (id != host) throw new IllegalArgumentException("Only the host can do that.");
+        if (state != Engine.State.LOBBY) throw new IllegalArgumentException("Shuffle teams in the lobby.");
+        // Keep join order intact for host migration. Only the team assignments change.
+        List<Member> order = new ArrayList<>(members.values());
+        Collections.shuffle(order);
+        if (order.size() > TEAM_SIZE && samePairs(order)) Collections.swap(order, 0, order.size() - 1);
+        for (int i = 0; i < order.size(); i++) order.get(i).team = i / TEAM_SIZE;
+    }
+
+    private static boolean samePairs(List<Member> order) {
+        for (int i = 1; i < order.size(); i += TEAM_SIZE)
+            if (order.get(i - 1).team != order.get(i).team) return false;
+        return true;
+    }
+
     void leave(int id) {
         Member m = members.remove(id);
         if (m == null) return;
@@ -96,10 +112,9 @@ final class TowerDefense {
         for (Member m : members.values()) {
             if (m.team < 0) seat(m);
             m.gold = START_GOLD;
-            m.dx = m.dy = 0;
-            m.sequence = m.lastInput = 0;
-            m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -65 : 65);
-            m.y = ROAD_Y + 255;
+            m.sequence = 0;
+            m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -65 : 65);
+            m.targetY = m.y = ROAD_Y + 255;
             if (start) lanes[m.team].hp = GOAL_HP;
         }
     }
@@ -115,13 +130,26 @@ final class TowerDefense {
         return m != null && m.team >= 0 && lanes[m.team].hp > 0;
     }
 
-    void input(int id, int epoch, int seq, double dx, double dy) {
+    void move(int id, int epoch, int seq, double x, double y) {
         Member m = members.get(id);
         if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || seq <= m.sequence
-                || !Double.isFinite(dx) || !Double.isFinite(dy)) return;
-        double length = Math.max(1, Math.hypot(dx, dy));
-        m.dx = dx / length; m.dy = dy / length;
-        m.sequence = seq; m.lastInput = tick;
+                || !Double.isFinite(x) || !Double.isFinite(y) || x < 0 || y < 0 || x > WIDTH || y > HEIGHT) return;
+        m.targetX = Math.clamp(x, 30, WIDTH - 30);
+        m.targetY = Math.clamp(y, 30, HEIGHT - 30);
+        m.sequence = seq;
+    }
+
+    private static void advanceMember(Member m) {
+        double dx = m.targetX - m.x, dy = m.targetY - m.y;
+        if (dx == 0 && dy == 0) return;
+        double distance = Math.hypot(dx, dy), step = 300 * Engine.DT;
+        if (distance <= step) {
+            m.x = m.targetX;
+            m.y = m.targetY;
+        } else {
+            m.x += dx * step / distance;
+            m.y += dy * step / distance;
+        }
     }
 
     void build(int id, int epoch, int team, int cell, String type) {
@@ -140,11 +168,7 @@ final class TowerDefense {
     void step() {
         if (state != Engine.State.PLAYING) return;
         tick++;
-        for (Member m : members.values()) {
-            if (!active(m) || tick - m.lastInput > 30) continue;
-            m.x = Math.clamp(m.x + m.dx * 300 * Engine.DT, 30, WIDTH - 30);
-            m.y = Math.clamp(m.y + m.dy * 300 * Engine.DT, 30, HEIGHT - 30);
-        }
+        for (Member m : members.values()) if (active(m)) advanceMember(m);
         if (spawnAt > 0) {
             if (tick < spawnAt) return;
             Enemy type = content.wave().apply(++wave);
