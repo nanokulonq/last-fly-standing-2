@@ -54,7 +54,8 @@ export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
   wave: number; waveSize: number; spawnAt: number; frame: DefenseFrame;
-  enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL'; label: string; element: keyof typeof enemyElements; hp: number } | null;
+  enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH';
+    label: string; element: keyof typeof enemyElements; hp: number } | null;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass }[];

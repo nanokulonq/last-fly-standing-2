@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { BEAM_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
+import { DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
 
@@ -82,6 +83,8 @@ class AreaView extends Container {
   readonly crowd = new Container();
   readonly hits = new Set<number>();
   readonly prior = new Map<number, Enemy>();
+  readonly walks: DefenseWalk[] = [];
+  private wave = -1;
   private model = '';
   readonly enemies: (Enemy | undefined)[] = [];
   readonly overlay = new Graphics();
@@ -110,7 +113,11 @@ class AreaView extends Container {
     this.refresh(room, false, 0);
   }
 
-  resetCrowd(enemy: DefenseRoom['enemy']) {
+  resetCrowd(enemy: DefenseRoom['enemy'], wave: number) {
+    if (wave !== this.wave) {
+      this.walks.length = 0;
+      this.wave = wave;
+    }
     const model = enemy ? enemy.model + enemy.element : '';
     if (model !== this.model) {
       for (const rig of this.crowd.removeChildren()) rig.destroy({ children: true });
@@ -252,7 +259,7 @@ export class DefenseView {
       if (!layer.visible) continue;
       const area = room.areas[team], color = colors[team], g = layer.overlay.clear();
       enemies.fill(undefined);
-      layer.resetCrowd(room.enemy);
+      layer.resetCrowd(room.enemy, room.wave);
       if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
       let spawning = room.spawnAt > 0;
       for (const enemy of current.enemies) if (enemy.team === team) {
@@ -336,11 +343,14 @@ export class DefenseView {
         const prior = layer.prior.get(enemy.id);
         const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
         const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
+        const walk = layer.walks[enemy.id] ??= new DefenseWalk(prior?.x ?? x, prior?.y ?? y,
+          Math.sign(path[2].x - door.x) || 1);
+        walk.move(x, y);
         if (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100) continue;
         const rig = crowd.children[used++] as DefenseEnemy ?? crowd.addChild(new DefenseEnemy(layer.art, wave));
         rig.visible = true;
         rig.position.set(x, y);
-        rig.update(time + enemy.id * .37, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
+        rig.update(time + enemy.id * .37, walk, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
           x === goal.x && y === goal.y, flash, enemy.burning, enemy.slowed, enemy.stunned);
         g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
         g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);

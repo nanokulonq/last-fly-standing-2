@@ -1,15 +1,17 @@
 import { Application, Text } from 'pixi.js';
 import { loadDefenseArt } from '../src/DefenseArt';
 import { DefenseEnemy } from '../src/DefenseEnemies';
+import { DefenseWalk } from '../src/defenseWalk.mjs';
 import { Fly } from '../src/Fly';
 import { elements, flies, type FlyClass } from '../src/defense';
 
+const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH'] as const;
 const app = new Application();
-await app.init({ width: 900, height: 700, antialias: true, background: '#192321' });
+await app.init({ width: 900, height: 150 + models.length * 137, antialias: true, background: '#192321' });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const actors: Fly[] = [], enemies: DefenseEnemy[] = [];
-const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL'] as const;
+const walk = new DefenseWalk(0, 0, 1);
 for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
   const x = 115 + col * 222, { element, name } = flies[id];
   const pilot = app.stage.addChild(new Fly(art.flies[id]));
@@ -33,6 +35,10 @@ app.ticker.add(clock => {
   const time = performance.now() / 1000;
   const attacking = document.querySelector<HTMLInputElement>('#attacking')!.checked;
   const flash = Math.max(0, 1 - (time % 1) * 2.8);
-  for (const enemy of enemies) enemy.update(time, false, 100, attacking, flash);
+  if (!attacking) {
+    const direction = document.querySelector<HTMLInputElement>('#left')!.checked ? -1 : 1;
+    walk.move(walk.x + direction * clock.deltaMS * .1, 0);
+  }
+  for (const enemy of enemies) enemy.update(time, walk, false, 100, attacking, flash);
 });
 document.querySelector('#status')!.textContent = 'Each column applies one element to every enemy model.';

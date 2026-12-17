@@ -1,6 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { flyPair } from './Fly';
 import { mentorTextures } from './Mentor';
+import { gothTextures } from './VladGoths';
 import { categories, towerArt, flies, type FlyClass } from './defense';
 import { walkerParts } from './DefenseEnemies';
 import { sharedLoad } from './sharedLoad.mjs';
@@ -23,8 +24,16 @@ function lightTexture() {
   return Texture.from(canvas);
 }
 
+// Load only the walking parts, without the bosses' weapons, vehicles or projectiles.
+async function parts<T extends string>(prefix: string, names: T[]) {
+  const entries = await Promise.all(names.map(async name =>
+    [name, await Assets.load<Texture>(`/assets/${prefix}${name}.svg`)] as const));
+  return Object.fromEntries(entries) as Record<T, Texture>;
+}
+
 export const loadDefenseArt = sharedLoad(async () => {
-  const [floor, skins, mentor, timur, kirill, shirt, towers, fire, water, frost, lightning, flood, burn, slow, stun] = await Promise.all([
+  const [floor, skins, mentor, timur, kirill, shirt, vlad, dima, andrey, yarik, goth,
+    towers, fire, water, frost, lightning, flood, burn, slow, stun] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
       const pair = await flyPair(flies[id].skin);
@@ -35,6 +44,11 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/timur/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
+    parts('vlad/', ['legback', 'legfront', 'armback', 'torso', 'mhead', 'armfront']),
+    parts('kirill/dima-', ['leg', 'arm', 'torso', 'head']),
+    parts('kirill/andrey-', ['leg', 'arm', 'torso', 'head']),
+    Assets.load<Texture>('/assets/kirill/yaroslav-driver.svg'),
+    gothTextures(),
     Promise.all(categories.map(async element => [element, await Promise.all(
       [1, 2, 3, 4].map(level => Assets.load<Texture>(towerArt(element, level))))] as const)),
     Assets.load<Texture>('/assets/td/fire-shot.svg'),
@@ -51,6 +65,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     shots: { FIRE: fire, WATER: water, FROST: frost, ELECTRIC: lightning }, flood, burn, slow, stun,
     timur: walkerParts(timur, 100, 180, 51, 134),
     kirill: walkerParts(kirill, 124, 184, 62, 137, shirt),
+    vlad, dima, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), goth,
   };
 });
 export type DefenseArt = Awaited<ReturnType<typeof loadDefenseArt>>;

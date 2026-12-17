@@ -26,5 +26,40 @@
     "element": "water",
     "speed": 150,
     "spawnIntervalSeconds": 1.0
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "vlad",
+    "element": "none",
+    "speed": 100,
+    "spawnIntervalSeconds": 1.5
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "dima",
+    "element": "none",
+    "speed": 100,
+    "spawnIntervalSeconds": 1.5
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "andrey",
+    "element": "none",
+    "speed": 100,
+    "spawnIntervalSeconds": 1.5
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "yarik",
+    "element": "none",
+    "speed": 100,
+    "spawnIntervalSeconds": 1.5
+  },
+  {
+    "countPerDoor": 30,
+    "enemyType": "goth",
+    "element": "none",
+    "speed": 100,
+    "spawnIntervalSeconds": 1.5
   }
 ]

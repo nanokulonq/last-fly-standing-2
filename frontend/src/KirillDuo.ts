@@ -20,25 +20,13 @@ function part(texture: Texture, [x, y, width]: readonly [number, number, number]
   return sprite;
 }
 
-/**
- * Front-facing walker: legs swing and lift, arms counter-swing, the upper body bobs and the head sways,
- * following the supplied walk cycle; standing still breathes instead.
- */
-export class WalkerRig {
-  readonly root = new Container();
-  private readonly outline = this.root.addChild(new Graphics());
-  private readonly figure = this.root.addChild(new Container());
-  private readonly legs: Container[];
-  private readonly upper = new Container();
-  private readonly arms: Container[];
-  private readonly head = new Container();
-  private phase = 0;
-  private idle = 0;
-  private weight = 0;
-  private speed = 0;
-  private lastX = 0;
-  private lastY = 0;
-  private sampled = false;
+/** Shared Dima and Andrey artwork and pivots. Each mode drives its own pose. */
+export class WalkerFigure {
+  readonly figure = new Container();
+  readonly legs: Container[];
+  readonly upper = new Container();
+  readonly arms: Container[];
+  readonly head = new Container();
 
   constructor(parts: WalkerParts) {
     this.figure.pivot.set(CENTER_X, CENTER_Y);
@@ -62,6 +50,23 @@ export class WalkerRig {
     this.head.pivot.set(150, 123);
     this.head.position.set(150, 123);
     this.head.addChild(part(parts.head, VIEW.head));
+  }
+}
+
+export class WalkerRig extends WalkerFigure {
+  readonly root = new Container();
+  private readonly outline = this.root.addChild(new Graphics());
+  private phase = 0;
+  private idle = 0;
+  private weight = 0;
+  private speed = 0;
+  private lastX = 0;
+  private lastY = 0;
+  private sampled = false;
+
+  constructor(parts: WalkerParts) {
+    super(parts);
+    this.root.addChild(this.figure);
   }
 
   reset() {

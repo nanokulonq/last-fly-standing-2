@@ -57,7 +57,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
     }
 
     enum EnemyType {
-        TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill");
+        TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill"),
+        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl");
 
         private final String baseName;
 
