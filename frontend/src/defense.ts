@@ -5,14 +5,14 @@ export type Tower = { id: string; label: string; cost: number; range: number; da
 export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: { team: number; type: string; x: number; hp: number; maxHp: number }[];
-  shots: { team: number; cell: number; x: number; tick: number }[];
+  enemies: (Point & { team: number; type: string; hp: number; maxHp: number })[];
+  shots: (Point & { team: number; cell: number; tick: number })[];
 };
 export type DefenseRoom = {
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
   wave: number; spawnAt: number; frame: DefenseFrame;
-  rules: { columns: number; width: number; height: number; roadY: number; spawnX: number;
-    goalX: number; goalHp: number; teamSize: number; cells: Point[]; towers: Tower[] };
+  rules: { columns: number; width: number; height: number; tile: number; path: Point[];
+    goalHp: number; teamSize: number; cells: Point[]; towers: Tower[] };
   players: { id: number; name: string; team: number; gold: number }[];
   areas: { hp: number; towers: { cell: number; type: string }[] }[];
 };

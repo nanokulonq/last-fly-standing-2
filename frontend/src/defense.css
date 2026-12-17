@@ -17,7 +17,9 @@
 .td-match button { pointer-events: auto; }
 .td-info, .td-watch, .td-map, .td-tools { background: #0d1b19ed; border: 1px solid #51685b; border-radius: 15px; box-shadow: 0 6px 14px #06120d40; }
 .td-info, .td-watch { padding: 14px 20px; font-variant-numeric: tabular-nums; }
-.td-info { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.td-top { align-items: start; }
+.td-info { display: grid; grid-template-columns: auto auto; gap: 6px 18px; max-width: 28vw; }
+.td-info span { grid-row: 2; grid-column: 1 / -1; }
 .td-info strong { color: var(--lime); }
 .td-info b, .td-tools b { color: #ffda78; }
 .td-map { display: grid; grid-template-columns: repeat(3, 54px); gap: 6px; padding: 9px; }
@@ -33,11 +35,15 @@
 .td-end { text-align: center; padding: 32px; }
 .td-end p, .td-end .text-button { margin-top: 16px; }
 @media (max-width: 1200px) { .td-teams { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 1150px) {
+  .td-info { padding: 10px 12px; font-size: 13px; gap: 5px 10px; }
+}
 @media (max-width: 650px), (max-height: 530px) {
   .td-teams { padding: 12px; gap: 8px; }
   .td-teams button { padding: 10px; }
   .td-top, .td-bottom { left: 8px; right: 8px; font-size: 12px; }
-  .td-top { top: 8px; align-items: start; }
+  .td-top { top: 8px; }
+  .td-info { font-size: 12px; }
   .td-bottom { bottom: 8px; }
   .td-info, .td-watch, .td-top .surrender-button { padding: 8px; gap: 5px 12px; }
   .td-map { grid-template-columns: repeat(3, 30px); padding: 5px; gap: 3px; }
