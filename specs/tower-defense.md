@@ -44,7 +44,7 @@ Use a non-empty JSON array. Add one object per wave in play order. The list repe
 
 ### Gold
 
-Each player starts with 250 gold. Each basic tower costs 175. [DefenseContent](../backend/src/main/java/game/DefenseContent.java) owns the economy and tower catalog.
+At each match start, seat waiting players first and calculate starting gold separately for each team. A solo player receives 500 gold. Each member of a pair receives 250. A teammate leaving during play does not change the starting allocation. Each basic tower costs 175. [DefenseContent](../backend/src/main/java/game/DefenseContent.java) owns the economy and tower catalog.
 
 All classes have Interest. Every 10 seconds of match time, each active player earns 2% of their current personal balance, including fractional gold and previously earned interest. The clock starts with the first preparation and runs continuously across waves and breaks. The server samples the balance after accepted purchases and before combat and wave rewards on that tick. Waiting spectators and eliminated teams earn nothing. Defeat stops the clock and a new match starts it from zero.
 
