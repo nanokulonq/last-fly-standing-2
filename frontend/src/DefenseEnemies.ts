@@ -3,6 +3,8 @@ import { elements, type DefenseRoom, type Element } from './defense';
 import type { DefenseArt } from './DefenseArt';
 import { MentorRig } from './Mentor';
 import { AlexanderRig } from './MentorFinale';
+import { WalkerFigure } from './KirillDuo';
+import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Enemy = NonNullable<DefenseRoom['enemy']>;
 
@@ -14,6 +16,26 @@ export function walkerParts(body: Texture, width: number, height: number, seam: 
   });
   return { width, height, seam, hip, shirt, upper: crop(0, 0, width, hip),
     left: crop(0, hip, seam, height - hip), right: crop(seam, hip, width - seam, height - hip) };
+}
+
+// In local coordinates the planted foot travels left. Lift it only on the return to the right.
+function gait(root: Container, legs: Container[], stride: number, swing: number, lift: number,
+              arms?: Container[], head?: Container, hair?: Container) {
+  const hip = legs[0].y;
+  return (distance: number, moving: boolean) => {
+    const phase = distance * Math.PI * 2 / stride;
+    const step = moving ? Math.sin(phase) : 0, raise = moving ? -Math.cos(phase) : 0;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1;
+      legs[i].rotation = side * step * swing;
+      legs[i].y = hip - lift * Math.max(0, side * raise);
+      if (arms) arms[i].rotation = -side * step * .27;
+    }
+    if (head) head.rotation = -.052 * step;
+    if (hair) hair.rotation = moving ? .055 * Math.sin(phase - .55) : 0;
+    root.rotation = .032 * step;
+    root.y = -2.5 * raise * raise;
+  };
 }
 
 function walker(root: Container, parts: ReturnType<typeof walkerParts>) {
@@ -34,32 +56,62 @@ function walker(root: Container, parts: ReturnType<typeof walkerParts>) {
     const flowers = root.addChild(new Sprite(shirt));
     flowers.width = width; flowers.height = height;
   }
-  return (time: number, moving: boolean) => {
-    const step = moving ? Math.sin(time * 8) : 0;
-    for (let i = 0; i < legs.length; i++) {
-      const stride = i ? step : -step;
-      legs[i].rotation = .22 * stride;
-      legs[i].y = hip - 1 - 8 * Math.max(0, stride);
-    }
-    root.rotation = step * .055;
-    root.y = -4 * Math.abs(step);
-  };
+  return gait(root, legs, 58, .33, (height - hip) * .17);
+}
+
+function limb(parent: Container, texture: Texture, x: number, y: number) {
+  const part = parent.addChild(new Sprite(texture));
+  part.pivot.set(x, y);
+  part.position.set(x, y);
+  return part;
 }
 
 function character(root: Container, model: Enemy['model'], art: DefenseArt) {
   switch (model) {
     case 'TIMUR': return walker(root, art.timur);
     case 'KIRILL': return walker(root, art.kirill);
+    case 'YARIK': return walker(root, art.yarik);
+    case 'ANDREY':
+    case 'DIMA': {
+      const actor = new WalkerFigure(model === 'DIMA' ? art.dima : art.andrey);
+      root.addChild(actor.figure);
+      root.scale.set(.4);
+      return gait(root, actor.legs, 68, .36, 12, actor.arms, actor.head);
+    }
+    case 'VLAD': {
+      const v = art.vlad;
+      root.pivot.set(180, 155);
+      root.scale.set(.4);
+      const back = limb(root, v.legback, 193, 195), front = limb(root, v.legfront, 165, 195);
+      const arm = limb(root, v.armback, 207, 125);
+      root.addChild(new Sprite(v.torso));
+      const head = limb(root, v.mhead, 177, 107), wrench = limb(root, v.armfront, 140, 126);
+      return gait(root, [front, back], 74, .37, 13, [wrench, arm], head);
+    }
+    case 'GOTH': {
+      const g = art.goth;
+      root.pivot.set(125, 195);
+      root.scale.set(.32);
+      const hair = limb(root, g.hairBack, 125, 86);
+      const back = limb(root, g.legBack, 140, 254), front = limb(root, g.legFront, 109, 254);
+      const arm = limb(root, g.armBack, 157, 179);
+      root.addChild(new Sprite(g.torso));
+      const hand = limb(root, g.armFront, 92, 179), head = root.addChild(new Container());
+      head.pivot.set(125, 160);
+      head.position.set(125, 160);
+      head.addChild(new Sprite(g.head), new Sprite(g.eyes));
+      return gait(root, [front, back], 65, .35, 15, [hand, arm], head, hair);
+    }
     case 'MENTOR': {
       const mentor = root.addChild(new MentorRig(art.mentor));
       const state = { facing: 1 };
       root.scale.set(.6);
-      return (time: number, moving: boolean) => mentor.pose(state, time, moving ? 1 : 0);
+      return (distance: number, moving: boolean) => mentor.pose(state, distance * .94 / 72, moving ? 1 : 0);
     }
     case 'ALEXANDER': {
       const craft = root.addChild(new AlexanderRig(art.mentor));
       root.scale.set(.36);
-      return (time: number) => craft.pose(time, false);
+      return (_distance: number, _moving: boolean, time: number) => craft.pose(time, false);
     }
   }
 }
@@ -93,7 +145,8 @@ function motes(element: Element) {
 
 export class DefenseEnemy extends Container {
   private readonly body = new Container();
-  private readonly pose: (time: number, moving: boolean) => void;
+  private readonly pose: (distance: number, moving: boolean, time: number) => void;
+  private readonly walking: boolean;
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
   private readonly flames: Sprite;
@@ -111,6 +164,7 @@ export class DefenseEnemy extends Container {
       this.aura.blendMode = 'add';
     }
     this.pose = character(this.addChild(this.body), enemy.model, art);
+    this.walking = enemy.model !== 'ALEXANDER';
     if (enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
     this.flames = this.addChild(new Sprite(art.burn));
     this.flames.anchor.set(.5, 1);
@@ -124,7 +178,7 @@ export class DefenseEnemy extends Container {
     this.stars.scale.set(.77);
   }
 
-  update(time: number, hit: boolean, arrival: number, attacking: boolean, flash: number,
+  update(time: number, walk: DefenseWalk, hit: boolean, arrival: number, attacking: boolean, flash: number,
          burning = false, slowed = false, stunned = false) {
     this.frost.visible = slowed;
     this.stars.visible = stunned;
@@ -135,7 +189,8 @@ export class DefenseEnemy extends Container {
     this.flames.visible = burning;
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
-    this.pose(time, !attacking && !stunned);
+    if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
+    this.pose(walk.distance, !attacking && !stunned, time);
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking && !stunned) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));

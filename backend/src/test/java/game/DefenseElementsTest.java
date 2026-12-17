@@ -159,13 +159,32 @@ class DefenseElementsTest {
         }
     }
 
+    @Test void existingBalanceGetsConfiguredMultiplierOnlyOnce(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.enemyHpMultiplier'),
+                        '$.enemyHp', 140, '$.water[2].damage', 1234)
+                    """);
+        }
+        new AuthDatabase(file, DefenseBalance.defaults(1.325)).close();
+        var reopened = new AuthDatabase(file);
+        try {
+            var balance = reopened.defenseBalance().block();
+            assertEquals(1.325, balance.enemyHpMultiplier());
+            assertEquals(140, balance.enemyHp());
+            assertEquals(1234, balance.water().get(2).damage());
+        } finally { reopened.close(); }
+    }
+
     @Test void previousFireOnlySaveGainsNewDefaultsWithoutLosingEdits(@TempDir Path temp) throws Exception {
         Path file = temp.resolve("game.sqlite");
         new AuthDatabase(file).close();
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
             s.executeUpdate("""
                     UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.frost', '$.electric',
-                        '$.water', '$.bouncePercent', '$.floodPercent'), '$.fire[1].cost', 345, '$.enemyHp', 170)
+                        '$.water', '$.bouncePercent', '$.floodPercent', '$.enemyHpMultiplier'), '$.fire[1].cost', 345, '$.enemyHp', 170)
                     """);
         }
         var reopened = new AuthDatabase(file);
@@ -173,6 +192,7 @@ class DefenseElementsTest {
             var balance = reopened.defenseBalance().block();
             assertEquals(345, balance.fire().get(1).cost());
             assertEquals(170, balance.enemyHp());
+            assertEquals(1.214, balance.enemyHpMultiplier());
             assertEquals(DefenseBalance.DEFAULT.water(), balance.water());
             assertEquals(DefenseBalance.DEFAULT.frost(), balance.frost());
             assertEquals(DefenseBalance.DEFAULT.electric(), balance.electric());

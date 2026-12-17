@@ -39,6 +39,7 @@ async function checkTowerBalance() {
   const original = (await balanceRequest(admin)).settings;
   const draft = structuredClone(original);
   draft.enemyHp = 310;
+  draft.enemyHpMultiplier = 1.275;
   draft.attacksPerSecond = 2.5;
   draft.fire[0].cost = 80;
   draft.fire[1].cost = 120;
@@ -50,6 +51,8 @@ async function checkTowerBalance() {
   draft.bouncePercent = 45;
   await rejected(host, { type: 'saveDefenseSettings', settings: draft, role: 'admin' });
   assert.ok((await balanceRequest(admin, { ...draft, enemyHp: 1.5 })).failed);
+  for (const enemyHpMultiplier of [0.99, 1.1234, 10.001])
+    assert.ok((await balanceRequest(admin, { ...draft, enemyHpMultiplier })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, attacksPerSecond: 0 })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, fire: draft.fire.slice(1) })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, bouncePercent: 101 })).failed);
@@ -78,6 +81,7 @@ async function checkTowerBalance() {
     await admin.wait(c => c.room.areas[0].towers[0]?.level === 2);
     assert.equal(admin.room.players[0].gold, 50);
     assert.equal(admin.room.rules.balance.fire[1].range, 500);
+    assert.equal(admin.room.rules.balance.enemyHpMultiplier, draft.enemyHpMultiplier);
     await rejected(host, upgrade);
     const sell = { ...cell, type: 'sellTower', level: 2 };
     await rejected(admin, sell);

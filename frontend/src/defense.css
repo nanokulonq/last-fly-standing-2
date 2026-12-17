@@ -35,7 +35,6 @@
   .td-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-tabs img { width: 26px; }
   .td-globals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .td-globals label:first-child { grid-column: span 2; }
   .td-levels { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .td-levels section { padding: 7px; }
   .td-levels strong { font-size: 13px; gap: 4px; }

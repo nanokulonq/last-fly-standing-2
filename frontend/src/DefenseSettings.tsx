@@ -36,7 +36,7 @@ export function DefenseSettings() {
         }
         const data = new FormData(event.currentTarget);
         const settings = structuredClone(saved);
-        for (const key of ['enemyHp', 'burnSeconds', 'attacksPerSecond', 'floodPercent', 'bouncePercent'] as const)
+        for (const key of ['enemyHp', 'enemyHpMultiplier', 'burnSeconds', 'attacksPerSecond', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
         for (const key of Object.values(towerKeys)) settings[key].forEach((level, i) => {
           for (const field of Object.keys(level)) {
@@ -56,6 +56,7 @@ export function DefenseSettings() {
           </div>
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
+            <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
             <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Fire fly attacks/s')}<input type="number" name="attacksPerSecond" required min={0.1} max={5} step={0.1} defaultValue={saved.attacksPerSecond}/></label>
             <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
             <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>

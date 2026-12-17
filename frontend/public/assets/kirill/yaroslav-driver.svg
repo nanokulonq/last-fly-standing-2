@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="136" height="166" viewBox="112 0 136 166" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="290" viewBox="112 0 136 290" stroke-linecap="round" stroke-linejoin="round">
 <defs><linearGradient id="skin" x2="1" y2=".3"><stop stop-color="#dfae8f"/><stop offset="1" stop-color="#c28c70"/></linearGradient></defs>
 <g id="person">
 <g id="legL"><path d="M149 177L177 177 175 219 166 232 144 227 144 205Z" fill="#383940" stroke="#191a1d" stroke-width="3"/><path d="M151 191L153 216" fill="none" stroke="#52535b" stroke-width="3"/><g id="shinL"><path d="M145 221Q159 226 174 221L171 263Q161 272 143 262Z" fill="#36373e" stroke="#191a1d" stroke-width="3"/><path d="M148 242L145 258" stroke="#505159" stroke-width="3"/><path d="M143 259Q153 266 170 260L173 273Q171 281 143 280L128 277Q125 270 135 266Z" fill="#282b30" stroke="#15171b" stroke-width="3"/><path d="M129 274Q149 278 172 273L171 280Q145 285 129 280Z" fill="#e1dfd9" stroke="#17191c" stroke-width="2.5"/><path d="M139 266L151 269M144 263L156 266" stroke="#ccc" stroke-width="2.5"/></g></g>

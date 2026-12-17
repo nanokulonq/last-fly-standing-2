@@ -2,6 +2,7 @@ package game;
 
 import jakarta.annotation.PreDestroy;
 import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
@@ -42,27 +43,33 @@ final class AuthDatabase {
     volatile java.util.function.LongConsumer selectionListener;
 
     @org.springframework.beans.factory.annotation.Autowired
+    AuthDatabase(AuthSettings settings, @Value("${game.td.enemy-hp-multiplier}") double multiplier) {
+        this(settings.database, DefenseBalance.defaults(multiplier));
+    }
     AuthDatabase(AuthSettings settings) { this(settings.database); }
-    AuthDatabase(Path database) {
+    AuthDatabase(Path database) { this(database, DefenseBalance.DEFAULT); }
+    AuthDatabase(Path database, DefenseBalance defaults) {
         try {
             Files.createDirectories(database.toAbsolutePath().getParent());
             url = "jdbc:sqlite:" + database.toAbsolutePath();
             try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("PRAGMA journal_mode=WAL"); }
             Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration")
                     .cleanDisabled(true).validateMigrationNaming(true).load().migrate();
+            String seed = DefenseBalance.JSON.writeValueAsString(defaults);
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
                     "INSERT OR IGNORE INTO defense_balance(id, settings) VALUES (1, ?)")) {
-                p.setString(1, DefenseBalance.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+                p.setString(1, seed);
                 p.executeUpdate();
             }
-            // Extend the original fire-only document once, preserving all saved fields.
+            // Fill missing fields in fire-only and pre-multiplier saves without replacing edits.
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
                     UPDATE defense_balance SET settings=json_patch(?, settings)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
-                      AND json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
-                      AND json_type(settings,'$.frost') IS NULL
+                      AND (json_type(settings,'$.enemyHpMultiplier') IS NULL OR
+                           (json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
+                            AND json_type(settings,'$.frost') IS NULL))
                     """)) {
-                p.setString(1, DefenseBalance.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+                p.setString(1, seed);
                 p.executeUpdate();
             }
         } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }

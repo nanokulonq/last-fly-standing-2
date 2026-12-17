@@ -7,12 +7,12 @@ import java.util.function.BiFunction;
 import static game.DefenseMap.*;
 
 /** Shared map geometry and immutable definitions. Distances are local to one team area. */
-record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rotation, DefenseBalance balance) {
+record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wave> rotation, DefenseBalance balance) {
     DefenseContent(List<Tower> towers, IntFunction<Wave> wave) {
-        this(towers, (number, hp) -> wave.apply(number), DefenseBalance.DEFAULT);
+        this(towers, (number, balance) -> wave.apply(number), DefenseBalance.DEFAULT);
     }
 
-    IntFunction<Wave> wave() { return number -> rotation.apply(number, balance.enemyHp()); }
+    IntFunction<Wave> wave() { return number -> rotation.apply(number, balance); }
 
     DefenseContent withBalance(DefenseBalance saved) {
         return new DefenseContent(towers.stream().map(t -> t.basic()
@@ -57,7 +57,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
     }
 
     enum EnemyType {
-        TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill");
+        TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill"),
+        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl");
 
         private final String baseName;
 
@@ -66,11 +67,11 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, Integer, Wave> rot
         }
 
         Enemy enemy(Element element, int number, double speed) {
-            return enemy(element, number, speed, DefenseBalance.DEFAULT.enemyHp());
+            return enemy(element, number, speed, DefenseBalance.DEFAULT);
         }
 
-        Enemy enemy(Element element, int number, double speed, int startingHp) {
-            double hp = startingHp * Math.pow(1.168, number - 1);
+        Enemy enemy(Element element, int number, double speed, DefenseBalance balance) {
+            double hp = balance.enemyHp() * Math.pow(balance.enemyHpMultiplier(), number - 1);
             String label = switch (element) {
                 case NONE -> baseName;
                 case ELECTRIC -> "AI " + baseName;

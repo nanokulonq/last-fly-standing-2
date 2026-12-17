@@ -1,4 +1,4 @@
-import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { ARENA_WIDTH } from './arenaGeometry.mjs';
 import { ANGEL_BEATS, entrance } from './KirillDuo';
 import type { KirillSettings } from './KirillSettings';
@@ -8,7 +8,9 @@ import type { KirillState } from './store';
 
 export const yaroslavTextures = sharedLoad(() => Promise.all([
   Assets.load<Texture>('/assets/kirill/vesta-cabriolet.svg'),
-  Assets.load<Texture>('/assets/kirill/yaroslav-driver.svg'),
+  // Keep the original cabin crop while TD uses the entire figure.
+  Assets.load<Texture>('/assets/kirill/yaroslav-driver.svg').then(({ source, width }) =>
+    new Texture({ source, frame: new Rectangle(0, 0, width, width * 166 / 136) })),
   Assets.load<Texture>('/assets/kirill/vesta-wheel.svg'),
 ] as const));
 

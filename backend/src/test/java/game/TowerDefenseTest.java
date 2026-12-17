@@ -157,9 +157,9 @@ class TowerDefenseTest {
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
         assertEquals(0, game.snapshot("ABCDEF").areas().getFirst().kills());
-        assertEquals(75 * 1.168, game.lanes[0].enemies[0].hp);
+        assertEquals(75 * 1.214, game.lanes[0].enemies[0].hp);
         advance(1);
-        assertEquals(75 * 1.168 - 17.5, game.lanes[0].enemies[0].hp);
+        assertEquals(75 * 1.214 - 17.5, game.lanes[0].enemies[0].hp);
     }
 
     @Test void seatsTwelveAndLocksTeamSelectionDuringPlay() {
