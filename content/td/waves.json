@@ -3,35 +3,35 @@
     "countPerDoor": 30,
     "enemyType": "timur",
     "element": "none",
-    "speed": 100,
+    "speed": 120,
     "spawnIntervalSeconds": 1.5
   },
   {
     "countPerDoor": 30,
     "enemyType": "mentor",
-    "element": "none",
-    "speed": 100,
+    "element": "electric",
+    "speed": 120,
     "spawnIntervalSeconds": 1.5
   },
   {
     "countPerDoor": 30,
     "enemyType": "alexander",
     "element": "frost",
-    "speed": 100,
+    "speed": 120,
     "spawnIntervalSeconds": 1.5
   },
   {
     "countPerDoor": 30,
     "enemyType": "kirill",
     "element": "water",
-    "speed": 150,
+    "speed": 200,
     "spawnIntervalSeconds": 1.0
   },
   {
     "countPerDoor": 30,
     "enemyType": "vlad",
-    "element": "none",
-    "speed": 100,
+    "element": "fire",
+    "speed": 120,
     "spawnIntervalSeconds": 1.5
   },
   {
@@ -39,26 +39,26 @@
     "enemyType": "dima",
     "element": "none",
     "speed": 100,
-    "spawnIntervalSeconds": 1.5
+    "spawnIntervalSeconds": 2
   },
   {
     "countPerDoor": 30,
     "enemyType": "andrey",
-    "element": "none",
+    "element": "water",
     "speed": 100,
     "spawnIntervalSeconds": 1.5
   },
   {
     "countPerDoor": 30,
     "enemyType": "yarik",
-    "element": "none",
-    "speed": 100,
-    "spawnIntervalSeconds": 1.5
+    "element": "electric",
+    "speed": 200,
+    "spawnIntervalSeconds": 1
   },
   {
     "countPerDoor": 30,
     "enemyType": "goth",
-    "element": "none",
+    "element": "water",
     "speed": 100,
     "spawnIntervalSeconds": 1.5
   }
