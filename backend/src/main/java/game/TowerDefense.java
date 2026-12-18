@@ -39,14 +39,43 @@ final class TowerDefense {
         double refund() { return invested * .8; }
     }
 
+    // Sample after combat. The slot being read during combat still holds exactly five seconds ago.
+    private static final class History {
+        static final int WINDOW = 5 * 60, COOLDOWN = 20 * 60;
+        final double[] health = new double[WINDOW];
+        final long[] travel = new long[WINDOW];
+        int readyAt;
+        Rewind rewind;
+
+        History(int tick) { readyAt = tick + COOLDOWN; }
+
+        void remember(Creep c, int tick) {
+            health[tick % WINDOW] = c.hp;
+            travel[tick % WINDOW] = c.travelTenths;
+        }
+
+        void rewindIfReady(Creep c, int tick) {
+            if (tick < readyAt || c.hp > c.type.hp() * .1) return;
+            rewind = new Rewind(tick, c.x, c.y);
+            readyAt = tick + COOLDOWN;
+            c.hp = health[tick % WINDOW];
+            c.travelTenths = travel[tick % WINDOW];
+            c.segment = 0;
+            c.locate(tick);
+        }
+    }
+
     static final class Creep {
         final Enemy type;
+        final EnemyType model;
+        private final History history;
+        int reviveAt;
         final int id, wave;
         final double bounty;
         double hp;
         int attackAt, segment;
         int stunUntil, slowUntil;
-        long lostTenths;
+        long travelTenths;
         int burnUntil, nextBurn, burnOwner;
         double burnDamage;
         final int spawnedAt;
@@ -61,26 +90,61 @@ final class TowerDefense {
             x = route.getFirst().x();
             y = route.getFirst().y();
             this.type = type;
+            model = EnemyType.valueOf(type.model());
+            history = model == EnemyType.ALEXANDER ? new History(tick) : null;
             hp = type.hp();
             spawnedAt = tick;
         }
 
+        boolean targetable(int tick) {
+            return spawnedAt < tick && (reviveAt == 0 || reviveAt < tick);
+        }
+
+        boolean invulnerable(int tick) {
+            return model == EnemyType.VLAD && (tick - spawnedAt) % (13 * 60) >= 10 * 60;
+        }
+
         void advance(int tick) {
+            if (reviveAt > tick) return;
+            if (reviveAt == tick && reviveAt != 0) {
+                hp = type.hp();
+                if (attackAt != 0) attackAt = tick + type.attackTicks();
+                return;
+            }
+            if (model == EnemyType.GOTH) hp = Math.min(type.hp(), hp + type.hp() * .07 * Engine.DT);
+            if (attackAt != 0 || tick <= stunUntil) return;
+            travelTenths += tick <= slowUntil ? 7 : 10;
+            locate(tick);
+        }
+
+        private void locate(int tick) {
             // Absolute distance preserves speed and any remaining step across corners.
-            if (tick <= stunUntil) lostTenths += 10;
-            else if (tick <= slowUntil) lostTenths += 3;
-            double distance = (tick - spawnedAt - lostTenths / 10.0) * Engine.DT * type.speed();
+            double distance = travelTenths / 10.0 * Engine.DT * type.speed();
             if (distance >= route.getLast().distance()) {
                 x = route.getLast().x();
                 y = route.getLast().y();
-                attackAt = tick + type.attackTicks();
+                if (attackAt == 0) attackAt = tick + type.attackTicks();
                 return;
             }
+            attackAt = 0;
             while (route.get(segment + 1).distance() < distance) segment++;
             Knot from = route.get(segment), to = route.get(segment + 1);
             double t = (distance - from.distance()) / (to.distance() - from.distance());
             x = from.x() + (to.x() - from.x()) * t;
             y = from.y() + (to.y() - from.y()) * t;
+        }
+
+        // Return true only on final death, regardless of the damage source.
+        boolean applyDamage(double damage, int tick) {
+            if (invulnerable(tick)) return false;
+            hp -= damage;
+            if (history != null) history.rewindIfReady(this, tick);
+            if (hp > 0) return false;
+            if (model != EnemyType.KIRILL || reviveAt != 0) return true;
+            hp = 0;
+            reviveAt = tick + 3 * 60;
+            stunUntil = slowUntil = nextBurn = burnUntil = 0;
+            return false;
         }
     }
 
@@ -363,18 +427,22 @@ final class TowerDefense {
         for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
-            if (creep.attackAt == 0) creep.advance(tick);
+            creep.advance(tick);
+            if (creep.targetable(tick)) occupied = true;
+        }
+        // Death pulses must see the current positions of later spawns too.
+        for (int slot = 0; slot < lane.size; slot++) {
+            Creep creep = lane.enemies[slot];
+            if (creep == null) continue;
             if (creep.nextBurn == tick) {
                 creep.nextBurn += 60;
-                creep.hp -= creep.burnDamage;
-                if (creep.hp <= 0) {
-                    double paid = kill(lane, slot, creep.burnOwner);
+                if (creep.applyDamage(creep.burnDamage, tick)) {
+                    double paid = kill(team, lane, slot, creep.burnOwner);
                     if (paid > 0) recordShot(team, creep, paid);
                     continue;
                 }
             }
             if (creep.burnUntil == tick) creep.nextBurn = 0;
-            occupied = true;
         }
         resolveFloods(team, lane);
         if (!occupied) return;
@@ -387,7 +455,7 @@ final class TowerDefense {
             double nearest = Double.POSITIVE_INFINITY;
             for (int slot = 0; slot < lane.size; slot++) {
                 Creep creep = lane.enemies[slot];
-                if (creep == null || creep.spawnedAt == tick) continue;
+                if (creep == null || !creep.targetable(tick)) continue;
                 double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
                 double distance = dx * dx + dy * dy;
                 if (distance <= turret.type.range() * turret.type.range() && distance < nearest) {
@@ -400,14 +468,21 @@ final class TowerDefense {
             // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
             turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
             List<Link> links = turret.type.basic() ? skill(team, lane, target, turret, creep) : List.of();
-            creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
-            double paid = creep.hp <= 0 ? kill(lane, target, turret.owner) : 0;
+            double x = creep.x, y = creep.y;
+            double damage = turret.type.damage() * turret.type.element().multiplier(creep.type.element());
+            double paid = creep.applyDamage(damage, tick) ? kill(team, lane, target, turret.owner) : 0;
             if (shots.size() < TEAMS * CELLS.size())
-                shots.add(new Shot(team, i, creep.id, creep.x, creep.y, tick, paid, links, null));
+                shots.add(new Shot(team, i, creep.id, x, y, tick, paid, links, null, null));
         }
 
         for (Creep creep : lane.enemies) {
-            if (creep == null || creep.attackAt == 0) continue;
+            if (creep == null || !creep.targetable(tick)) continue;
+            if (creep.history != null) {
+                // Low HP can persist until the cooldown expires without another hit.
+                creep.history.rewindIfReady(creep, tick);
+                creep.history.remember(creep, tick);
+            }
+            if (creep.attackAt == 0) continue;
             if (creep.stunUntil > tick) { creep.attackAt++; continue; }
             if (tick < creep.attackAt) continue;
             creep.attackAt = tick + creep.type.attackTicks();
@@ -445,10 +520,10 @@ final class TowerDefense {
         while (!lane.floods.isEmpty() && lane.floods.getFirst().due <= tick) {
             Flood flood = lane.floods.removeFirst();
             if (shots.size() < TEAMS * CELLS.size())
-                shots.add(new Shot(team, -1, -1, flood.x, flood.y, tick, 0, List.of(), flood.radius));
+                shots.add(new Shot(team, -1, -1, flood.x, flood.y, tick, 0, List.of(), flood.radius, null));
             for (int slot = 0; slot < lane.size; slot++) {
                 Creep c = lane.enemies[slot];
-                if (c == null || c.spawnedAt == tick) continue;
+                if (c == null || !c.targetable(tick)) continue;
                 double dx = c.x - flood.x, dy = c.y - flood.y;
                 if (dx * dx + dy * dy <= flood.radius * flood.radius)
                     secondaryHit(team, lane, slot, flood.damage, Element.WATER, flood.owner);
@@ -461,7 +536,7 @@ final class TowerDefense {
         double nearest = Double.POSITIVE_INFINITY, runnerUp = Double.POSITIVE_INFINITY;
         for (int slot = 0; slot < lane.size; slot++) {
             Creep c = lane.enemies[slot];
-            if (c == null || c == center || c.spawnedAt == tick) continue;
+            if (c == null || c == center || !c.targetable(tick)) continue;
             double dx = c.x - center.x, dy = c.y - center.y;
             double distance = dx * dx + dy * dy;
             if (distance > radius * radius) continue;
@@ -493,9 +568,8 @@ final class TowerDefense {
 
     private void secondaryHit(int team, Lane lane, int slot, double damage, Element element, int owner) {
         Creep c = lane.enemies[slot];
-        c.hp -= damage * element.multiplier(c.type.element());
-        if (c.hp <= 0) {
-            double paid = kill(lane, slot, owner);
+        if (c.applyDamage(damage * element.multiplier(c.type.element()), tick)) {
+            double paid = kill(team, lane, slot, owner);
             if (paid > 0) recordShot(team, c, paid);
         }
     }
@@ -506,7 +580,7 @@ final class TowerDefense {
         int radiusSquared = level.burnRadius() * level.burnRadius();
         for (int slot = 0; slot < lane.size; slot++) {
             Creep c = lane.enemies[slot];
-            if (c == null || c.spawnedAt == tick) continue;
+            if (c == null || !c.targetable(tick)) continue;
             double dx = target.x - c.x, dy = target.y - c.y;
             if (dx * dx + dy * dy > radiusSquared) continue;
             double damage = level.burnDamage() * Element.FIRE.multiplier(c.type.element());
@@ -519,9 +593,19 @@ final class TowerDefense {
         }
     }
 
-    private double kill(Lane lane, int slot, int ownerId) {
+    private double kill(int team, Lane lane, int slot, int ownerId) {
         Creep creep = lane.enemies[slot];
         lane.enemies[slot] = null;
+        if (creep.model == EnemyType.MENTOR) {
+            for (Creep ally : lane.enemies) {
+                if (ally == null || !ally.targetable(tick)) continue;
+                double dx = creep.x - ally.x, dy = creep.y - ally.y;
+                if (dx * dx + dy * dy <= TILE * TILE)
+                    ally.hp = Math.min(ally.type.hp(), ally.hp + ally.type.hp() * .2);
+            }
+            if (shots.size() < TEAMS * CELLS.size())
+                shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, 0, List.of(), null, TILE));
+        }
         lane.live--;
         if (spawnAt == 0 && creep.wave == wave) lane.kills++;
         dirty = true;
@@ -533,7 +617,7 @@ final class TowerDefense {
 
     private void recordShot(int team, Creep creep, double paid) {
         if (shots.size() < TEAMS * CELLS.size())
-            shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, paid, List.of(), null));
+            shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, paid, List.of(), null, null));
     }
 
     private void checkWave() {
@@ -576,15 +660,20 @@ final class TowerDefense {
     record Building(int cell, String type, int level, int owner, double refund) {}
     record Area(int hp, int kills, double waveGold, List<Building> towers) {}
     record Position(int id, double x, double y) {}
+    record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean stunned,
-                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed) {}
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int reviveAt,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
+                  @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) double bounty,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Link> links,
-                @JsonInclude(JsonInclude.Include.NON_NULL) Integer floodRadius) {}
+                @JsonInclude(JsonInclude.Include.NON_NULL) Integer floodRadius,
+                @JsonInclude(JsonInclude.Include.NON_NULL) Integer healRadius) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
                     int wave, int waveSize, int spawnAt, int waveEndsAt, Enemy enemy, Map<Integer, Enemy> enemyTypes,
@@ -599,8 +688,11 @@ final class TowerDefense {
             if (lanes[i].hp <= 0) continue;
             for (int slot = 0; slot < lanes[i].size; slot++) {
                 Creep c = lanes[i].enemies[slot];
-                if (c != null) enemies.add(new Target(i, c.id, c.wave, c.id % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0,
-                        c.stunUntil > tick, c.slowUntil > tick));
+                if (c == null) continue;
+                Rewind rewind = c.history == null ? null : c.history.rewind;
+                enemies.add(new Target(i, c.id, c.wave, c.id % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0,
+                        c.stunUntil > tick, c.slowUntil > tick, c.reviveAt, c.invulnerable(tick),
+                        rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots));

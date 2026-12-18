@@ -16,12 +16,19 @@ type Enemy = DefenseRoom['frame']['enemies'][number];
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
   for (const enemy of enemies.values()) {
+    if (enemy.hp <= 0) continue;
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
     if (distance > range || distance >= nearest) continue;
     target = enemy;
     nearest = distance;
   }
   return target;
+}
+
+// Earlier projectiles land where the rewind began instead of crossing the map.
+function impact(enemies: Map<number, Enemy>, shot: Point & { target: number }, tick: number) {
+  const enemy = enemies.get(shot.target);
+  return enemy && (!enemy.rewind || enemy.rewind.tick < tick) ? enemy : shot;
 }
 
 // Idle barrels face the closest point on either corridor, even along long straights.
@@ -186,6 +193,43 @@ class AreaView extends Container {
     return sprite;
   }
 
+  symbol(texture: Texture, x: number, y: number, scale: number, alpha = 1, rotation = 0) {
+    const sprite = this.effect(texture);
+    sprite.anchor.set(.5);
+    sprite.position.set(x, y);
+    sprite.scale.set(scale);
+    sprite.alpha = alpha;
+    sprite.rotation = rotation;
+  }
+
+  ability(enemy: Enemy, type: NonNullable<DefenseRoom['enemy']>, x: number, y: number, tick: number, time: number) {
+    const art = this.art.abilities;
+    if (enemy.invulnerable) this.symbol(art.guard, x, y - 5, .82 + .035 * Math.sin(time * 9), .94);
+    if (type.model === 'TIMUR') {
+      const beat = Math.max(0, Math.sin(time * 5)) ** 6;
+      this.symbol(art.vitality, x + 36, y + 32, .43 + .09 * beat, 1, -.14);
+    }
+    if (type.model === 'GOTH' && enemy.hp < type.hp) {
+      for (let i = 0; i < 2; i++) {
+        const phase = (time * .94 + i * .5) % 1;
+        this.symbol(art.regen, x + (i ? -35 : 35), y + 41 - 98 * phase, .4 + .18 * phase,
+          Math.min(1, phase * 6, (1 - phase) * 4));
+      }
+    }
+    if (enemy.reviveAt) {
+      const age = (tick - enemy.reviveAt) / 60;
+      if (age < 0) {
+        this.symbol(art.grave, x, y, .9, 1, .035 * Math.sin(time * 19) * (1 + age / 3));
+        this.symbol(art.revive, x, y - 4, .82, (.36 + .2 * Math.sin(time * 8)) * (1 + age / 3));
+      } else if (age < .8) this.symbol(art.revive, x, y - 10 - age * 45, .9 + age * .55, 1 - age / .8);
+    }
+    if (enemy.rewind) {
+      const age = Math.min(1, (tick - enemy.rewind.tick) / 60);
+      this.symbol(art.rewind, enemy.rewind.x, enemy.rewind.y, 1.1 - age, 1 - age, -age * 9);
+      this.symbol(art.rewind, x, y, .65 + .55 * age, 1 - age, -age * 6);
+    }
+  }
+
   animateTowers(now: number, dt: number) {
     for (const mount of this.mounts.values()) {
       const { base, head, range, born, fired } = mount;
@@ -252,7 +296,7 @@ export class DefenseView {
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
        selected: Tower | null, hover: number, dt: number, inspected: number) {
-    const { current, previous, received, beams, floods, bounties } = defenseWorld;
+    const { current, previous, received, beams, pulses, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
     const mix = Math.min(1, (now - received) / 50);
@@ -305,14 +349,10 @@ export class DefenseView {
         g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
       }
       layer.resetShots();
-      for (const wave of floods) if (wave.team === team && wave.until > now) {
-        const sprite = layer.effect(layer.art.flood);
+      for (const wave of pulses) if (wave.team === team && wave.until > now) {
         const fade = (wave.until - now) / FLOOD_MS;
-        sprite.anchor.set(.5);
-        sprite.position.set(wave.x, wave.y);
-        sprite.rotation = (1 - fade) * .8;
-        sprite.scale.set(wave.radius / 168 * (1 - .85 * fade ** 3));
-        sprite.alpha = Math.min(1, fade * 2);
+        layer.symbol(wave.healing ? layer.art.abilities.heal : layer.art.flood, wave.x, wave.y,
+          wave.radius / 168 * (1 - .85 * fade ** 3), Math.min(1, fade * 2), wave.healing ? 0 : (1 - fade) * .8);
       }
       for (const beam of beams) if (beam.team === team && beam.until > now) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
@@ -322,20 +362,20 @@ export class DefenseView {
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
         const fade = (beam.until - now) / BEAM_MS;
-        const texture = layer.art.shots[mount.element], end = enemies.get(beam.target) ?? beam;
+        const texture = layer.art.shots[mount.element], end = impact(enemies, beam, beam.tick);
         const scale = .42 + mount.level * .055;
         if (mount.element === 'ELECTRIC') {
           hits.add(beam.target);
           lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
           for (const link of beam.links ?? [])
-            lightning(layer.effect(texture), end, enemies.get(link.target) ?? link, fade, scale);
+            lightning(layer.effect(texture), end, impact(enemies, link, beam.tick), fade, scale);
         } else {
           const age = (1 - fade) * (beam.links?.length ? 1.8 : 1);
           if (age < 1) projectile(layer.effect(texture), g, cell, end, age, mount.color, scale);
           if (age >= .75) {
             hits.add(beam.target);
             for (const link of beam.links ?? []) {
-              projectile(layer.effect(texture), g, end, enemies.get(link.target) ?? link, (age - .75) / 1.05, mount.color, scale * .8);
+              projectile(layer.effect(texture), g, end, impact(enemies, link, beam.tick), (age - .75) / 1.05, mount.color, scale * .8);
               if (age > 1.5) hits.add(link.target);
             }
           }
@@ -346,7 +386,8 @@ export class DefenseView {
         const wave = room.enemyTypes[enemy.wave];
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
-        const prior = layer.prior.get(enemy.id);
+        const sample = layer.prior.get(enemy.id);
+        const prior = enemy.rewind && sample?.rewind?.tick !== enemy.rewind.tick ? undefined : sample;
         const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
         const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
         let walk = layer.walks.get(enemy.id);
@@ -355,12 +396,15 @@ export class DefenseView {
           layer.walks.set(enemy.id, walk);
         }
         walk.move(x, y);
-        if (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100) continue;
+        if (!enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
+        const phase = time + enemy.id * .37;
+        layer.ability(enemy, wave, x, y, current.tick + mix * 3, phase);
+        if (enemy.hp <= 0) continue;
         const rig = layer.enemyRig(enemy.wave, wave);
         rig.visible = true;
         rig.position.set(x, y);
-        rig.update(time + enemy.id * .37, walk, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
-          x === goal.x && y === goal.y, flash, enemy.burning, enemy.slowed, enemy.stunned);
+        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
+          x === goal.x && y === goal.y, flash, enemy.burning, enemy.slowed, enemy.stunned, !!enemy.reviveAt);
         g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
         g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);
         if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);

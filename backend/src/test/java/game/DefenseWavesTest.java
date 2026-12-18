@@ -88,12 +88,14 @@ class DefenseWavesTest {
         assertEquals("KIRILL", game.snapshot("ABCDEF").enemy().model());
         advance(game, BREAK_TICKS + 1);
         assertEquals(2, game.snapshot("ABCDEF").waveSize());
-        for (var member : game.members.values()) assertEquals(402, member.gold); // 270 + 132 before interest
+        assertEquals(0, game.lanes[0].kills);
+        advance(game, 3 * 60 + 1);
+        for (var member : game.members.values()) assertEquals(407, member.gold); // 270 × 1.02 + 132
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
-        assertEquals(75 * Math.pow(1.214, 2), third.hp());
+        assertEquals(150 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(555, member.gold); // 402 × 1.02 + 145.2
+        for (var member : game.members.values()) assertEquals(552, member.gold);
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }
@@ -208,15 +210,15 @@ class DefenseWavesTest {
     @Test void savedMultiplierCompoundsAcrossRotationWithoutRoundingOrChangingOtherMatches() throws IOException {
         var content = load("[" + FIRST + "," + SECOND + "]");
         var scaled = content.withBalance(DefenseBalance.defaults(1.275)).wave();
-        assertEquals(75, scaled.apply(1).enemy().hp());
+        assertEquals(150, scaled.apply(1).enemy().hp());
         assertEquals(95.625, scaled.apply(2).enemy().hp(), 1e-10);
-        assertEquals(75 * Math.pow(1.275, 2), scaled.apply(3).enemy().hp());
+        assertEquals(150 * Math.pow(1.275, 2), scaled.apply(3).enemy().hp());
         assertEquals(75, content.withBalance(DefenseBalance.defaults(1)).wave().apply(8).enemy().hp());
         assertEquals(75 * 1.214, content.wave().apply(2).enemy().hp());
     }
 
     @Test void onlyLastHitPaysAndAnAbsentBuilderDoesNotTransferBounties() throws IOException {
-        var content = load("[" + SECOND + "]");
+        var content = load("[" + SECOND.replace("kirill", "andrey") + "]");
         var tower = new Tower("TEST", "Test", Element.ELECTRIC, 100, 10000, 40, 1);
         var game = new TowerDefense(new DefenseContent(List.of(tower), content.wave()));
         game.join(1, "Host");

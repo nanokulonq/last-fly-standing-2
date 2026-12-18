@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <radialGradient id="pulse">
+      <stop offset=".25" stop-color="#54ff90" stop-opacity="0"/>
+      <stop offset=".93" stop-color="#26ff94" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#bdffad" stop-opacity=".8"/>
+    </radialGradient>
+    <path id="cross" d="M184 5h16v14h14v16h-14v14h-16V35h-14V19h14z" fill="#e2ffbc" stroke="#138361" stroke-width="5" stroke-linejoin="round"/>
+  </defs>
+  <circle cx="192" cy="192" r="166" fill="url(#pulse)" stroke="#97ffb2" stroke-width="7"/>
+  <circle cx="192" cy="192" r="143" fill="none" stroke="#d6ffd9" stroke-width="4" stroke-dasharray="31 25"/>
+  <use href="#cross"/><use href="#cross" transform="rotate(90 192 192)"/>
+  <use href="#cross" transform="rotate(180 192 192)"/><use href="#cross" transform="rotate(270 192 192)"/>
+  <use href="#cross" transform="translate(-96 150) scale(1.5)"/>
+</svg>

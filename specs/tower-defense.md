@@ -20,9 +20,9 @@ Host restart or lobby entry preserves existing team assignments and seats waitin
 
 [DefenseContent](../backend/src/main/java/game/DefenseContent.java) defines the tower catalog, economy, enemy models and goal health. Preparation starts immediately and previews the upcoming enemy. Movement and building remain available throughout preparation and combat. On each release, one enemy emerges at each door of every active area. Each advances at its configured speed subject to [tower effects](#elemental-towers) along its route, carrying any remaining distance through turns. On arrival each stays at the exit and damages the shared goal after each full attack interval.
 
-Maximum HP is `enemyHp × enemyHpMultiplier^(n − 1)` from the [saved balance](#saved-balance) using the one-based match wave, including after the rotation wraps. Keep fractional HP in combat. Only a fresh match resets the exponent.
+Base wave HP is `enemyHp × enemyHpMultiplier^(n − 1)` from the [saved balance](#saved-balance) using the one-based match wave, including after the rotation wraps. Apply any [model modifier](#enemy-abilities) to this value. Keep fractional HP in combat. Only a fresh match resets the exponent.
 
-Starting on the tick after emergence, move each enemy before targeting. Each ready tower fires once at the nearest living enemy within Euclidean range. Ties favor earlier spawns, then the left entrance. Resolve due burns after moving each enemy, then due water pulses, then instant tower attacks in cell order before enemies attack the goal that tick. A dead enemy disappears.
+Starting on the tick after emergence, move each enemy before targeting. Each ready tower fires once at the nearest living enemy within Euclidean range. Ties favor earlier spawns, then the left entrance. Move all enemies before resolving due burns in spawn order, then due water pulses, then instant tower attacks in cell order before enemies attack the goal that tick. Only final deaths remove enemies and count for rewards.
 
 The shared 15-second countdown starts on the tick when all active areas have released their last pair. Releases have no separate time limit. After combat on each tick, begin the next shared preparation as soon as any surviving team has killed the full current wave or the clock expires. Empty, eliminated and waiting teams cannot trigger a transition. A gap between releases never counts as a clear. Both transitions pay every surviving player once. Preparation lasts five seconds before the first wave and three seconds between waves.
 
@@ -31,6 +31,19 @@ Surviving enemies keep their identities, health, movement, effects and attack cl
 Each of the four elements has one basic tower. Apply the tower's element against the enemy element independently of the builder and enemy model. Fire deals double damage to frost, frost to electricity, electricity to water and water to fire. Reversed pairs deal half damage. All other pairs use base damage. Enemies with no element take each tower's base damage (×1). Only enemies can use `NONE`, which has no entry in `strongAgainst`.
 
 Any active teammate may buy a tower in any vacant build cell in their own area. The server validates epoch, area, cell, catalog ID, occupancy and personal balance before charging only the builder. The first accepted placement wins a race for a cell. Orders do not depend on avatar proximity.
+
+### Enemy abilities
+
+Abilities depend on the model independently of the element. Each enemy starts its own full cooldown at emergence. Clocks run through stun, preparation and wave changes. Damage reactions apply immediately to direct hits, burns, floods and bounces. Healing caps at the recipient's maximum.
+
+- **Kirill** leaves an untargetable grave at his first death. Clear active tower effects and suspend movement and attacks. After three seconds he returns once at full HP in the Classic dark suit, keeping his ID, route progress, wave and bounty. Resume targeting and movement on the following tick. At the goal he must wait a full attack interval again. The grave occupies its original slot and prevents an early clear.
+- **Vlad** takes no damage for three seconds after ten seconds of cooldown. Start the next ten seconds when protection ends. Towers can still target him and apply effects. Blocked burn ticks expire normally.
+- **Goth girl** regenerates 7% of maximum HP per second, applied every simulation tick before damage.
+- **Alexander** rewinds at or below 10% HP when ready, including on an otherwise lethal hit or if still low when his cooldown ends. Restore HP and position from five seconds earlier and start another 20-second cooldown. Only Alexander keeps a circular history of post-combat HP and exact route progress. Keep current tower effects and cancel pending goal attacks if he leaves the exit.
+- **Mentor** heals every living ally within one map tile of his death in the same area for 20% of that ally's maximum HP, including survivors of earlier waves.
+- **Timur** has twice the base wave HP in the preview and in combat.
+
+Dima, Andrey and Yarik use the base rules.
 
 ### Elemental towers
 
@@ -98,6 +111,8 @@ The wave panel shows the preparation countdown, then only the wave number during
 - [SVG artwork](../frontend/public/assets/td) supplies distinct flies for all element and level combinations, fireballs, water drops, ice shards, branched lightning discharges, expanding water ripples and burn, stun and slow indicators. Visible areas reuse sprites bounded by the shot and ripple queues. Flight and impact are cosmetic. Remove sold or replaced mounts and keep shared textures cached.
 
 ## Network and extension points
+
+For [enemy abilities](#enemy-abilities), snapshots and frames include sparse `invulnerable`, `reviveAt` and `rewind` fields on enemy samples. A zero-HP Kirill with a future revival tick displays a grave without a health bar. Keep the deadline after revival to select the suit and animate the separate Classic arm opposite the leg. For one second after a rewind send its tick and departure coordinates. Snap to the new sample on a changed rewind tick and keep earlier projectiles at their recorded impact points. Mentor's healing pulse uses a live-only `cell: -1` event with `healRadius` and shares the bounded water pulse pool. [SVG effects](../frontend/public/assets/td) show revival, shielding, rising regeneration crosses, paired rewind clocks, expanding healing rings and Timur's beating hearts.
 
 The [room selector](networking.md#transport-and-control-messages) routes commands by room type. Tower Defense accepts shared host and connection commands, lobby `team` with zero-based team index, `class` with a Tower Defense class name in `class` (`VOLT`, `CRYO`, `PYROMANCER` or `AQUARIUS`) before play or after defeat, host-only `shuffle` without payload, and `build` with epoch, team, cell index and tower ID. The commands `upgradeTower` and `sellTower` carry epoch, team, cell and expected current `level`. Reject stale levels, foreign ownership and invalid cells before charging. Each movement order sends one `move` with epoch, increasing `seq` and finite team-local `x` and `y`. Ignore stale, out-of-area or inactive-player orders. Reject Classic-only commands.
 
