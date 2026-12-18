@@ -38,9 +38,15 @@ final class TowerDefense {
         static final int RADIUS = 500, DURATION = 5 * 60;
     }
 
+    /** NEAREST picks the closest enemy every shot. FIRST keeps its last target until it leaves range. */
+    enum Targeting { NEAREST, FIRST }
+
     static final class Turret {
         Tower type;
         Weakness weakness;
+        Targeting targeting = Targeting.NEAREST;
+        // Identity survives slot compaction. A removed or replaced enemy is never found again.
+        Creep locked;
         private double powerBeforeHit;
         int owner, invested, disabledUntil;
         double readyAt;
@@ -480,14 +486,34 @@ final class TowerDefense {
     }
 
     private Turret ownedTower(int id, int epoch, int team, int cell, int level) {
+        Turret turret = ownedTower(id, epoch, team, cell);
+        if (turret.level != level) throw new IllegalArgumentException("Cannot change this tower.");
+        return turret;
+    }
+
+    private Turret ownedTower(int id, int epoch, int team, int cell) {
         Member m = members.get(id);
         if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || team != m.team
                 || cell < 0 || cell >= CELLS.size())
             throw new IllegalArgumentException("Cannot change this tower.");
         Turret turret = lanes[team].towers[cell];
-        if (turret == null || turret.level != level || (turret.owner != id && members.containsKey(turret.owner)))
+        if (turret == null || (turret.owner != id && members.containsKey(turret.owner)))
             throw new IllegalArgumentException("Cannot change this tower.");
         return turret;
+    }
+
+    void target(int id, int epoch, int team, int cell, String mode) {
+        Turret turret = ownedTower(id, epoch, team, cell);
+        Targeting targeting;
+        try {
+            targeting = Targeting.valueOf(mode);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Unknown targeting mode.");
+        }
+        if (turret.targeting == targeting) return;
+        turret.targeting = targeting;
+        turret.locked = null;
+        dirty = true;
     }
 
     void sell(int id, int epoch, int team, int cell, int level) {
@@ -691,20 +717,25 @@ final class TowerDefense {
                 dirty = true;
             }
             if (!occupied || turret.readyAt > tick || turret.disabledUntil > tick) continue;
-            int target = -1;
+            int target = -1, locked = -1;
             double nearest = Double.POSITIVE_INFINITY;
             for (int slot = 0; slot < lane.size; slot++) {
                 Creep creep = lane.enemies[slot];
                 if (creep == null || !creep.targetable(tick)) continue;
                 double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
                 double distance = dx * dx + dy * dy;
-                if (distance <= turret.type.range() * turret.type.range() && distance < nearest) {
+                if (distance > turret.type.range() * turret.type.range()) continue;
+                if (creep == turret.locked) locked = slot;
+                if (distance < nearest) {
                     target = slot;
                     nearest = distance;
                 }
             }
+            if (locked >= 0) target = locked;
+            turret.locked = null;
             if (target < 0) continue;
             Creep creep = lane.enemies[target];
+            if (turret.targeting == Targeting.FIRST) turret.locked = creep;
             // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
             turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
             // Secondary kills can weaken the firing tower. Use one damage value for the whole shot.
@@ -923,6 +954,7 @@ final class TowerDefense {
     record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass, int charges,
                   int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
     record Building(int cell, String type, int level, int owner, double refund,
+                    @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int disabledUntil,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Weakness weakness) {}
     record Area(int hp, int kills, double waveGold, List<Building> towers) {}
@@ -986,7 +1018,7 @@ final class TowerDefense {
             for (int i = 0; i < lane.towers.length; i++) {
                 Turret turret = lane.towers[i];
                 if (turret != null) built.add(new Building(i, turret.type.id(), turret.level, turret.owner,
-                        turret.refund(), turret.disabledUntil > tick ? turret.disabledUntil : 0, turret.weakness));
+                        turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null, turret.disabledUntil > tick ? turret.disabledUntil : 0, turret.weakness));
             }
             double waveGold = lane.hp <= 0 ? 0 : lane.clearedReward > 0 ? lane.clearedReward : personalReward(team);
             areas.add(new Area(lane.hp, lane.kills, waveGold, built));

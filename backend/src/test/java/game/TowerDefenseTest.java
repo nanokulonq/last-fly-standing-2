@@ -356,6 +356,47 @@ class TowerDefenseTest {
         assertNull(game.lanes[0].enemies[5]);
     }
 
+    @Test void firstTargetingKeepsItsTargetUntilItLeavesRangeThenTakesTheNearest() {
+        join(2); game.chooseClass(1, "AQUARIUS"); game.reset(1, true);
+        advance(OPENING_TICKS + (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed()));
+        // Hold references because releases may reallocate or compact the slot array.
+        var near = game.lanes[0].enemies[3];
+        var far = game.lanes[0].enemies[1];
+        near.hp = far.hp = 1e6;
+        // Freeze both so only the test moves them.
+        near.stunUntil = far.stunUntil = Integer.MAX_VALUE;
+        int tower = cell(766, 141);
+        game.build(1, game.epoch, 0, tower, "WATER_BASIC");
+        assertThrows(IllegalArgumentException.class, () -> game.target(2, game.epoch, 0, tower, "FIRST"));
+        assertThrows(IllegalArgumentException.class, () -> game.target(1, game.epoch, 0, tower, "RANDOM"));
+        game.target(1, game.epoch, 0, tower, "FIRST");
+        assertEquals(TowerDefense.Targeting.FIRST, game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().targeting());
+        assertEquals(near.id, nextTarget(tower));
+        // A closer enemy does not steal the lock.
+        Cell spot = CELLS.get(tower);
+        far.x = spot.x(); far.y = spot.y();
+        assertEquals(near.id, nextTarget(tower));
+        // Leaving range releases the lock to the nearest enemy, which then keeps it.
+        near.y += 100_000;
+        assertEquals(far.id, nextTarget(tower));
+        far.x += 1;
+        near.x = spot.x(); near.y = spot.y();
+        assertEquals(far.id, nextTarget(tower));
+        game.target(1, game.epoch, 0, tower, "NEAREST");
+        assertEquals(near.id, nextTarget(tower));
+        assertNull(game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().targeting());
+    }
+
+    private int nextTarget(int cell) {
+        // Shots accumulate until the server broadcasts them.
+        game.shots.clear();
+        for (int i = 0; i < 600; i++) {
+            game.step();
+            for (var shot : game.shots) if (shot.cell() == cell) return shot.target();
+        }
+        throw new AssertionError("The tower never fired.");
+    }
+
     @Test void shufflePacksPairsAndChangesPartnersWithoutChangingHostOrder() {
         for (int n = 1; n <= 12; n++) {
             game.join(n, "Player " + n);
