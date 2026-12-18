@@ -24,7 +24,7 @@ Maximum HP is `enemyHp × enemyHpMultiplier^(n − 1)` from the [saved balance](
 
 Starting on the tick after emergence, move each enemy before targeting. Each ready tower fires once at the nearest living enemy within Euclidean range. Ties favor earlier spawns, then the left entrance. Resolve due burns after moving each enemy, then due water pulses, then instant tower attacks in cell order before enemies attack the goal that tick. A dead enemy disappears.
 
-The shared 15-second countdown starts on the tick when all active areas have released their last pair. Releases have no separate time limit. After combat on each tick, begin the next shared preparation as soon as any surviving team has killed the full current wave or the clock expires. Empty, eliminated and waiting teams cannot trigger a transition. A gap between releases never counts as a clear. Both transitions pay every surviving player once. Preparation lasts five seconds outside this countdown.
+The shared 15-second countdown starts on the tick when all active areas have released their last pair. Releases have no separate time limit. After combat on each tick, begin the next shared preparation as soon as any surviving team has killed the full current wave or the clock expires. Empty, eliminated and waiting teams cannot trigger a transition. A gap between releases never counts as a clear. Both transitions pay every surviving player once. Preparation lasts five seconds before the first wave and three seconds between waves.
 
 Surviving enemies keep their identities, health, movement, effects and attack clocks through preparation and all later waves. Towers continue to engage them. Only kills from the current wave count toward its clearance. Goals keep their damage. There is no final victory.
 

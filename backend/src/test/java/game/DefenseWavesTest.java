@@ -58,7 +58,7 @@ class DefenseWavesTest {
         assertEquals("Frostbitten Timur", preview.label());
         assertEquals(Element.FROST, preview.element());
         assertEquals(91.5, preview.speed());
-        advance(game, BREAK_TICKS + 14);
+        advance(game, OPENING_TICKS + 14);
         assertEquals(2, game.frame(true).enemies().size());
         game.step();
         var targets = game.frame(true).enemies();
@@ -78,7 +78,7 @@ class DefenseWavesTest {
         game.reset(1, true);
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
-        advance(game, BREAK_TICKS + 1);
+        advance(game, OPENING_TICKS + 1);
         assertEquals(158, game.members.get(1).gold);
         assertEquals(14, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.spawnAt);
@@ -88,12 +88,12 @@ class DefenseWavesTest {
         assertEquals("KIRILL", game.snapshot("ABCDEF").enemy().model());
         advance(game, BREAK_TICKS + 1);
         assertEquals(2, game.snapshot("ABCDEF").waveSize());
-        for (var member : game.members.values()) assertEquals(407, member.gold); // 270 × 1.02 + 132
+        for (var member : game.members.values()) assertEquals(402, member.gold); // 270 + 132 before interest
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
         assertEquals(75 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(552, member.gold);
+        for (var member : game.members.values()) assertEquals(555, member.gold); // 402 × 1.02 + 145.2
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }
@@ -104,7 +104,8 @@ class DefenseWavesTest {
         game.join(1, "Host");
         game.reset(1, true);
         assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
-        advance(game, BREAK_TICKS + 6 * 15 - 1);
+        assertEquals(5 * 60, game.spawnAt);
+        advance(game, OPENING_TICKS + 6 * 15 - 1);
         assertEquals(12, game.frame(true).enemies().size());
         assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
         game.dirty = false;
@@ -124,7 +125,7 @@ class DefenseWavesTest {
         survivor.burnOwner = 1;
         int before = game.members.get(1).gold;
         game.step();
-        assertEquals(deadline + BREAK_TICKS, game.spawnAt);
+        assertEquals(deadline + 3 * 60, game.spawnAt);
         assertEquals(before + 120, game.members.get(1).gold);
         var preview = game.snapshot("ABCDEF");
         assertEquals(0, preview.waveEndsAt());
@@ -161,7 +162,7 @@ class DefenseWavesTest {
         game.join(1, "Host");
         game.reset(1, true);
         for (int wave = 1; wave <= 3; wave++) {
-            advance(game, BREAK_TICKS + interval - 1);
+            advance(game, (wave == 1 ? OPENING_TICKS : BREAK_TICKS) + interval - 1);
             assertEquals(wave, game.wave);
             assertEquals(0, game.spawnAt);
             assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
@@ -179,7 +180,7 @@ class DefenseWavesTest {
         game.join(1, "Host");
         game.reset(1, true);
         int releaseTicks = DefenseWaves.MAX_PER_DOOR - 1;
-        advance(game, 2 * (BREAK_TICKS + releaseTicks + AFTER_LAST_SPAWN_TICKS) + BREAK_TICKS);
+        advance(game, OPENING_TICKS + 2 * (releaseTicks + AFTER_LAST_SPAWN_TICKS + BREAK_TICKS));
         advance(game, releaseTicks + AFTER_LAST_SPAWN_TICKS);
         assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
         assertEquals(0, game.spawnAt);
@@ -223,7 +224,7 @@ class DefenseWavesTest {
         game.reset(1, true);
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
-        advance(game, BREAK_TICKS + 1);
+        advance(game, OPENING_TICKS + 1);
         assertEquals(150, game.members.get(1).gold);
         assertEquals(210, game.members.get(2).gold);
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());

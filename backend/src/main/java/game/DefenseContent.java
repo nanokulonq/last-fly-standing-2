@@ -27,7 +27,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
     static final int TEAMS = 6, TEAM_SIZE = 2, COLUMNS = 3;
     static final int GOAL_HP = 100;
-    static final int START_GOLD = 250, BREAK_TICKS = 5 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
+    static final int START_GOLD = 250;
+    static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_TICKS = 10 * 60, INTEREST_PERCENT = 2;
 
     static double waveReward(int number) {

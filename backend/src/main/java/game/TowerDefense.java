@@ -235,7 +235,7 @@ final class TowerDefense {
         currentWave = start ? content.wave().apply(1) : null;
         waveSize = start ? currentWave.size() : 0;
         reward = waveReward(1);
-        spawnAt = start ? BREAK_TICKS : 0;
+        spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
         // Seat every waiting player before evaluating the starting roster of each team.

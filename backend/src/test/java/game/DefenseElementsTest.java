@@ -25,7 +25,7 @@ class DefenseElementsTest {
     private TowerDefense.Creep[] start(Element element) {
         game.join(1, "Host");
         game.reset(1, true);
-        steps(BREAK_TICKS + 4);
+        steps(OPENING_TICKS + 4);
         game.build(1, 1, 0, CELL, element.name() + "_BASIC");
         return game.lanes[0].enemies;
     }
@@ -44,7 +44,7 @@ class DefenseElementsTest {
             var room = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 2, 1)));
             room.join(1, "Host");
             room.reset(1, true);
-            for (int i = 0; i < BREAK_TICKS + 2; i++) room.step();
+            for (int i = 0; i < OPENING_TICKS + 2; i++) room.step();
             room.build(1, 1, 0, CELL, element.name() + "_BASIC");
             room.step();
             var enemies = room.lanes[0].enemies;

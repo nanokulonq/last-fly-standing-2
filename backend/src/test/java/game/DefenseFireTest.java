@@ -18,7 +18,7 @@ class DefenseFireTest {
         game.join(1, "Host");
         game.reset(1, true);
         game.build(1, 1, 0, CELL, FIRE);
-        for (int i = 0; i <= BREAK_TICKS; i++) game.step();
+        for (int i = 0; i <= OPENING_TICKS; i++) game.step();
         return game;
     }
 
@@ -31,7 +31,7 @@ class DefenseFireTest {
         steps(game, 299);
         assertEquals(16, game.shots.size());
         for (int i = 0; i < game.shots.size(); i++)
-            assertEquals(BREAK_TICKS + 1 + Math.ceil(i * 18.75), game.shots.get(i).tick());
+            assertEquals(OPENING_TICKS + 1 + Math.ceil(i * 18.75), game.shots.get(i).tick());
         game.step();
         assertEquals(17, game.shots.size());
     }
