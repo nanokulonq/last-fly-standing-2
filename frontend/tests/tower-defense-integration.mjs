@@ -40,7 +40,12 @@ async function checkTowerBalance() {
   const draft = structuredClone(original);
   draft.enemyHp = 310;
   draft.enemyHpMultiplier = 1.275;
-  draft.attacksPerSecond = 2.5;
+  assert.ok(!('attacksPerSecond' in original));
+  draft.fire[0].attacksPerSecond = 2.5;
+  draft.fire[1].attacksPerSecond = 4;
+  draft.electric[0].attacksPerSecond = 1.5;
+  draft.water[2].attacksPerSecond = 0.1;
+  draft.frost[3].attacksPerSecond = 5;
   draft.fire[0].cost = 80;
   draft.fire[1].cost = 120;
   draft.fire[1].range = 500;
@@ -53,7 +58,11 @@ async function checkTowerBalance() {
   assert.ok((await balanceRequest(admin, { ...draft, enemyHp: 1.5 })).failed);
   for (const enemyHpMultiplier of [0.99, 1.1234, 10.001])
     assert.ok((await balanceRequest(admin, { ...draft, enemyHpMultiplier })).failed);
-  assert.ok((await balanceRequest(admin, { ...draft, attacksPerSecond: 0 })).failed);
+  for (const [type, rate] of [['water', 0], ['electric', 5.1], ['frost', 1.23], ['fire', undefined]]) {
+    const invalid = structuredClone(draft);
+    invalid[type][3].attacksPerSecond = rate;
+    assert.ok((await balanceRequest(admin, invalid)).failed);
+  }
   assert.ok((await balanceRequest(admin, { ...draft, fire: draft.fire.slice(1) })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, bouncePercent: 101 })).failed);
   assert.ok((await balanceRequest(admin, { ...draft, electric: draft.electric.slice(1) })).failed);
@@ -68,6 +77,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.enemy.hp, 310);
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'FIRE_BASIC').reloadTicks, 24);
     await rejected(admin, { type: 'saveDefenseSettings', settings: original });
     assert.deepEqual((await balanceRequest(editor, original)).settings, original);

@@ -36,7 +36,7 @@ export function DefenseSettings() {
         }
         const data = new FormData(event.currentTarget);
         const settings = structuredClone(saved);
-        for (const key of ['enemyHp', 'enemyHpMultiplier', 'burnSeconds', 'attacksPerSecond', 'floodPercent', 'bouncePercent'] as const)
+        for (const key of ['enemyHp', 'enemyHpMultiplier', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
         for (const key of Object.values(towerKeys)) settings[key].forEach((level, i) => {
           for (const field of Object.keys(level)) {
@@ -57,7 +57,6 @@ export function DefenseSettings() {
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
             <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
-            <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Fire fly attacks/s')}<input type="number" name="attacksPerSecond" required min={0.1} max={5} step={0.1} defaultValue={saved.attacksPerSecond}/></label>
             <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
             <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
             <label hidden={active !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
@@ -66,11 +65,12 @@ export function DefenseSettings() {
             const key = towerKeys[element];
             return <div key={element} hidden={active !== element} data-element={element} className="td-levels">
               {saved[key].map((level, i) => {
-                const field = (name: string, label: string, value: number, min = 0, max = 1000000) =>
-                  <label>{label}<input type="number" name={`${key}.${i}.${name}`} required min={min} max={max} defaultValue={value}/></label>;
+                const field = (name: string, label: string, value: number, min = 0, max = 1000000, step = 1) =>
+                  <label>{label}<input type="number" name={`${key}.${i}.${name}`} required min={min} max={max} step={step} defaultValue={value}/></label>;
                 return <section key={i}>
                   <strong><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>
                   {field('damage', t('Hit damage'), level.damage, 1)}
+                  {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
                   {'burnDamage' in level && field('burnDamage', t('Burn DPS'), level.burnDamage)}
                   {field('range', t('Attack range'), level.range, 1, 5000)}
                   {'burnRadius' in level ? field('burnRadius', radiusLabels[element], level.burnRadius, 0, 5000)

@@ -31,10 +31,10 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export type Choice = Element | Tower | number | null;
-type Tier = { damage: number; cost: number; range: number };
+type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type DefenseBalance = {
-  enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; attacksPerSecond: number; floodPercent: number; bouncePercent: number;
+  enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };

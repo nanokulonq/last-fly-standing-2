@@ -187,7 +187,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
                 {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
               </small>}
-              <small>{t`${formatAmount((current ?? tower).damage * multiplier)} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small>
+              <small>{t`${formatAmount((current ?? tower).damage * multiplier)} damage · ${formatAmount(current?.attacksPerSecond ?? 60 / tower.reloadTicks)} attacks/s`}</small>
               <small>{t('Attack range')} {(current ?? tower).range}</small>
               {current && <small>{'burnDamage' in current
                 ? t`${formatAmount(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
@@ -202,7 +202,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               <kbd>Q</kbd><img src={towerArt(tower.element, building.level + 1)} alt=""/>
               <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnDamage' in next
                 ? t`${formatAmount(next.damage * multiplier)} damage · ${formatAmount(next.burnDamage * multiplier)} burn/s`
-                : t`${formatAmount(next.damage * multiplier)} damage · ${next.range} range`}</small></span>
+                : t`${formatAmount(next.damage * multiplier)} damage · ${next.range} range`}</small>
+                <small>{t`${formatAmount(next.attacksPerSecond)} attacks/s`}</small></span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
             <button className="td-sell" onClick={() => action('E')}>

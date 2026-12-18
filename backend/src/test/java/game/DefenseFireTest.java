@@ -140,7 +140,9 @@ class DefenseFireTest {
         var game = new TowerDefense(DefenseWaves.load());
         game.join(1, "Player");
         var defaults = DefenseBalance.DEFAULT;
-        var settings = new DefenseBalance(132, 1.275, 5, 2.4, defaults.fire(), defaults.water(),
+        var fire = new java.util.ArrayList<>(defaults.fire());
+        fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
+        var settings = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
         try {
             var local = db.loginLocal(null).block().session();

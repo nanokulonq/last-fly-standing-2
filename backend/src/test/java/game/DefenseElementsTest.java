@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.List;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static game.DefenseContent.*;
 import static game.DefenseMap.*;
@@ -157,6 +159,70 @@ class DefenseElementsTest {
             game.surrender(1);
             i++;
         }
+    }
+
+    @Test void everyUpgradeKeepsThePendingShotThenUsesItsOwnRate() throws Exception {
+        ObjectNode draft = DefenseBalance.JSON.valueToTree(DefenseBalance.DEFAULT);
+        var elements = List.of(Element.FIRE, Element.WATER, Element.ELECTRIC, Element.FROST);
+        int tenths = 10;
+        for (String key : List.of("fire", "water", "electric", "frost"))
+            for (var level : draft.get(key)) ((ObjectNode) level).put("attacksPerSecond", ++tenths / 10.0);
+        var balance = DefenseBalance.JSON.treeToValue(draft, DefenseBalance.class);
+        var room = new TowerDefense(new DefenseContent(TOWERS, n ->
+                new Wave(new Enemy("TIMUR", "Timur", Element.NONE, 1_000_000, 1, 1, 60), 1, 1)));
+        room.join(1, "Host");
+        tenths = 10;
+        for (var element : elements) {
+            room.start(1, balance);
+            room.members.get(1).gold = 12000;
+            room.build(1, room.epoch, 0, CELL, element.name() + "_BASIC");
+            double due = OPENING_TICKS + 1;
+            for (int level = 1; level <= 4; level++) {
+                if (level > 1) room.upgrade(1, room.epoch, 0, CELL, level - 1);
+                double interval = 60 / (++tenths / 10.0);
+                for (int shot = 0; shot < 2; shot++) {
+                    room.shots.clear();
+                    while (room.tick < Math.ceil(due)) room.step();
+                    var direct = room.shots.stream().filter(s -> s.cell() == CELL).toList();
+                    assertEquals(1, direct.size());
+                    assertEquals((int) Math.ceil(due), direct.getFirst().tick());
+                    due += interval;
+                }
+            }
+            room.surrender(1);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void migratesSharedFireRateAndPreservesSavedTiers(boolean fireOnly, @TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("11").load().migrate();
+        ObjectNode saved = DefenseBalance.JSON.valueToTree(DefenseBalance.DEFAULT);
+        saved.put("attacksPerSecond", 2.7);
+        for (String key : List.of("fire", "water", "electric", "frost"))
+            for (var level : saved.get(key)) ((ObjectNode) level).remove("attacksPerSecond");
+        ((ObjectNode) saved.get("fire").get(1)).put("cost", 345);
+        ((ObjectNode) saved.get("electric").get(2)).put("damage", 1234);
+        if (fireOnly) saved.remove(List.of("water", "electric", "frost", "floodPercent", "bouncePercent", "enemyHpMultiplier"));
+        try (var c = DriverManager.getConnection(url);
+             var insert = c.prepareStatement("INSERT INTO defense_balance(id, settings) VALUES (1, ?)")) {
+            insert.setString(1, saved.toString());
+            insert.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var balance = db.defenseBalance().block();
+            assertEquals(345, balance.fire().get(1).cost());
+            if (!fireOnly) assertEquals(1234, balance.electric().get(2).damage());
+            for (int i = 0; i < 4; i++) {
+                assertEquals(2.7, balance.fire().get(i).attacksPerSecond());
+                assertEquals(1, balance.water().get(i).attacksPerSecond());
+                assertEquals(.5, balance.electric().get(i).attacksPerSecond());
+                assertEquals(1, balance.frost().get(i).attacksPerSecond());
+            }
+        } finally { db.close(); }
     }
 
     @Test void existingBalanceGetsConfiguredMultiplierOnlyOnce(@TempDir Path temp) throws Exception {
