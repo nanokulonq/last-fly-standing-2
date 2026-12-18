@@ -73,6 +73,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
         Enemy enemy(Element element, int number, double speed, DefenseBalance balance) {
             double hp = balance.enemyHp() * Math.pow(balance.enemyHpMultiplier(), number - 1);
+            if (this == TIMUR) hp *= 2;
             String label = switch (element) {
                 case NONE -> baseName;
                 case ELECTRIC -> "AI " + baseName;

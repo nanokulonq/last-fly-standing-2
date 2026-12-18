@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1">
+      <stop stop-color="#e3e1ff"/><stop offset="1" stop-color="#686185"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="72" cy="126" rx="66" ry="13" fill="#17112f" opacity=".65"/>
+  <g stroke="#271e40" stroke-width="5" stroke-linejoin="round">
+    <path d="M37 110V51a39 39 0 0 1 78 0v59" fill="#51456f"/>
+    <path d="M28 110V51a39 39 0 0 1 78 0v59" fill="url(#stone)"/>
+    <path d="M38 102V52a29 29 0 0 1 58 0v50" fill="#554969" stroke="#8478a4"/>
+    <path d="M19 123l5-17h92l8 17z" fill="#9187af"/>
+    <path d="M61 35h12v14h14v12H73v26H61V61H47V49h14z" fill="#f3cbff" stroke="#362450" stroke-width="3"/>
+  </g>
+  <path d="M33 105l14-10-4-10 12-6M94 23l-8 9 2 7" fill="none" stroke="#44395c" stroke-width="4"/>
+  <path d="M20 124l-9-18 15 11 4-15 6 22M103 124l10-17 1 13 17-11-6 15" fill="#94efbe" stroke="#193438" stroke-width="3"/>
+</svg>

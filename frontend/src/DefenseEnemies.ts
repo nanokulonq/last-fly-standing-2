@@ -38,7 +38,7 @@ function gait(root: Container, legs: Container[], stride: number, swing: number,
   };
 }
 
-function walker(root: Container, parts: ReturnType<typeof walkerParts>) {
+function walker(root: Container, parts: ReturnType<typeof walkerParts>, suitArm?: Texture) {
   const { width, height, seam, hip, shirt } = parts;
   root.scale.set(123 / height);
   root.pivot.set(width / 2, height / 2);
@@ -47,14 +47,26 @@ function walker(root: Container, parts: ReturnType<typeof walkerParts>) {
     leg.width = i ? width - seam : seam;
     leg.height = height - hip;
     leg.anchor.set(i ? .27 : .73, 0);
-    leg.position.set((i ? seam : 0) + leg.anchor.x * leg.width, hip - 1);
+    leg.position.set((i ? seam : 0) + leg.anchor.x * leg.width, hip - (suitArm ? 3 : 1));
     return leg;
   });
   const upper = root.addChild(new Sprite(parts.upper));
   upper.width = width; upper.height = hip;
-  if (shirt) {
+  if (shirt && suitArm) {
+    // Classic's dark suit leaves the book arm separate. Swing it opposite the right leg.
+    const arm = root.addChild(new Sprite(suitArm));
+    arm.width = 29; arm.height = 53;
+    arm.anchor.set(9 / 29, 10 / 53);
+    arm.position.set(88, 93);
     const flowers = root.addChild(new Sprite(shirt));
     flowers.width = width; flowers.height = height;
+    const step = gait(root, legs, 68, .3, 6);
+    return (distance: number, moving: boolean, _time: number, revived: boolean) => {
+      flowers.visible = !revived;
+      arm.visible = revived;
+      step(distance, moving);
+      arm.rotation = -legs[1].rotation * .78;
+    };
   }
   return gait(root, legs, 58, .33, (height - hip) * .17);
 }
@@ -69,7 +81,7 @@ function limb(parent: Container, texture: Texture, x: number, y: number) {
 function character(root: Container, model: Enemy['model'], art: DefenseArt) {
   switch (model) {
     case 'TIMUR': return walker(root, art.timur);
-    case 'KIRILL': return walker(root, art.kirill);
+    case 'KIRILL': return walker(root, art.kirill, art.arm);
     case 'YARIK': return walker(root, art.yarik);
     case 'ANDREY':
     case 'DIMA': {
@@ -145,7 +157,7 @@ function motes(element: Element) {
 
 export class DefenseEnemy extends Container {
   private readonly body = new Container();
-  private readonly pose: (distance: number, moving: boolean, time: number) => void;
+  private readonly pose: (distance: number, moving: boolean, time: number, revived: boolean) => void;
   private readonly walking: boolean;
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
@@ -179,7 +191,7 @@ export class DefenseEnemy extends Container {
   }
 
   update(time: number, walk: DefenseWalk, hit: boolean, arrival: number, attacking: boolean, flash: number,
-         burning = false, slowed = false, stunned = false) {
+         burning = false, slowed = false, stunned = false, revived = false) {
     this.frost.visible = slowed;
     this.stars.visible = stunned;
     if (stunned) {
@@ -190,7 +202,7 @@ export class DefenseEnemy extends Container {
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
     if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
-    this.pose(walk.distance, !attacking && !stunned, time);
+    this.pose(walk.distance, !attacking && !stunned, time, revived);
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking && !stunned) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));

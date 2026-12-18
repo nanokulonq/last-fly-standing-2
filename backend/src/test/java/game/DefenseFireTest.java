@@ -151,7 +151,7 @@ class DefenseFireTest {
             assertEquals(DefenseBalance.DEFAULT, db.defenseBalance().block());
             game.start(1, db.defenseBalance().block());
             db.saveDefenseBalance(admin, settings).block();
-            assertEquals(75, game.snapshot("ABCDEF").enemy().hp());
+            assertEquals(150, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.214, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
@@ -159,7 +159,7 @@ class DefenseFireTest {
             assertEquals(settings, reopened.defenseBalance().block());
             game.surrender(1);
             game.start(1, reopened.defenseBalance().block());
-            assertEquals(132, game.snapshot("ABCDEF").enemy().hp());
+            assertEquals(264, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.275, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
             game.build(1, game.epoch, 0, CELL, FIRE);
             assertEquals(25, game.lanes[0].towers[CELL].type.reloadTicks());

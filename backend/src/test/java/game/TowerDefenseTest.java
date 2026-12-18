@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TowerDefenseTest {
     // Keep geometry and combat scenarios reproducible when the editable wave list changes.
     static final int SPAWN_INTERVAL = 120;
-    static final Enemy FIRST = EnemyType.TIMUR.enemy(Element.FIRE, 1, 70);
+    static final Enemy FIRST = EnemyType.DIMA.enemy(Element.FIRE, 1, 70);
     static final Tower ELECTRIC = TOWERS.getFirst();
     final TowerDefense game = new TowerDefense(new DefenseContent(TOWERS, n ->
             new Wave(n == 1 ? FIRST : EnemyType.MENTOR.enemy(Element.ELECTRIC, n, 70), 30, SPAWN_INTERVAL)));

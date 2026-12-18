@@ -1,0 +1,64 @@
+import { Application } from 'pixi.js';
+import { loadDefenseArt } from '../src/DefenseArt';
+import { DefenseView } from '../src/DefenseView';
+import { receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
+
+const app = new Application();
+await app.init({ width: 1080, height: 600, antialias: true });
+document.body.appendChild(app.canvas);
+const art = await loadDefenseArt();
+const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR'] as const;
+const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
+const room: DefenseRoom = {
+  music: null, host: 0, enemy: null,
+  code: 'DEMO', state: 'PLAYING', epoch: 1, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, frame,
+  players: [], areas: [{ hp: 100, kills: 0, waveGold: 0, towers: [] }],
+  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 600, interestPercent: 2, tile: 240, teamSize: 2,
+    strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
+    balance: { enemyHp: 75, enemyHpMultiplier: 1, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
+      fire: [], water: [], electric: [], frost: [] },
+    paths: [[{ x: 990, y: 274 }, { x: 990, y: 876 }, { x: 500, y: 876 }]], cells: [{ x: 0, y: 0 }], towers: [] },
+  enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
+    { model, label: model, element: 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
+};
+receiveDefense(room);
+const view = new DefenseView(room, art);
+app.stage.addChild(view.root);
+view.root.position.set(-1420, -1040);
+const left = document.querySelector<HTMLInputElement>('#left')!;
+let last = -1;
+let replay = false;
+document.querySelector('#pulse')!.addEventListener('click', () => { replay = true; });
+app.ticker.add(clock => {
+  const tick = Math.floor(app.ticker.lastTime * .06 / 3) * 3;
+  const phase = tick % 360, start = tick - phase;
+  if (tick !== last) {
+    const enemies: DefenseFrame['enemies'] = [];
+    const shots: DefenseFrame['shots'] = [];
+    for (const [id, model] of models.entries()) {
+      const x = 1600 + id % 3 * 360, y = id < 3 ? 1190 : 1480;
+      const e: typeof enemies[number] = { team: 0, route: 0, wave: id + 1, id, x, y, hp: id === 5 ? 150 : 75 };
+      if (model === 'KIRILL' && phase >= 60) {
+        e.reviveAt = start + 240;
+        if (phase < 240) e.hp = 0;
+      }
+      if (model === 'VLAD') e.invulnerable = phase < 180;
+      if (model === 'GOTH') e.hp = 35 + phase * .0875;
+      if (model === 'ALEXANDER') {
+        if (phase % 120 < 60) e.rewind = { x: x + 120, y, tick: tick - phase % 120 };
+        else e.x += 120;
+      }
+      if (model === 'MENTOR' && (replay || phase % 120 >= 60)) {
+        if (replay || last < tick - phase % 120 + 60) shots.push({ x, y, cell: -1, target: id, team: 0, healRadius: room.rules.tile, tick });
+        replay = false;
+        continue;
+      }
+      if (model === 'KIRILL') e.x += (left.checked ? -1 : 1) * (Math.max(0, phase - 240) + Math.min(60, phase) - 90);
+      enemies.push(e);
+    }
+    receiveFrame({ ...frame, enemies, shots, tick });
+    last = tick;
+  }
+  view.draw(room, 0, 1420, 1040, 1080, 600, null, -1, clock.deltaMS / 1000, -1);
+});
+document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur.';

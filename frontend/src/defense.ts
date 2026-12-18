@@ -46,9 +46,10 @@ export type Tower = { id: string; element: Element; label: string; cost: number;
 export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean })[];
+  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean;
+    reviveAt?: number; invulnerable?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
-    links?: (Point & { target: number })[]; floodRadius?: number })[];
+    links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
 type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH';
   label: string; element: keyof typeof enemyElements; hp: number };
@@ -69,7 +70,7 @@ export const useDefense = create<{ room: DefenseRoom | null; countdown: number; 
 export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
   beams: [] as (DefenseFrame['shots'][number] & { until: number })[],
-  floods: [] as (Point & { team: number; radius: number; until: number })[],
+  pulses: [] as (Point & { team: number; radius: number; until: number; healing: boolean })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
 };
 
@@ -81,7 +82,7 @@ export function receiveDefense(room: DefenseRoom | null) {
     defenseWorld.previous = defenseWorld.current = null;
     defenseWorld.joinedAt = room?.frame.tick ?? 0;
     defenseWorld.beams.length = 0;
-    defenseWorld.floods.length = 0;
+    defenseWorld.pulses.length = 0;
     defenseWorld.bounties.length = 0;
   }
   useDefense.setState({ room, countdown: 0 });
@@ -99,12 +100,13 @@ export function receiveFrame(frame: DefenseFrame) {
   world.current = frame;
   const now = performance.now();
   while (world.beams.length && world.beams[0].until <= now) world.beams.shift();
-  while (world.floods.length && world.floods[0].until <= now) world.floods.shift();
+  while (world.pulses.length && world.pulses[0].until <= now) world.pulses.shift();
   while (world.bounties.length && world.bounties[0].until <= now) world.bounties.shift();
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
-    if (shot.floodRadius !== undefined && world.floods.length < room.areas.length * room.rules.cells.length)
-      world.floods.push({ x: shot.x, y: shot.y, team: shot.team, radius: shot.floodRadius, until: now + FLOOD_MS });
+    const radius = shot.floodRadius ?? shot.healRadius;
+    if (radius !== undefined && world.pulses.length < room.areas.length * room.rules.cells.length)
+      world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS, healing: !!shot.healRadius });
     if (shot.cell >= 0 && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, until: now + BEAM_MS });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
