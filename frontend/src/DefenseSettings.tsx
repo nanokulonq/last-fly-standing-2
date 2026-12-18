@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { categories, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
+import { categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 
-type Tab = Element | 'WAVES';
+type Tab = Element | 'WAVES' | 'BOSSES';
 const maxWaves = 128;
 const models: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
@@ -99,6 +99,11 @@ export function DefenseSettings() {
         const settings = structuredClone(saved);
         for (const key of ['enemyHp', 'enemyHpMultiplier', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
+        for (const element of categories) {
+          const boss = settings.elementals[element];
+          for (const field of Object.keys(boss) as (keyof typeof boss)[])
+            boss[field] = Number(data.get(`boss.${element}.${field}`));
+        }
         for (const key of Object.values(towerKeys)) settings[key].forEach((level, i) => {
           for (const field of Object.keys(level)) {
             Object.assign(level, { [field]: Number(data.get(`${key}.${i}.${field}`)) });
@@ -114,6 +119,9 @@ export function DefenseSettings() {
               style={{ color: '#' + elements[element].color.toString(16) }} onClick={() => setActive(element)}>
               <img src={towerArt(element, 1)} alt=""/>{t(elements[element].name)}
             </button>)}
+            <button type="button" aria-pressed={active === 'BOSSES'} onClick={() => setActive('BOSSES')}>
+              {t('Elementals')}
+            </button>
             <button type="button" aria-pressed={active === 'WAVES'} onClick={() => setActive('WAVES')}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 {[6, 12, 18].map(y => <path key={y} d={`M2 ${y}q2.5 -3 5 0t5 0t5 0t5 0`}/>)}
@@ -146,6 +154,21 @@ export function DefenseSettings() {
               })}
             </div>;
           })}
+          <div hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-levels">
+            {categories.map(element => {
+              const boss = saved.elementals[element];
+              const field = (name: keyof typeof boss, label: string, min: number, max: number, step: number | 'any' = 1) =>
+                <label>{label}<input type="number" name={`boss.${element}.${name}`} required min={min} max={max}
+                  step={step} defaultValue={boss[name]}/></label>;
+              return <section key={element}>
+                <strong style={{ color: '#' + elements[element].color.toString(16) }}>{t(elementals[element].label)}</strong>
+                {field('cost', t('Orb cost'), 0, 1000000)}
+                {field('speed', t('Speed'), Number.MIN_VALUE, 5000, 'any')}
+                {field('damage', t('Goal damage'), 1, 100)}
+                {field('hpMultiplier', t('Wave HP multiplier'), Number.MIN_VALUE, 10000, 'any')}
+              </section>;
+            })}
+          </div>
           <div hidden={active !== 'WAVES'} data-element="WAVES">
             <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
           </div>

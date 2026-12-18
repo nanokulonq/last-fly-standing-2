@@ -17,6 +17,7 @@ class DefenseFireTest {
         var enemy = new Enemy("TIMUR", "Timur", Element.NONE, hp, 60, 1, 60);
         var game = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 2, 10)));
         game.join(1, "Host");
+        game.chooseClass(1, "PYROMANCER");
         game.reset(1, true);
         game.build(1, 1, 0, CELL, FIRE);
         for (int i = 0; i <= OPENING_TICKS; i++) game.step();
@@ -129,7 +130,7 @@ class DefenseFireTest {
         game.sell(1, 1, 0, CELL, 4);
         assertEquals(29100, player.gold);
         assertThrows(IllegalArgumentException.class, () -> game.sell(1, 1, 0, CELL, 4));
-        game.build(1, 1, 0, CELL, "WATER_BASIC");
+        game.build(1, 1, 0, CELL, FIRE);
         game.sell(1, 1, 0, CELL, 1);
         assertEquals(29065, player.gold);
     }
@@ -142,10 +143,13 @@ class DefenseFireTest {
         var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1);
         var game = new TowerDefense(db.initialDefenseSettings.content());
         game.join(1, "Player");
+        game.chooseClass(1, "PYROMANCER");
         var fire = new java.util.ArrayList<>(defaults.fire());
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
+        var bosses = new java.util.EnumMap<>(defaults.elementals());
+        bosses.put(Element.FIRE, new DefenseBalance.Elemental(75, 110, 8, 2.5));
         var balance = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
-                defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
+                defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), bosses);
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();

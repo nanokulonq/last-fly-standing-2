@@ -62,11 +62,12 @@ final class AuthDatabase {
                 p.setString(1, seed);
                 p.executeUpdate();
             }
-            // Fill missing fields in fire-only and pre-multiplier saves without replacing edits.
+            // Fill missing balance fields in legacy saves without replacing edits.
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
                     UPDATE defense_balance SET settings=json_patch(?, settings)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
-                      AND (json_type(settings,'$.enemyHpMultiplier') IS NULL OR
+                      AND (json_type(settings,'$.elementals') IS NULL OR
+                           json_type(settings,'$.enemyHpMultiplier') IS NULL OR
                            (json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
                             AND json_type(settings,'$.frost') IS NULL))
                     """)) {

@@ -48,7 +48,13 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         }
     }
 
-    enum DefenseClass { VOLT, CRYO, PYROMANCER, AQUARIUS }
+    enum DefenseClass {
+        VOLT(Element.ELECTRIC), CRYO(Element.FROST), PYROMANCER(Element.FIRE), AQUARIUS(Element.WATER);
+
+        final Element element;
+        DefenseClass(Element element) { this.element = element; }
+    }
+
     record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
         boolean basic() { return id.equals(element.name() + "_BASIC"); }
     }

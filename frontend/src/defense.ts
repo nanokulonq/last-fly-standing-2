@@ -30,11 +30,24 @@ export const flies = {
   AQUARIUS: { name: 'Aquarius', skin: 'aquafly', element: 'WATER' },
 } as const;
 export type FlyClass = keyof typeof flies;
+export const orbKeys = ['Z', 'X', 'C'];
+export const elementals = {
+  FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
+    skill: 'Becomes invulnerable for 3s after each 10s cooldown.' },
+  ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
+    skill: 'Every 10s, eye lasers disable the nearest tower for 3s.' },
+  FROST: { model: 'ALEXANDER', label: 'Frostbitten Alexander', element: 'FROST',
+    skill: 'Halves tower attack speed within 480 units.' },
+  WATER: { model: 'TIMUR', label: 'Timur the Water Carrier', element: 'WATER',
+    skill: 'Every 10s, a wave doubles movement speed for 3s.' },
+} as const;
+export type EnemyArt = EnemyType | typeof elementals[Element];
 export type Choice = Element | Tower | number | null;
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type DefenseBalance = {
   enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
+  elementals: Record<Element, { speed: number; cost: number; damage: number; hpMultiplier: number }>;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };
@@ -52,6 +65,7 @@ export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean;
+    summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number;
     small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
@@ -66,8 +80,9 @@ export type DefenseRoom = {
   enemyTypes: Record<number, EnemyType>;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
-  players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number }[];
-  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number }[] }[];
+  players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
+    unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];
+  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number; disabledUntil?: number }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
@@ -90,6 +105,11 @@ export function fishPosition(offer: FishingOffer, ms: number) {
 // To the right of the exit door on the ward wall, in team-local units.
 export const fishingSpot = (rules: DefenseRoom['rules']) =>
   ({ x: rules.width * 800 / 1400, y: rules.height * 62 / 1123, radius: 84 });
+
+export const shopSpot = (rules: DefenseRoom['rules']) => {
+  const spot = fishingSpot(rules);
+  return { ...spot, x: rules.width - spot.x };
+};
 
 export const useDefense = create<{ room: DefenseRoom | null; countdown: number; interestTick: number }>(
   () => ({ room: null, countdown: 0, interestTick: 0 }));

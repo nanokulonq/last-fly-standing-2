@@ -1,6 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { flyPair } from './Fly';
 import { mentorTextures } from './Mentor';
+import { brunoTexture } from './Bruno';
 import { gothTextures } from './VladGoths';
 import { yaroslavTextures } from './Yaroslav';
 import { categories, towerArt, flies, type FlyClass } from './defense';
@@ -33,7 +34,7 @@ async function parts<T extends string>(prefix: string, names: T[]) {
 }
 
 export const loadDefenseArt = sharedLoad(async () => {
-  const [floor, skins, mentor, timur, kirill, shirt, vlad, dima, andrey, yarik, car, goth, arthur,
+  const [floor, skins, mentor, timur, kirill, shirt, vlad, bruno, dima, andrey, yarik, car, goth, arthur,
     towers, fire, water, frost, lightning, flood, burn, slow, stun, arm, abilities, fishing] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
@@ -45,7 +46,8 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/timur/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
-    parts('vlad/', ['legback', 'legfront', 'armback', 'torso', 'mhead', 'armfront']),
+    parts('vlad/', ['legback', 'legfront', 'armback', 'torso', 'mhead', 'armfront', 'arm-upper', 'arm-forearm', 'sword']),
+    brunoTexture(),
     parts('kirill/dima-', ['leg', 'arm', 'torso', 'head']),
     parts('kirill/andrey-', ['leg', 'arm', 'torso', 'head']),
     Assets.load<Texture>('/assets/kirill/yaroslav-driver.svg'),
@@ -71,7 +73,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     shots: { FIRE: fire, WATER: water, FROST: frost, ELECTRIC: lightning }, flood, burn, slow, stun,
     timur: walkerParts(timur, 100, 180, 51, 134),
     kirill: walkerParts(kirill, 124, 184, 62, 137, shirt), arm, abilities, fishing,
-    vlad, dima, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), car, goth, arthur,
+    vlad, bruno, dima, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), car, goth, arthur,
   };
 });
 export type DefenseArt = Awaited<ReturnType<typeof loadDefenseArt>>;
@@ -135,6 +137,23 @@ export function pad(g: Graphics, { x, y }: Point, color: number) {
     .fill({ color, alpha: .12 }).stroke({ color, alpha: .76, width: 3 });
   g.moveTo(x - 13, y).lineTo(x + 13, y).moveTo(x, y - 13).lineTo(x, y + 13)
     .stroke({ color, width: 4, cap: 'round' });
+}
+
+export function shopIcon() {
+  const g = new Graphics();
+  g.circle(0, 0, 78).fill(0x152428).stroke({ width: 7, color: 0xffd77e });
+  g.roundRect(-45, -16, 90, 62, 6).fill(0xf1ad51);
+  g.roundRect(-35, -11, 70, 44, 5).fill(0x452a29);
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 22;
+    const color = i % 2 ? 0xfff0be : 0xe94c4c;
+    g.poly([i*17-9,-44, i*17+9,-44, x+11,-16, x-11,-16]).fill(color);
+    g.circle(x,-16,11).fill(color);
+  }
+  g.circle(0, 15, 21).fill(0x82421a).stroke({ width: 4, color: 0xffd77e });
+  g.poly([0,0, 10,15, 0,30, -10,15]).fill(0xffe379);
+  g.roundRect(-52, 42, 104, 10, 4).fill(0xffd77e);
+  return g;
 }
 
 export function pedestal() {

@@ -267,6 +267,14 @@ public class GameServer implements WebSocketHandler {
                 game.sell(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
+            case "buyOrb" -> {
+                game.buyOrb(p.id, integer(m, "epoch"), m.path("element").asText());
+                return;
+            }
+            case "useOrb" -> {
+                game.useOrb(p.id, integer(m, "epoch"), integer(m, "slot"), m.path("element").asText());
+                return;
+            }
             case "fishCast" -> {
                 p.send(json.writeValueAsString(game.cast(p.id, integer(m, "epoch"), System.nanoTime())));
                 return;

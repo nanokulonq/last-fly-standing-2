@@ -1,13 +1,13 @@
 import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
-import { elements, type DefenseRoom, type Element } from './defense';
+import { elements, type DefenseRoom, type EnemyArt, type Element } from './defense';
 import type { DefenseArt } from './DefenseArt';
+import { VladArm } from './VladArm';
 import { MentorRig } from './Mentor';
 import { AlexanderRig } from './MentorFinale';
 import { WalkerFigure } from './KirillDuo';
 import { YaroslavCar } from './Yaroslav';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
-type Enemy = NonNullable<DefenseRoom['enemy']>;
 type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'stunned' | 'reviveAt' | 'driving'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
@@ -80,7 +80,7 @@ function limb(parent: Container, texture: Texture, x: number, y: number) {
   return part;
 }
 
-function character(root: Container, model: Enemy['model'], art: DefenseArt) {
+function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
     case 'TIMUR': return walker(root, art.timur);
     case 'KIRILL': return walker(root, art.kirill, art.arm);
@@ -124,6 +124,13 @@ function character(root: Container, model: Enemy['model'], art: DefenseArt) {
         head.texture = time % 4.6 > 4.46 ? a['head-blink'] : a.head;
       };
     }
+    case 'BRUNO': {
+      const gem = root.addChild(new Sprite(art.bruno));
+      gem.anchor.set(.5);
+      gem.width = gem.height = 140;
+      return (_distance: number, _moving: boolean, time: number) => { root.y = Math.sin(time * 4) * 4; };
+    }
+    case 'RAGING_VLAD':
     case 'VLAD': {
       const v = art.vlad;
       root.pivot.set(180, 155);
@@ -131,7 +138,20 @@ function character(root: Container, model: Enemy['model'], art: DefenseArt) {
       const back = limb(root, v.legback, 193, 195), front = limb(root, v.legfront, 165, 195);
       const arm = limb(root, v.armback, 207, 125);
       root.addChild(new Sprite(v.torso));
-      const head = limb(root, v.mhead, 177, 107), wrench = limb(root, v.armfront, 140, 126);
+      const head = limb(root, v.mhead, 177, 107);
+      if (model === 'RAGING_VLAD') {
+        const sword = root.addChild(new VladArm(v['arm-upper'], v['arm-forearm'], v.sword));
+        sword.pivot.set(140, 126);
+        sword.position.set(140, 126);
+        sword.weapon(0, 0, 1, 1, 1, 1, 1, 94, .4);
+        const step = gait(root, [front, back], 158, .42, 16, undefined, head);
+        return (distance: number, moving: boolean) => {
+          step(distance, moving);
+          arm.rotation = -.24 + front.rotation * .74;
+          sword.rotation = .27 - front.rotation * .24;
+        };
+      }
+      const wrench = limb(root, v.armfront, 140, 126);
       return gait(root, [front, back], 74, .37, 13, [wrench, arm], head);
     }
     case 'GOTH': {
@@ -199,7 +219,7 @@ export class DefenseEnemy extends Container {
   private readonly frost: Sprite;
   private readonly stars: Sprite;
 
-  constructor(art: DefenseArt, enemy: Enemy) {
+  constructor(art: DefenseArt, enemy: EnemyArt) {
     super();
     this.addChild(new Graphics().ellipse(0, 53, 33, 10).fill({ color: 0x11151d, alpha: .55 }));
     if (enemy.element !== 'NONE') {

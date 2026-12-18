@@ -24,8 +24,13 @@ class DefenseElementsTest {
         for (int i = 0; i < count; i++) game.step();
     }
 
+    private void choose(TowerDefense room, Element element) {
+        for (DefenseClass fly : DefenseClass.values()) if (fly.element == element) room.chooseClass(1, fly.name());
+    }
+
     private TowerDefense.Creep[] start(Element element) {
         game.join(1, "Host");
+        choose(game, element);
         game.reset(1, true);
         steps(OPENING_TICKS + 4);
         game.build(1, 1, 0, CELL, element.name() + "_BASIC");
@@ -46,6 +51,7 @@ class DefenseElementsTest {
         for (var element : List.of(Element.FIRE, Element.WATER, Element.FROST, Element.ELECTRIC)) {
             var room = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 2, 1)));
             room.join(1, "Host");
+            choose(room, element);
             room.reset(1, true);
             for (int i = 0; i < OPENING_TICKS + 2; i++) room.step();
             room.build(1, 1, 0, CELL, element.name() + "_BASIC");
@@ -160,6 +166,7 @@ class DefenseElementsTest {
         int i = 0;
         game.join(1, "Host");
         for (var element : List.of(Element.WATER, Element.ELECTRIC, Element.FROST)) {
+            choose(game, element);
             game.reset(1, true);
             game.members.get(1).gold = 11375;
             game.build(1, game.epoch, 0, CELL, element.name() + "_BASIC");
@@ -191,6 +198,7 @@ class DefenseElementsTest {
         room.join(1, "Host");
         tenths = 10;
         for (var element : elements) {
+            choose(room, element);
             room.start(1, content);
             room.members.get(1).gold = 12000;
             room.build(1, room.epoch, 0, CELL, element.name() + "_BASIC");
@@ -248,7 +256,7 @@ class DefenseElementsTest {
         new AuthDatabase(file).close();
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
             s.executeUpdate("""
-                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.enemyHpMultiplier'),
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.enemyHpMultiplier', '$.elementals'),
                         '$.enemyHp', 140, '$.water[2].damage', 1234)
                     """);
         }
@@ -257,6 +265,7 @@ class DefenseElementsTest {
         try {
             var balance = reopened.defenseSettings().block().balance();
             assertEquals(1.325, balance.enemyHpMultiplier());
+            assertEquals(DefenseBalance.DEFAULT.elementals(), balance.elementals());
             assertEquals(140, balance.enemyHp());
             assertEquals(1234, balance.water().get(2).damage());
         } finally { reopened.close(); }

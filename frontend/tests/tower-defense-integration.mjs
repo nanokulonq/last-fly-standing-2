@@ -41,6 +41,12 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  draft.elementals.FROST = { cost: 77, damage: 8, speed: 101, hpMultiplier: 3.25 };
+  for (const patch of [{ speed: 0 }, { hpMultiplier: -1 }, { damage: 101 }, { cost: -10 }]) {
+    const invalid = structuredClone(draft);
+    Object.assign(invalid.elementals.FROST, patch);
+    assert.ok((await save(invalid)).failed);
+  }
   draft.enemyHp = 310;
   draft.enemyHpMultiplier = 1.275;
   assert.ok(!('attacksPerSecond' in original));
@@ -87,6 +93,7 @@ async function checkTowerBalance() {
     waves.shift();
     waves[0].countPerDoor = 7;
     assert.deepEqual((await save(draft)).settings, { balance: draft, waves });
+    host.send({ type: 'class', class: 'PYROMANCER' });
     host.send({ type: 'start' });
     await admin.wait(c => c.room.state === 'PLAYING');
     assert.equal(admin.room.enemy.hp, draft.enemyHp);
@@ -117,6 +124,16 @@ async function checkTowerBalance() {
     host.send(sell);
     await admin.wait(c => !c.room.areas[0].towers.length);
     assert.equal(admin.room.players[0].gold, 210);
+    const orb = { epoch: cell.epoch, element: 'FROST' };
+    host.send({ type: 'buyOrb', ...orb });
+    await admin.wait(c => c.room.players[0].inventory[0] === 'FROST');
+    assert.equal(admin.room.players[0].gold, 133);
+    host.send({ type: 'useOrb', ...orb, slot: 0 });
+    const boss = await admin.wait(c => c.room.frame.enemies.find(e => e.summon));
+    assert.deepEqual(boss.summon, { owner: host.id, element: 'FROST', maxHp: 310 * 3.25 });
+    assert.equal(boss.route, 0);
+    assert.deepEqual(admin.room.players[0].inventory, [null, null, null]);
+    await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
     host.send({ type: 'surrender' });
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
@@ -140,6 +157,7 @@ async function checkArthur(editor, original) {
   const host = await open();
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const { cells, paths } = host.room.rules;
@@ -171,9 +189,9 @@ try {
   await rejected(guest, { type: 'start' });
   await rejected(host, { type: 'class', class: 'ACE' });
   await rejected(host, { type: 'skin', skin: 42 });
-  host.send({ type: 'class', class: 'PYROMANCER' });
-  guest.send({ type: 'class', class: 'PYROMANCER' });
-  await guest.wait(c => c.room.players.every(p => p.flyClass === 'PYROMANCER'));
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  guest.send({ type: 'class', class: 'AQUARIUS' });
+  await guest.wait(c => c.room.players.every(p => p.flyClass === 'AQUARIUS'));
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
@@ -193,6 +211,7 @@ try {
   // Keep the first neutral enemy closest until the second direct hit.
   const cell = cells.findIndex(p => p.y > path[0].y + 300 && Math.hypot(p.x - path[0].x, p.y - path[0].y) < 390);
   const build = { type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch };
+  await rejected(host, { ...build, tower: 'FIRE_BASIC' });
   host.send(build);
   const rightCell = cells.findIndex(p => p.y === cells[cell].y && p.x - right[0].x === path[0].x - cells[cell].x);
   guest.send({ ...build, team: 5, cell: rightCell });
@@ -200,7 +219,7 @@ try {
   await rejected(host, { ...build, cell: .1 });
   await rejected(guest, { ...build, cell: 1 });
   const spectator = await join(host);
-  assert.deepEqual(spectator.room.players.map(p => p.flyClass), ['PYROMANCER', 'PYROMANCER', 'VOLT']);
+  assert.deepEqual(spectator.room.players.map(p => p.flyClass), ['AQUARIUS', 'AQUARIUS', 'VOLT']);
   await rejected(host, { type: 'class', class: 'AQUARIUS' });
   await rejected(spectator, { type: 'class', class: 'CRYO' });
   assert.equal(spectator.room.players.at(-1).team, -1);

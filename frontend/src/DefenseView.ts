@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
-import { colors, type DefenseArt, ink, pad, turn, pedestal, Ward } from './DefenseArt';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -13,6 +13,8 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
+const BOSS_SIZE = 2.25;
+const poolKey = (enemy: Enemy) => enemy.summon?.element ?? enemy.wave;
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
@@ -88,16 +90,19 @@ class AreaView extends Container {
   readonly pads = new Graphics();
   readonly mounts = new Map<number, Mount>();
   readonly crowd = new Container();
+  readonly healthBars = new Graphics();
+  readonly bosses = new Container();
   readonly hits = new Set<number>();
   readonly prior = new Map<number, Enemy>();
   readonly walks = new Map<number, DefenseWalk>();
   readonly enemies = new Map<number, Enemy>();
-  private readonly pools = new Map<number, { rigs: DefenseEnemy[]; used: number; live: number }>();
+  private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element, { root: Container; base: Graphics }>();
   readonly structures = new Container();
   readonly shots = new Container();
   readonly fishing: Sprite;
+  readonly shop: Graphics;
   private usedShots = 0;
   private buildings?: DefenseRoom['areas'][number]['towers'];
   highlighted = false;
@@ -107,6 +112,8 @@ class AreaView extends Container {
     const { columns, width, height } = room.rules;
     this.position.set(team % columns * width, Math.floor(team / columns) * height);
     this.ward = this.addChild(new Ward(art, room.rules, room.areas[team].hp));
+    this.shop = this.addChild(shopIcon());
+    this.shop.visible = false;
     this.fishing = this.addChild(new Sprite(art.fishing));
     this.fishing.anchor.set(.5);
     this.fishing.visible = false;
@@ -119,7 +126,7 @@ class AreaView extends Container {
       root.visible = false;
       this.previews.set(element, { root, base });
     }
-    this.addChild(this.crowd, this.shots, this.overlay);
+    this.addChild(this.crowd, this.healthBars, this.bosses, this.shots, this.overlay);
     this.refresh(room, false, 0);
   }
 
@@ -129,7 +136,8 @@ class AreaView extends Container {
       for (let i = 0; i < pool.used; i++) pool.rigs[i].visible = false;
       pool.used = pool.live = 0;
     }
-    for (const { wave } of this.enemies.values()) {
+    for (const enemy of this.enemies.values()) {
+      const wave = poolKey(enemy);
       const pool = this.pools.get(wave);
       if (pool) pool.live++;
       else this.pools.set(wave, { rigs: [], used: 0, live: 1 });
@@ -142,9 +150,10 @@ class AreaView extends Container {
     this.hits.clear();
   }
 
-  enemyRig(wave: number, type: NonNullable<DefenseRoom['enemy']>) {
+  enemyRig(wave: number | Element, type: EnemyArt) {
     const pool = this.pools.get(wave)!;
-    return pool.rigs[pool.used++] ??= this.crowd.addChild(new DefenseEnemy(this.art, type));
+    const parent = typeof wave === 'number' ? this.crowd : this.bosses;
+    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type));
   }
 
   refresh(room: DefenseRoom, highlighted: boolean, now: number) {
@@ -205,6 +214,32 @@ class AreaView extends Container {
     sprite.scale.set(scale);
     sprite.alpha = alpha;
     sprite.rotation = rotation;
+  }
+
+  bossAbility(enemy: Enemy, x: number, y: number, time: number, cells: Point[]) {
+    const g = this.overlay;
+    if (enemy.invulnerable) this.symbol(this.art.abilities.guard, x, y, BOSS_SIZE * .87, .94);
+    if (enemy.summon?.element === 'FROST') {
+      g.circle(x, y, 480).fill({ color: 0x76daff, alpha: .09 })
+        .stroke({ color: 0x9feaff, width: 5, alpha: .58 + Math.sin(time * 4) * .17 });
+    }
+    if (enemy.driving) {
+      for (let i = 0; i < 2; i++) {
+        const age = (time * 1.6 + i * .5) % 1;
+        this.symbol(this.art.flood, x, y + 100, .45 + age, 1 - age, age);
+      }
+    }
+    if (enemy.laserCell !== undefined) {
+      const target = cells[enemy.laserCell];
+      const size = 140 * BOSS_SIZE;
+      const eyeY = y + BOSS_SIZE * 4 * Math.sin(time * 4) - size * 43 / 512;
+      for (const side of [-1, 1]) {
+        const eyeX = x + side * size * 68 / 512;
+        g.moveTo(eyeX, eyeY).lineTo(target.x, target.y).stroke({ width: 25, color: 0xff2430, alpha: .35 });
+        g.moveTo(eyeX, eyeY).lineTo(target.x, target.y).stroke({ width: 11, color: 0xff2430 });
+        g.moveTo(eyeX, eyeY).lineTo(target.x, target.y).stroke({ width: 4, color: 0xffede3 });
+      }
+    }
   }
 
   ability(enemy: Enemy, type: NonNullable<DefenseRoom['enemy']>, x: number, y: number, tick: number, time: number) {
@@ -314,6 +349,7 @@ export class DefenseView {
       layer.visible = ox < left + w && ox + width > left && oy < top + h && oy + height > top;
       if (!layer.visible) continue;
       const area = room.areas[team], color = colors[team], g = layer.overlay.clear();
+      layer.healthBars.clear();
       enemies.clear();
       layer.prior.clear();
       if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
@@ -338,7 +374,7 @@ export class DefenseView {
       layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
-      layer.fishing.visible = false;
+      layer.shop.visible = layer.fishing.visible = false;
       if (!area.hp) {
         g.rect(0, 0, width, height).fill({ color: 0x050b0a, alpha: .73 });
         const occupied = room.players.some(p => p.team === team);
@@ -349,7 +385,10 @@ export class DefenseView {
       this.label(`${area.hp} / ${goalHp}`, ox + width / 2, oy + 151);
       const charges = mine === team && room.state === 'PLAYING' ? room.players.find(p => p.id === id)!.charges : -1;
       if (charges >= 0) {
-        layer.fishing.visible = true;
+        layer.shop.visible = layer.fishing.visible = true;
+        const shop = shopSpot(room.rules);
+        layer.shop.position.set(shop.x, shop.y + 4 * Math.sin(time * 2.5));
+        layer.shop.scale.set(1 + .04 * Math.sin(time * 4));
         const spot = fishingSpot(room.rules), ready = charges > 0;
         const size = 2 * spot.radius * (ready ? 1 + .05 * Math.sin(time * 4) : 1);
         layer.fishing.position.set(spot.x, spot.y + (ready ? 4 * Math.sin(time * 2.5) : 0));
@@ -415,28 +454,38 @@ export class DefenseView {
         }
       }
       layer.animateTowers(now, dt);
+      for (const tower of area.towers) if (tower.disabledUntil && tower.disabledUntil > current.tick) {
+        const { x, y } = cells[tower.cell];
+        g.circle(x, y, 51).fill({ color: 0x290613, alpha: .58 }).stroke({ color: 0xff595e, width: 5 });
+        g.moveTo(x - 35, y + 35).lineTo(x + 35, y - 35).stroke({ color: 0xff595e, width: 7 });
+      }
       for (const enemy of enemies.values()) {
-        const wave = room.enemyTypes[enemy.wave];
+        const boss = enemy.summon;
+        const wave = boss ? elementals[boss.element] : room.enemyTypes[enemy.wave];
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        if (!enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
+        if (!boss && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
-        layer.ability(enemy, wave, x, y, current.tick + mix * 3, phase);
+        if (boss) layer.bossAbility(enemy, x, y, phase, cells);
+        else layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, current.tick + mix * 3, phase);
         if (enemy.hp <= 0) continue;
-        const rig = layer.enemyRig(enemy.wave, wave);
+        const rig = layer.enemyRig(poolKey(enemy), wave);
         rig.visible = true;
         rig.position.set(x, y);
-        const size = enemy.small ? .55 : 1;
-        const maxHp = enemy.small ? wave.hp / 2 : wave.hp;
-        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
+        const size = boss ? BOSS_SIZE : enemy.small ? .55 : 1;
+        const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * (enemy.small ? .5 : 1);
+        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), boss ? 90 : Math.hypot(x - door.x, y - door.y),
           enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
-        if (enemy.small) rig.scale.set(rig.scale.x * size);
+        if (size !== 1) rig.scale.set(rig.scale.x * size);
         const bar = y + 58 * size;
-        g.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
-        g.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(enemyElements[wave.element].color);
-        if (this.root.scale.x > .55) {
+        const bars = boss ? g : layer.healthBars;
+        bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
+        bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(enemyElements[wave.element].color);
+        if (boss) {
+          this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, enemyElements[wave.element].color);
+        } else if (this.root.scale.x > .55) {
           const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
           if (enemy.small) label.scale.set(.75);
         }
