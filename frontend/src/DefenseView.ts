@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { BEAM_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
@@ -12,6 +12,7 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 }
 
 type Enemy = DefenseRoom['frame']['enemies'][number];
+const BEAM_MS = 190;
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
@@ -26,9 +27,9 @@ function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number)
 }
 
 // Earlier projectiles land where the rewind began instead of crossing the map.
-function impact(enemies: Map<number, Enemy>, shot: Point & { target: number }, tick: number) {
-  const enemy = enemies.get(shot.target);
-  return enemy && (!enemy.rewind || enemy.rewind.tick < tick) ? enemy : shot;
+function impact(layer: AreaView, shot: Point & { target: number }, tick: number) {
+  const enemy = layer.enemies.get(shot.target);
+  return enemy && (!enemy.rewind || enemy.rewind.tick < tick) ? layer.walks.get(shot.target)! : shot;
 }
 
 // Idle barrels face the closest point on either corridor, even along long straights.
@@ -319,8 +320,18 @@ export class DefenseView {
       let spawning = room.spawnAt > 0;
       for (const enemy of current.enemies) if (enemy.team === team) {
         enemies.set(enemy.id, enemy);
-        const door = paths[enemy.route][0];
+        const path = paths[enemy.route], door = path[0];
         if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
+        // Shots and rigs share the same interpolated position between server samples.
+        const sample = layer.prior.get(enemy.id);
+        const prior = enemy.rewind && sample?.rewind?.tick !== enemy.rewind.tick ? undefined : sample;
+        let walk = layer.walks.get(enemy.id);
+        if (!walk) {
+          walk = new DefenseWalk(prior?.x ?? enemy.x, prior?.y ?? enemy.y, Math.sign(path[2].x - door.x) || 1);
+          layer.walks.set(enemy.id, walk);
+        }
+        walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
+          prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
       }
       layer.resetCrowd(room.spawnAt ? 0 : room.wave);
       const flash = layer.ward.update(time, area.hp, spawning);
@@ -373,28 +384,31 @@ export class DefenseView {
         layer.symbol(wave.healing ? layer.art.abilities.heal : layer.art.flood, wave.x, wave.y,
           wave.radius / 168 * (1 - .85 * fade ** 3), Math.min(1, fade * 2), wave.healing ? 0 : (1 - fade) * .8);
       }
-      for (const beam of beams) if (beam.team === team && beam.until > now) {
+      for (const beam of beams) if (beam.team === team) {
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (!mount) continue;
-        if (mount.fired < beam.until - BEAM_MS) {
-          mount.fired = beam.until - BEAM_MS;
+        const duration = mount.element === 'ELECTRIC' ? BEAM_MS : PROJECTILE_MS;
+        const elapsed = now - beam.started;
+        if (elapsed >= duration) continue;
+        if (mount.fired < beam.started) {
+          mount.fired = beam.started;
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
-        const fade = (beam.until - now) / BEAM_MS;
-        const texture = layer.art.shots[mount.element], end = impact(enemies, beam, beam.tick);
+        const fade = 1 - elapsed / duration;
+        const texture = layer.art.shots[mount.element], end = impact(layer, beam, beam.tick);
         const scale = .42 + mount.level * .055;
         if (mount.element === 'ELECTRIC') {
           hits.add(beam.target);
           lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
           for (const link of beam.links ?? [])
-            lightning(layer.effect(texture), end, impact(enemies, link, beam.tick), fade, scale);
+            lightning(layer.effect(texture), end, impact(layer, link, beam.tick), fade, scale);
         } else {
           const age = (1 - fade) * (beam.links?.length ? 1.8 : 1);
           if (age < 1) projectile(layer.effect(texture), g, cell, end, age, mount.color, scale);
           if (age >= .75) {
             hits.add(beam.target);
             for (const link of beam.links ?? []) {
-              projectile(layer.effect(texture), g, end, impact(enemies, link, beam.tick), (age - .75) / 1.05, mount.color, scale * .8);
+              projectile(layer.effect(texture), g, end, impact(layer, link, beam.tick), (age - .75) / 1.05, mount.color, scale * .8);
               if (age > 1.5) hits.add(link.target);
             }
           }
@@ -405,16 +419,8 @@ export class DefenseView {
         const wave = room.enemyTypes[enemy.wave];
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
-        const sample = layer.prior.get(enemy.id);
-        const prior = enemy.rewind && sample?.rewind?.tick !== enemy.rewind.tick ? undefined : sample;
-        const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
-        const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
-        let walk = layer.walks.get(enemy.id);
-        if (!walk) {
-          walk = new DefenseWalk(prior?.x ?? x, prior?.y ?? y, Math.sign(path[2].x - door.x) || 1);
-          layer.walks.set(enemy.id, walk);
-        }
-        walk.move(x, y);
+        const walk = layer.walks.get(enemy.id)!;
+        const { x, y } = walk;
         if (!enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         layer.ability(enemy, wave, x, y, current.tick + mix * 3, phase);

@@ -3,7 +3,7 @@ import type { MusicState } from './store';
 import { getLanguage } from './i18n.mjs';
 
 export type Point = { x: number; y: number };
-export const BEAM_MS = 190;
+export const PROJECTILE_MS = 240;
 export const FLOOD_MS = 480;
 export const BOUNTY_MS = 1150;
 const amountFormats = {
@@ -90,7 +90,7 @@ export const useDefense = create<{ room: DefenseRoom | null; countdown: number; 
   () => ({ room: null, countdown: 0, interestTick: 0 }));
 export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
-  beams: [] as (DefenseFrame['shots'][number] & { until: number })[],
+  beams: [] as (DefenseFrame['shots'][number] & { started: number })[],
   pulses: [] as (Point & { team: number; radius: number; until: number; healing: boolean })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
 };
@@ -121,7 +121,7 @@ export function receiveFrame(frame: DefenseFrame) {
   }
   world.current = frame;
   const now = performance.now();
-  while (world.beams.length && world.beams[0].until <= now) world.beams.shift();
+  while (world.beams.length && world.beams[0].started + PROJECTILE_MS <= now) world.beams.shift();
   while (world.pulses.length && world.pulses[0].until <= now) world.pulses.shift();
   while (world.bounties.length && world.bounties[0].until <= now) world.bounties.shift();
   for (const shot of frame.shots) {
@@ -130,7 +130,7 @@ export function receiveFrame(frame: DefenseFrame) {
     if (radius !== undefined && world.pulses.length < room.areas.length * room.rules.cells.length)
       world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS, healing: !!shot.healRadius });
     if (shot.cell >= 0 && world.beams.length < room.areas.length * room.rules.cells.length)
-      world.beams.push({ ...shot, until: now + BEAM_MS });
+      world.beams.push({ ...shot, started: now });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
       world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + formatAmount(shot.bounty), until: now + BOUNTY_MS });
     }
