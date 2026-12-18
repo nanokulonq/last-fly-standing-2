@@ -85,6 +85,10 @@
 .td-team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 20px 24px 12px; }
 .td-team-heading .secondary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 38px; font-size: 14px; }
 .td-setup > p { margin: 0 24px; color: #b0bfa6; line-height: 1.5; }
+.td-setup .start-section { flex-flow: row wrap; }
+.td-setup .start-section > div:first-child { flex: 1 1 240px; }
+.td-start-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.td-start-actions button { flex: auto; font-size: 14px; padding-inline: 16px; }
 .td-teams { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; padding: 24px; }
 .td-teams button { padding: 16px; border: 1px solid #495a41; border-radius: 12px; color: inherit; background: #141c15; text-align: left; }
 .td-teams button:disabled { opacity: 1; cursor: default; }

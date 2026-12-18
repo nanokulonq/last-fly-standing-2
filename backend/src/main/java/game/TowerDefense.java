@@ -128,6 +128,11 @@ final class TowerDefense {
             return spawnedAt < tick && (reviveAt == 0 || reviveAt < tick);
         }
 
+        void stun(int tick) {
+            if (stunUntil == 0 || tick - stunUntil >= STUN_COOLDOWN_TICKS)
+                stunUntil = tick + STUN_TICKS;
+        }
+
         boolean boss(Element element) {
             return summon != null && summon.element == element;
         }
@@ -283,6 +288,7 @@ final class TowerDefense {
     final List<Shot> shots = new ArrayList<>();
 
     private DefenseContent content;
+    private boolean training;
     RandomGenerator random = new SplittableRandom();
     private int attempts;
     TowerDefense(DefenseContent content) {
@@ -360,13 +366,22 @@ final class TowerDefense {
     }
 
     void start(int id, DefenseContent saved) {
+        start(id, saved, false);
+    }
+
+    void start(int id, DefenseContent saved, boolean training) {
         requireReset(id);
         content = saved;
-        reset(id, true);
+        reset(true, training);
     }
 
     void reset(int id, boolean start) {
         requireReset(id);
+        reset(start, false);
+    }
+
+    private void reset(boolean start, boolean training) {
+        this.training = training;
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
         tick = wave = waveEndsAt = 0;
@@ -379,7 +394,7 @@ final class TowerDefense {
         // Seat every waiting player before evaluating the starting roster of each team.
         for (Member m : members.values()) if (m.team < 0) seat(m);
         for (Member m : members.values()) {
-            m.gold = start ? START_GOLD * goldShares(m.team) : START_GOLD;
+            m.gold = training ? TRAINING_GOLD : START_GOLD * (start ? goldShares(m.team) : 1);
             m.fractionalGold = 0;
             m.sequence = m.charges = 0;
             m.fishing = null;
@@ -562,8 +577,11 @@ final class TowerDefense {
             bounty = reward / currentWave.countPerDoor();
             waveSize = currentWave.killCount();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
-            for (Member m : members.values())
-                if (active(m)) m.charges += DefenseFishing.CHARGES_PER_WAVE * goldShares(m.team);
+            for (Member m : members.values()) if (active(m)) {
+                int shares = goldShares(m.team);
+                m.charges = Math.min(DefenseFishing.MAX_CHARGES * shares,
+                        m.charges + DefenseFishing.CHARGES_PER_WAVE * shares);
+            }
             spawnAt = 0;
             dirty = true;
         }
@@ -696,7 +714,7 @@ final class TowerDefense {
             case ELECTRIC, FROST -> {
                 boolean stun = turret.type.element() == Element.ELECTRIC;
                 int radius = (stun ? balance.electric() : balance.frost()).get(index).effectRadius();
-                if (stun) creep.stunUntil = tick + 30;
+                if (stun) creep.stun(tick);
                 else creep.slowUntil = tick + 180;
                 return strikeNeighbors(team, lane, creep, radius, turret, stun);
             }
@@ -746,7 +764,7 @@ final class TowerDefense {
             if (slot < 0) continue;
             Creep c = lane.enemies[slot];
             links.add(new Link(c.id, c.x, c.y));
-            if (stun) c.stunUntil = tick + 30;
+            if (stun) c.stun(tick);
             else c.slowUntil = tick + 180;
             secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner);
         }
@@ -880,7 +898,7 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_NULL) Integer floodRadius,
                 @JsonInclude(JsonInclude.Include.NON_NULL) Integer healRadius) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
-    record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
+    record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
                     int wave, int waveSize, int spawnAt, int waveEndsAt, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
                     MapRules rules, List<Player> players, List<Area> areas, Frame frame,
                     MusicPlayback.State music) {}
@@ -925,7 +943,7 @@ final class TowerDefense {
             areas.add(new Area(lane.hp, lane.kills, waveGold, built));
         }
         if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
-        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, waveSize, spawnAt, waveEndsAt,
+        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,
                 DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold,

@@ -80,7 +80,11 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
           <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
-          <button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t('Start match ')} ▶</button>
+          <div className="td-start-actions">
+            <button className="secondary" disabled={!host} onClick={() => send({ type: 'start', training: true })}
+              title={t('Each player starts with 100,000 gold.')}>{t('Start training')}</button>
+            <button className="primary" disabled={!host} onClick={() => send({ type: 'start' })}>{t('Start match ')} ▶</button>
+          </div>
         </div>
       </section>
     </div>
@@ -285,7 +289,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             </button>)}
           {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
           {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
-          {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% of the hit damage.')}</small>}
+          {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.')}</small>}
           {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
           <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
         </div>}
@@ -309,12 +313,12 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       setConfirm(false); send({ type: 'surrender' });
     }}/>}
     {ended && <div className="results-backdrop"><section className="panel td-end">
-      <h2>{t('Defeat')}</h2><p>Tower Defense · {t`Wave ${room.wave}`}</p>
+      <h2>{t('Defeat')}</h2><p>Tower Defense · {room.training && <>{t('Training')} · </>}{t`Wave ${room.wave}`}</p>
       <ClassPicker flyClass={me.flyClass}/>
       <DefenseSettings/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
-        <button className="primary" onClick={() => send({ type: 'start' })}>{t('Play again ')} ↻</button>
+        <button className="primary" onClick={() => send({ type: 'start', training: room.training })}>{t('Play again ')} ↻</button>
       </div> : <p>{t('Waiting for the host')}</p>}
       <div className="result-music">{musicVolume}</div>
       <button className="text-button" onClick={() => disconnect()}>{t('Leave room')}</button>

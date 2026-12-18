@@ -32,7 +32,7 @@ public class GameServer implements WebSocketHandler {
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
-        PendingDefenseSettings start;
+        PendingDefenseStart start;
         Map<Integer, Peer> peers = new LinkedHashMap<>();
         MusicPlayback music = new MusicPlayback(List.of(), new Random());
         Room() { this(new Engine()); }
@@ -220,9 +220,11 @@ public class GameServer implements WebSocketHandler {
             case "start" -> {
                 game.requireReset(p.id);
                 if (p.room.start != null) return;
-                if (authDatabase == null) game.reset(p.id, true);
+                boolean training = m.path("training").booleanValue();
+                if (authDatabase == null) game.start(p.id, defenseContent, training);
                 else {
-                    p.room.start = new PendingDefenseSettings(p, authDatabase.defenseSettings().toFuture());
+                    var request = new PendingDefenseSettings(p, authDatabase.defenseSettings().toFuture());
+                    p.room.start = new PendingDefenseStart(request, training);
                     return;
                 }
             }
@@ -295,6 +297,8 @@ public class GameServer implements WebSocketHandler {
     }
 
     // At most one editor request per peer and one start per room. Only the game loop consumes completions.
+    private record PendingDefenseStart(PendingDefenseSettings request, boolean training) {}
+
     private record PendingDefenseSettings(Peer peer, CompletableFuture<DefenseSettings> result) {
         DefenseSettings completed() {
             try { return result.getNow(null); }
@@ -313,17 +317,17 @@ public class GameServer implements WebSocketHandler {
     }
 
     private void finishStart(Room room) throws com.fasterxml.jackson.core.JsonProcessingException {
-        PendingDefenseSettings start = room.start;
-        if (!start.result.isDone()) return;
+        PendingDefenseStart start = room.start;
+        if (!start.request.result.isDone()) return;
         room.start = null;
-        Peer p = start.peer;
+        Peer p = start.request.peer;
         if (p.closed || p.room != room || p.id != room.defense.host || !p.auth.valid()) return;
-        DefenseSettings settings = start.completed();
+        DefenseSettings settings = start.request.completed();
         if (settings == null) {
             p.send(json.writeValueAsString(Map.of("type", "error", "message", "Could not load defense settings.")));
             return;
         }
-        room.defense.start(p.id, settings.content());
+        room.defense.start(p.id, settings.content(), start.training);
         broadcast(room);
     }
 

@@ -158,7 +158,7 @@ export function FishingGame({ room, charges, onClose }: { room: DefenseRoom; cha
           <kbd>Space</kbd>{busy ? t('Hook') : t('Cast')}
         </button>
       </footer>
-      <small>{t('Each cast costs 1 charge. Every wave gives 3 charges (6 when alone in a team). Unused charges carry over.')}</small>
+      <small>{t('Each cast costs 1 charge. Gain 3 per wave, up to 9. Solo players gain 6 per wave, up to 18.')}</small>
     </section>
   </div>;
 }

@@ -12,7 +12,7 @@ const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots:
 const boss = { cost: 100, speed: 90, damage: 5, hpMultiplier: 12 };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
-  code: 'DEMO', state: 'PLAYING', epoch: 1, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
+  code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
   players: [], areas: [{ hp: 100, kills: 0, waveGold: 0, towers: [] }],
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 600, interestPercent: 2, tile: 240, teamSize: 2,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },

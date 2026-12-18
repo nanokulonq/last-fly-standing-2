@@ -5,6 +5,7 @@ import java.util.random.RandomGenerator;
 /** Tower Defense fishing skill check. The server rolls each sweep and judges the reported press time. */
 final class DefenseFishing {
     static final int CHARGES_PER_WAVE = 3;
+    static final int MAX_CHARGES = 9;
     static final int SEGMENTS = 8, SEGMENT_MS = 500, DURATION_MS = SEGMENTS * SEGMENT_MS;
     static final double ZONE_WIDTH = .16, MIN_SPEED = .55, MAX_SPEED = 1.75;
     static final int MIN_BITE_MS = 700, MAX_BITE_MS = 1800;
