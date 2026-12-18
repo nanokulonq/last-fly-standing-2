@@ -42,18 +42,55 @@ export const elementals = {
     skill: 'Every 10s, a wave doubles movement speed for 3s.' },
 } as const;
 export type EnemyArt = EnemyType | typeof elementals[Element];
+export const dualTowers = {
+  THERMAL: { name: 'Thermal Shock', other: 'FIRE' },
+  SUPERCONDUCTOR: { name: 'Superconductor', other: 'FROST' },
+  TIDE: { name: 'Ice Tide', other: 'WATER' },
+  PLASMA: { name: 'Plasma Reactor', other: 'FIRE' },
+  STORM: { name: 'Thunderstorm', other: 'ELECTRIC' },
+  STEAM: { name: 'Steam Reactor', other: 'WATER' },
+} as const;
+export type Dual = keyof typeof dualTowers;
+export const dualIds = Object.keys(dualTowers) as Dual[];
+export const purchaseKeys = ['Q', 'W', 'D', 'F'];
+
+export function catalog(towers: Tower[], category: Element) {
+  return towers.filter(t => t.element === category || t.dual && dualTowers[t.dual].other === category);
+}
+
+export function missingElement(tower: Tower, unlocked: Element[]) {
+  if (!unlocked.includes(tower.element)) return tower.element;
+  const other = tower.dual && dualTowers[tower.dual].other;
+  return other && !unlocked.includes(other) ? other : null;
+}
+
+export function overlapsThermal(room: DefenseRoom, team: number, cell: number, range: number) {
+  const { cells, balance } = room.rules;
+  const p = cells[cell];
+  return room.areas[team].towers.some(b => {
+    if (b.cell === cell || b.type !== 'THERMAL') return false;
+    const q = cells[b.cell];
+    return Math.hypot(p.x - q.x, p.y - q.y) <= range + balance.dual.THERMAL[b.level - 1].range;
+  });
+}
+
 export type Choice = Element | Tower | number | null;
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
+export type DualLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
+  dual: Record<Dual, DualLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   orbCosts: number[];
   elementals: Record<Element, { speed: number; damage: number; hpMultiplier: number }>;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };
+export type TowerLevel = DefenseBalance['fire'][number] | SkillLevel | DualLevel;
 export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost' } as const;
-export const towerArt = (element: Element, level: number) => `/assets/td/${towerKeys[element]}-${level}.svg`;
+export const towerArt = (id: Element | Dual, level: number) => '/assets/td/' + id.toLowerCase() + '-' + level + '.svg';
+export const levelsFor = (balance: DefenseBalance, tower: Tower): TowerLevel[] =>
+  tower.dual ? balance.dual[tower.dual] : balance[towerKeys[tower.element]];
 export type WaveDefinition = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
   countPerDoor: number; speed: number; spawnIntervalSeconds: number;
@@ -61,15 +98,17 @@ export type WaveDefinition = {
 type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
 export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(
   () => ({ saved: null, pending: false, failed: false }));
-export type Tower = { id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
+export type Tower = { dual?: Dual; id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
+type Zone = Point & { type: Dual; team: number; id: number; radius: number; until: number };
 export type DefenseFrame = {
+  zones?: Zone[];
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number;
     small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
-    links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
+    hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
 type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON';
   label: string; element: keyof typeof enemyElements; hp: number };
@@ -118,6 +157,7 @@ export const useDefense = create<{ room: DefenseRoom | null; countdown: number; 
   () => ({ room: null, countdown: 0, interestTick: 0 }));
 export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
+  zones: new Map<number, Zone>(),
   beams: [] as (DefenseFrame['shots'][number] & { started: number })[],
   pulses: [] as (Point & { team: number; radius: number; until: number; healing: boolean })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
@@ -135,6 +175,7 @@ export function receiveDefense(room: DefenseRoom | null) {
     defenseWorld.bounties.length = 0;
     useFishing.setState({ offer: null, result: null, pending: false });
   }
+  defenseWorld.zones.clear();
   useDefense.setState({ room, countdown: 0 });
   if (room) receiveFrame(room.frame);
 }
@@ -152,12 +193,14 @@ export function receiveFrame(frame: DefenseFrame) {
   while (world.beams.length && world.beams[0].started + PROJECTILE_MS <= now) world.beams.shift();
   while (world.pulses.length && world.pulses[0].until <= now) world.pulses.shift();
   while (world.bounties.length && world.bounties[0].until <= now) world.bounties.shift();
+  for (const [id, zone] of world.zones) if (zone.until <= frame.tick) world.zones.delete(id);
+  for (const zone of frame.zones ?? []) world.zones.set(zone.id * room.areas.length + zone.team, zone);
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
     const radius = shot.floodRadius ?? shot.healRadius;
     if (radius !== undefined && world.pulses.length < room.areas.length * room.rules.cells.length)
       world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS, healing: !!shot.healRadius });
-    if (shot.cell >= 0 && world.beams.length < room.areas.length * room.rules.cells.length)
+    if ((shot.cell >= 0 || shot.links?.length) && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, started: now });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
       world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + formatAmount(shot.bounty), until: now + BOUNTY_MS });

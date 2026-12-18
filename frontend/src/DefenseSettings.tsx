@@ -1,9 +1,16 @@
 import { useRef, useState } from 'react';
-import { categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
+import { dualIds, dualTowers, type Dual, type TowerLevel, type DefenseBalance, categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 
-type Tab = Element | 'WAVES' | 'BOSSES';
+type Tab = Element | Dual | 'WAVES' | 'BOSSES';
+function towerTabs(balance: DefenseBalance): { element: Element | Dual; key: string; tiers: TowerLevel[] }[] {
+  return [
+    ...categories.map(element => ({ element, key: towerKeys[element], tiers: balance[towerKeys[element]] })),
+    ...dualIds.map(element => ({ element, key: element, tiers: balance.dual[element] })),
+  ];
+}
+
 const maxWaves = 128;
 const models: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
@@ -105,11 +112,14 @@ export function DefenseSettings() {
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
             boss[field] = Number(data.get(`boss.${element}.${field}`));
         }
-        for (const key of Object.values(towerKeys)) settings[key].forEach((level, i) => {
-          for (const field of Object.keys(level)) {
-            Object.assign(level, { [field]: Number(data.get(`${key}.${i}.${field}`)) });
-          }
-        });
+        for (const { key, tiers } of towerTabs(settings)) {
+          tiers.forEach((level, i) => {
+            for (const field of Object.keys(level)) {
+              const input = data.get(`${key}.${i}.${field}`);
+              if (input !== null) Object.assign(level, { [field]: Number(input) });
+            }
+          });
+        }
         useBalance.setState({ pending: true, failed: false });
         setSubmitted(true);
         send({ type: 'saveDefenseSettings', settings: { balance: settings, waves: readWaves(data) } });
@@ -129,6 +139,11 @@ export function DefenseSettings() {
               </svg>{t('Waves')}
             </button>
           </div>
+          <div className="td-tabs td-dual-tabs">
+            {dualIds.map(id => <button type="button" key={id} aria-pressed={active === id} onClick={() => setActive(id)}>
+              <img src={towerArt(id, 1)} alt=""/>{t(dualTowers[id].name)}
+            </button>)}
+          </div>
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
             <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
@@ -137,20 +152,23 @@ export function DefenseSettings() {
             <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
             <label hidden={active !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
           </div>
-          {categories.map(element => {
-            const key = towerKeys[element];
+          {towerTabs(saved).map(({ element, key, tiers }) => {
             return <div key={element} hidden={active !== element} data-element={element} className="td-levels">
-              {saved[key].map((level, i) => {
+              {tiers.map((level, i) => {
                 const field = (name: string, label: string, value: number, min = 0, max = 1000000, step = 1) =>
                   <label>{label}<input type="number" name={`${key}.${i}.${name}`} required min={min} max={max} step={step} defaultValue={value}/></label>;
                 return <section key={i}>
                   <strong><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>
                   {field('damage', t('Hit damage'), level.damage, 1)}
                   {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
-                  {'burnDamage' in level && field('burnDamage', t('Burn DPS'), level.burnDamage)}
+                  {'skillDamage' in level && element !== 'TIDE' &&
+                    field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
+                      element === 'STEAM' || element === 'STORM' ? t('Damage per pulse') : t('Bonus damage'),
+                      level.skillDamage, 0, element === 'THERMAL' ? 100 : 1000000)}
+                  {('burnRadius' in level || 'burnDamage' in level && (element === 'STEAM' || element === 'PLASMA')) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
                   {field('range', t('Attack range'), level.range, 1, 5000)}
-                  {'burnRadius' in level ? field('burnRadius', radiusLabels[element], level.burnRadius, 0, 5000)
-                    : field('effectRadius', radiusLabels[element], level.effectRadius, 0, 5000)}
+                  {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, level.burnRadius, 0, 5000)
+                    : element !== 'THERMAL' && element !== 'SUPERCONDUCTOR' && field('effectRadius', 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as Element], level.effectRadius, 0, 5000)}
                   {field('cost', t('Gold cost'), level.cost)}
                 </section>;
               })}

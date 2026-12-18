@@ -1,6 +1,9 @@
 package game;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.BiFunction;
@@ -15,8 +18,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     IntFunction<Wave> wave() { return number -> rotation.apply(number, balance); }
 
     DefenseContent withBalance(DefenseBalance saved) {
-        return new DefenseContent(towers.stream().map(t -> t.basic()
-                ? saved.tower(t.element(), 0) : t).toList(), rotation, saved);
+        return new DefenseContent(towers.stream().map(t -> saved.tier(t, 0)).toList(), rotation, saved);
     }
 
     DefenseContent {
@@ -56,7 +58,30 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         DefenseClass(Element element) { this.element = element; }
     }
 
-    record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
+    enum Dual {
+        THERMAL("Thermal Shock", Element.FROST, Element.FIRE),
+        SUPERCONDUCTOR("Superconductor", Element.ELECTRIC, Element.FROST),
+        TIDE("Ice Tide", Element.FROST, Element.WATER),
+        PLASMA("Plasma Reactor", Element.ELECTRIC, Element.FIRE),
+        STORM("Thunderstorm", Element.WATER, Element.ELECTRIC),
+        STEAM("Steam Reactor", Element.FIRE, Element.WATER);
+
+        final String label;
+        final Element damage, other;
+
+        Dual(String label, Element damage, Element other) {
+            this.label = label;
+            this.damage = damage;
+            this.other = other;
+        }
+    }
+
+    record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks,
+                 @JsonInclude(JsonInclude.Include.NON_NULL) Dual dual) {
+        Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
+            this(id, label, element, cost, range, damage, reloadTicks, null);
+        }
+
         boolean basic() { return id.equals(element.name() + "_BASIC"); }
     }
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
@@ -96,9 +121,10 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         }
     }
 
-    static final List<Tower> TOWERS = List.of(
+    static final List<Tower> TOWERS = Stream.concat(Stream.of(
             DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
-            DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0));
+            DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0)),
+            Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0))).toList();
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,

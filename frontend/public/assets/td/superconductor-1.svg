@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+ <defs>
+  <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#63ffff"/><stop offset="1" stop-color="#496eff"/></linearGradient>
+  <linearGradient id="metal" x2="0.32" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#63ffff"/><stop offset=".65" stop-color="#496eff"/><stop offset="1" stop-color="#232250"/></linearGradient>
+  <radialGradient id="lens" cx=".35" cy=".3" r=".72"><stop stop-color="#fff"/><stop offset=".56" stop-color="#ffea52"/><stop offset="1" stop-color="#496eff"/></radialGradient>
+ </defs>
+ <g stroke="#232250" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <g>
+    <path d="M105 126 67 161 56 185M102 143 83 181 83 201M92 124 48 137 30 160" fill="none" stroke-width="9"/>
+    <g transform="translate(104 116) scale(0.76) translate(-104 -116)">
+      <path d="M105 118 46 32 51 84 7 59 26 118 9 122 67 178 53 137 87 154Z" fill="url(#glass)"/>
+      <path d="M93 122 54 100 59 120 31 95" fill="none" stroke="#fff" opacity=".8" stroke-width="5"/>
+    </g>
+    <path d="M91 62Q85 38 55 31" fill="none"/><path d="M83 56 47 39 62 19 35 10" fill="none" stroke="#ffea52" stroke-width="7"/>
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+    <path d="M105 126 67 161 56 185M102 143 83 181 83 201M92 124 48 137 30 160" fill="none" stroke-width="9"/>
+    <g transform="translate(104 116) scale(0.76) translate(-104 -116)">
+      <path d="M105 118 46 32 51 84 7 59 26 118 9 122 67 178 53 137 87 154Z" fill="url(#glass)"/>
+      <path d="M93 122 54 100 59 120 31 95" fill="none" stroke="#fff" opacity=".8" stroke-width="5"/>
+    </g>
+    <path d="M91 62Q85 38 55 31" fill="none"/><path d="M83 56 47 39 62 19 35 10" fill="none" stroke="#ffea52" stroke-width="7"/>
+  </g>
+  <path d="M80 114Q60 193 120 212Q180 193 160 114Z" fill="url(#metal)"/>
+  <path d="M82 159Q120 179 158 159M94 190Q120 204 146 190" fill="none"/>
+  <circle cx="120" cy="160" r="29" fill="#232250" stroke="#63ffff" stroke-width="3"/>
+  <path d="M5-29-22 5H-3L-9 29 23-8H6L16-29Z" fill="#ffea52" stroke="white" stroke-width="3" fill-rule="evenodd" transform="translate(120 160) scale(0.7)"/>
+  <path d="M120 43C45 21 36 122 100 130L120 143 140 130C204 122 195 21 120 43Z" fill="url(#metal)"/>
+  <g>
+    <ellipse cx="84" cy="86" rx="26" ry="33" transform="rotate(19 84 86)" fill="url(#lens)"/>
+    <ellipse cx="81" cy="76" rx="10" ry="13" fill="white" stroke="none"/>
+    <circle cx="91" cy="98" r="5" fill="#fff" stroke="none"/>
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+    <ellipse cx="84" cy="86" rx="26" ry="33" transform="rotate(19 84 86)" fill="url(#lens)"/>
+    <ellipse cx="81" cy="76" rx="10" ry="13" fill="white" stroke="none"/>
+    <circle cx="91" cy="98" r="5" fill="#fff" stroke="none"/>
+  </g>
+  <path d="M110 112 120 125 130 112" fill="none" stroke-width="5"/>
+ </g>
+</svg>

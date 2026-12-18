@@ -4,7 +4,7 @@ import { mentorTextures } from './Mentor';
 import { brunoTexture } from './Bruno';
 import { gothTextures } from './VladGoths';
 import { yaroslavTextures } from './Yaroslav';
-import { categories, towerArt, flies, type FlyClass } from './defense';
+import { dualIds, categories, towerArt, flies, type FlyClass } from './defense';
 import { walkerParts } from './DefenseEnemies';
 import { sharedLoad } from './sharedLoad.mjs';
 import type { DefenseRoom, Point } from './defense';
@@ -55,7 +55,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     gothTextures(),
     parts('td/arthur/', ['legback', 'legfront', 'armback', 'torso', 'head', 'head-blink', 'armfront']),
     parts('td/nikon/', ['wing', 'legback', 'legfront', 'armback', 'torso', 'head', 'head-blink', 'armfront']),
-    Promise.all(categories.map(async element => [element, await Promise.all(
+    Promise.all([...categories, ...dualIds].map(async element => [element, await Promise.all(
       [1, 2, 3, 4].map(level => Assets.load<Texture>(towerArt(element, level))))] as const)),
     Assets.load<Texture>('/assets/td/fire-shot.svg'),
     Assets.load<Texture>('/assets/td/water-shot.svg'),
