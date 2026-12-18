@@ -134,7 +134,7 @@ class AreaView extends Container {
       if (pool) pool.live++;
       else this.pools.set(wave, { rigs: [], used: 0, live: 1 });
     }
-    // Older waves cannot spawn again. Retain at most one rig per survivor.
+    // Retain at most one rig per survivor. A later split can grow the pool again.
     for (const [wave, pool] of this.pools) if (wave !== activeWave) {
       while (pool.rigs.length > pool.live) pool.rigs.pop()!.destroy({ children: true });
       if (!pool.live) this.pools.delete(wave);
@@ -428,11 +428,18 @@ export class DefenseView {
         const rig = layer.enemyRig(enemy.wave, wave);
         rig.visible = true;
         rig.position.set(x, y);
+        const size = enemy.small ? .55 : 1;
+        const maxHp = enemy.small ? wave.hp / 2 : wave.hp;
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
-          x === goal.x && y === goal.y, flash, enemy.burning, enemy.slowed, enemy.stunned, !!enemy.reviveAt);
-        g.roundRect(x - 43, y + 58, 86, 13, 5).fill(ink);
-        g.rect(x - 40, y + 61, 80 * enemy.hp / wave.hp, 7).fill(enemyElements[wave.element].color);
-        if (this.root.scale.x > .55) this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + y + 85);
+          enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy.burning, enemy.slowed, enemy.stunned, !!enemy.reviveAt);
+        if (enemy.small) rig.scale.set(rig.scale.x * size);
+        const bar = y + 58 * size;
+        g.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
+        g.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(enemyElements[wave.element].color);
+        if (this.root.scale.x > .55) {
+          const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
+          if (enemy.small) label.scale.set(.75);
+        }
       }
     }
     for (const actor of current.actors) {

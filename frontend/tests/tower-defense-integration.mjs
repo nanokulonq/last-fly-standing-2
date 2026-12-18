@@ -124,9 +124,40 @@ async function checkTowerBalance() {
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
+    await checkArthur(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkArthur(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.floodPercent = 100;
+  const tower = balance.water[0];
+  tower.damage = balance.enemyHp;
+  const waves = [{ ...original.waves[0], enemyType: 'ARTHUR', countPerDoor: 1 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { cells, paths } = host.room.rules;
+  for (const [door] of paths) {
+    const cell = cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < tower.range);
+    host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  }
+  const split = await host.wait(c => c.messages.find(m => m.type === 'defense' && m.enemies.length === 6));
+  assert.deepEqual(split.enemies.map(e => e.route).sort(), [0, 0, 0, 1, 1, 1]);
+  assert.ok(split.enemies.every(e => e.small && e.hp === balance.enemyHp / 2));
+  assert.deepEqual(split.shots.map(s => s.bounty), [60, 60]);
+  // Both delayed floods clear the children without extra gold or floating amounts.
+  await host.wait(c => c.room.areas[0].kills === 8 && c.messages.some(m =>
+    m.type === 'defense' && m.shots.some(s => s.floodRadius)));
+  assert.equal(host.room.waveSize, 8);
+  assert.ok(host.room.spawnAt > 0);
+  assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 120 + 120);
+  assert.equal(host.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty).length, 2);
 }
 
 try {

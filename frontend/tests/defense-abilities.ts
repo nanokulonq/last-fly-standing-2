@@ -4,10 +4,10 @@ import { DefenseView } from '../src/DefenseView';
 import { receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
 
 const app = new Application();
-await app.init({ width: 1080, height: 600, antialias: true });
+await app.init({ width: 1080, height: 840, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
-const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR'] as const;
+const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'ARTHUR'] as const;
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
@@ -38,6 +38,15 @@ app.ticker.add(clock => {
     for (const [id, model] of models.entries()) {
       const x = 1600 + id % 3 * 360, y = id < 3 ? 1190 : 1480;
       const e: typeof enemies[number] = { team: 0, route: 0, wave: id + 1, id, x, y, hp: id === 5 ? 150 : 75 };
+      if (model === 'ARTHUR') {
+        e.x = 1960 + (left.checked ? -1 : 1) * (phase - 180) * 2;
+        e.y = 1740;
+        if (phase >= 180) {
+          for (let i = 1; i <= 3; i++) enemies.push({ ...e, id: id + i, small: true,
+            x: e.x + (i - 2) * 34, y: e.y + (i === 2 ? -46 : 32), hp: i === 1 ? 18.75 : 37.5 });
+          continue;
+        }
+      }
       if (model === 'KIRILL' && phase >= 60) {
         e.reviveAt = start + 240;
         if (phase < 240) e.hp = 0;
@@ -59,6 +68,6 @@ app.ticker.add(clock => {
     receiveFrame({ ...frame, enemies, shots, tick });
     last = tick;
   }
-  view.draw(room, 0, 1420, 1040, 1080, 600, null, -1, clock.deltaMS / 1000, -1);
+  view.draw(room, 0, 1420, 1040, 1080, 840, null, -1, clock.deltaMS / 1000, -1);
 });
-document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur.';
+document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur.';

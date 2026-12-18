@@ -90,6 +90,26 @@ function character(root: Container, model: Enemy['model'], art: DefenseArt) {
       root.scale.set(.4);
       return gait(root, actor.legs, 68, .36, 12, actor.arms, actor.head);
     }
+    case 'ARTHUR': {
+      const a = art.arthur;
+      root.pivot.set(180, 164);
+      root.scale.set(.4);
+      // These SVGs are cropped to each part. Place local pivots on the original canvas.
+      const part = (texture: Texture, x: number, y: number, px: number, py: number) => {
+        const sprite = limb(root, texture, px, py);
+        sprite.position.set(x + px, y + py);
+        return sprite;
+      };
+      const back = part(a.legback, 176, 210, 21, 9), front = part(a.legfront, 105, 208, 56, 11);
+      const arm = part(a.armback, 211, 135, 18, 18);
+      part(a.torso, 114, 119, 66, 99);
+      const head = part(a.head, 106, 10, 74, 133), hand = part(a.armfront, 79, 135, 51, 19);
+      const step = gait(root, [front, back], 66, .26, 10, [hand, arm], head);
+      return (distance: number, moving: boolean, time: number) => {
+        step(distance, moving);
+        head.texture = time % 4.6 > 4.46 ? a['head-blink'] : a.head;
+      };
+    }
     case 'VLAD': {
       const v = art.vlad;
       root.pivot.set(180, 155);

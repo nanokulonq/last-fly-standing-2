@@ -52,14 +52,17 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
         boolean basic() { return id.equals(element.name() + "_BASIC"); }
     }
-    record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {}
+    record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
+        int offspring() { return model.equals(EnemyType.ARTHUR.name()) ? 3 : 0; }
+    }
     record Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
         int size() { return countPerDoor * ROUTES.size(); }
+        int killCount() { return size() * (1 + enemy.offspring()); }
     }
 
     enum EnemyType {
         TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill"),
-        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl");
+        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"), ARTHUR("Arthur");
 
         private final String baseName;
 
