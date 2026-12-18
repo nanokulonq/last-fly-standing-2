@@ -585,17 +585,16 @@ final class TowerDefense {
             }
         }
         if (first < 0) return List.of();
+        int damagePercent = stun ? 30 : content.balance().bouncePercent();
+        double damage = turret.type.damage() * damagePercent / 100.0;
         List<Link> links = new ArrayList<>(2);
         for (int slot : new int[]{first, second}) {
             if (slot < 0) continue;
             Creep c = lane.enemies[slot];
             links.add(new Link(c.id, c.x, c.y));
             if (stun) c.stunUntil = tick + 30;
-            else {
-                c.slowUntil = tick + 180;
-                secondaryHit(team, lane, slot, turret.type.damage() * content.balance().bouncePercent() / 100.0,
-                        Element.FROST, turret.owner);
-            }
+            else c.slowUntil = tick + 180;
+            secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner);
         }
         return links;
     }
