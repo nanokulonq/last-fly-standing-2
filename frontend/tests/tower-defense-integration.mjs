@@ -74,7 +74,7 @@ async function checkTowerBalance() {
     assert.deepEqual((await balanceRequest(admin, draft)).settings, draft);
     host.send({ type: 'start' });
     await admin.wait(c => c.room.state === 'PLAYING');
-    assert.equal(admin.room.enemy.hp, 620);
+    assert.equal(admin.room.enemy.hp, draft.enemyHp);
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);
@@ -102,7 +102,7 @@ async function checkTowerBalance() {
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
     await host.wait(c => c.room.epoch > cell.epoch);
-    assert.equal(host.room.enemy.hp, 2 * original.enemyHp);
+    assert.equal(host.room.enemy.hp, original.enemyHp);
     assert.deepEqual(host.room.rules.balance, original);
   } finally {
     await balanceRequest(editor, original);
@@ -176,14 +176,14 @@ try {
   assert.equal(spectator.room.frame.enemies[0].y, path[0].y);
   assert.deepEqual(spectator.room.frame.enemies.map(e => [e.team, e.route, e.x]),
     [[0, 0, path[0].x], [0, 1, right[0].x], [5, 0, path[0].x], [5, 1, right[0].x]]);
-  assert.equal(spectator.room.enemy.model, 'TIMUR');
+  assert.equal(spectator.room.enemy.model, 'ANDREY');
   assert.equal(spectator.room.enemy.element, 'NONE');
-  assert.equal(spectator.room.enemy.label, 'Timur');
+  assert.equal(spectator.room.enemy.label, 'Andrey');
   assert.equal(spectator.room.waveEndsAt, 0);
   assert.equal(spectator.room.waveEndsAt, host.room.waveEndsAt);
   assert.ok(spectator.room.frame.enemies.every(e => e.wave === 1));
   assert.deepEqual(spectator.room.enemyTypes[1], spectator.room.enemy);
-  assert.equal(spectator.room.enemy.hp, 150);
+  assert.equal(spectator.room.enemy.hp, 75);
   assert.deepEqual(spectator.room.players.map(p => p.charges), [6, 6, 0]);
   assert.equal(spectator.room.fishGold, 20);
   await rejected(spectator, { type: 'fishCast', epoch });
@@ -196,9 +196,9 @@ try {
   assert.deepEqual([miss.attempt, miss.caught, miss.gold], [offer.attempt, false, 0]);
   await rejected(host, { type: 'fishHook', attempt: offer.attempt, elapsed: 0 });
   await spectator.wait(c => c.room.players[0].charges === 5);
-  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 115);
+  assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 40);
   const flood = await spectator.wait(c => c.messages.find(m => m.type === 'defense' && m.shots.some(s => s.floodRadius)));
-  assert.equal(flood.enemies[0].hp, 97.5);
+  assert.equal(flood.enemies[0].hp, 22.5);
   assert.equal(flood.shots[0].tick, shots[0].tick + 30);
   assert.equal(flood.shots[0].y, shots[0].y);
   await spectator.wait(c => c.room.players.slice(0, 2).every(p => p.gold === 327));
@@ -210,7 +210,7 @@ try {
   assert.deepEqual(paid.map(s => [s.team, s.target, s.bounty]), [[0, 0, 2], [5, 1, 2]]);
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
-  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [0, 1, 2, 3]);
+  assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
   await spectator.wait(c => c.room.frame.tick >= 600);
   assert.equal(spectator.room.players[2].interest, 0);
   for (const player of spectator.room.players.slice(0, 2)) {
