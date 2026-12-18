@@ -237,7 +237,8 @@ class TowerDefenseTest {
         for (int x : new int[]{289, 419, 979, 1110}) build(1, 0, cell(x, 141));
         advance(OPENING_TICKS + 1);
         assertNull(game.lanes[0].enemies[0]);
-        assertEquals(4, game.frame(false).shots().size());
+        // Two hits on the left also deal 30 damage on the right, so the third shot clears the pair.
+        assertEquals(3, game.frame(false).shots().size());
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
         advance(30);
         assertEquals(2, game.lanes[0].kills);
@@ -420,5 +421,81 @@ class TowerDefenseTest {
         assertEquals(Engine.State.DEFEAT, game.state);
         game.reset(2, false);
         assertEquals(0, game.members.get(2).team);
+    }
+
+    /** Smallest press time after the bite that lands in the zone, if any. */
+    private static double hitTime(DefenseFishing.Attempt a) {
+        for (double ms = 0; ms <= DefenseFishing.DURATION_MS; ms += 1) {
+            double at = a.position(ms);
+            if (at >= a.zone() && at <= a.zone() + a.width()) return ms;
+        }
+        return -1;
+    }
+
+    private static double missTime(DefenseFishing.Attempt a) {
+        for (double ms = 0; ms <= DefenseFishing.DURATION_MS; ms += 1)
+            if (a.position(ms) < a.zone() - .05) return ms;
+        return -1;
+    }
+
+    /** Wall-clock time at which a press {@code ms} after the bite arrives with the given network delay. */
+    private static long arrival(DefenseFishing.Attempt a, double ms, double delayMs) {
+        return a.castNanos() + (long) ((a.biteMs() + ms + delayMs) * 1e6);
+    }
+
+    @Test void fishingChargesAccumulatePerWaveAndDoubleForSoloPlayers() {
+        var quick = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(FIRST, 1, SPAWN_INTERVAL)));
+        for (int i = 1; i <= 3; i++) quick.join(i, "Player " + i);
+        quick.reset(1, true);
+        assertThrows(IllegalArgumentException.class, () -> quick.cast(1, quick.epoch, 0));
+        for (int i = 0; i < OPENING_TICKS; i++) quick.step();
+        assertEquals(1, quick.wave);
+        assertEquals(3, quick.members.get(1).charges);
+        assertEquals(3, quick.members.get(2).charges);
+        assertEquals(6, quick.members.get(3).charges);
+        while (quick.wave < 2) quick.step();
+        assertEquals(6, quick.members.get(1).charges);
+        assertEquals(12, quick.members.get(3).charges);
+        quick.cast(1, quick.epoch, 0);
+        assertEquals(5, quick.members.get(1).charges);
+        assertEquals(5, quick.snapshot("ABCDEF").players().getFirst().charges());
+        quick.surrender(1); quick.reset(1, true);
+        assertEquals(0, quick.members.get(1).charges);
+        assertNull(quick.members.get(1).fishing);
+    }
+
+    @Test void fishingPaysOnlyForATimelyPressInsideTheZone() {
+        join(1); game.reset(1, true);
+        advance(OPENING_TICKS);
+        game.cast(1, game.epoch, 1_000_000_000L);
+        var attempt = game.members.get(1).fishing;
+        double ms = hitTime(attempt);
+        assertTrue(ms >= 0);
+        // A press claimed later than the server clock allows is rejected.
+        assertFalse(attempt.hit(ms, arrival(attempt, ms, -100)));
+        int gold = game.members.get(1).gold;
+        var result = game.hook(1, attempt.id(), ms, arrival(attempt, ms, 80));
+        assertTrue(result.caught());
+        assertEquals(20, result.gold(), 1e-9);
+        assertEquals(gold + 20, game.members.get(1).gold);
+        assertTrue(game.dirty);
+        assertThrows(IllegalArgumentException.class, () -> game.hook(1, attempt.id(), ms, arrival(attempt, ms, 80)));
+
+        game.cast(1, game.epoch, 0);
+        var miss = game.members.get(1).fishing;
+        double wrong = missTime(miss);
+        assertFalse(game.hook(1, miss.id(), wrong, arrival(miss, wrong, 80)).caught());
+
+        game.cast(1, game.epoch, 0);
+        var stale = game.members.get(1).fishing;
+        double late = hitTime(stale);
+        assertFalse(game.hook(1, stale.id(), late, arrival(stale, late, DefenseFishing.MAX_LAG_MS + 100)).caught());
+        // Striking before the bite or after the sweep ends also misses.
+        game.cast(1, game.epoch, 0);
+        var early = game.members.get(1).fishing;
+        assertFalse(game.hook(1, early.id(), -1, arrival(early, 0, 0)).caught());
+        assertEquals(gold + 20, game.members.get(1).gold);
+        assertEquals(6 - 4, game.members.get(1).charges);
+        assertEquals(24.2, DefenseFishing.reward(3), 1e-9);
     }
 }

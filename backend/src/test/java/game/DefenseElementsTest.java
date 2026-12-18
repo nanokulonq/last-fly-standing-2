@@ -34,15 +34,16 @@ class DefenseElementsTest {
 
     @ParameterizedTest
     @CsvSource({
-            "WATER, 5, 1.5, 17.5, 10",
-            "FROST, 20, 6, 17.5, 10",
-            "FIRE, 10, 3, 35, 5",
-            "ELECTRIC, 10, 3, 8.75, 20",
-            "NONE, 10, 3, 17.5, 10"
+            "WATER, 5, 1.5, 17.5, 10, 30",
+            "FROST, 20, 6, 17.5, 10, 7.5",
+            "FIRE, 10, 3, 35, 5, 15",
+            "ELECTRIC, 10, 3, 8.75, 20, 15",
+            "NONE, 10, 3, 17.5, 10, 15"
     })
-    void secondaryDamageUsesTheVictimsElementOnce(Element victim, double hit, double burn, double flood, double bounce) {
+    void secondaryDamageUsesTheVictimsElementOnce(Element victim, double hit, double burn, double flood,
+                                                 double bounce, double thunder) {
         var enemy = new Enemy("TIMUR", "Timur", victim, 500, 60, 1, 60);
-        for (var element : List.of(Element.FIRE, Element.WATER, Element.FROST)) {
+        for (var element : List.of(Element.FIRE, Element.WATER, Element.FROST, Element.ELECTRIC)) {
             var room = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 2, 1)));
             room.join(1, "Host");
             room.reset(1, true);
@@ -62,7 +63,7 @@ class DefenseElementsTest {
                 for (int i = 0; i < 30; i++) room.step();
                 assertEquals(500 - flood, enemies[2].hp);
             } else {
-                assertEquals(500 - bounce, enemies[2].hp);
+                assertEquals(500 - (element == Element.FROST ? bounce : thunder), enemies[2].hp);
             }
         }
     }
@@ -95,12 +96,14 @@ class DefenseElementsTest {
         assertTrue(game.frame(true).shots().isEmpty());
     }
 
-    @Test void thunderStunsExactlyThreeWithoutSplashDamageAndPausesGoalAttack() {
+    @Test void thunderDamagesBothNeighborsStunsExactlyThreeAndPausesGoalAttack() {
         var enemies = start(Element.ELECTRIC);
         enemies[2].attackAt = game.tick + 1;
         game.step();
         assertEquals(450, enemies[0].hp);
-        assertEquals(500, enemies[2].hp);
+        assertEquals(485, enemies[2].hp);
+        assertEquals(485, enemies[4].hp);
+        assertEquals(500, enemies[6].hp);
         assertEquals(3, game.frame(true).enemies().stream().filter(TowerDefense.Target::stunned).count());
         assertEquals(List.of(2, 4), game.shots.getFirst().links().stream().map(TowerDefense.Link::target).toList());
         double y = enemies[0].y, unaffected = enemies[6].y;
@@ -116,6 +119,20 @@ class DefenseElementsTest {
         assertEquals(1, game.shots.size());
         game.step();
         assertEquals(2, game.shots.size());
+    }
+
+    @Test void upgradedThunderUsesFullShotDamageForNeighborsEvenOnOverkill() {
+        var enemies = start(Element.ELECTRIC);
+        game.members.get(1).gold = 700;
+        game.upgrade(1, 1, 0, CELL, 1);
+        enemies[0].hp = 1;
+        enemies[2].hp = 105;
+        game.step();
+        assertNull(enemies[0]);
+        assertNull(enemies[2]);
+        assertEquals(395, enemies[4].hp);
+        assertEquals(2, game.lanes[0].kills);
+        assertEquals(30, game.members.get(1).gold);
     }
 
     @Test void frostBouncesTwiceAndRefreshDoesNotStackOrSnapBack() {

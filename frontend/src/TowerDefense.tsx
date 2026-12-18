@@ -6,6 +6,7 @@ import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
+import { FishingGame } from './FishingGame';
 import './defense.css';
 
 function badgeColor(element: keyof typeof enemyElements) {
@@ -113,6 +114,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const selected = typeof choice === 'object' ? choice : null;
   const { strongAgainst } = room.rules;
   const [confirm, setConfirm] = useState(false);
+  const [fishing, setFishing] = useState(false);
   const host = room.host === id, ended = room.state !== 'PLAYING';
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
@@ -137,13 +139,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       epoch: room.epoch, cell: building.cell, level: building.level });
     if (key === 'E') select(null);
   }
-  const controls = useRef({ blocked: false, choice, focus: -1, action });
+  const controls = useRef({ blocked: false, choice, focus: -1, action, fish: () => setFishing(true) });
   controls.current.action = action;
-  controls.current.blocked = confirm || ended || !connected;
+  controls.current.blocked = confirm || fishing || ended || !connected;
   controls.current.choice = active ? choice : null;
   useEffect(() => {
     if (!active || confirm || ended || (typeof choice === 'number' && !building)) select(null);
     if (!host || ended) setConfirm(false);
+    if (!active || ended || confirm) setFishing(false);
   }, [active, confirm, ended, host, choice, building]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
@@ -193,7 +196,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t`${formatAmount(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
-                : t`Thunderstrike · 0.5s stun · ${current.effectRadius} radius`}</small>}
+                : t`Thunderstrike · 30% damage to neighbors · 0.5s stun · ${current.effectRadius} radius`}</small>}
             </div>
             <button aria-label={t('Close')} onClick={() => select(null)}>✕</button>
           </div>
@@ -220,7 +223,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             </button>)}
           {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
           {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
-          {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s.')}</small>}
+          {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% of the hit damage.')}</small>}
           {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
           <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
         </div>}
@@ -233,6 +236,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         <small>{building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
+    {fishing && active && !ended && <FishingGame room={room} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}

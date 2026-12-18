@@ -126,6 +126,9 @@ try {
   host.send({ type: 'start' });
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
+  // Fishing charges arrive only when a wave begins.
+  assert.ok(host.room.players.every(p => p.charges === 0));
+  await rejected(host, { type: 'fishCast', epoch });
   assert.equal(host.room.waveSize, 60);
   assert.equal(host.room.waveEndsAt, 0);
   assert.equal(host.room.areas[0].waveGold, 120);
@@ -181,6 +184,18 @@ try {
   assert.ok(spectator.room.frame.enemies.every(e => e.wave === 1));
   assert.deepEqual(spectator.room.enemyTypes[1], spectator.room.enemy);
   assert.equal(spectator.room.enemy.hp, 150);
+  assert.deepEqual(spectator.room.players.map(p => p.charges), [6, 6, 0]);
+  assert.equal(spectator.room.fishGold, 20);
+  await rejected(spectator, { type: 'fishCast', epoch });
+  host.send({ type: 'fishCast', epoch });
+  const offer = await host.wait(c => c.messages.find(m => m.type === 'fishing'));
+  assert.equal(offer.speeds.length * offer.segmentMs, 4000);
+  // Striking before the bite scares the fish away and still spends the charge.
+  host.send({ type: 'fishHook', attempt: offer.attempt, elapsed: -1 });
+  const miss = await host.wait(c => c.messages.find(m => m.type === 'fishingResult'));
+  assert.deepEqual([miss.attempt, miss.caught, miss.gold], [offer.attempt, false, 0]);
+  await rejected(host, { type: 'fishHook', attempt: offer.attempt, elapsed: 0 });
+  await spectator.wait(c => c.room.players[0].charges === 5);
   assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 115);
   const flood = await spectator.wait(c => c.messages.find(m => m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(flood.enemies[0].hp, 97.5);
@@ -241,7 +256,7 @@ try {
   assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
   if (process.env.GAME_TEST_AUTH_URL) await checkTowerBalance();
-  console.log('Tower Defense room, shuffle, movement, construction, spectating, host migration, restart and capacity passed');
+  console.log('Tower Defense room, shuffle, movement, construction, fishing, spectating, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));
 }

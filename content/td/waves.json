@@ -1,7 +1,7 @@
 [
   {
     "countPerDoor": 30,
-    "enemyType": "timur",
+    "enemyType": "andrey",
     "element": "none",
     "speed": 120,
     "spawnIntervalSeconds": 1.5
@@ -42,8 +42,8 @@
     "spawnIntervalSeconds": 2
   },
   {
-    "countPerDoor": 30,
-    "enemyType": "andrey",
+    "countPerDoor": 15,
+    "enemyType": "timur",
     "element": "water",
     "speed": 100,
     "spawnIntervalSeconds": 1.5

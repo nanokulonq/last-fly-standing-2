@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { BEAM_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { BEAM_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, Ward } from './DefenseArt';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
@@ -96,6 +96,7 @@ class AreaView extends Container {
   readonly previews = new Map<Element, { root: Container; base: Graphics }>();
   readonly structures = new Container();
   readonly shots = new Container();
+  readonly fishing: Sprite;
   private usedShots = 0;
   private buildings?: DefenseRoom['areas'][number]['towers'];
   highlighted = false;
@@ -105,6 +106,9 @@ class AreaView extends Container {
     const { columns, width, height } = room.rules;
     this.position.set(team % columns * width, Math.floor(team / columns) * height);
     this.ward = this.addChild(new Ward(art, room.rules, room.areas[team].hp));
+    this.fishing = this.addChild(new Sprite(art.fishing));
+    this.fishing.anchor.set(.5);
+    this.fishing.visible = false;
     this.addChild(this.pads, this.structures);
     for (const element of categories) {
       const base = pedestal();
@@ -323,6 +327,7 @@ export class DefenseView {
       layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
+      layer.fishing.visible = false;
       if (!area.hp) {
         g.rect(0, 0, width, height).fill({ color: 0x050b0a, alpha: .73 });
         const occupied = room.players.some(p => p.team === team);
@@ -331,6 +336,20 @@ export class DefenseView {
       }
       health(g, width / 2, 186, area.hp / goalHp, color);
       this.label(`${area.hp} / ${goalHp}`, ox + width / 2, oy + 151);
+      const charges = mine === team && room.state === 'PLAYING' ? room.players.find(p => p.id === id)!.charges : -1;
+      if (charges >= 0) {
+        layer.fishing.visible = true;
+        const spot = fishingSpot(room.rules), ready = charges > 0;
+        const size = 2 * spot.radius * (ready ? 1 + .05 * Math.sin(time * 4) : 1);
+        layer.fishing.position.set(spot.x, spot.y + (ready ? 4 * Math.sin(time * 2.5) : 0));
+        layer.fishing.width = layer.fishing.height = size;
+        layer.fishing.alpha = ready ? 1 : .55;
+        if (ready) g.circle(spot.x, spot.y, spot.radius + 6 + 6 * Math.sin(time * 4))
+          .stroke({ color: 0x9fe8f2, width: 4, alpha: .35 + .25 * Math.sin(time * 4) });
+        g.circle(spot.x + spot.radius * .72, spot.y + spot.radius * .72, 27)
+          .fill(ready ? 0xffd266 : 0x46534c).stroke({ color: ink, width: 5 });
+        this.label(`${charges}`, ox + spot.x + spot.radius * .72, oy + spot.y + spot.radius * .72);
+      }
 
       if (layer.highlighted && selected && hover >= 0) {
         const { x, y } = cells[hover], color = elements[selected.element].color;

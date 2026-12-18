@@ -2,6 +2,7 @@ package game;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
+import java.util.random.RandomGenerator;
 
 import static game.DefenseContent.*;
 import static game.DefenseMap.*;
@@ -11,7 +12,8 @@ final class TowerDefense {
     static final class Member {
         final int id;
         final String name;
-        int team = -1, gold, sequence;
+        int team = -1, gold, sequence, charges;
+        DefenseFishing.Attempt fishing;
         private double fractionalGold;
         DefenseClass flyClass = DefenseClass.VOLT;
         double x, y, targetX, targetY;
@@ -213,6 +215,8 @@ final class TowerDefense {
     final List<Shot> shots = new ArrayList<>();
 
     private DefenseContent content;
+    RandomGenerator random = new SplittableRandom();
+    private int attempts;
     TowerDefense(DefenseContent content) {
         this.content = content;
         Arrays.setAll(lanes, i -> new Lane());
@@ -309,7 +313,8 @@ final class TowerDefense {
         for (Member m : members.values()) {
             m.gold = start ? START_GOLD * goldShares(m.team) : START_GOLD;
             m.fractionalGold = 0;
-            m.sequence = 0;
+            m.sequence = m.charges = 0;
+            m.fishing = null;
             m.targetX = m.x = WIDTH / 2.0 + (lanes[m.team].hp == 0 ? -TILE : TILE) / 2.0;
             m.targetY = m.y = 2 * TILE;
             if (start) lanes[m.team].hp = GOAL_HP;
@@ -396,6 +401,33 @@ final class TowerDefense {
         dirty = true;
     }
 
+    /** Spends one charge and replaces any unfinished attempt of the same player. */
+    DefenseFishing.Offer cast(int id, int epoch, long nanos) {
+        Member m = members.get(id);
+        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m))
+            throw new IllegalArgumentException("You cannot fish now.");
+        if (m.charges <= 0) throw new IllegalArgumentException("No fishing charges left.");
+        m.charges--;
+        m.fishing = DefenseFishing.Attempt.roll(++attempts, epoch, nanos, wave, random);
+        dirty = true;
+        return new DefenseFishing.Offer(m.fishing);
+    }
+
+    /** Resolves the pending attempt once. A miss, timeout, stale epoch or late report earns nothing. */
+    DefenseFishing.Result hook(int id, int attempt, double elapsedMs, long nanos) {
+        Member m = members.get(id);
+        DefenseFishing.Attempt pending = m == null ? null : m.fishing;
+        if (pending == null || pending.id() != attempt) throw new IllegalArgumentException("No fish on the line.");
+        m.fishing = null;
+        double gold = 0;
+        if (state == Engine.State.PLAYING && epoch == pending.epoch() && active(m) && pending.hit(elapsedMs, nanos)) {
+            gold = DefenseFishing.reward(pending.wave());
+            m.earn(gold);
+            dirty = true;
+        }
+        return new DefenseFishing.Result(attempt, gold);
+    }
+
     void step() {
         if (state != Engine.State.PLAYING) return;
         tick++;
@@ -412,6 +444,8 @@ final class TowerDefense {
             bounty = reward / currentWave.countPerDoor();
             waveSize = currentWave.size();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
+            for (Member m : members.values())
+                if (active(m)) m.charges += DefenseFishing.CHARGES_PER_WAVE * goldShares(m.team);
             spawnAt = 0;
             dirty = true;
         }
@@ -553,17 +587,16 @@ final class TowerDefense {
             }
         }
         if (first < 0) return List.of();
+        int damagePercent = stun ? 30 : content.balance().bouncePercent();
+        double damage = turret.type.damage() * damagePercent / 100.0;
         List<Link> links = new ArrayList<>(2);
         for (int slot : new int[]{first, second}) {
             if (slot < 0) continue;
             Creep c = lane.enemies[slot];
             links.add(new Link(c.id, c.x, c.y));
             if (stun) c.stunUntil = tick + 30;
-            else {
-                c.slowUntil = tick + 180;
-                secondaryHit(team, lane, slot, turret.type.damage() * content.balance().bouncePercent() / 100.0,
-                        Element.FROST, turret.owner);
-            }
+            else c.slowUntil = tick + 180;
+            secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner);
         }
         return links;
     }
@@ -658,7 +691,7 @@ final class TowerDefense {
     }
 
     // Only structural changes require the roster, economy and built cells.
-    record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass) {}
+    record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass, int charges) {}
     record Building(int cell, String type, int level, int owner, double refund) {}
     record Area(int hp, int kills, double waveGold, List<Building> towers) {}
     record Position(int id, double x, double y) {}
@@ -678,7 +711,7 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_NULL) Integer healRadius) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
-                    int wave, int waveSize, int spawnAt, int waveEndsAt, Enemy enemy, Map<Integer, Enemy> enemyTypes,
+                    int wave, int waveSize, int spawnAt, int waveEndsAt, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
                     MapRules rules, List<Player> players, List<Area> areas, Frame frame,
                     MusicPlayback.State music) {}
 
@@ -720,8 +753,9 @@ final class TowerDefense {
         }
         if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, waveSize, spawnAt, waveEndsAt,
+                DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold,
-                        active(m) ? m.interest() : 0, m.flyClass)).toList(), areas, frame(true), music);
+                        active(m) ? m.interest() : 0, m.flyClass, m.charges)).toList(), areas, frame(true), music);
     }
 }

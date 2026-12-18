@@ -4,7 +4,7 @@ export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
-import { receiveDefense, receiveFrame, useBalance, useDefense } from './defense';
+import { receiveDefense, receiveFrame, useBalance, useDefense, useFishing } from './defense';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleQueen, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
@@ -198,6 +198,7 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
     }
     if (message.type === 'error') {
       useGame.setState({ error: message.message });
+      if (useFishing.getState().pending) useFishing.setState({ pending: false });
       if (!useGame.getState().room && !useDefense.getState().room) disconnect(false);
     }
     if (message.type === 'pong') {
@@ -207,6 +208,10 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
     }
     if (message.type === 'music') receiveMusic(message.music);
     if (message.type === 'defense') receiveFrame(message);
+    if (message.type === 'fishing' && message.epoch === useDefense.getState().room?.epoch)
+      useFishing.setState({ offer: message, received: performance.now(), result: null, pending: false });
+    if (message.type === 'fishingResult' && message.attempt === useFishing.getState().offer?.attempt)
+      useFishing.setState({ result: message, pending: false });
     if (message.type === 'defenseSettings') {
       if (message.failed) useBalance.setState({ pending: false, failed: true });
       else useBalance.setState({ saved: message.settings, pending: false, failed: false });

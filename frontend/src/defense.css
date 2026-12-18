@@ -152,3 +152,68 @@
   .td-tools button { padding: 4px 6px; }
   .td-tools small { font-size: 10px; }
 }
+
+.td-fish-backdrop { z-index: 6; }
+.td-fish { width: min(620px, 100%); padding: 18px 22px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 80px #0007; }
+.td-fish header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.td-fish header h2 { margin-right: auto; }
+.td-fish-charges, .td-fish-reward { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cfe8ef; background: #14292d; border: 1px solid #2b5059; border-radius: 6px; padding: 5px 9px; }
+.td-fish-reward { color: #ffe293; background: #2c2416; border-color: #5a4523; }
+.td-fish-close { border: 0; background: none; color: #9fb0a0; font-size: 18px; }
+.td-fish-scene { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid #2b3b38; cursor: pointer; user-select: none; touch-action: manipulation; }
+.td-fish footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.td-fish footer .primary { gap: 10px; min-width: 150px; }
+.td-fish footer .primary kbd { background: #2a3420; border-color: #55663f; color: #d9f0b4; }
+.td-fish > small { color: #7f8c78; font-size: 12px; line-height: 1.5; }
+.td-fish-status { font-size: 15px; font-weight: 600; color: #d6e2cf; }
+.td-fish-status.hook { color: #8ff27a; }
+.td-fish-status.caught { color: #ffd266; }
+.td-fish-status.escaped { color: #ff9c8a; }
+
+.td-fish-waves path { animation: td-fish-drift 3.2s linear infinite; }
+.td-fish-waves path:nth-child(2) { animation-duration: 4.4s; animation-direction: reverse; }
+.td-fish-waves path:nth-child(3) { animation-duration: 5.6s; }
+@keyframes td-fish-drift { to { transform: translateX(-40px); } }
+
+.td-fish-bobber, .td-fish-line, .td-fish-ripples, .td-fish-shadow, .td-fish-catch { transform-box: view-box; }
+.td-fish-bobber { animation: td-fish-bob 1.8s ease-in-out infinite; }
+@keyframes td-fish-bob { 50% { transform: translateY(3px); } }
+.td-fish-ripples ellipse { transform-box: fill-box; transform-origin: center; opacity: 0; animation: td-fish-ripple 2.4s ease-out infinite; }
+.td-fish-ripples ellipse:nth-child(2) { animation-delay: 1.2s; }
+@keyframes td-fish-ripple { 0% { transform: scale(.6); opacity: .6; } 100% { transform: scale(3.2); opacity: 0; } }
+.td-fish-shadow { opacity: 0; }
+.td-fish-catch { opacity: 0; transform: translate(330px, 210px); }
+.td-fish-rod { transform-box: view-box; transform-origin: 96px 134px; transition: transform .2s; }
+
+.ready .td-fish-bobber, .ready .td-fish-line, .ready .td-fish-ripples { opacity: 0; animation: none; }
+.casting .td-fish-bobber { animation: td-fish-cast .45s ease-out both; }
+.casting .td-fish-line { animation: td-fish-line .45s ease-out both; }
+.casting .td-fish-rod, .reeling .td-fish-rod, .hook .td-fish-rod { transform: rotate(-6deg); }
+@keyframes td-fish-cast { 0% { transform: translate(-30px, -118px); } 70% { transform: translate(0, 4px); } 100% { transform: none; } }
+@keyframes td-fish-line { from { opacity: 0; } to { opacity: .8; } }
+.waiting .td-fish-shadow { animation: td-fish-circle 2.6s ease-in-out infinite; }
+@keyframes td-fish-circle { 0%, 100% { opacity: .2; transform: translate(-70px, 14px); } 50% { opacity: .9; transform: translate(40px, 4px); } }
+.hook .td-fish-bobber { animation: td-fish-bite .28s ease-in-out infinite; }
+.hook .td-fish-shadow { opacity: 1; transform: translateY(-14px); }
+.hook .td-fish-ripples ellipse { animation-duration: .9s; }
+.hook .td-fish-ripples ellipse:nth-child(2) { animation-delay: .45s; }
+@keyframes td-fish-bite { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(12px); } }
+.reeling .td-fish-bobber { animation: none; transform: translateY(8px); }
+.caught .td-fish-bobber, .caught .td-fish-ripples, .escaped .td-fish-ripples { opacity: 0; }
+.caught .td-fish-catch { animation: td-fish-jump 1.1s cubic-bezier(.3, .7, .4, 1) both; }
+.caught .td-fish-line { animation: td-fish-line .3s reverse both; }
+@keyframes td-fish-jump {
+  0% { opacity: 1; transform: translate(330px, 190px) rotate(-60deg) scale(.6); }
+  45% { opacity: 1; transform: translate(240px, 70px) rotate(10deg) scale(1.1); }
+  100% { opacity: 1; transform: translate(150px, 112px) rotate(20deg) scale(1); }
+}
+.td-fish-gold { font: 700 30px 'Space Grotesk', sans-serif; fill: #ffd266; stroke: #101715; stroke-width: 5px; paint-order: stroke; animation: td-fish-gold 1.4s ease-out both; }
+@keyframes td-fish-gold { from { opacity: 0; transform: translateY(30px); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+.escaped .td-fish-shadow { animation: td-fish-flee .8s ease-in both; }
+@keyframes td-fish-flee { from { opacity: .9; transform: translateY(-14px); } to { opacity: 0; transform: translate(220px, 30px) scaleX(1.4); } }
+.escaped .td-fish-bobber { animation: td-fish-bob 1.8s ease-in-out infinite; }
+.td-fish-zone { animation: td-fish-zone .6s ease-in-out infinite alternate; }
+@keyframes td-fish-zone { to { fill: #c4ff9e; } }
+@media (prefers-reduced-motion: reduce) {
+  .td-fish-waves path, .td-fish-ripples ellipse, .waiting .td-fish-shadow { animation: none; }
+}
