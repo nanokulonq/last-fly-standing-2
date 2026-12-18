@@ -166,7 +166,7 @@ try {
   assert.equal(spectator.room.enemy.model, 'TIMUR');
   assert.equal(spectator.room.enemy.element, 'NONE');
   assert.equal(spectator.room.enemy.label, 'Timur');
-  assert.equal(spectator.room.waveEndsAt, spectator.room.frame.tick + 3600);
+  assert.equal(spectator.room.waveEndsAt, 0);
   assert.equal(spectator.room.waveEndsAt, host.room.waveEndsAt);
   assert.ok(spectator.room.frame.enemies.every(e => e.wave === 1));
   assert.deepEqual(spectator.room.enemyTypes[1], spectator.room.enemy);

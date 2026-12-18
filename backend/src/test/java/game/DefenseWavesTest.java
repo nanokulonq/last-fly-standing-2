@@ -104,10 +104,16 @@ class DefenseWavesTest {
         game.join(1, "Host");
         game.reset(1, true);
         assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
-        advance(game, BREAK_TICKS);
-        int deadline = game.tick + 60 * 60;
+        advance(game, BREAK_TICKS + 6 * 15 - 1);
+        assertEquals(12, game.frame(true).enemies().size());
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        game.dirty = false;
+        game.step();
+        assertTrue(game.dirty);
+        assertEquals(14, game.frame(true).enemies().size());
+        int deadline = game.tick + 15 * 60;
         assertEquals(deadline, game.snapshot("ABCDEF").waveEndsAt());
-        advance(game, 60 * 60 - 1);
+        advance(game, 15 * 60 - 1);
         assertEquals(0, game.spawnAt);
         var lane = game.lanes[0];
         var survivor = lane.enemies[1];
@@ -129,7 +135,7 @@ class DefenseWavesTest {
         advance(game, BREAK_TICKS - 1);
         var next = game.snapshot("ABCDEF");
         assertEquals(2, next.wave());
-        assertEquals(game.tick + WAVE_TICKS, next.waveEndsAt());
+        assertEquals(game.tick + AFTER_LAST_SPAWN_TICKS, next.waveEndsAt());
         assertEquals(2, next.waveSize());
         assertEquals(16, next.frame().enemies().size());
         assertSame(survivor, lane.enemies[1]);
@@ -148,16 +154,22 @@ class DefenseWavesTest {
         assertTrue(game.frame(true).enemies().isEmpty());
     }
 
-    @Test void deadlineStopsPendingReleasesAndRepeatedTimeoutsKeepAllSurvivors() {
+    @Test void longReleasesFinishBeforeTheCountdownAndRepeatedTimeoutsKeepAllSurvivors() {
+        int interval = 70 * 60;
         var game = new TowerDefense(new DefenseContent(TOWERS, n ->
-                new Wave(EnemyType.TIMUR.enemy(Element.NONE, n, 1), 2, WAVE_TICKS)));
+                new Wave(EnemyType.TIMUR.enemy(Element.NONE, n, 1), 2, interval)));
         game.join(1, "Host");
         game.reset(1, true);
         for (int wave = 1; wave <= 3; wave++) {
-            advance(game, BREAK_TICKS + WAVE_TICKS);
+            advance(game, BREAK_TICKS + interval - 1);
             assertEquals(wave, game.wave);
+            assertEquals(0, game.spawnAt);
+            assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+            game.step();
+            assertEquals(game.tick + 900, game.snapshot("ABCDEF").waveEndsAt());
+            advance(game, AFTER_LAST_SPAWN_TICKS);
             assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-            assertEquals(2 * wave, game.frame(true).enemies().size());
+            assertEquals(4 * wave, game.frame(true).enemies().size());
         }
     }
 
@@ -166,7 +178,11 @@ class DefenseWavesTest {
                 new Wave(EnemyType.TIMUR.enemy(Element.NONE, n, 1), DefenseWaves.MAX_PER_DOOR, 1)));
         game.join(1, "Host");
         game.reset(1, true);
-        advance(game, 2 * (BREAK_TICKS + WAVE_TICKS) + BREAK_TICKS);
+        int releaseTicks = DefenseWaves.MAX_PER_DOOR - 1;
+        advance(game, 2 * (BREAK_TICKS + releaseTicks + AFTER_LAST_SPAWN_TICKS) + BREAK_TICKS);
+        advance(game, releaseTicks + AFTER_LAST_SPAWN_TICKS);
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        assertEquals(0, game.spawnAt);
         var lane = game.lanes[0];
         int capacity = TowerDefense.Lane.CAPACITY;
         assertEquals(capacity, game.frame(true).enemies().size());

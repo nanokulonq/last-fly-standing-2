@@ -152,7 +152,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {!ended && <><div className="td-top">
       <div className="td-info">
         <div className="td-stat">
-          <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave} · ${countdown}s`}</strong>
+          <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s`
+            : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
           {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
         </div>
         {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>

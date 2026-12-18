@@ -346,14 +346,13 @@ final class TowerDefense {
             bounty = reward / currentWave.countPerDoor();
             waveSize = currentWave.size();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
-            waveEndsAt = tick + WAVE_TICKS;
             spawnAt = 0;
             dirty = true;
         }
         for (int i = 0; i < TEAMS; i++) {
             Lane lane = lanes[i];
             if (lane.hp <= 0) continue;
-            if (spawnAt == 0 && tick < waveEndsAt) lane.release(tick, wave, currentWave, bounty);
+            if (spawnAt == 0 && waveEndsAt == 0) lane.release(tick, wave, currentWave, bounty);
             fight(i, lane);
         }
         checkWave();
@@ -538,16 +537,24 @@ final class TowerDefense {
     }
 
     private void checkWave() {
-        boolean alive = false, cleared = false;
+        boolean alive = false, cleared = false, allSpawned = true;
         for (Lane lane : lanes) {
             if (lane.hp <= 0) continue;
             alive = true;
+            if (lane.spawned < waveSize) allSpawned = false;
             if (lane.kills == waveSize) cleared = true;
         }
         if (!alive) {
             state = Engine.State.DEFEAT;
             dirty = true;
-        } else if (spawnAt == 0 && (cleared || tick >= waveEndsAt)) {
+            return;
+        }
+        if (spawnAt != 0) return;
+        if (waveEndsAt == 0 && allSpawned) {
+            waveEndsAt = tick + AFTER_LAST_SPAWN_TICKS;
+            dirty = true;
+        }
+        if (cleared || (waveEndsAt != 0 && tick >= waveEndsAt)) {
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
             for (Member m : members.values()) if (active(m)) {
