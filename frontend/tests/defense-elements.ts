@@ -5,7 +5,7 @@ import { DefenseWalk } from '../src/defenseWalk.mjs';
 import { Fly } from '../src/Fly';
 import { elements, flies, type FlyClass } from '../src/defense';
 
-const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH', 'ARTHUR'] as const;
+const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH', 'ARTHUR', 'NIKON'] as const;
 const app = new Application();
 await app.init({ width: 900, height: 150 + models.length * 137, antialias: true, background: '#192321' });
 document.body.appendChild(app.canvas);

@@ -92,12 +92,12 @@ class DefenseWavesTest {
         assertEquals(2, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.lanes[0].kills);
         advance(game, 3 * 60 + 1);
-        for (var member : game.members.values()) assertEquals(407, member.gold); // 270 × 1.02 + 132
+        for (var member : game.members.values()) assertEquals(402, member.gold);
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
         assertEquals(150 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(552, member.gold);
+        for (var member : game.members.values()) assertEquals(555, member.gold); // 402 × 1.02 + 145.2
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }

@@ -4,22 +4,26 @@ import { DefenseView } from '../src/DefenseView';
 import { receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
 
 const app = new Application();
-await app.init({ width: 1080, height: 1040, antialias: true });
+await app.init({ width: 1080, height: 1260, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
-const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'ARTHUR'] as const;
+const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'NIKON', 'ARTHUR'] as const;
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
 const boss = { cost: 100, speed: 90, damage: 5, hpMultiplier: 12 };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
   code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
-  players: [], areas: [{ hp: 100, kills: 0, waveGold: 0, towers: [] }],
-  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 600, interestPercent: 2, tile: 240, teamSize: 2,
+  players: [], areas: [{ hp: 100, kills: 0, waveGold: 0, towers: [
+    { cell: 0, type: 'FIRE_BASIC', level: 1, owner: 1, refund: 140 },
+  ] }],
+  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
-    balance: { enemyHp: 75, enemyHpMultiplier: 1, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
+    balance: { enemyHp: 75, enemyHpMultiplier: 1, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
       elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss },
-      fire: [], water: [], electric: [], frost: [] },
-    paths: [[{ x: 990, y: 274 }, { x: 990, y: 876 }, { x: 500, y: 876 }]], cells: [{ x: 0, y: 0 }], towers: [] },
+      fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
+      water: [], electric: [], frost: [] },
+    paths: [[{ x: 990, y: 274 }, { x: 990, y: 876 }, { x: 500, y: 876 }]], cells: [{ x: 2300, y: 2180 }],
+    towers: [{ id: 'FIRE_BASIC', label: 'Fire fly', element: 'FIRE', cost: 175, range: 360, damage: 10, reloadTicks: 18.75 }] },
   enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
     { model, label: model, element: model === 'YARIK' ? 'ELECTRIC' : 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
 };
@@ -40,6 +44,17 @@ app.ticker.add(clock => {
     for (const [id, model] of models.entries()) {
       const x = 1600 + id % 3 * 360, y = id < 3 ? 1190 : 1480;
       const e: typeof enemies[number] = { team: 0, route: 0, wave: id + 1, id, x, y, hp: id === 5 ? 150 : 75 };
+      if (model === 'NIKON') {
+        const cycle = tick % 600;
+        const stacks = cycle < 180 ? 0 : cycle < 300 ? 1 : 2;
+        room.areas[0].towers[0].weakness = stacks ? {
+          stacks, factor: .8 ** stacks, until: tick - cycle + (stacks === 1 ? 480 : 600),
+        } : undefined;
+        if (cycle >= 300) continue;
+        e.x = 1890 + (left.checked ? -1 : 1) * (cycle - 150);
+        e.y = 2180;
+        if (cycle < 180) enemies.push({ ...e, id: 20, x: e.x + (left.checked ? -185 : 185) });
+      }
       if (model === 'YARIK') {
         const cycle = tick % 600;
         e.driving = cycle >= 210 && cycle < 390;
@@ -77,6 +92,6 @@ app.ticker.add(clock => {
     receiveFrame({ ...frame, enemies, shots, tick });
     last = tick;
   }
-  view.draw(room, 0, 1420, 1040, 1080, 1040, null, -1, clock.deltaMS / 1000, -1);
+  view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, -1);
 });
-document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik.';
+document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik / Nikon.';

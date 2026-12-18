@@ -454,10 +454,21 @@ export class DefenseView {
         }
       }
       layer.animateTowers(now, dt);
-      for (const tower of area.towers) if (tower.disabledUntil && tower.disabledUntil > current.tick) {
+      for (const tower of area.towers) {
+        const { weakness, disabledUntil } = tower;
+        if (!weakness && !disabledUntil) continue;
         const { x, y } = cells[tower.cell];
-        g.circle(x, y, 51).fill({ color: 0x290613, alpha: .58 }).stroke({ color: 0xff595e, width: 5 });
-        g.moveTo(x - 35, y + 35).lineTo(x + 35, y - 35).stroke({ color: 0xff595e, width: 7 });
+        if (disabledUntil && disabledUntil > current.tick) {
+          g.circle(x, y, 51).fill({ color: 0x290613, alpha: .58 }).stroke({ color: 0xff595e, width: 5 });
+          g.moveTo(x - 35, y + 35).lineTo(x + 35, y - 35).stroke({ color: 0xff595e, width: 7 });
+        }
+        if (weakness && weakness.until > current.tick) {
+          const progress = (weakness.until - current.tick) / 300;
+          g.circle(x, y, 49).fill({ color: 0x571986, alpha: .32 });
+          g.moveTo(x, y - 49).arc(x, y, 49, -Math.PI / 2, Math.PI * (progress * 2 - .5))
+            .stroke({ color: 0xd895ff, width: 6 });
+          this.label(`↓${weakness.stacks}`, ox + x, oy + y - 38, 0xf2bcff);
+        }
       }
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;

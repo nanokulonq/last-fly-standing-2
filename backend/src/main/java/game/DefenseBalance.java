@@ -6,13 +6,13 @@ import java.util.Map;
 import static game.DefenseContent.*;
 
 /** Installation-wide saved values. A match keeps one immutable snapshot. */
-record DefenseBalance(int enemyHp, double enemyHpMultiplier, int burnSeconds, List<Level> fire,
+record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds, int burnSeconds, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, Map<Element, Elemental> elementals) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
-        return new DefenseBalance(75, enemyHpMultiplier, 3, List.of(
+        return new DefenseBalance(75, enemyHpMultiplier, 15, 3, List.of(
                 new Level(10, 3, 360, 180, 175, 3.2),
                 new Level(70, 21, 360, 180, 700, 3.2),
                 new Level(490, 150, 360, 180, 2500, 3.2),
@@ -41,6 +41,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int burnSeconds, Li
 
     DefenseBalance {
         if (enemyHp < 1 || enemyHp > 1_000_000 || burnSeconds < 1 || burnSeconds > 60 || fire.size() != 4
+                || interestSeconds < 1 || interestSeconds > Integer.MAX_VALUE / 60
                 || !(enemyHpMultiplier >= 1 && enemyHpMultiplier <= 10)
                 || Math.round(enemyHpMultiplier * 1000) / 1000.0 != enemyHpMultiplier
                 || water.size() != 4 || electric.size() != 4 || frost.size() != 4
@@ -54,6 +55,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int burnSeconds, Li
         electric = List.copyOf(electric);
         frost = List.copyOf(frost);
     }
+
+    int interestTicks() { return interestSeconds * 60; }
 
     Tower tower(Element element, int index) {
         return switch (element) {

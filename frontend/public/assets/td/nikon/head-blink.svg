@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="102 1 176 197" width="176" height="197">
+<g stroke="#4b2d2b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<!-- flexible antennae -->
+<path d="M166 64 Q160 42 145 27 Q132 14 119 17" fill="none" stroke="#512c2b" stroke-width="7.0"/>
+<path d="M211 60 Q216 32 234 15" fill="none" stroke="#512c2b" stroke-width="7.0"/>
+<path d="M165 59 Q157 37 146 27 M213 49 Q220 29 233 17" stroke="#a15a3b" stroke-width="2.6" fill="none"/>
+<ellipse cx="117" cy="17" rx="7.5" ry="5.7" fill="#7c4435" transform="rotate(-14 117 17)"/>
+<ellipse cx="237" cy="14" rx="7" ry="5.4" fill="#7c4435" transform="rotate(-38 237 14)"/>
+<!-- rounded hood -->
+<path d="M187 51 Q230 48 253 80 Q271 103 270 140 Q269 176 240 186 Q216 195 187 191 Q150 197 124 176 Q106 160 109 129 Q110 91 135 68 Q156 51 187 51Z" fill="#8e3f31"/>
+<path d="M154 58 Q126 78 121 113 Q118 142 133 169 Q140 179 155 184 Q135 181 125 168 Q111 146 115 119 Q119 76 154 58Z" fill="#ffc43b" stroke="none"/>
+<path d="M216 55 Q249 65 262 95 Q273 122 261 153 Q255 169 242 178 Q252 150 250 119 Q246 77 216 55Z" fill="#f1b52d" stroke="none"/>
+<path d="M184 53 Q160 58 148 74" stroke="#b95e3e" stroke-width="3.6" fill="none"/>
+<path d="M112 144 Q111 166 130 181 Q153 200 190 193 Q221 198 248 182 Q266 171 269 149 Q258 166 235 177 Q208 190 183 185 Q151 187 134 172 Q122 164 112 144Z" fill="#6e322c" stroke="none"/>
+<!-- Cream fluffy inner rim, hand-shaped scallops. -->
+<path d="M130 143 Q123 141 126 133 Q121 126 126 119 Q121 112 128 106 Q125 98 133 93 Q130 84 140 81 Q140 73 150 73 Q154 64 164 67 Q170 58 180 62 Q188 55 197 62 Q206 57 214 64 Q225 61 230 71 Q240 70 243 80 Q253 83 253 93 Q262 100 258 108 Q267 114 262 122 Q267 130 260 136 Q264 145 257 148 Q257 158 249 161 L236 153 L143 154 L132 160 Q125 153 130 143Z" fill="#ffe5a8" stroke="#744736" stroke-width="2.5"/>
+<path d="M132 140 Q127 127 132 115 Q137 97 150 87 Q170 68 195 68 Q219 70 237 86" stroke="#fff2c8" stroke-width="5" fill="none"/>
+<path d="M248 98 Q257 115 251 136" stroke="#e7b96e" stroke-width="4" fill="none"/>
+<!-- The face: broad cheeks, gentle squint, full lower jaw. -->
+<path d="M145 99 Q159 87 189 87 Q214 85 235 101 Q250 113 247 143 Q245 169 224 183 Q208 194 188 193 Q165 192 149 180 Q129 164 132 139 Q132 114 145 99Z" fill="#efb18b" stroke="#6a4237" stroke-width="2.8"/>
+<path d="M216 92 Q237 98 245 117 Q252 142 240 161 Q226 186 206 191 Q215 178 219 166 Q228 147 223 127 Q223 109 216 92Z" fill="#d58f6c" stroke="none"/>
+<path d="M139 137 Q137 125 145 116" fill="none" stroke="#ffd4a7" stroke-width="4.8"/>
+<path d="M170 179 Q183 185 198 183" stroke="#f9c69c" stroke-width="3.5" fill="none"/>
+<!-- dark hair peeking from inside hood -->
+<path d="M135 124 Q134 108 145 99 Q149 96 155 95 L151 106 Q144 112 143 126Z" fill="#584037" stroke="none"/>
+<path d="M223 96 Q240 100 246 117 L246 136 239 128 Q239 111 228 107Z" fill="#513a32" stroke="none"/>
+<!-- warm cheek colour -->
+<ellipse cx="153" cy="151" rx="13.7" ry="8.4" fill="#d77c69" opacity=".48" stroke="none"/>
+<ellipse cx="229" cy="151" rx="12.3" ry="8.2" fill="#d57767" opacity=".47" stroke="none"/>
+<!-- dark brows -->
+<path d="M144 123 Q152 115 164 116 Q174 116 180 122 L178 126 Q162 122 146 127Z" fill="#57362e" stroke="#57362e" stroke-width="1.3"/>
+<path d="M201 122 Q209 116 220 116 Q231 116 237 123 L235 127 Q220 122 203 126Z" fill="#57362e" stroke="#57362e" stroke-width="1.3"/>
+<!-- squinting eyes -->
+<path d="M145 135 Q159 126 176 133 Q164 141 151 139Z" fill="#fff0d6" stroke="#755044" stroke-width="1.8"/>
+<path d="M204 133 Q219 126 235 135 Q224 141 212 138Z" fill="#fff0d6" stroke="#755044" stroke-width="1.8"/>
+<ellipse cx="163" cy="133.7" rx="5.6" ry="3.5" fill="#765040" stroke="none"/>
+<ellipse cx="218.5" cy="133.5" rx="5.6" ry="3.6" fill="#765040" stroke="none"/>
+<ellipse cx="163.5" cy="133.6" rx="2.7" ry="2.8" fill="#32282a" stroke="none"/>
+<ellipse cx="219" cy="133.4" rx="2.7" ry="2.8" fill="#32282a" stroke="none"/>
+<circle cx="162" cy="132.4" r="1.1" fill="#fff6d7" stroke="none"/>
+<circle cx="217.8" cy="132.2" r="1.1" fill="#fff6d7" stroke="none"/>
+<path d="M145 135 Q159 128 176 133 M204 133 Q219 128 235 135" stroke="#513731" stroke-width="2.7" fill="none"/>
+<path d="M149 142 Q159 145 171 141 M209 141 Q224 145 231 141" fill="none" stroke="#c88468" stroke-width="1.8"/>
+<!-- softly rounded broad nose -->
+<path d="M185 132 Q183 142 179 147 Q177 153 185 155 Q192 159 201 154 Q205 149 199 145" fill="#e39b76" stroke="#bc785d" stroke-width="2"/>
+<path d="M184 146 Q190 142 196 147" stroke="#fac79c" stroke-width="3.6" fill="none"/>
+<path d="M183 152 l3 1 M199 152 l-2 1" stroke="#9b604d" stroke-width="1.4" fill="none"/>
+<!-- smile with subtle cheek dimples -->
+<path d="M165 163 Q176 159 187 161 Q200 158 214 163 Q203 172 189 172 Q174 171 165 163Z" fill="#d28b76" stroke="none"/>
+<path d="M164 162 Q181 170 193 166 Q204 166 214 161" fill="none" stroke="#844b42" stroke-width="2.8"/>
+<path d="M178 173 Q190 177 202 172" fill="none" stroke="#f6bd99" stroke-width="2.2"/>
+<path d="M162 159 Q160 162 163 166 M216 158 Q219 160 216 164" fill="none" stroke="#af705a" stroke-width="1.8"/><g id="blink" opacity="1">
+<path d="M143 131 Q160 125 178 131 L178 141 Q159 149 143 141Z" fill="#edab85" stroke="none"/>
+<path d="M202 130 Q220 125 237 132 L237 141 Q219 148 202 141Z" fill="#e5a47e" stroke="none"/>
+<path d="M145 135 Q160 140 176 133 M204 133 Q220 140 235 135" stroke="#654137" stroke-width="2.6" fill="none"/>
+</g>
+</g>
+</svg>

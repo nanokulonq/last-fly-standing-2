@@ -80,9 +80,45 @@ function limb(parent: Container, texture: Texture, x: number, y: number) {
   return part;
 }
 
+function nikonFlight(root: Container, art: DefenseArt['nikon']) {
+  const degrees = Math.PI / 180;
+  root.scale.set(.36);
+  root.pivot.set(190, 169);
+  const body = root.addChild(new Container());
+  body.pivot.set(190, 272);
+  const part = (texture: Texture, x: number, y: number, px: number, py: number, angle = 0) => {
+    const sprite = body.addChild(new Sprite(texture));
+    sprite.pivot.set(px, py);
+    sprite.position.set(x, y);
+    sprite.rotation = angle * degrees;
+    return sprite;
+  };
+  const left = part(art.wing, 136.5, 199, 105, 80), right = part(art.wing, 243.5, 199, 105, 80);
+  part(art.legback, 215, 274, 27, 13, -9);
+  part(art.legfront, 163, 274, 49, 13, 9);
+  part(art.armback, 259, 190, 19, 20, -7);
+  part(art.torso, 190, 272, 93, 110);
+  const head = part(art.head, 190, 179, 88, 178);
+  part(art.armfront, 119, 190, 49, 21, 7);
+  return (_distance: number, _moving: boolean, time: number) => {
+    const flap = Math.sin(time * 8.5 * Math.PI * 2), hover = Math.sin(time * 4);
+    const sway = Math.sin(time * 3.3) * 3.5;
+    left.scale.set(.6 - .4 * flap, 1 + .045 * flap);
+    right.scale.set(-left.scale.x, left.scale.y);
+    left.rotation = (-4 + 16 * flap) * degrees;
+    right.rotation = -left.rotation;
+    body.position.set(190 + Math.sin(time * 2) * 4, 272 - 23 - 6 * hover);
+    body.rotation = sway * degrees;
+    body.scale.y = 1 + .008 * hover;
+    head.rotation = (-.6 * sway + .8 * hover) * degrees;
+    head.texture = time % 4.1 > 3.97 ? art['head-blink'] : art.head;
+  };
+}
+
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
     case 'TIMUR': return walker(root, art.timur);
+    case 'NIKON': return nikonFlight(root, art.nikon);
     case 'KIRILL': return walker(root, art.kirill, art.arm);
     case 'YARIK': {
       const figure = root.addChild(new Container());
