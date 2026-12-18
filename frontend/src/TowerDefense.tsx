@@ -181,6 +181,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const enemy = room.enemy?.element;
   const multiplier = !tower || !enemy || enemy === 'NONE' ? 1 :
     strongAgainst[tower.element] === enemy ? 2 : strongAgainst[enemy] === tower.element ? .5 : 1;
+  const power = building?.weakness?.factor ?? 1;
+  const stat = (base: number) => base > 0 && base * power < .01
+    ? '<' + formatAmount(.01) : formatAmount(base * power);
   const owned = building && (building.owner === id || !room.players.some(p => p.id === building.owner));
   function action(key: 'Q' | 'E') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
@@ -256,10 +259,11 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
                 {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
               </small>}
-              <small>{t`${formatAmount((current ?? tower).damage * multiplier)} damage · ${formatAmount(current?.attacksPerSecond ?? 60 / tower.reloadTicks)} attacks/s`}</small>
+              {building.weakness && <small style={{ color: '#f2bcff' }}>{t`Nikon · Weakness ×${building.weakness.stacks}`}</small>}
+              <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks)} attacks/s`}</small>
               <small>{t('Attack range')} {(current ?? tower).range}</small>
               {current && <small>{'burnDamage' in current
-                ? t`${formatAmount(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
+                ? t`${stat(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
                 : t`Thunderstrike · 30% damage to neighbors · 0.5s stun · ${current.effectRadius} radius`}</small>}
@@ -270,9 +274,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             {next ? <button disabled={me.gold < next.cost} onClick={() => action('Q')}>
               <kbd>Q</kbd><img src={towerArt(tower.element, building.level + 1)} alt=""/>
               <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnDamage' in next
-                ? t`${formatAmount(next.damage * multiplier)} damage · ${formatAmount(next.burnDamage * multiplier)} burn/s`
-                : t`${formatAmount(next.damage * multiplier)} damage · ${next.range} range`}</small>
-                <small>{t`${formatAmount(next.attacksPerSecond)} attacks/s`}</small></span>
+                ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
+                : t`${stat(next.damage * multiplier)} damage · ${next.range} range`}</small>
+                <small>{t`${stat(next.attacksPerSecond)} attacks/s`}</small></span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
             <button className="td-sell" onClick={() => action('E')}>

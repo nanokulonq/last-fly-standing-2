@@ -297,7 +297,7 @@ class TowerDefenseTest {
         assertTrue(remaining.stream().anyMatch(e -> e.wave() > 1));
         assertEquals(0, game.lanes[1].kills);
         int eliminated = game.members.get(3).gold;
-        advance(INTEREST_TICKS);
+        advance(DefenseBalance.DEFAULT.interestTicks());
         assertEquals(eliminated, game.members.get(3).gold);
         assertThrows(IllegalArgumentException.class, () -> build(3, 1, 9));
         game.leave(1); game.leave(2);
@@ -314,7 +314,8 @@ class TowerDefenseTest {
         game.join(3, "Watching");
         var saver = game.members.get(1);
         var builder = game.members.get(2);
-        advance(599);
+        assertEquals(900, game.snapshot("ABCDEF").rules().interestTicks());
+        advance(899);
         assertEquals(250, saver.gold);
         build(2, 0, 0);
         assertEquals(1.5, builder.interest());
@@ -324,12 +325,12 @@ class TowerDefenseTest {
         assertEquals(255, saver.gold);
         assertEquals(76, builder.gold);
         assertEquals(1.53, builder.interest(), .00001);
-        advance(600);
+        advance(900);
         assertEquals(260, saver.gold);
         assertEquals(78, builder.gold);
         assertEquals(0, game.members.get(3).gold);
         game.surrender(1);
-        advance(600);
+        advance(900);
         assertEquals(260, saver.gold);
         game.reset(1, true);
         assertEquals(5, builder.interest());

@@ -148,7 +148,7 @@ class DefenseFireTest {
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
         var bosses = new java.util.EnumMap<>(defaults.elementals());
         bosses.put(Element.FIRE, new DefenseBalance.Elemental(75, 110, 8, 2.5));
-        var balance = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
+        var balance = new DefenseBalance(132, 1.275, 4, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), bosses);
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
@@ -165,6 +165,7 @@ class DefenseFireTest {
             assertEquals(4, game.snapshot("ABCDEF").waveSize());
             assertEquals(75, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.214, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
+            assertEquals(900, game.snapshot("ABCDEF").rules().interestTicks());
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
         try {
@@ -175,6 +176,11 @@ class DefenseFireTest {
             assertEquals(2, game.snapshot("ABCDEF").waveSize());
             assertEquals(264, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.275, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
+            assertEquals(240, game.snapshot("ABCDEF").rules().interestTicks());
+            steps(game, 239);
+            assertEquals(500, game.members.get(1).gold);
+            game.step();
+            assertEquals(510, game.members.get(1).gold);
             game.build(1, game.epoch, 0, CELL, FIRE);
             assertEquals(25, game.lanes[0].towers[CELL].type.reloadTicks());
         } finally { reopened.close(); }

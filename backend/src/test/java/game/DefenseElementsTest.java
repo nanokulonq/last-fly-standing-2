@@ -269,6 +269,23 @@ class DefenseElementsTest {
         } finally { db.close(); }
     }
 
+    @Test void olderBalanceGetsInterestIntervalWithoutResettingPrices(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.interestSeconds'),
+                        '$.fire[0].cost', 123)
+                    """);
+        }
+        var reopened = new AuthDatabase(file);
+        try {
+            var balance = reopened.defenseSettings().block().balance();
+            assertEquals(15, balance.interestSeconds());
+            assertEquals(123, balance.fire().getFirst().cost());
+        } finally { reopened.close(); }
+    }
+
     @Test void existingBalanceGetsConfiguredMultiplierOnlyOnce(@TempDir Path temp) throws Exception {
         Path file = temp.resolve("game.sqlite");
         new AuthDatabase(file).close();

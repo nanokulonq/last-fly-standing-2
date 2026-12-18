@@ -30,7 +30,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int START_GOLD = 250, TRAINING_GOLD = 100_000;
     static final int STUN_TICKS = 30, STUN_COOLDOWN_TICKS = 2 * 60;
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
-    static final int INTEREST_TICKS = 10 * 60, INTEREST_PERCENT = 2;
+    static final int INTEREST_PERCENT = 2;
 
     static double waveReward(int number) {
         return 60 * Math.pow(1.10, number - 1);
@@ -69,7 +69,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
     enum EnemyType {
         TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill"),
-        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"), ARTHUR("Arthur");
+        VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"),
+        ARTHUR("Arthur"), NIKON("Nikon");
 
         private final String baseName;
 
@@ -104,6 +105,6 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
                     Map<Element, Element> strongAgainst, DefenseBalance balance) {}
     MapRules rules() {
         return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE,
-                INTEREST_TICKS, INTEREST_PERCENT, CELLS, towers, Element.STRONG_AGAINST, balance);
+                balance.interestTicks(), INTEREST_PERCENT, CELLS, towers, Element.STRONG_AGAINST, balance);
     }
 }

@@ -46,7 +46,7 @@ export type Choice = Element | Tower | number | null;
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type DefenseBalance = {
-  enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
+  enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   elementals: Record<Element, { speed: number; cost: number; damage: number; hpMultiplier: number }>;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
@@ -70,7 +70,7 @@ export type DefenseFrame = {
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
-type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR';
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON';
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
@@ -82,7 +82,8 @@ export type DefenseRoom = {
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];
-  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number; disabledUntil?: number }[] }[];
+  areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number;
+    disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */

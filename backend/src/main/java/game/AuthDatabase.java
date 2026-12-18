@@ -67,6 +67,7 @@ final class AuthDatabase {
                     UPDATE defense_balance SET settings=json_patch(?, settings)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
                       AND (json_type(settings,'$.elementals') IS NULL OR
+                           json_type(settings,'$.interestSeconds') IS NULL OR
                            json_type(settings,'$.enemyHpMultiplier') IS NULL OR
                            (json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
                             AND json_type(settings,'$.frost') IS NULL))

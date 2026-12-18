@@ -49,6 +49,9 @@ async function checkTowerBalance() {
   }
   draft.enemyHp = 310;
   draft.enemyHpMultiplier = 1.275;
+  draft.interestSeconds = 12;
+  for (const interestSeconds of [0, -1, 1.5, 36000000])
+    assert.ok((await save({ ...draft, interestSeconds })).failed);
   assert.ok(!('attacksPerSecond' in original));
   draft.fire[0].attacksPerSecond = 2.5;
   draft.fire[1].attacksPerSecond = 4;
@@ -100,6 +103,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.enemy.model, 'MENTOR');
     assert.equal(admin.room.waveSize, 14);
     assert.deepEqual(admin.room.rules.balance, draft);
+    assert.equal(admin.room.rules.interestTicks, 720);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'FIRE_BASIC').reloadTicks, 24);
@@ -142,9 +146,35 @@ async function checkTowerBalance() {
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
     await checkArthur(editor, original);
+    await checkNikon(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkNikon(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.floodPercent = 0;
+  balance.water[0].damage = 1000;
+  const waves = [{ ...original.waves[0], enemyType: 'NIKON', countPerDoor: 2, spawnIntervalSeconds: 1 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { cells, paths } = host.room.rules;
+  const door = paths[0][0];
+  const cell = cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < balance.water[0].range);
+  host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  const effect = c => c.room.areas[0].towers[0]?.weakness;
+  await host.wait(c => effect(c)?.stacks === 2, 10000);
+  const stacked = effect(host);
+  assert.ok(Math.abs(stacked.factor - .64) < 1e-12);
+  const spectator = await join(host);
+  assert.deepEqual(effect(spectator), stacked);
+  await spectator.wait(c => c.room.frame.tick >= stacked.until && !effect(c), 8000);
 }
 
 async function checkArthur(editor, original) {
@@ -202,7 +232,7 @@ try {
   assert.equal(host.room.waveSize, 60);
   assert.equal(host.room.waveEndsAt, 0);
   assert.equal(host.room.areas[0].waveGold, 120);
-  assert.equal(host.room.rules.interestTicks, 600);
+  assert.equal(host.room.rules.interestTicks, 900);
   assert.equal(host.room.rules.interestPercent, 2);
   assert.ok(host.room.players.every(p => p.gold === 500 && p.interest === 10));
   const { cells, paths } = host.room.rules;
@@ -282,7 +312,7 @@ try {
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
   assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
-  await spectator.wait(c => c.room.frame.tick >= 600);
+  await spectator.wait(c => c.room.frame.tick >= c.room.rules.interestTicks, 15000);
   assert.equal(spectator.room.players[2].interest, 0);
   for (const player of spectator.room.players.slice(0, 2)) {
     const balance = 325 + 2 * spectator.room.areas[player.team].kills;

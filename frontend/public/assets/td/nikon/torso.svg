@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="97 162 186 137" width="186" height="137">
+<g stroke="#4b2d2b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M142 174 Q187 160 234 174 Q262 181 273 208 Q284 239 264 267 Q245 292 190 293 Q134 294 112 270 Q96 246 106 217 Q115 183 142 174Z" fill="#ffc543"/>
+<path d="M228 176 Q261 181 273 208 Q284 239 264 267 Q245 292 190 293 Q229 282 243 259 Q259 232 246 204 Q241 187 228 176Z" fill="#e4a12b" stroke="none"/>
+<path d="M117 206 Q126 190 145 185" fill="none" stroke="#ffe683" stroke-width="5"/>
+<path d="M106 221 Q182 241 276 219 Q280 230 277 243 Q190 267 103 243 Q102 231 106 221Z" fill="#914735"/>
+<path d="M244 227 Q260 223 276 219 Q280 231 277 243 L241 252Z" fill="#71392e" stroke="none"/>
+<path d="M110 249 Q191 275 270 249 Q264 263 258 270 Q192 289 119 267Z" fill="#f5b938" stroke="none"/>
+<path d="M119 267 Q190 288 261 270 Q249 289 224 292 Q180 300 147 288 Q129 280 119 267Z" fill="#854336"/>
+<path d="M163 286 Q193 295 222 286" stroke="#ad6350" fill="none" stroke-width="2.8"/>
+<path d="M119 211 Q115 221 117 229" fill="none" stroke="#ffdf7a" stroke-width="3.6"/>
+<!-- Hood's two scarf tails -->
+<path d="M181 184 Q159 185 152 201 Q144 218 151 232 Q167 226 179 208 Q185 198 188 189Z" fill="#914634"/>
+<path d="M188 188 Q209 183 223 196 Q235 208 237 222 Q218 220 204 210 Q194 203 188 188Z" fill="#a64c36"/>
+<path d="M158 217 Q164 199 179 194 M202 197 Q219 204 228 213" fill="none" stroke="#71362e" stroke-width="2.7"/>
+<path d="M174 179 Q184 172 198 179 Q205 187 198 198 Q190 203 181 198 Q171 191 174 179Z" fill="#843c32"/>
+<path d="M181 182 Q188 177 195 182" fill="none" stroke="#b66045" stroke-width="3"/>
+</g>
+</svg>

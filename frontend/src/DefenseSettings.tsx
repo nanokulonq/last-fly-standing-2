@@ -7,7 +7,7 @@ type Tab = Element | 'WAVES' | 'BOSSES';
 const maxWaves = 128;
 const models: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
-  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur',
+  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
 };
 
 function readWaves(data: FormData) {
@@ -97,7 +97,7 @@ export function DefenseSettings() {
         }
         const data = new FormData(event.currentTarget);
         const settings = structuredClone(saved);
-        for (const key of ['enemyHp', 'enemyHpMultiplier', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
+        for (const key of ['enemyHp', 'enemyHpMultiplier', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
         for (const element of categories) {
           const boss = settings.elementals[element];
@@ -131,6 +131,7 @@ export function DefenseSettings() {
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
             <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
+            <label>{t('Interest interval (s)')}<input type="number" name="interestSeconds" required min={1} max={Math.floor(2147483647 / 60)} defaultValue={saved.interestSeconds}/></label>
             <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
             <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
             <label hidden={active !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
