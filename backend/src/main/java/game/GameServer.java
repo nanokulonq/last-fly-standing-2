@@ -28,11 +28,11 @@ public class GameServer implements WebSocketHandler {
     final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "game-loop"));
     final SecureRandom random = new SecureRandom();
     final List<MusicPlayback.Track> musicCatalog = MusicPlayback.loadCatalog();
-    final DefenseContent defenseContent = DefenseWaves.load();
+    final DefenseContent defenseContent;
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
-        PendingBalance start;
+        PendingDefenseSettings start;
         Map<Integer, Peer> peers = new LinkedHashMap<>();
         MusicPlayback music = new MusicPlayback(List.of(), new Random());
         Room() { this(new Engine()); }
@@ -42,7 +42,7 @@ public class GameServer implements WebSocketHandler {
     }
     static final class Peer {
         AuthSession auth;
-        PendingBalance settings;
+        PendingDefenseSettings settings;
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
@@ -54,6 +54,7 @@ public class GameServer implements WebSocketHandler {
     @org.springframework.beans.factory.annotation.Autowired
     public GameServer(AuthDatabase authDatabase) {
         this.authDatabase = authDatabase;
+        defenseContent = (authDatabase == null ? DefenseWaves.load(DefenseBalance.DEFAULT) : authDatabase.initialDefenseSettings).content();
         if (authDatabase != null) authDatabase.selectionListener = this::loadoutChanged;
         loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS);
     }
@@ -91,19 +92,25 @@ public class GameServer implements WebSocketHandler {
         Mono<Void> receive = session.receive().doOnNext(message -> {
             long now = System.nanoTime();
             if (now - peer.window >= 1_000_000_000L) { peer.window = now; peer.messages = 0; }
-            if (++peer.messages > 150 || message.getPayload().readableByteCount() > 4096) { peer.closed = true; peer.output.tryEmitComplete(); return; }
+            int bytes = message.getPayload().readableByteCount();
+            boolean large = bytes > 4096;
+            if (++peer.messages > 150 || bytes > 24 * 1024 || (large && !auth.canEditDefense())) {
+                peer.closed = true; peer.output.tryEmitComplete(); return;
+            }
             String text = message.getPayloadAsText();
-            if (!commands.offer(() -> command(peer, text))) { peer.closed = true; peer.output.tryEmitComplete(); }
+            if (!commands.offer(() -> command(peer, text, large))) { peer.closed = true; peer.output.tryEmitComplete(); }
         }).then();
         Mono<Void> send = session.send(peer.output.asFlux().map(value -> value instanceof byte[] bytes
                 ? session.binaryMessage(factory -> factory.wrap(bytes)) : session.textMessage((String)value)));
         return Mono.firstWithSignal(receive, send).doFinally(signal -> { peer.closed = true; authDatabase.release(auth); });
     }
-    void command(Peer p, String text) {
+    void command(Peer p, String text) { command(p, text, false); }
+    private void command(Peer p, String text, boolean large) {
         if (p.closed) return;
         try {
             p.lastSeen = System.nanoTime();
             JsonNode m = json.readTree(text); String type = m.path("type").asText();
+            if (large && !type.equals("saveDefenseSettings")) { p.closed = true; p.output.tryEmitComplete(); return; }
             if (type.equals("ping")) {
                 Map<String, Object> pong = new LinkedHashMap<>(Map.of("type", "pong", "time", m.path("time").asDouble()));
                 if (p.room != null) {
@@ -215,7 +222,7 @@ public class GameServer implements WebSocketHandler {
                 if (p.room.start != null) return;
                 if (authDatabase == null) game.reset(p.id, true);
                 else {
-                    p.room.start = new PendingBalance(p, authDatabase.defenseBalance().toFuture());
+                    p.room.start = new PendingDefenseSettings(p, authDatabase.defenseSettings().toFuture());
                     return;
                 }
             }
@@ -225,22 +232,22 @@ public class GameServer implements WebSocketHandler {
                 if (game.state == Engine.State.PLAYING)
                     throw new IllegalArgumentException("Wait until the match ends.");
                 if (p.room.start != null || p.settings != null) {
-                    sendBalance(p, null);
+                    sendDefenseSettings(p, null);
                     return;
                 }
-                Mono<DefenseBalance> request;
-                if (type.equals("defenseSettings")) request = authDatabase.defenseBalance();
+                Mono<DefenseSettings> request;
+                if (type.equals("defenseSettings")) request = authDatabase.defenseSettings();
                 else {
-                    DefenseBalance balance;
+                    DefenseSettings settings;
                     try {
-                        balance = Objects.requireNonNull(DefenseBalance.JSON.treeToValue(m.path("settings"), DefenseBalance.class));
+                        settings = Objects.requireNonNull(DefenseSettings.JSON.treeToValue(m.path("settings"), DefenseSettings.class));
                     } catch (Exception ex) {
-                        sendBalance(p, null);
+                        sendDefenseSettings(p, null);
                         return;
                     }
-                    request = authDatabase.saveDefenseBalance(p.auth, balance);
+                    request = authDatabase.saveDefenseSettings(p.auth, settings);
                 }
-                p.settings = new PendingBalance(p, request.toFuture());
+                p.settings = new PendingDefenseSettings(p, request.toFuture());
                 return;
             }
             case "lobby" -> {
@@ -280,8 +287,8 @@ public class GameServer implements WebSocketHandler {
     }
 
     // At most one editor request per peer and one start per room. Only the game loop consumes completions.
-    private record PendingBalance(Peer peer, CompletableFuture<DefenseBalance> result) {
-        DefenseBalance completed() {
+    private record PendingDefenseSettings(Peer peer, CompletableFuture<DefenseSettings> result) {
+        DefenseSettings completed() {
             try { return result.getNow(null); }
             catch (CompletionException ex) {
                 System.err.println("Could not access defense settings: " + ex.getCause());
@@ -290,25 +297,25 @@ public class GameServer implements WebSocketHandler {
         }
     }
 
-    private void sendBalance(Peer peer, DefenseBalance balance) {
+    private void sendDefenseSettings(Peer peer, DefenseSettings settings) {
         try {
-            peer.send(json.writeValueAsString(balance == null ? Map.of("type", "defenseSettings", "failed", true)
-                    : Map.of("type", "defenseSettings", "settings", balance)));
+            peer.send(json.writeValueAsString(settings == null ? Map.of("type", "defenseSettings", "failed", true)
+                    : Map.of("type", "defenseSettings", "settings", settings)));
         } catch (Exception ex) { peer.closed = true; }
     }
 
     private void finishStart(Room room) throws com.fasterxml.jackson.core.JsonProcessingException {
-        PendingBalance start = room.start;
+        PendingDefenseSettings start = room.start;
         if (!start.result.isDone()) return;
         room.start = null;
         Peer p = start.peer;
         if (p.closed || p.room != room || p.id != room.defense.host || !p.auth.valid()) return;
-        DefenseBalance balance = start.completed();
-        if (balance == null) {
+        DefenseSettings settings = start.completed();
+        if (settings == null) {
             p.send(json.writeValueAsString(Map.of("type", "error", "message", "Could not load defense settings.")));
             return;
         }
-        room.defense.start(p.id, balance);
+        room.defense.start(p.id, settings.content());
         broadcast(room);
     }
 
@@ -338,7 +345,7 @@ public class GameServer implements WebSocketHandler {
                 if (now - p.lastSeen > 20_000_000_000L || (p.room == null && now - p.connected > 15_000_000_000L)) p.closed = true;
                 if (p.closed) disconnect(p);
                 else if (p.settings != null && p.settings.result.isDone()) {
-                    sendBalance(p, p.settings.completed());
+                    sendDefenseSettings(p, p.settings.completed());
                     p.settings = null;
                 }
             }

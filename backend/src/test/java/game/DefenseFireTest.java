@@ -1,6 +1,7 @@
 package game;
 
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -139,27 +140,35 @@ class DefenseFireTest {
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
         var defaults = DefenseBalance.DEFAULT;
         var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1);
-        var game = new TowerDefense(new DefenseContent(TOWERS, timurWave::wave, defaults));
+        var game = new TowerDefense(db.initialDefenseSettings.content());
         game.join(1, "Player");
         var fire = new java.util.ArrayList<>(defaults.fire());
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
-        var settings = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
+        var balance = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
+        var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();
             assertTrue(local.canEditSettings());
-            assertThrows(AuthFailure.class, () -> db.saveDefenseBalance(local, settings).block());
-            assertEquals(DefenseBalance.DEFAULT, db.defenseBalance().block());
-            game.start(1, db.defenseBalance().block());
-            db.saveDefenseBalance(admin, settings).block();
-            assertEquals(150, game.snapshot("ABCDEF").enemy().hp());
+            assertThrows(AuthFailure.class, () -> db.saveDefenseSettings(local, settings).block());
+            assertEquals(DefenseBalance.DEFAULT, db.defenseSettings().block().balance());
+            var initial = new DefenseSettings(defaults, List.of(
+                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1), timurWave));
+            db.saveDefenseSettings(admin, initial).block();
+            game.start(1, db.defenseSettings().block().content());
+            db.saveDefenseSettings(admin, settings).block();
+            assertEquals("MENTOR", game.snapshot("ABCDEF").enemy().model());
+            assertEquals(4, game.snapshot("ABCDEF").waveSize());
+            assertEquals(75, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.214, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
         try {
-            assertEquals(settings, reopened.defenseBalance().block());
+            assertEquals(settings, reopened.defenseSettings().block());
             game.surrender(1);
-            game.start(1, reopened.defenseBalance().block());
+            game.start(1, reopened.defenseSettings().block().content());
+            assertEquals("TIMUR", game.snapshot("ABCDEF").enemy().model());
+            assertEquals(2, game.snapshot("ABCDEF").waveSize());
             assertEquals(264, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.275, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
             game.build(1, game.epoch, 0, CELL, FIRE);

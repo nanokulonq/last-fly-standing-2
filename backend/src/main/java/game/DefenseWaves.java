@@ -1,10 +1,5 @@
 package game;
 
-import com.fasterxml.jackson.core.StreamReadFeature;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -13,9 +8,11 @@ import java.util.List;
 
 import static game.DefenseContent.*;
 
-/** Read once before the game loop starts. Rooms share the immutable rotation. */
+/** Wave definitions shared by the initial file import and the database editor. */
 final class DefenseWaves {
     private static final String FILE = "content/td/waves.json";
+    // Keep a complete editor save within the admin message budget.
+    static final int MAX_WAVES = 128;
     // Bound per-area enemy slots, targeting work and frame size independently of rotation length.
     static final int MAX_PER_DOOR = 256;
 
@@ -37,32 +34,20 @@ final class DefenseWaves {
         }
     }
 
-    static DefenseContent load() {
-        return load(Path.of(FILE));
+    static DefenseSettings load(DefenseBalance balance) {
+        return load(Path.of(FILE), balance);
     }
 
-    static DefenseContent load(Path file) {
+    static DefenseSettings load(Path file, DefenseBalance balance) {
         boolean bundled = Files.notExists(file);
         try (InputStream input = bundled ? DefenseWaves.class.getResourceAsStream("/" + FILE) : Files.newInputStream(file)) {
             if (input == null) throw new IOException("Missing bundled " + FILE);
-            var mapper = JsonMapper.builder()
-                    .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-                    .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS)
-                    .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-                    .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-                    .enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS,
-                            DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
-                            DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-                            DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
-                    .build();
-            Definition[] values = mapper.readValue(input, Definition[].class);
+            Definition[] values = DefenseSettings.JSON.readValue(input, Definition[].class);
             if (values == null || values.length == 0) throw new IOException("Expected a non-empty array of waves");
             for (int i = 0; i < values.length; i++)
                 if (values[i] == null) throw new IOException("Missing wave " + (i + 1));
-            List<Definition> waves = List.of(values);
-            return new DefenseContent(TOWERS, (number, balance) -> waves.get((number - 1) % waves.size()).wave(number, balance),
-                    DefenseBalance.DEFAULT);
-        } catch (IOException ex) {
+            return new DefenseSettings(balance, List.of(values));
+        } catch (IOException | IllegalArgumentException ex) {
             throw new IllegalStateException("Invalid TD waves in " + (bundled ? "bundled " + FILE : file) + ": " + ex.getMessage(), ex);
         }
     }

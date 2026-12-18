@@ -33,7 +33,8 @@ export class Client {
   send(m) {
     if (m.type === 'create' || m.type === 'join') m = { binaryVersion: Number(process.env.BINARY_VERSION ?? 2), ...m };
     const text = JSON.stringify(m), bytes = Buffer.byteLength(text);
-    if (bytes > 4096) throw new Error(`${m.type} command is ${bytes} bytes; use partial settings patches to stay within the server limit`);
+    const limit = m.type === 'saveDefenseSettings' ? 24 * 1024 : 4096;
+    if (bytes > limit) throw new Error(`${m.type} command is ${bytes} bytes; use partial settings patches to stay within the server limit`);
     this.ws.send(text);
   }
   // Encounter-specific regressions use real random matches and retry room setup

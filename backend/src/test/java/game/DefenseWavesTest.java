@@ -22,7 +22,7 @@ class DefenseWavesTest {
     @TempDir Path directory;
 
     private DefenseContent load(String json) throws IOException {
-        return DefenseWaves.load(Files.writeString(directory.resolve("waves.json"), json));
+        return DefenseWaves.load(Files.writeString(directory.resolve("waves.json"), json), DefenseBalance.DEFAULT).content();
     }
 
     private static void advance(TowerDefense game, int ticks) {
@@ -46,7 +46,7 @@ class DefenseWavesTest {
         assertEquals("Mentor the Diver", EnemyType.MENTOR.enemy(Element.WATER, 1, 100).label());
     }
 
-    @Test void rotationIsFrozenForNewRoomsAndRestartsUntilReloaded() throws IOException {
+    @Test void loadedRotationIsIndependentOfLaterFileChanges() throws IOException {
         DefenseContent initial = load("[" + FIRST + "," + SECOND + "]");
         DefenseContent updated = load("[" + SECOND + "]");
         assertEquals("KIRILL", updated.wave().apply(1).enemy().model());
