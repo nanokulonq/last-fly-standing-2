@@ -41,6 +41,8 @@ final class TowerDefense {
 
     static final class Creep {
         final Enemy type;
+        final int id, wave;
+        final double bounty;
         double hp;
         int attackAt, segment;
         int stunUntil, slowUntil;
@@ -51,7 +53,10 @@ final class TowerDefense {
         final List<Knot> route;
         double x, y;
 
-        Creep(Enemy type, int tick, List<Knot> route) {
+        Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty) {
+            this.id = id;
+            this.wave = wave;
+            this.bounty = bounty;
             this.route = route;
             x = route.getFirst().x();
             y = route.getFirst().y();
@@ -82,7 +87,9 @@ final class TowerDefense {
     private record Flood(int due, double x, double y, int radius, double damage, int owner) {}
 
     static final class Lane {
-        int hp, kills;
+        // Room for two maximum-sized waves, even with arbitrarily slow custom enemies.
+        static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
+        int hp, kills, size, live, spawned, nextPairAt, nextId;
         double clearedReward;
         Creep[] enemies = new Creep[0];
         final Turret[] towers = new Turret[CELLS.size()];
@@ -90,14 +97,50 @@ final class TowerDefense {
         // One shot per cell per tick at most, always removed after 30 ticks.
         final ArrayDeque<Flood> floods = new ArrayDeque<>();
 
-        void eliminate() { hp = 0; Arrays.fill(enemies, null); floods.clear(); }
+        void eliminate() { hp = size = live = 0; Arrays.fill(enemies, null); floods.clear(); }
+
+        void beginWave(int tick, int waveSize) {
+            kills = spawned = 0;
+            clearedReward = 0;
+            nextPairAt = tick;
+            for (Turret turret : towers) if (turret != null) turret.fireHits.clear();
+            compact(false);
+            int capacity = Math.min(CAPACITY, live + waveSize);
+            if (enemies.length < capacity) enemies = Arrays.copyOf(enemies, capacity);
+        }
+
+        // Keep spawn order for targeting ties. Network IDs never depend on storage slots.
+        private void compact(boolean preserveHits) {
+            int dest = 0;
+            for (int src = 0; src < size; src++) {
+                if (enemies[src] == null) continue;
+                enemies[dest] = enemies[src];
+                if (preserveHits && src != dest) for (Turret turret : towers)
+                    if (turret != null) turret.fireHits.set(dest, turret.fireHits.get(src));
+                dest++;
+            }
+            Arrays.fill(enemies, dest, size, null);
+            if (preserveHits) for (Turret turret : towers) if (turret != null) turret.fireHits.clear(dest, size);
+            size = dest;
+        }
+
+        void release(int tick, int wave, Wave definition, double bounty) {
+            if (tick < nextPairAt || spawned >= definition.size() || live + ROUTES.size() > CAPACITY) return;
+            if (size + ROUTES.size() > enemies.length) compact(true);
+            for (var route : ROUTES) {
+                enemies[size++] = new Creep(definition.enemy(), tick, route, nextId++, wave, bounty);
+                live++;
+                spawned++;
+            }
+            nextPairAt = tick + definition.intervalTicks();
+        }
     }
 
     final Map<Integer, Member> members = new LinkedHashMap<>();
     final Lane[] lanes = new Lane[TEAMS];
     Engine.State state = Engine.State.LOBBY;
     int host, epoch, tick, wave, spawnAt;
-    private int spawned, nextPairAt, waveSize;
+    private int waveEndsAt, waveSize;
     private Wave currentWave;
     private double reward, bounty;
     boolean dirty;
@@ -188,11 +231,11 @@ final class TowerDefense {
         requireReset(id);
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
-        tick = wave = spawned = nextPairAt = 0;
+        tick = wave = waveEndsAt = 0;
         currentWave = start ? content.wave().apply(1) : null;
         waveSize = start ? currentWave.size() : 0;
         reward = waveReward(1);
-        spawnAt = start ? BREAK_TICKS : 0;
+        spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
         // Seat every waiting player before evaluating the starting roster of each team.
@@ -297,40 +340,27 @@ final class TowerDefense {
                 dirty = true;
             }
         }
-        if (spawnAt > 0) {
-            if (tick < spawnAt) {
-                for (int team = 0; team < TEAMS; team++) resolveFloods(team, lanes[team]);
-                return;
-            }
+        if (tick == spawnAt) {
             wave++;
             reward = waveReward(wave);
             bounty = reward / currentWave.countPerDoor();
-            spawned = 0;
             waveSize = currentWave.size();
-            for (Lane lane : lanes) if (lane.hp > 0) {
-                lane.kills = 0;
-                lane.clearedReward = 0;
-                for (Turret turret : lane.towers) if (turret != null) turret.fireHits.clear();
-                if (lane.enemies.length != waveSize) lane.enemies = new Creep[waveSize];
-            }
-            nextPairAt = tick;
+            for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
             spawnAt = 0;
             dirty = true;
         }
-        if (spawned < waveSize && tick >= nextPairAt) {
-            for (var route : ROUTES) {
-                for (Lane lane : lanes) if (lane.hp > 0) lane.enemies[spawned] = new Creep(currentWave.enemy(), tick, route);
-                spawned++;
-            }
-            nextPairAt = tick + currentWave.intervalTicks();
+        for (int i = 0; i < TEAMS; i++) {
+            Lane lane = lanes[i];
+            if (lane.hp <= 0) continue;
+            if (spawnAt == 0 && waveEndsAt == 0) lane.release(tick, wave, currentWave, bounty);
+            fight(i, lane);
         }
-        for (int i = 0; i < TEAMS; i++) if (lanes[i].hp > 0) fight(i, lanes[i]);
         checkWave();
     }
 
     private void fight(int team, Lane lane) {
         boolean occupied = false;
-        for (int slot = 0; slot < spawned; slot++) {
+        for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
             if (creep.attackAt == 0) creep.advance(tick);
@@ -339,7 +369,7 @@ final class TowerDefense {
                 creep.hp -= creep.burnDamage;
                 if (creep.hp <= 0) {
                     double paid = kill(lane, slot, creep.burnOwner);
-                    if (paid > 0) recordShot(team, -1, slot, creep, paid);
+                    if (paid > 0) recordShot(team, creep, paid);
                     continue;
                 }
             }
@@ -355,7 +385,7 @@ final class TowerDefense {
             Cell cell = CELLS.get(i);
             int target = -1;
             double nearest = Double.POSITIVE_INFINITY;
-            for (int slot = 0; slot < spawned; slot++) {
+            for (int slot = 0; slot < lane.size; slot++) {
                 Creep creep = lane.enemies[slot];
                 if (creep == null || creep.spawnedAt == tick) continue;
                 double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
@@ -373,7 +403,7 @@ final class TowerDefense {
             creep.hp -= turret.type.damage() * turret.type.element().multiplier(creep.type.element());
             double paid = creep.hp <= 0 ? kill(lane, target, turret.owner) : 0;
             if (shots.size() < TEAMS * CELLS.size())
-                shots.add(new Shot(team, i, target, creep.x, creep.y, tick, paid, links, null));
+                shots.add(new Shot(team, i, creep.id, creep.x, creep.y, tick, paid, links, null));
         }
 
         for (Creep creep : lane.enemies) {
@@ -416,7 +446,7 @@ final class TowerDefense {
             Flood flood = lane.floods.removeFirst();
             if (shots.size() < TEAMS * CELLS.size())
                 shots.add(new Shot(team, -1, -1, flood.x, flood.y, tick, 0, List.of(), flood.radius));
-            for (int slot = 0; slot < spawned; slot++) {
+            for (int slot = 0; slot < lane.size; slot++) {
                 Creep c = lane.enemies[slot];
                 if (c == null || c.spawnedAt == tick) continue;
                 double dx = c.x - flood.x, dy = c.y - flood.y;
@@ -429,7 +459,7 @@ final class TowerDefense {
     private List<Link> strikeNeighbors(int team, Lane lane, Creep center, int radius, Turret turret, boolean stun) {
         int first = -1, second = -1;
         double nearest = Double.POSITIVE_INFINITY, runnerUp = Double.POSITIVE_INFINITY;
-        for (int slot = 0; slot < spawned; slot++) {
+        for (int slot = 0; slot < lane.size; slot++) {
             Creep c = lane.enemies[slot];
             if (c == null || c == center || c.spawnedAt == tick) continue;
             double dx = c.x - center.x, dy = c.y - center.y;
@@ -450,7 +480,7 @@ final class TowerDefense {
         for (int slot : new int[]{first, second}) {
             if (slot < 0) continue;
             Creep c = lane.enemies[slot];
-            links.add(new Link(slot, c.x, c.y));
+            links.add(new Link(c.id, c.x, c.y));
             if (stun) c.stunUntil = tick + 30;
             else {
                 c.slowUntil = tick + 180;
@@ -466,7 +496,7 @@ final class TowerDefense {
         c.hp -= damage * element.multiplier(c.type.element());
         if (c.hp <= 0) {
             double paid = kill(lane, slot, owner);
-            if (paid > 0) recordShot(team, -1, slot, c, paid);
+            if (paid > 0) recordShot(team, c, paid);
         }
     }
 
@@ -474,7 +504,7 @@ final class TowerDefense {
         var level = content.balance().fire().get(turret.level - 1);
         if (level.burnDamage() == 0) return;
         int radiusSquared = level.burnRadius() * level.burnRadius();
-        for (int slot = 0; slot < spawned; slot++) {
+        for (int slot = 0; slot < lane.size; slot++) {
             Creep c = lane.enemies[slot];
             if (c == null || c.spawnedAt == tick) continue;
             double dx = target.x - c.x, dy = target.y - c.y;
@@ -490,30 +520,42 @@ final class TowerDefense {
     }
 
     private double kill(Lane lane, int slot, int ownerId) {
+        Creep creep = lane.enemies[slot];
         lane.enemies[slot] = null;
-        lane.kills++;
+        lane.live--;
+        if (spawnAt == 0 && creep.wave == wave) lane.kills++;
         dirty = true;
         Member owner = members.get(ownerId);
         if (owner == null) return 0;
-        owner.earn(bounty);
-        return bounty;
+        owner.earn(creep.bounty);
+        return creep.bounty;
     }
 
-    private void recordShot(int team, int cell, int target, Creep creep, double paid) {
+    private void recordShot(int team, Creep creep, double paid) {
         if (shots.size() < TEAMS * CELLS.size())
-            shots.add(new Shot(team, cell, target, creep.x, creep.y, tick, paid, List.of(), null));
+            shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, paid, List.of(), null));
     }
 
     private void checkWave() {
-        boolean alive = false;
+        boolean alive = false, cleared = false, allSpawned = true;
         for (Lane lane : lanes) {
-            for (Creep creep : lane.enemies) if (creep != null) return;
-            if (lane.hp > 0) alive = true;
+            if (lane.hp <= 0) continue;
+            alive = true;
+            if (lane.spawned < waveSize) allSpawned = false;
+            if (lane.kills == waveSize) cleared = true;
         }
         if (!alive) {
             state = Engine.State.DEFEAT;
             dirty = true;
-        } else if (spawnAt == 0 && spawned == waveSize) {
+            return;
+        }
+        if (spawnAt != 0) return;
+        if (waveEndsAt == 0 && allSpawned) {
+            waveEndsAt = tick + AFTER_LAST_SPAWN_TICKS;
+            dirty = true;
+        }
+        if (cleared || (waveEndsAt != 0 && tick >= waveEndsAt)) {
+            waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
             for (Member m : members.values()) if (active(m)) {
                 Lane lane = lanes[m.team];
@@ -534,7 +576,7 @@ final class TowerDefense {
     record Building(int cell, String type, int level, int owner, double refund) {}
     record Area(int hp, int kills, double waveGold, List<Building> towers) {}
     record Position(int id, double x, double y) {}
-    record Target(int team, int id, int route, double x, double y, double hp,
+    record Target(int team, int id, int wave, int route, double x, double y, double hp,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean stunned,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed) {}
@@ -545,7 +587,8 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_NULL) Integer floodRadius) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch,
-                    int wave, int waveSize, int spawnAt, Enemy enemy, MapRules rules, List<Player> players, List<Area> areas, Frame frame,
+                    int wave, int waveSize, int spawnAt, int waveEndsAt, Enemy enemy, Map<Integer, Enemy> enemyTypes,
+                    MapRules rules, List<Player> players, List<Area> areas, Frame frame,
                     MusicPlayback.State music) {}
 
     Frame frame(boolean snapshot) {
@@ -554,9 +597,9 @@ final class TowerDefense {
         List<Target> enemies = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
             if (lanes[i].hp <= 0) continue;
-            for (int slot = 0; slot < spawned; slot++) {
+            for (int slot = 0; slot < lanes[i].size; slot++) {
                 Creep c = lanes[i].enemies[slot];
-                if (c != null) enemies.add(new Target(i, slot, slot % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0,
+                if (c != null) enemies.add(new Target(i, c.id, c.wave, c.id % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0,
                         c.stunUntil > tick, c.slowUntil > tick));
             }
         }
@@ -569,8 +612,10 @@ final class TowerDefense {
 
     Snapshot snapshot(String code, MusicPlayback.State music) {
         List<Area> areas = new ArrayList<>();
+        Map<Integer, Enemy> enemyTypes = new HashMap<>();
         for (int team = 0; team < lanes.length; team++) {
             Lane lane = lanes[team];
+            for (Creep creep : lane.enemies) if (creep != null) enemyTypes.put(creep.wave, creep.type);
             List<Building> built = new ArrayList<>();
             for (int i = 0; i < lane.towers.length; i++) {
                 Turret turret = lane.towers[i];
@@ -579,8 +624,9 @@ final class TowerDefense {
             double waveGold = lane.hp <= 0 ? 0 : lane.clearedReward > 0 ? lane.clearedReward : personalReward(team);
             areas.add(new Area(lane.hp, lane.kills, waveGold, built));
         }
-        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, waveSize, spawnAt,
-                currentWave == null ? null : currentWave.enemy(), content.rules(),
+        if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
+        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, wave, waveSize, spawnAt, waveEndsAt,
+                currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold,
                         active(m) ? m.interest() : 0, m.flyClass)).toList(), areas, frame(true), music);
     }

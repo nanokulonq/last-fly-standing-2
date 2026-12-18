@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TowerDefenseTest {
     // Keep geometry and combat scenarios reproducible when the editable wave list changes.
-    static final int SPAWN_INTERVAL = 144;
+    static final int SPAWN_INTERVAL = 120;
     static final Enemy FIRST = EnemyType.TIMUR.enemy(Element.FIRE, 1, 70);
     static final Tower ELECTRIC = TOWERS.getFirst();
     final TowerDefense game = new TowerDefense(new DefenseContent(TOWERS, n ->
@@ -43,8 +43,8 @@ class TowerDefenseTest {
         assertTrue(cell(419, 632) >= 0);
         assertEquals(-1, cell(245, 632));
         // Check the whole trip, including the two parallel tracks along the shared exit.
-        var left = new TowerDefense.Creep(FIRST, 0, ROUTES.getFirst());
-        var right = new TowerDefense.Creep(FIRST, 0, ROUTES.getLast());
+        var left = new TowerDefense.Creep(FIRST, 0, ROUTES.getFirst(), 0, 1, 2);
+        var right = new TowerDefense.Creep(FIRST, 0, ROUTES.getLast(), 1, 1, 2);
         for (int tick = 0; tick <= 12000 && left.attackAt == 0; tick++) {
             left.advance(tick);
             right.advance(tick);
@@ -64,7 +64,7 @@ class TowerDefenseTest {
         join(1); game.reset(1, true);
         Cell tower = pixel(245, 420);
         build(1, 0, CELLS.indexOf(tower));
-        advance(BREAK_TICKS + 520);
+        advance(OPENING_TICKS + 520);
         var creep = game.lanes[0].enemies[0];
         assertTrue(creep.x < pixel(355, 98).x() && creep.y < pixel(355, 313).y());
         assertTrue(game.shots.isEmpty());
@@ -114,7 +114,7 @@ class TowerDefenseTest {
             for (Tower tower : TOWERS) {
                 custom.reset(1, true);
                 custom.build(1, custom.epoch, 0, cell(289, 141), tower.id());
-                for (int i = 0; i <= BREAK_TICKS; i++) custom.step();
+                for (int i = 0; i <= OPENING_TICKS; i++) custom.step();
                 assertEquals(reload[tower.element().ordinal()], tower.reloadTicks());
                 assertEquals(150 - damage[tower.element().ordinal()][element.ordinal()], custom.lanes[0].enemies[0].hp);
                 custom.surrender(1);
@@ -131,10 +131,10 @@ class TowerDefenseTest {
         custom.join(1, "Host"); custom.reset(1, true);
         custom.build(1, custom.epoch, 0, cell(289, 141), extra.id());
         custom.build(1, custom.epoch, 0, cell(1110, 141), extra.id());
-        for (int i = 0; i < 2 * BREAK_TICKS + 2; i++) custom.step();
+        for (int i = 0; i < OPENING_TICKS + BREAK_TICKS + 2; i++) custom.step();
         var snapshot = custom.snapshot("ABCDEF");
         assertEquals(extra, snapshot.rules().towers().getLast());
-        assertEquals(244, snapshot.players().getFirst().gold()); // 240 earned before the first interest payment.
+        assertEquals(240, snapshot.players().getFirst().gold()); // 240 earned before the first interest payment.
         assertEquals(2, snapshot.frame().enemies().size());
         assertEquals(boss, snapshot.enemy());
         for (var target : snapshot.frame().enemies()) assertEquals(150, target.hp());
@@ -144,7 +144,7 @@ class TowerDefenseTest {
         join(1); game.reset(1, true);
         game.members.get(1).gold = 2 * ELECTRIC.cost();
         for (int x : new int[]{289, 1110}) game.build(1, game.epoch, 0, cell(x, 141), "WATER_BASIC");
-        advance(BREAK_TICKS + 31);
+        advance(OPENING_TICKS + 31);
         assertTrue(game.frame(false).enemies().isEmpty());
         assertEquals(0, game.spawnAt);
         assertEquals(4, game.members.get(1).gold);
@@ -172,7 +172,7 @@ class TowerDefenseTest {
         assertThrows(IllegalArgumentException.class, () -> game.reset(3, true));
         game.reset(1, true);
         assertThrows(IllegalArgumentException.class, () -> game.choose(3, 0));
-        advance(BREAK_TICKS);
+        advance(OPENING_TICKS);
         assertEquals(12, game.frame(false).enemies().size());
     }
 
@@ -213,7 +213,7 @@ class TowerDefenseTest {
 
     @Test void spawnsThirtyPerDoorInEachAreaAndKeepsTheirIdentities() {
         join(3); game.reset(1, true);
-        advance(BREAK_TICKS - 1);
+        advance(OPENING_TICKS - 1);
         assertTrue(game.frame(false).enemies().isEmpty());
         for (int pair = 0; pair < 30; pair++) {
             game.step();
@@ -231,33 +231,40 @@ class TowerDefenseTest {
         assertEquals(120, game.frame(false).enemies().size());
     }
 
-    @Test void waitsForAllTeamsAndPaysEachSurvivorExactlyOnce() {
+    @Test void firstClearStartsPreparationForEveryoneAndPaysEachSurvivorExactlyOnce() {
         join(3); game.reset(1, true);
         game.members.get(1).gold = 4 * ELECTRIC.cost();
         for (int x : new int[]{289, 419, 979, 1110}) build(1, 0, cell(x, 141));
-        advance(BREAK_TICKS + 1);
+        advance(OPENING_TICKS + 1);
         assertNull(game.lanes[0].enemies[0]);
         assertEquals(4, game.frame(false).shots().size());
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
         advance(30);
         assertEquals(2, game.lanes[0].kills);
-        advance(29 * SPAWN_INTERVAL + 60);
-        assertEquals(60, game.frame(false).enemies().size());
+        advance(29 * SPAWN_INTERVAL - 31);
+        assertEquals(62, game.frame(false).enemies().size());
         assertEquals(0, game.spawnAt);
         int builder = game.members.get(1).gold, teammate = game.members.get(2).gold;
+        int other = game.members.get(3).gold;
+        game.step();
         assertEquals(60, game.lanes[0].kills);
         assertEquals(0, game.lanes[1].kills);
-        assertEquals((int) (START_GOLD * Math.pow(1.02, game.tick / INTEREST_TICKS)), teammate);
-        game.leave(3);
-        assertTrue(game.frame(false).enemies().isEmpty());
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(builder + 60, game.members.get(1).gold);
+        assertEquals(builder + 4 + 60, game.members.get(1).gold);
         assertEquals(teammate + 60, game.members.get(2).gold);
+        assertEquals(other + 120, game.members.get(3).gold);
+        var survivor = game.lanes[1].enemies[59];
+        double y = survivor.y;
         game.leave(2);
         assertEquals(60, game.snapshot("ABCDEF").areas().getFirst().waveGold());
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
-        assertEquals(2, game.frame(false).enemies().size());
+        assertEquals(64, game.frame(false).enemies().size());
+        assertSame(survivor, game.lanes[1].enemies[59]);
+        assertTrue(survivor.y > y);
+        assertEquals(60, game.lanes[1].enemies[60].id);
+        assertEquals(0, game.lanes[1].kills);
+        assertEquals(other + 120, game.members.get(3).gold);
     }
 
     @Test void bothAttackOneGoalAndOnlyLastLossEndsPlay() {
@@ -266,16 +273,18 @@ class TowerDefenseTest {
         game.build(1, game.epoch, 0, cell(289, 141), "WATER_BASIC");
         game.build(2, game.epoch, 0, cell(419, 141), "WATER_BASIC");
         int travel = (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed());
-        advance(BREAK_TICKS + travel + 59);
+        advance(OPENING_TICKS + travel + 59);
         assertEquals(100, game.lanes[1].hp);
         game.step();
         assertEquals(99, game.lanes[0].hp);
         assertEquals(98, game.lanes[1].hp);
-        while (game.lanes[1].hp > 0 && game.tick < BREAK_TICKS + travel + 3000) game.step();
+        while (game.lanes[1].hp > 0 && game.tick < OPENING_TICKS + travel + 3000) game.step();
         assertEquals(Engine.State.PLAYING, game.state);
         assertEquals(0, game.lanes[1].hp);
-        assertEquals(30, game.frame(false).enemies().size());
-        assertEquals(30, game.lanes[0].kills);
+        var remaining = game.frame(false).enemies();
+        assertTrue(remaining.stream().allMatch(e -> e.team() == 0));
+        assertEquals(30, remaining.stream().filter(e -> e.wave() == 1).count());
+        assertTrue(remaining.stream().anyMatch(e -> e.wave() > 1));
         assertEquals(0, game.lanes[1].kills);
         int eliminated = game.members.get(3).gold;
         advance(INTEREST_TICKS);
@@ -285,7 +294,7 @@ class TowerDefenseTest {
         assertEquals(3, game.host);
         assertEquals(Engine.State.DEFEAT, game.state);
         game.reset(3, true);
-        advance(BREAK_TICKS + travel + GOAL_HP / 2 * FIRST.attackTicks());
+        advance(OPENING_TICKS + travel + GOAL_HP / 2 * FIRST.attackTicks());
         assertEquals(Engine.State.DEFEAT, game.state);
         assertEquals(0, game.lanes[1].hp);
     }
@@ -319,7 +328,7 @@ class TowerDefenseTest {
 
     @Test void oneTowerInTheSharedCorridorFiresOnceThenRetargetsAfterAKill() {
         join(1); game.reset(1, true);
-        advance(BREAK_TICKS + (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed()));
+        advance(OPENING_TICKS + (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed()));
         // The second right-hand enemy is closer to the tower than the first at the goal.
         game.lanes[0].enemies[3].hp = 20;
         game.build(1, game.epoch, 0, cell(766, 141), "WATER_BASIC");
@@ -332,8 +341,8 @@ class TowerDefenseTest {
         advance(30);
         assertEquals(40, game.lanes[0].enemies[1].hp);
         advance(30);
-        assertEquals(1, game.shots.getLast().target());
-        assertNull(game.lanes[0].enemies[1]);
+        assertEquals(5, game.shots.getLast().target());
+        assertNull(game.lanes[0].enemies[5]);
     }
 
     @Test void shufflePacksPairsAndChangesPartnersWithoutChangingHostOrder() {
@@ -365,7 +374,7 @@ class TowerDefenseTest {
         game.shuffle(1);
         game.reset(1, true);
         assertThrows(IllegalArgumentException.class, () -> game.shuffle(1));
-        advance(BREAK_TICKS);
+        advance(OPENING_TICKS);
         assertEquals(6, game.frame(false).enemies().size());
         game.surrender(1);
         assertThrows(IllegalArgumentException.class, () -> game.shuffle(1));

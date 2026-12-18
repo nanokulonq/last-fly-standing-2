@@ -18,7 +18,7 @@ class DefenseFireTest {
         game.join(1, "Host");
         game.reset(1, true);
         game.build(1, 1, 0, CELL, FIRE);
-        for (int i = 0; i <= BREAK_TICKS; i++) game.step();
+        for (int i = 0; i <= OPENING_TICKS; i++) game.step();
         return game;
     }
 
@@ -31,7 +31,7 @@ class DefenseFireTest {
         steps(game, 299);
         assertEquals(16, game.shots.size());
         for (int i = 0; i < game.shots.size(); i++)
-            assertEquals(BREAK_TICKS + 1 + Math.ceil(i * 18.75), game.shots.get(i).tick());
+            assertEquals(OPENING_TICKS + 1 + Math.ceil(i * 18.75), game.shots.get(i).tick());
         game.step();
         assertEquals(17, game.shots.size());
     }
@@ -140,7 +140,9 @@ class DefenseFireTest {
         var game = new TowerDefense(DefenseWaves.load());
         game.join(1, "Player");
         var defaults = DefenseBalance.DEFAULT;
-        var settings = new DefenseBalance(132, 1.275, 5, 2.4, defaults.fire(), defaults.water(),
+        var fire = new java.util.ArrayList<>(defaults.fire());
+        fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
+        var settings = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent());
         try {
             var local = db.loginLocal(null).block().session();

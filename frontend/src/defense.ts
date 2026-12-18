@@ -31,10 +31,10 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export type Choice = Element | Tower | number | null;
-type Tier = { damage: number; cost: number; range: number };
+type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type DefenseBalance = {
-  enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; attacksPerSecond: number; floodPercent: number; bouncePercent: number;
+  enemyHp: number; enemyHpMultiplier: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };
@@ -46,16 +46,18 @@ export type Tower = { id: string; element: Element; label: string; cost: number;
 export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean })[];
+  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     links?: (Point & { target: number })[]; floodRadius?: number })[];
 };
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH';
+  label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
-  wave: number; waveSize: number; spawnAt: number; frame: DefenseFrame;
-  enemy: { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH';
-    label: string; element: keyof typeof enemyElements; hp: number } | null;
+  wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; frame: DefenseFrame;
+  enemy: EnemyType | null;
+  enemyTypes: Record<number, EnemyType>;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass }[];
@@ -109,7 +111,8 @@ export function receiveFrame(frame: DefenseFrame) {
       world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + formatAmount(shot.bounty), until: now + BOUNTY_MS });
     }
   }
-  const seconds = Math.max(0, Math.ceil((room.spawnAt - frame.tick) / 60));
+  const deadline = room.spawnAt || room.waveEndsAt;
+  const seconds = Math.max(0, Math.ceil((deadline - frame.tick) / 60));
   const elapsed = frame.tick % room.rules.interestTicks;
   if (countdown !== seconds || elapsed !== interestTick) useDefense.setState({ countdown: seconds, interestTick: elapsed });
 }
