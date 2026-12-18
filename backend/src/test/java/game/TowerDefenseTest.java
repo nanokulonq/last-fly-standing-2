@@ -103,7 +103,7 @@ class TowerDefenseTest {
         assertEquals(DefenseClass.PYROMANCER, game.members.get(2).flyClass);
     }
 
-    @Test void everyClassCanUseEveryTowerAndOnlyTowerAndEnemyElementsDetermineDamage() {
+    @Test void classesStartWithTheirOwnElementAndDamageUsesTowerAndEnemyElements() {
         double[][] damage = {{50, 25, 50, 100, 50}, {40, 20, 10, 20, 20}, {10, 20, 10, 5, 10}, {17.5, 35, 70, 35, 35}};
         double[] reload = {120, 60, 18.75, 60};
         for (DefenseClass fly : DefenseClass.values()) for (Element element : Element.values()) {
@@ -113,6 +113,12 @@ class TowerDefenseTest {
             custom.chooseClass(1, fly.name());
             for (Tower tower : TOWERS) {
                 custom.reset(1, true);
+                if (tower.element() != fly.element) {
+                    assertThrows(IllegalArgumentException.class, () -> custom.build(1, custom.epoch, 0, 0, tower.id()));
+                    assertEquals(500, custom.members.get(1).gold);
+                    custom.surrender(1);
+                    continue;
+                }
                 custom.build(1, custom.epoch, 0, cell(289, 141), tower.id());
                 for (int i = 0; i <= OPENING_TICKS; i++) custom.step();
                 assertEquals(reload[tower.element().ordinal()], tower.reloadTicks());
@@ -128,7 +134,7 @@ class TowerDefenseTest {
         var catalog = new DefenseContent(java.util.List.of(ELECTRIC, extra),
                 wave -> new Wave(wave == 2 ? boss : FIRST, 1, SPAWN_INTERVAL));
         TowerDefense custom = new TowerDefense(catalog);
-        custom.join(1, "Host"); custom.reset(1, true);
+        custom.join(1, "Host"); custom.chooseClass(1, "PYROMANCER"); custom.reset(1, true);
         custom.build(1, custom.epoch, 0, cell(289, 141), extra.id());
         custom.build(1, custom.epoch, 0, cell(1110, 141), extra.id());
         for (int i = 0; i < OPENING_TICKS + BREAK_TICKS + 2; i++) custom.step();
@@ -141,7 +147,7 @@ class TowerDefenseTest {
     }
 
     @Test void paysOnlyAfterLastPair() {
-        join(1); game.reset(1, true);
+        join(1); game.chooseClass(1, "AQUARIUS"); game.reset(1, true);
         game.members.get(1).gold = 2 * ELECTRIC.cost();
         for (int x : new int[]{289, 1110}) game.build(1, game.epoch, 0, cell(x, 141), "WATER_BASIC");
         advance(OPENING_TICKS + 31);
@@ -269,7 +275,10 @@ class TowerDefenseTest {
     }
 
     @Test void bothAttackOneGoalAndOnlyLastLossEndsPlay() {
-        join(3); game.reset(1, true);
+        join(3);
+        game.chooseClass(1, "AQUARIUS");
+        game.chooseClass(2, "AQUARIUS");
+        game.reset(1, true);
         // Water clears the left route without stunning the unopposed right route.
         game.build(1, game.epoch, 0, cell(289, 141), "WATER_BASIC");
         game.build(2, game.epoch, 0, cell(419, 141), "WATER_BASIC");
@@ -328,7 +337,7 @@ class TowerDefenseTest {
     }
 
     @Test void oneTowerInTheSharedCorridorFiresOnceThenRetargetsAfterAKill() {
-        join(1); game.reset(1, true);
+        join(1); game.chooseClass(1, "AQUARIUS"); game.reset(1, true);
         advance(OPENING_TICKS + (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed()));
         // The second right-hand enemy is closer to the tower than the first at the goal.
         game.lanes[0].enemies[3].hp = 20;

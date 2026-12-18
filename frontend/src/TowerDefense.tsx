@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, enemyElements, towerArt, towerKeys, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, orbKeys, enemyElements, towerArt, towerKeys, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
@@ -33,7 +33,7 @@ function ClassPicker({ flyClass }: { flyClass: FlyClass }) {
         </button>;
       })}
     </div>
-    <small>{t('All classes can build every tower. The tower determines the damage type.')}</small>
+    <small>{t('Start with your own element. Defeat summoned bosses to unlock more towers.')}</small>
   </section>;
 }
 
@@ -105,6 +105,51 @@ function GoldMeter({ player, rules }: { player: DefenseRoom['players'][number]; 
   </div>;
 }
 
+function Orb({ element }: { element: Element }) {
+  return <span className="td-orb" style={{ color: badgeColor(element) }}><Emblem element={element}/></span>;
+}
+
+function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['players'][number]; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  return <dialog ref={dialog} className="td-shop panel" aria-labelledby="td-shop-title" onCancel={close}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)
+        close();
+    }}>
+    <div className="td-shop-title">
+      <h2 id="td-shop-title">{t('Summoning orbs')}</h2>
+      <b>{t`${formatAmount(me.gold)} gold`}</b>
+      <button className="text-button" aria-label={t('Close')} onClick={close}>✕</button>
+    </div>
+    <p>{t('Use an orb with Z, X or C to summon a boss at the nearest entrance. Defeat it to unlock its towers for yourself this match.')}</p>
+    {categories.map(element => {
+      const { cost, hpMultiplier, damage } = room.rules.balance.elementals[element];
+      const slot = me.inventory.indexOf(element);
+      const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
+        : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
+      const boss = elementals[element];
+      return <section key={element}>
+        <Orb element={element}/>
+        <div>
+          <strong style={{ color: badgeColor(element) }}>{t(elements[element].name)} · {t(boss.label)}</strong>
+          <small>{t(boss.skill)}</small>
+          <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
+        </div>
+        {status ? <span role="status">{status}</span> :
+          <button className="secondary" disabled={me.gold < cost || !me.inventory.includes(null)}
+            aria-label={t`Buy orb · ${t(elements[element].name)}`}
+            onClick={() => send({ type: 'buyOrb', epoch: room.epoch, element })}>
+            {t`${formatAmount(cost)} gold`}
+          </button>}
+      </section>;
+    })}
+    <button className="primary" onClick={close}>{t('Back to battle')}</button>
+  </dialog>;
+}
+
 export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps & { Confirmation: Confirmation }) {
   const id = useGame(s => s.id);
   const connected = useGame(s => s.connected);
@@ -114,6 +159,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const selected = typeof choice === 'object' ? choice : null;
   const { strongAgainst } = room.rules;
   const [confirm, setConfirm] = useState(false);
+  const [shop, setShop] = useState(false);
   const [fishing, setFishing] = useState(false);
   const host = room.host === id, ended = room.state !== 'PLAYING';
   const me = room.players.find(p => p.id === id)!;
@@ -139,14 +185,21 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       epoch: room.epoch, cell: building.cell, level: building.level });
     if (key === 'E') select(null);
   }
-  const controls = useRef({ blocked: false, choice, focus: -1, action, fish: () => setFishing(true) });
+  function activateOrb(slot: number) {
+    const element = me.inventory[slot];
+    if (!element || !active || ended || confirm || fishing || shop || !connected) return;
+    send({ type: 'useOrb', epoch: room.epoch, slot, element });
+  }
+  const controls = useRef({ blocked: false, choice, focus: -1, action, useSlot: activateOrb,
+    fish: () => setFishing(true), shop: () => setShop(true) });
+  controls.current.useSlot = activateOrb;
   controls.current.action = action;
-  controls.current.blocked = confirm || fishing || ended || !connected;
+  controls.current.blocked = confirm || shop || fishing || ended || !connected;
   controls.current.choice = active ? choice : null;
   useEffect(() => {
     if (!active || confirm || ended || (typeof choice === 'number' && !building)) select(null);
     if (!host || ended) setConfirm(false);
-    if (!active || ended || confirm) setFishing(false);
+    if (!active || ended || confirm) { setFishing(false); setShop(false); }
   }, [active, confirm, ended, host, choice, building]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
@@ -183,6 +236,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </nav>
       {active ? <div className="td-tools">
         <GoldMeter player={me} rules={room.rules}/>
+        <div className="td-inventory" role="group" aria-label={t('Inventory')}>
+          {me.inventory.map((element, slot) => {
+            const title = element ? t`Summon ${t(elementals[element].label)}` : t('Empty slot');
+            return <button key={slot} title={title} aria-label={orbKeys[slot] + ' · ' + title}
+              disabled={!element} onClick={() => activateOrb(slot)}>
+              <kbd>{orbKeys[slot]}</kbd>{element ? <Orb element={element}/> : <span className="td-empty-orb"/>}
+            </button>;
+          })}
+        </div>
         {building && tower && <div className="td-options td-inspect">
           <div className="td-built">
             <img src={towerArt(tower.element, building.level)} alt=""/>
@@ -228,14 +290,20 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
         </div>}
         {!building && <div className="td-categories">
-          {categories.map(e => <button key={e} aria-pressed={(category ?? selected?.element) === e}
+          {categories.map(e => <button key={e} disabled={!me.unlocked.includes(e)}
+            title={me.unlocked.includes(e) ? t(elements[e].name) : t`Defeat ${t(elementals[e].label)} to unlock`}
+            aria-pressed={(category ?? selected?.element) === e}
             style={{ color: badgeColor(e) }} onClick={() => select(category === e ? null : e)}>
-            <kbd>{elements[e].key}</kbd><Emblem element={e}/><span>{t(elements[e].name)}</span>
+            {me.unlocked.includes(e) ? <kbd>{elements[e].key}</kbd> :
+              <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 0 1 8 0v3M8 11v3"/>
+              </svg>}<Emblem element={e}/><span>{t(elements[e].name)}</span>
           </button>)}
         </div>}
         <small>{building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
+    {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
     {fishing && active && !ended && <FishingGame room={room} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });

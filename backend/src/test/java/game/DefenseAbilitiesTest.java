@@ -140,7 +140,7 @@ class DefenseAbilitiesTest {
         assertEquals(game.tick + 180, grave.reviveAt());
         assertEquals(0, lane.kills);
         assertTrue(game.shots.isEmpty());
-        game.build(1, game.epoch, 0, 0, "WATER_BASIC");
+        game.build(1, game.epoch, 0, 0, "ELECTRIC_BASIC");
         lane.towers[0].type = new Tower("TEST", "Test", Element.WATER, 1, 10000, 1, 10);
         advance(179);
         assertEquals(grave, game.frame(true).enemies().getFirst());

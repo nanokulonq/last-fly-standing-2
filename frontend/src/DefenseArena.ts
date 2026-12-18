@@ -2,19 +2,21 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { categories, elements, fishingSpot, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
+import { categories, elements, fishingSpot, shopSpot, orbKeys, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E') => void; fish: () => void };
+type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
 
 function cellAt(room: DefenseRoom, { x, y }: Point) {
   return room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
 }
 
-function onFishing(room: DefenseRoom, { x, y }: Point) {
-  const spot = fishingSpot(room.rules);
-  return Math.hypot(x - spot.x, y - spot.y) <= spot.radius;
+function wallButton(room: DefenseRoom, { x, y }: Point) {
+  const spot = shopSpot(room.rules);
+  if (Math.hypot(x - spot.x, y - spot.y) <= spot.radius) return 'shop';
+  const fish = fishingSpot(room.rules);
+  return Math.hypot(x - fish.x, y - fish.y) <= fish.radius ? 'fish' : null;
 }
 
 function freeCell(room: DefenseRoom, team: number, point: Point) {
@@ -44,13 +46,15 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
   function keydown(event: KeyboardEvent) {
     const room = useDefense.getState().room;
     if (!room || !playable(room) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const slot = orbKeys.findIndex(key => event.code === 'Key' + key);
+    if (slot >= 0 && !event.repeat) controls.useSlot(slot);
     if (event.code === 'Escape') select(null);
     if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE')) {
       if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : 'E');
       return;
     }
     const category = categories.find(e => event.code === 'Key' + elements[e].key);
-    if (category && !event.repeat) {
+    if (category && !event.repeat && room.players.find(p => p.id === id)?.unlocked.includes(category)) {
       movement.cancel();
       select(controls.choice === category ? null : category);
     }
@@ -100,9 +104,10 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     }
     if (event.button !== 0) return;
     const local = camera.local(team, pointer);
-    if (onFishing(room, local)) {
+    const button = wallButton(room, local);
+    if (button) {
       select(null);
-      controls.fish();
+      controls[button]();
       return;
     }
     const cell = cellAt(room, local);
@@ -150,8 +155,8 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       view.root.position.set(-left * scale, -top * scale);
       const selected = playable(room) && typeof controls.choice === 'object' ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
-      const fishing = playable(room) && pointer && captured === null && onFishing(room, camera.local(team, pointer));
-      app.canvas.style.cursor = captured !== null ? 'grabbing' : fishing || selected && hover >= 0 ? 'pointer' : selected ? 'crosshair' : 'default';
+      const button = playable(room) && pointer && captured === null && wallButton(room, camera.local(team, pointer));
+      app.canvas.style.cursor = captured !== null ? 'grabbing' : button || selected && hover >= 0 ? 'pointer' : selected ? 'crosshair' : 'default';
       const inspected = typeof controls.choice === 'number' ? controls.choice : -1;
       view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000, inspected);
     });

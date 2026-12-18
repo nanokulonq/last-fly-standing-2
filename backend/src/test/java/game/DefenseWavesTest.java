@@ -75,6 +75,8 @@ class DefenseWavesTest {
         var game = new TowerDefense(new DefenseContent(List.of(tower), content.wave()));
         game.join(1, "Host");
         game.join(2, "Guest");
+        game.chooseClass(1, "PYROMANCER");
+        game.chooseClass(2, "PYROMANCER");
         game.reset(1, true);
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
