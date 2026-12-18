@@ -98,6 +98,96 @@ class DefenseWavesTest {
         assertTrue(game.frame(true).enemies().isEmpty());
     }
 
+    @Test void timeoutKeepsOldEnemiesFightingWithTheirOwnIdentityEffectsAndBounty() throws IOException {
+        var content = load("[" + FIRST + "," + SECOND + "]");
+        var game = new TowerDefense(content);
+        game.join(1, "Host");
+        game.reset(1, true);
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        advance(game, BREAK_TICKS);
+        int deadline = game.tick + 60 * 60;
+        assertEquals(deadline, game.snapshot("ABCDEF").waveEndsAt());
+        advance(game, 60 * 60 - 1);
+        assertEquals(0, game.spawnAt);
+        var lane = game.lanes[0];
+        var survivor = lane.enemies[1];
+        survivor.attackAt = deadline + 1;
+        survivor.hp = 5;
+        survivor.nextBurn = survivor.burnUntil = deadline + BREAK_TICKS + 1;
+        survivor.burnDamage = 5;
+        survivor.burnOwner = 1;
+        int before = game.members.get(1).gold;
+        game.step();
+        assertEquals(deadline + BREAK_TICKS, game.spawnAt);
+        assertEquals(before + 120, game.members.get(1).gold);
+        var preview = game.snapshot("ABCDEF");
+        assertEquals(0, preview.waveEndsAt());
+        assertEquals("KIRILL", preview.enemy().model());
+        assertEquals("TIMUR", preview.enemyTypes().get(1).model());
+        game.step();
+        assertEquals(GOAL_HP - 1, lane.hp);
+        advance(game, BREAK_TICKS - 1);
+        var next = game.snapshot("ABCDEF");
+        assertEquals(2, next.wave());
+        assertEquals(game.tick + WAVE_TICKS, next.waveEndsAt());
+        assertEquals(2, next.waveSize());
+        assertEquals(16, next.frame().enemies().size());
+        assertSame(survivor, lane.enemies[1]);
+        assertTrue(next.frame().enemies().get(1).burning());
+        assertEquals(2, next.frame().enemies().getLast().wave());
+        assertEquals(next.enemy(), next.enemyTypes().get(2));
+        assertEquals(16, next.frame().enemies().stream().map(TowerDefense.Target::id).distinct().count());
+        game.step();
+        assertNull(lane.enemies[1]);
+        assertEquals(0, lane.kills);
+        assertEquals(1, game.shots.getLast().target());
+        assertEquals(60.0 / 7, game.shots.getLast().bounty());
+        game.surrender(1);
+        game.reset(1, true);
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        assertTrue(game.frame(true).enemies().isEmpty());
+    }
+
+    @Test void deadlineStopsPendingReleasesAndRepeatedTimeoutsKeepAllSurvivors() {
+        var game = new TowerDefense(new DefenseContent(TOWERS, n ->
+                new Wave(EnemyType.TIMUR.enemy(Element.NONE, n, 1), 2, WAVE_TICKS)));
+        game.join(1, "Host");
+        game.reset(1, true);
+        for (int wave = 1; wave <= 3; wave++) {
+            advance(game, BREAK_TICKS + WAVE_TICKS);
+            assertEquals(wave, game.wave);
+            assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
+            assertEquals(2 * wave, game.frame(true).enemies().size());
+        }
+    }
+
+    @Test void fullAreaWaitsForPairSpaceThenReusesSlotsWithoutChangingTargetIds() {
+        var game = new TowerDefense(new DefenseContent(TOWERS, n ->
+                new Wave(EnemyType.TIMUR.enemy(Element.NONE, n, 1), DefenseWaves.MAX_PER_DOOR, 1)));
+        game.join(1, "Host");
+        game.reset(1, true);
+        advance(game, 2 * (BREAK_TICKS + WAVE_TICKS) + BREAK_TICKS);
+        var lane = game.lanes[0];
+        int capacity = TowerDefense.Lane.CAPACITY;
+        assertEquals(capacity, game.frame(true).enemies().size());
+        var survivor = lane.enemies[2];
+        for (int id = 0; id < 2; id++) {
+            var creep = lane.enemies[id];
+            creep.nextBurn = game.tick + 1;
+            creep.burnDamage = creep.hp;
+        }
+        game.step();
+        assertEquals(capacity - 2, game.frame(true).enemies().size());
+        game.step();
+        var targets = game.frame(true).enemies();
+        assertEquals(capacity, targets.size());
+        assertSame(survivor, lane.enemies[0]);
+        assertEquals(2, targets.getFirst().id());
+        assertEquals(capacity + 1, targets.getLast().id());
+        assertEquals(3, targets.getLast().wave());
+        assertEquals(0, lane.kills);
+    }
+
     @Test void savedMultiplierCompoundsAcrossRotationWithoutRoundingOrChangingOtherMatches() throws IOException {
         var content = load("[" + FIRST + "," + SECOND + "]");
         var scaled = content.withBalance(DefenseBalance.defaults(1.275)).wave();

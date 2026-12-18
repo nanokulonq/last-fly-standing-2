@@ -117,7 +117,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
-  const cleared = room.wave > 0 && room.spawnAt > 0;
+  const cleared = room.spawnAt > 0 && area?.kills === room.waveSize;
   const canvas = useRef<HTMLDivElement>(null);
   const building = area?.towers.find(b => b.cell === choice);
   const tower = building && room.rules.towers.find(t => t.id === building.type);
@@ -152,7 +152,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {!ended && <><div className="td-top">
       <div className="td-info">
         <div className="td-stat">
-          <strong>{countdown ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave}`}</strong>
+          <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s` : t`Wave ${room.wave} · ${countdown}s`}</strong>
           {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
         </div>
         {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>

@@ -110,6 +110,7 @@ export default {
   'Click or hold RMB to move · Middle-drag to pan · Scroll to zoom': 'Зажмите ПКМ для полёта за курсором · СКМ — камера · Колесо — масштаб',
   'Tower Defense map': 'Карта Tower Defense',
   'Wave {0} in {1}s': 'Волна {0} через {1} с',
+  'Wave {0} · {1}s': 'Волна {0} · {1} с',
   '{0} gold': '{0} золота',
   'Interest': 'Проценты',
   'Wave reward': 'Награда за волну',

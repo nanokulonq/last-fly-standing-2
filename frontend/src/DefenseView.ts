@@ -13,10 +13,9 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 
 type Enemy = DefenseRoom['frame']['enemies'][number];
 
-function nearestTarget(point: Point, enemies: (Enemy | undefined)[], range: number) {
+function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
-  for (const enemy of enemies) {
-    if (!enemy) continue;
+  for (const enemy of enemies.values()) {
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
     if (distance > range || distance >= nearest) continue;
     target = enemy;
@@ -83,10 +82,9 @@ class AreaView extends Container {
   readonly crowd = new Container();
   readonly hits = new Set<number>();
   readonly prior = new Map<number, Enemy>();
-  readonly walks: DefenseWalk[] = [];
-  private wave = -1;
-  private model = '';
-  readonly enemies: (Enemy | undefined)[] = [];
+  readonly walks = new Map<number, DefenseWalk>();
+  readonly enemies = new Map<number, Enemy>();
+  private readonly pools = new Map<number, { rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element, { root: Container; base: Graphics }>();
   readonly structures = new Container();
@@ -113,19 +111,28 @@ class AreaView extends Container {
     this.refresh(room, false, 0);
   }
 
-  resetCrowd(enemy: DefenseRoom['enemy'], wave: number) {
-    if (wave !== this.wave) {
-      this.walks.length = 0;
-      this.wave = wave;
+  resetCrowd(activeWave: number) {
+    for (const id of this.walks.keys()) if (!this.enemies.has(id)) this.walks.delete(id);
+    for (const pool of this.pools.values()) {
+      for (let i = 0; i < pool.used; i++) pool.rigs[i].visible = false;
+      pool.used = pool.live = 0;
     }
-    const model = enemy ? enemy.model + enemy.element : '';
-    if (model !== this.model) {
-      for (const rig of this.crowd.removeChildren()) rig.destroy({ children: true });
-      this.model = model;
+    for (const { wave } of this.enemies.values()) {
+      const pool = this.pools.get(wave);
+      if (pool) pool.live++;
+      else this.pools.set(wave, { rigs: [], used: 0, live: 1 });
     }
-    for (const rig of this.crowd.children) rig.visible = false;
+    // Older waves cannot spawn again. Retain at most one rig per survivor.
+    for (const [wave, pool] of this.pools) if (wave !== activeWave) {
+      while (pool.rigs.length > pool.live) pool.rigs.pop()!.destroy({ children: true });
+      if (!pool.live) this.pools.delete(wave);
+    }
     this.hits.clear();
-    this.prior.clear();
+  }
+
+  enemyRig(wave: number, type: NonNullable<DefenseRoom['enemy']>) {
+    const pool = this.pools.get(wave)!;
+    return pool.rigs[pool.used++] ??= this.crowd.addChild(new DefenseEnemy(this.art, type));
   }
 
   refresh(room: DefenseRoom, highlighted: boolean, now: number) {
@@ -254,19 +261,20 @@ export class DefenseView {
     this.used = 0;
     for (const pilot of this.pilots.values()) pilot.visible = false;
     for (const layer of this.areas) {
-      const { team, x: ox, y: oy, crowd, enemies, hits } = layer;
+      const { team, x: ox, y: oy, enemies, hits } = layer;
       layer.visible = ox < left + w && ox + width > left && oy < top + h && oy + height > top;
       if (!layer.visible) continue;
       const area = room.areas[team], color = colors[team], g = layer.overlay.clear();
-      enemies.fill(undefined);
-      layer.resetCrowd(room.enemy, room.wave);
+      enemies.clear();
+      layer.prior.clear();
       if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
       let spawning = room.spawnAt > 0;
       for (const enemy of current.enemies) if (enemy.team === team) {
-        enemies[enemy.id] = enemy;
+        enemies.set(enemy.id, enemy);
         const door = paths[enemy.route][0];
         if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
       }
+      layer.resetCrowd(room.spawnAt ? 0 : room.wave);
       const flash = layer.ward.update(time, area.hp, spawning);
       layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
       for (const { root } of layer.previews.values()) root.visible = false;
@@ -314,40 +322,41 @@ export class DefenseView {
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
         const fade = (beam.until - now) / BEAM_MS;
-        const texture = layer.art.shots[mount.element], end = enemies[beam.target] ?? beam;
+        const texture = layer.art.shots[mount.element], end = enemies.get(beam.target) ?? beam;
         const scale = .42 + mount.level * .055;
         if (mount.element === 'ELECTRIC') {
           hits.add(beam.target);
           lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
           for (const link of beam.links ?? [])
-            lightning(layer.effect(texture), end, enemies[link.target] ?? link, fade, scale);
+            lightning(layer.effect(texture), end, enemies.get(link.target) ?? link, fade, scale);
         } else {
           const age = (1 - fade) * (beam.links?.length ? 1.8 : 1);
           if (age < 1) projectile(layer.effect(texture), g, cell, end, age, mount.color, scale);
           if (age >= .75) {
             hits.add(beam.target);
             for (const link of beam.links ?? []) {
-              projectile(layer.effect(texture), g, end, enemies[link.target] ?? link, (age - .75) / 1.05, mount.color, scale * .8);
+              projectile(layer.effect(texture), g, end, enemies.get(link.target) ?? link, (age - .75) / 1.05, mount.color, scale * .8);
               if (age > 1.5) hits.add(link.target);
             }
           }
         }
       }
       layer.animateTowers(now, dt);
-      let used = 0;
-      const wave = room.enemy;
-      if (!wave) continue;
-      for (const enemy of enemies) {
-        if (!enemy) continue;
+      for (const enemy of enemies.values()) {
+        const wave = room.enemyTypes[enemy.wave];
+        if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const prior = layer.prior.get(enemy.id);
         const x = prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x;
         const y = prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y;
-        const walk = layer.walks[enemy.id] ??= new DefenseWalk(prior?.x ?? x, prior?.y ?? y,
-          Math.sign(path[2].x - door.x) || 1);
+        let walk = layer.walks.get(enemy.id);
+        if (!walk) {
+          walk = new DefenseWalk(prior?.x ?? x, prior?.y ?? y, Math.sign(path[2].x - door.x) || 1);
+          layer.walks.set(enemy.id, walk);
+        }
         walk.move(x, y);
         if (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100) continue;
-        const rig = crowd.children[used++] as DefenseEnemy ?? crowd.addChild(new DefenseEnemy(layer.art, wave));
+        const rig = layer.enemyRig(enemy.wave, wave);
         rig.visible = true;
         rig.position.set(x, y);
         rig.update(time + enemy.id * .37, walk, hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),

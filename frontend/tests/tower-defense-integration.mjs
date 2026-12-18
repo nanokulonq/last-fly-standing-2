@@ -117,6 +117,7 @@ try {
   await host.wait(c => c.room.state === 'PLAYING');
   const epoch = host.room.epoch;
   assert.equal(host.room.waveSize, 60);
+  assert.equal(host.room.waveEndsAt, 0);
   assert.equal(host.room.areas[0].waveGold, 120);
   assert.equal(host.room.rules.interestTicks, 600);
   assert.equal(host.room.rules.interestPercent, 2);
@@ -165,6 +166,10 @@ try {
   assert.equal(spectator.room.enemy.model, 'TIMUR');
   assert.equal(spectator.room.enemy.element, 'NONE');
   assert.equal(spectator.room.enemy.label, 'Timur');
+  assert.equal(spectator.room.waveEndsAt, spectator.room.frame.tick + 3600);
+  assert.equal(spectator.room.waveEndsAt, host.room.waveEndsAt);
+  assert.ok(spectator.room.frame.enemies.every(e => e.wave === 1));
+  assert.deepEqual(spectator.room.enemyTypes[1], spectator.room.enemy);
   assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 40);
   const flood = await spectator.wait(c => c.messages.find(m => m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(flood.enemies[0].hp, 22.5);
