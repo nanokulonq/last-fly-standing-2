@@ -74,7 +74,7 @@ type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' |
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
-  code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
+  code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number; training: boolean;
   wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   enemyTypes: Record<number, EnemyType>;

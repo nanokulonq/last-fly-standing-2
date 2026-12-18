@@ -187,6 +187,7 @@ try {
   await host.wait(c => c.room.players[1]?.team === 5);
   await rejected(guest, { type: 'shuffle' });
   await rejected(guest, { type: 'start' });
+  await rejected(guest, { type: 'start', training: true });
   await rejected(host, { type: 'class', class: 'ACE' });
   await rejected(host, { type: 'skin', skin: 42 });
   host.send({ type: 'class', class: 'AQUARIUS' });
@@ -320,8 +321,15 @@ try {
   }
   await guest.wait(c => c.room.players.length === 12);
   await rejected(await open(), { type: 'join', code: guest.room.code });
+  guest.send({ type: 'start', training: true });
+  await spectator.wait(c => c.room.state === 'PLAYING' && c.room.training);
+  assert.ok(spectator.room.players.every(p => p.gold === 100_000 && p.interest === 2_000));
+  assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
+  await rejected(guest, { type: 'start', training: true });
+  guest.send({ type: 'surrender' });
+  await spectator.wait(c => c.room.state === 'DEFEAT');
   guest.send({ type: 'start' });
-  await spectator.wait(c => c.room.frame.actors.length === 12);
+  await spectator.wait(c => c.room.state === 'PLAYING' && !c.room.training && c.room.frame.actors.length === 12);
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
   assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));

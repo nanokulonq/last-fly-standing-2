@@ -127,6 +127,24 @@ class DefenseElementsTest {
         assertEquals(2, game.shots.size());
     }
 
+    @Test void thunderCannotExtendStunOrReapplyItUntilTwoSecondsAfterExpiry() {
+        var enemies = start(Element.ELECTRIC);
+        // Keep the same targets in range and force shots at the cooldown boundaries.
+        for (var enemy : enemies) if (enemy != null) enemy.attackAt = game.tick + 300;
+        var tower = game.lanes[0].towers[CELL];
+        game.step();
+        int expiry = game.tick + 30;
+        for (int offset : new int[]{-1, 0, 119, 120}) {
+            tower.readyAt = expiry + offset;
+            steps(expiry + offset - game.tick);
+            int expected = offset < 120 ? expiry : game.tick + 30;
+            for (int slot : new int[]{0, 2, 4}) assertEquals(expected, enemies[slot].stunUntil);
+        }
+        assertEquals(250, enemies[0].hp);
+        assertEquals(425, enemies[2].hp);
+        assertEquals(425, enemies[4].hp);
+    }
+
     @Test void upgradedThunderUsesFullShotDamageForNeighborsEvenOnOverkill() {
         var enemies = start(Element.ELECTRIC);
         game.members.get(1).gold = 700;
