@@ -11,7 +11,7 @@ const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR'] as con
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
-  code: 'DEMO', state: 'PLAYING', epoch: 1, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, frame,
+  code: 'DEMO', state: 'PLAYING', epoch: 1, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
   players: [], areas: [{ hp: 100, kills: 0, waveGold: 0, towers: [] }],
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 600, interestPercent: 2, tile: 240, teamSize: 2,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },

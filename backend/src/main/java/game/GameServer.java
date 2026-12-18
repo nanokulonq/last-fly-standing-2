@@ -204,7 +204,7 @@ public class GameServer implements WebSocketHandler {
         return value.intValue();
     }
 
-    private void defenseCommand(Peer p, String type, JsonNode m) {
+    private void defenseCommand(Peer p, String type, JsonNode m) throws com.fasterxml.jackson.core.JsonProcessingException {
         TowerDefense game = p.room.defense;
         switch (type) {
             case "team" -> game.choose(p.id, integer(m, "team"));
@@ -258,6 +258,15 @@ public class GameServer implements WebSocketHandler {
             }
             case "sellTower" -> {
                 game.sell(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
+                return;
+            }
+            case "fishCast" -> {
+                p.send(json.writeValueAsString(game.cast(p.id, integer(m, "epoch"), System.nanoTime())));
+                return;
+            }
+            case "fishHook" -> {
+                if (!m.path("elapsed").isNumber()) throw new IllegalArgumentException("Invalid message or settings.");
+                p.send(json.writeValueAsString(game.hook(p.id, integer(m, "attempt"), m.path("elapsed").doubleValue(), System.nanoTime())));
                 return;
             }
             case "move" -> {

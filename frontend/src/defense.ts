@@ -56,14 +56,35 @@ type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' |
 export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number;
-  wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; frame: DefenseFrame;
+  wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   enemyTypes: Record<number, EnemyType>;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
-  players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass }[];
+  players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number }[];
   areas: { hp: number; kills: number; waveGold: number; towers: { cell: number; type: string; level: number; owner: number; refund: number }[] }[];
 };
+
+/** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
+export type FishingOffer = { epoch: number; attempt: number; biteMs: number; zone: number; width: number; segmentMs: number; speeds: number[] };
+export type FishingResult = { attempt: number; caught: boolean; gold: number };
+export const useFishing = create<{ offer: FishingOffer | null; received: number; result: FishingResult | null; pending: boolean }>(
+  () => ({ offer: null, received: 0, result: null, pending: false }));
+export const fishingDuration = (offer: FishingOffer) => offer.speeds.length * offer.segmentMs;
+/** Mirrors DefenseFishing.Attempt.position on the server. */
+export function fishPosition(offer: FishingOffer, ms: number) {
+  let travelled = 0;
+  for (let i = 0; i < offer.speeds.length && ms > 0; i++) {
+    const span = Math.min(ms, offer.segmentMs);
+    travelled += offer.speeds[i] * span / 1000;
+    ms -= span;
+  }
+  const phase = travelled % 2;
+  return phase <= 1 ? phase : 2 - phase;
+}
+// To the right of the exit door on the ward wall, in team-local units.
+export const fishingSpot = (rules: DefenseRoom['rules']) =>
+  ({ x: rules.width * 800 / 1400, y: rules.height * 62 / 1123, radius: 84 });
 
 export const useDefense = create<{ room: DefenseRoom | null; countdown: number; interestTick: number }>(
   () => ({ room: null, countdown: 0, interestTick: 0 }));
@@ -84,6 +105,7 @@ export function receiveDefense(room: DefenseRoom | null) {
     defenseWorld.beams.length = 0;
     defenseWorld.pulses.length = 0;
     defenseWorld.bounties.length = 0;
+    useFishing.setState({ offer: null, result: null, pending: false });
   }
   useDefense.setState({ room, countdown: 0 });
   if (room) receiveFrame(room.frame);
