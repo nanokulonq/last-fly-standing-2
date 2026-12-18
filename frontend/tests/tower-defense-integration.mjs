@@ -37,7 +37,10 @@ async function checkTowerBalance() {
   assert.equal(host.messages.find(m => m.type === 'welcome').canEditSettings, false);
   assert.equal(admin.messages.find(m => m.type === 'welcome').canEditSettings, true);
   const original = (await balanceRequest(admin)).settings;
-  const draft = structuredClone(original);
+  const { balance: draft, waves } = structuredClone(original);
+  assert.equal(waves.length, 9);
+  waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
+  const save = balance => balanceRequest(admin, { balance, waves });
   draft.enemyHp = 310;
   draft.enemyHpMultiplier = 1.275;
   assert.ok(!('attacksPerSecond' in original));
@@ -54,27 +57,41 @@ async function checkTowerBalance() {
   draft.frost[3].cost = 6000;
   draft.floodPercent = 35;
   draft.bouncePercent = 45;
-  await rejected(host, { type: 'saveDefenseSettings', settings: draft, role: 'admin' });
-  assert.ok((await balanceRequest(admin, { ...draft, enemyHp: 1.5 })).failed);
+  await rejected(host, { type: 'saveDefenseSettings', settings: { balance: draft, waves }, role: 'admin' });
+  assert.ok((await save({ ...draft, enemyHp: 1.5 })).failed);
   for (const enemyHpMultiplier of [0.99, 1.1234, 10.001])
-    assert.ok((await balanceRequest(admin, { ...draft, enemyHpMultiplier })).failed);
+    assert.ok((await save({ ...draft, enemyHpMultiplier })).failed);
   for (const [type, rate] of [['water', 0], ['electric', 5.1], ['frost', 1.23], ['fire', undefined]]) {
     const invalid = structuredClone(draft);
     invalid[type][3].attacksPerSecond = rate;
-    assert.ok((await balanceRequest(admin, invalid)).failed);
+    assert.ok((await save(invalid)).failed);
   }
-  assert.ok((await balanceRequest(admin, { ...draft, fire: draft.fire.slice(1) })).failed);
-  assert.ok((await balanceRequest(admin, { ...draft, bouncePercent: 101 })).failed);
-  assert.ok((await balanceRequest(admin, { ...draft, electric: draft.electric.slice(1) })).failed);
+  assert.ok((await save({ ...draft, fire: draft.fire.slice(1) })).failed);
+  assert.ok((await save({ ...draft, bouncePercent: 101 })).failed);
+  assert.ok((await save({ ...draft, electric: draft.electric.slice(1) })).failed);
+  for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
+    { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' },
+    { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
+  ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
+    assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
+  }
   assert.deepEqual((await balanceRequest(admin)).settings, original);
   const editor = await open('admin');
   editor.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await editor.wait(c => c.room);
   try {
-    assert.deepEqual((await balanceRequest(admin, draft)).settings, draft);
+    const full = { balance: draft, waves: Array(128).fill(waves[0]) };
+    assert.deepEqual((await balanceRequest(admin, full)).settings, full);
+    assert.deepEqual((await save(draft)).settings.waves, waves);
+    assert.deepEqual((await balanceRequest(editor)).settings.waves, waves);
+    waves.shift();
+    waves[0].countPerDoor = 7;
+    assert.deepEqual((await save(draft)).settings, { balance: draft, waves });
     host.send({ type: 'start' });
     await admin.wait(c => c.room.state === 'PLAYING');
     assert.equal(admin.room.enemy.hp, draft.enemyHp);
+    assert.equal(admin.room.enemy.model, 'MENTOR');
+    assert.equal(admin.room.waveSize, 14);
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);
@@ -85,6 +102,8 @@ async function checkTowerBalance() {
     host.send({ ...cell, type: 'build', tower: 'FIRE_BASIC' });
     await admin.wait(c => c.room.areas[0].towers.length);
     assert.equal(admin.room.players[0].gold, 170);
+    assert.equal(admin.room.enemy.model, 'MENTOR');
+    assert.equal(admin.room.waveSize, 14);
     const upgrade = { ...cell, type: 'upgradeTower', level: 1 };
     await rejected(admin, upgrade);
     host.send(upgrade);
@@ -102,8 +121,9 @@ async function checkTowerBalance() {
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
     await host.wait(c => c.room.epoch > cell.epoch);
-    assert.equal(host.room.enemy.hp, original.enemyHp);
-    assert.deepEqual(host.room.rules.balance, original);
+    assert.equal(host.room.enemy.hp, original.balance.enemyHp);
+    assert.equal(host.room.enemy.model, original.waves[0].enemyType);
+    assert.deepEqual(host.room.rules.balance, original.balance);
   } finally {
     await balanceRequest(editor, original);
   }

@@ -40,7 +40,12 @@ export type DefenseBalance = {
 };
 export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost' } as const;
 export const towerArt = (element: Element, level: number) => `/assets/td/${towerKeys[element]}-${level}.svg`;
-export const useBalance = create<{ saved: DefenseBalance | null; pending: boolean; failed: boolean }>(
+export type WaveDefinition = {
+  enemyType: EnemyType['model']; element: EnemyType['element'];
+  countPerDoor: number; speed: number; spawnIntervalSeconds: number;
+};
+type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
+export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(
   () => ({ saved: null, pending: false, failed: false }));
 export type Tower = { id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
 export type DefenseFrame = {

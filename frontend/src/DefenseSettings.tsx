@@ -1,14 +1,75 @@
 import { useRef, useState } from 'react';
-import { categories, elements, towerArt, towerKeys, useBalance, type Element } from './defense';
+import { categories, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
+
+type Tab = Element | 'WAVES';
+const maxWaves = 128;
+const models: Record<WaveDefinition['enemyType'], string> = {
+  ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
+  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl',
+};
+
+function readWaves(data: FormData) {
+  const elements = data.getAll('element');
+  const counts = data.getAll('countPerDoor');
+  const speeds = data.getAll('speed');
+  const intervals = data.getAll('spawnIntervalSeconds');
+  return data.getAll('enemyType').map((enemyType, i): WaveDefinition => ({
+    enemyType: enemyType as WaveDefinition['enemyType'], element: elements[i] as WaveDefinition['element'],
+    countPerDoor: Number(counts[i]), speed: Number(speeds[i]), spawnIntervalSeconds: Number(intervals[i]),
+  }));
+}
+
+function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: () => void }) {
+  // Keep each row's inputs mounted when the preceding wave is removed.
+  const [rows, setRows] = useState(() => initial.map((wave, id) => ({ wave, id })));
+  const nextId = useRef(initial.length);
+  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)')];
+  return <>
+    <div className="td-wave-toolbar">
+      <span>{t('Waves')} · {rows.length} / {maxWaves}</span>
+      <button className="secondary" type="button" disabled={rows.length >= maxWaves} onClick={event => {
+        const last = readWaves(new FormData(event.currentTarget.form!)).at(-1)!;
+        setRows([...rows, { id: nextId.current++, wave: last }]);
+        onEdit();
+      }}>+ {t('Add wave')}</button>
+    </div>
+    <div className="td-wave-list">
+      <div className="td-wave-head" aria-hidden="true"><span>#</span>{headings.map(label => <span key={label}>{label}</span>)}</div>
+      {rows.map(({ wave, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row">
+        <strong>{i + 1}</strong>
+        <label><span>{headings[0]}</span>
+          <select name="enemyType" aria-label={headings[0]} defaultValue={wave.enemyType} autoFocus={id >= initial.length}>
+            {Object.entries(models).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
+          </select>
+        </label>
+        <label><span>{headings[1]}</span>
+          <select name="element" aria-label={headings[1]} defaultValue={wave.element}>
+            {Object.entries(enemyElements).map(([key, element]) => <option key={key} value={key}>{t(element.name)}</option>)}
+          </select>
+        </label>
+        <label><span>{headings[2]}</span><input aria-label={headings[2]} type="number" name="countPerDoor" required min={1} max={256} defaultValue={wave.countPerDoor}/></label>
+        <label><span>{headings[3]}</span><input aria-label={headings[3]} type="number" name="speed" required min={Number.MIN_VALUE} step="any" defaultValue={wave.speed}/></label>
+        <label><span>{headings[4]}</span><input aria-label={headings[4]} type="number" name="spawnIntervalSeconds" required min={1 / 60} step="any" defaultValue={wave.spawnIntervalSeconds}/></label>
+        <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
+          onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/>
+          </svg>
+        </button>
+      </div>)}
+    </div>
+  </>;
+}
 
 export function DefenseSettings() {
   const allowed = useGame(s => s.canEditSettings);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { saved, pending, failed } = useBalance();
+  const { saved: snapshot, pending, failed } = useBalance();
+  const saved = snapshot?.balance;
   const [submitted, setSubmitted] = useState(false);
-  const [active, setActive] = useState<Element>('FIRE');
+  const [active, setActive] = useState<Tab>('FIRE');
   if (!allowed) return null;
 
   const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
@@ -30,7 +91,7 @@ export function DefenseSettings() {
         const invalid = event.currentTarget.querySelector<HTMLInputElement>('input:invalid');
         if (invalid) {
           const element = invalid.closest<HTMLElement>('[data-element]')?.dataset.element;
-          if (element) setActive(element as Element);
+          if (element) setActive(element as Tab);
           requestAnimationFrame(() => invalid.reportValidity());
           return;
         }
@@ -45,7 +106,7 @@ export function DefenseSettings() {
         });
         useBalance.setState({ pending: true, failed: false });
         setSubmitted(true);
-        send({ type: 'saveDefenseSettings', settings });
+        send({ type: 'saveDefenseSettings', settings: { balance: settings, waves: readWaves(data) } });
       }}>
         <fieldset disabled={pending}>
           <div className="td-tabs">
@@ -53,6 +114,11 @@ export function DefenseSettings() {
               style={{ color: '#' + elements[element].color.toString(16) }} onClick={() => setActive(element)}>
               <img src={towerArt(element, 1)} alt=""/>{t(elements[element].name)}
             </button>)}
+            <button type="button" aria-pressed={active === 'WAVES'} onClick={() => setActive('WAVES')}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                {[6, 12, 18].map(y => <path key={y} d={`M2 ${y}q2.5 -3 5 0t5 0t5 0t5 0`}/>)}
+              </svg>{t('Waves')}
+            </button>
           </div>
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
@@ -80,6 +146,9 @@ export function DefenseSettings() {
               })}
             </div>;
           })}
+          <div hidden={active !== 'WAVES'} data-element="WAVES">
+            <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
+          </div>
           <footer>
             <span role="status">{submitted && !pending && !failed && t('Saved')}</span>
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('Close')}</button>

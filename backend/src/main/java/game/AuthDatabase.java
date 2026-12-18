@@ -36,6 +36,7 @@ final class AuthDatabase {
         StatisticMetric(String order) { this.order = order; }
     }
     private final String url;
+    final DefenseSettings initialDefenseSettings;
     private final SecureRandom random = new SecureRandom();
     private final Scheduler io = Schedulers.newBoundedElastic(1, 128, "auth-database");
     private final Map<String, Set<AuthSession>> sockets = new ConcurrentHashMap<>();
@@ -55,7 +56,7 @@ final class AuthDatabase {
             try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("PRAGMA journal_mode=WAL"); }
             Flyway.configure().dataSource(url, null, null).locations("classpath:db/migration")
                     .cleanDisabled(true).validateMigrationNaming(true).load().migrate();
-            String seed = DefenseBalance.JSON.writeValueAsString(defaults);
+            String seed = DefenseSettings.JSON.writeValueAsString(defaults);
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
                     "INSERT OR IGNORE INTO defense_balance(id, settings) VALUES (1, ?)")) {
                 p.setString(1, seed);
@@ -72,6 +73,7 @@ final class AuthDatabase {
                 p.setString(1, seed);
                 p.executeUpdate();
             }
+            initialDefenseSettings = readDefenseSettings(true);
         } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }
     }
     private Connection connection() throws SQLException {
@@ -82,24 +84,39 @@ final class AuthDatabase {
     }
     <T> Mono<T> execute(Callable<T> action) { return Mono.fromCallable(action).subscribeOn(io); }
 
-    Mono<DefenseBalance> defenseBalance() {
-        return execute(() -> {
-            try (Connection c = connection(); Statement s = c.createStatement();
-                 ResultSet rows = s.executeQuery("SELECT settings FROM defense_balance WHERE id=1")) {
+    private DefenseSettings readDefenseSettings(boolean startup) throws Exception {
+        try (Connection c = connection(); Statement s = c.createStatement()) {
+            DefenseBalance balance;
+            try (ResultSet rows = s.executeQuery("SELECT settings, waves FROM defense_balance WHERE id=1")) {
                 if (!rows.next()) throw new SQLException("Missing defense balance");
-                return Objects.requireNonNull(DefenseBalance.JSON.readValue(rows.getString(1), DefenseBalance.class));
+                balance = DefenseSettings.JSON.readValue(rows.getString(1), DefenseBalance.class);
+                String waves = rows.getString(2);
+                if (waves != null) return new DefenseSettings(balance,
+                        List.of(DefenseSettings.JSON.readValue(waves, DefenseWaves.Definition[].class)));
             }
-        });
+            if (!startup) throw new SQLException("Missing defense waves");
+            DefenseSettings initial = DefenseWaves.load(balance);
+            try (PreparedStatement p = c.prepareStatement("UPDATE defense_balance SET waves=? WHERE id=1")) {
+                p.setString(1, DefenseSettings.JSON.writeValueAsString(initial.waves()));
+                p.executeUpdate();
+            }
+            return initial;
+        }
     }
 
-    Mono<DefenseBalance> saveDefenseBalance(AuthSession auth, DefenseBalance balance) {
+    Mono<DefenseSettings> defenseSettings() {
+        return execute(() -> readDefenseSettings(false));
+    }
+
+    Mono<DefenseSettings> saveDefenseSettings(AuthSession auth, DefenseSettings settings) {
         return execute(() -> {
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
-                    "UPDATE defense_balance SET settings=? WHERE id=1")) {
+                    "UPDATE defense_balance SET settings=?, waves=? WHERE id=1")) {
                 if (!auth.canEditDefense()) throw new AuthFailure(403, "You do not have permission to change match settings.");
-                p.setString(1, DefenseBalance.JSON.writeValueAsString(balance));
+                p.setString(1, DefenseSettings.JSON.writeValueAsString(settings.balance()));
+                p.setString(2, DefenseSettings.JSON.writeValueAsString(settings.waves()));
                 if (p.executeUpdate() != 1) throw new SQLException("Missing defense balance");
-                return balance;
+                return settings;
             }
         });
     }

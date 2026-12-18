@@ -179,18 +179,19 @@ class DefenseElementsTest {
     }
 
     @Test void everyUpgradeKeepsThePendingShotThenUsesItsOwnRate() throws Exception {
-        ObjectNode draft = DefenseBalance.JSON.valueToTree(DefenseBalance.DEFAULT);
+        ObjectNode draft = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
         var elements = List.of(Element.FIRE, Element.WATER, Element.ELECTRIC, Element.FROST);
         int tenths = 10;
         for (String key : List.of("fire", "water", "electric", "frost"))
             for (var level : draft.get(key)) ((ObjectNode) level).put("attacksPerSecond", ++tenths / 10.0);
-        var balance = DefenseBalance.JSON.treeToValue(draft, DefenseBalance.class);
-        var room = new TowerDefense(new DefenseContent(TOWERS, n ->
-                new Wave(new Enemy("TIMUR", "Timur", Element.NONE, 1_000_000, 1, 1, 60), 1, 1)));
+        var balance = DefenseSettings.JSON.treeToValue(draft, DefenseBalance.class);
+        var content = new DefenseContent(TOWERS, n ->
+                new Wave(new Enemy("TIMUR", "Timur", Element.NONE, 1_000_000, 1, 1, 60), 1, 1)).withBalance(balance);
+        var room = new TowerDefense(content);
         room.join(1, "Host");
         tenths = 10;
         for (var element : elements) {
-            room.start(1, balance);
+            room.start(1, content);
             room.members.get(1).gold = 12000;
             room.build(1, room.epoch, 0, CELL, element.name() + "_BASIC");
             double due = OPENING_TICKS + 1;
@@ -216,7 +217,7 @@ class DefenseElementsTest {
         Path file = temp.resolve("game.sqlite");
         String url = "jdbc:sqlite:" + file;
         org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("11").load().migrate();
-        ObjectNode saved = DefenseBalance.JSON.valueToTree(DefenseBalance.DEFAULT);
+        ObjectNode saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
         saved.put("attacksPerSecond", 2.7);
         for (String key : List.of("fire", "water", "electric", "frost"))
             for (var level : saved.get(key)) ((ObjectNode) level).remove("attacksPerSecond");
@@ -230,7 +231,7 @@ class DefenseElementsTest {
         }
         var db = new AuthDatabase(file);
         try {
-            var balance = db.defenseBalance().block();
+            var balance = db.defenseSettings().block().balance();
             assertEquals(345, balance.fire().get(1).cost());
             if (!fireOnly) assertEquals(1234, balance.electric().get(2).damage());
             for (int i = 0; i < 4; i++) {
@@ -254,7 +255,7 @@ class DefenseElementsTest {
         new AuthDatabase(file, DefenseBalance.defaults(1.325)).close();
         var reopened = new AuthDatabase(file);
         try {
-            var balance = reopened.defenseBalance().block();
+            var balance = reopened.defenseSettings().block().balance();
             assertEquals(1.325, balance.enemyHpMultiplier());
             assertEquals(140, balance.enemyHp());
             assertEquals(1234, balance.water().get(2).damage());
@@ -272,7 +273,7 @@ class DefenseElementsTest {
         }
         var reopened = new AuthDatabase(file);
         try {
-            var balance = reopened.defenseBalance().block();
+            var balance = reopened.defenseSettings().block().balance();
             assertEquals(345, balance.fire().get(1).cost());
             assertEquals(170, balance.enemyHp());
             assertEquals(1.214, balance.enemyHpMultiplier());

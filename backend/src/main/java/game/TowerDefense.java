@@ -291,9 +291,9 @@ final class TowerDefense {
         if (state == Engine.State.PLAYING) throw new IllegalArgumentException("Wait until the match ends.");
     }
 
-    void start(int id, DefenseBalance balance) {
+    void start(int id, DefenseContent saved) {
         requireReset(id);
-        content = content.withBalance(balance);
+        content = saved;
         reset(id, true);
     }
 

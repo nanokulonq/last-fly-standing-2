@@ -55,7 +55,7 @@ When changing settings, inspect canonical definitions, generated output, test cl
 | Drops / bombs / Rewind history | Bounded independently under [items](items.md). |
 | Rooms / connections | 64 rooms, 128 connections. |
 | Command queue / work per pulse | 8,192 queued commands; at most 2,048 drained per pulse. |
-| Incoming application messages | 150 per second per connection; at most 4,096 bytes each. |
+| Incoming application messages | 150 per second per connection. Messages are limited to 4,096 bytes except for an admin’s [Tower Defense save](tower-defense.md#saved-balance), which allows 24 KiB. |
 | Outgoing queue | 32 messages per connection; disconnect a slow peer rather than buffering indefinitely. |
 | Connection timeouts | 15 seconds to join; 20 seconds of inactivity. |
 | Client combat-event queues | 2,048 shots/boss impacts per kind; 256 player hits. Drain once per render, clear on lifecycle resets. |
