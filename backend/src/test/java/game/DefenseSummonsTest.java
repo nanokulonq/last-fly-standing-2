@@ -30,6 +30,37 @@ class DefenseSummonsTest {
         for (int i = 0; i < ticks; i++) game.step();
     }
 
+    @Test void pricesAdvanceOnlyOnPersonalPurchasesAndSurviveUseDeathAndWaveChanges() {
+        start("VOLT", 2);
+        var first = game.members.get(1);
+        var second = game.members.get(2);
+        var boss = summon("WATER");
+        game.buyOrb(2, 1, "FROST");
+        assertEquals(150, first.gold);
+        assertEquals(first.gold, second.gold);
+        assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 1, "FIRE"));
+        assertEquals(150, first.gold);
+        assertEquals(1, first.orbPurchases);
+        boss.nextBurn = 1;
+        boss.burnDamage = boss.hp;
+        step(OPENING_TICKS);
+        assertTrue(first.unlocked.contains(Element.WATER));
+        first.gold = 500;
+        assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 1, "WATER"));
+        game.buyOrb(1, 1, "FROST");
+        assertEquals(300, first.gold);
+        assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 1, "FROST"));
+        game.buyOrb(1, 1, "FIRE");
+        assertEquals(0, first.gold);
+        assertEquals(3, first.orbPurchases);
+        assertEquals(1, second.orbPurchases);
+        game.surrender(1);
+        game.reset(1, true);
+        game.buyOrb(1, game.epoch, "FROST");
+        assertEquals(150, first.gold);
+        assertEquals(0, second.orbPurchases);
+    }
+
     @Test void inventoryGuardsBalanceUsesCurrentPositionAndResets() {
         start("VOLT", 1);
         game.join(2, "Watching");
@@ -37,6 +68,7 @@ class DefenseSummonsTest {
         assertThrows(IllegalArgumentException.class, () -> game.buyOrb(2, 1, "FIRE"));
         assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 1, "ELECTRIC"));
         assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 0, "FIRE"));
+        m.gold = 800;
         game.buyOrb(1, 1, "FIRE");
         game.buyOrb(1, 1, "WATER");
         game.buyOrb(1, 1, "FROST");

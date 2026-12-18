@@ -12,7 +12,7 @@ final class TowerDefense {
     static final class Member {
         final int id;
         final String name;
-        int team = -1, gold, sequence, charges;
+        int team = -1, gold, sequence, charges, orbPurchases;
         DefenseFishing.Attempt fishing;
         final Element[] inventory = new Element[3];
         final EnumSet<Element> unlocked = EnumSet.noneOf(Element.class);
@@ -419,7 +419,7 @@ final class TowerDefense {
         for (Member m : members.values()) {
             m.gold = training ? TRAINING_GOLD : START_GOLD * (start ? goldShares(m.team) : 1);
             m.fractionalGold = 0;
-            m.sequence = m.charges = 0;
+            m.sequence = m.charges = m.orbPurchases = 0;
             m.fishing = null;
             Arrays.fill(m.inventory, null);
             m.summoned.clear();
@@ -527,14 +527,16 @@ final class TowerDefense {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Cannot use or buy this orb.");
         }
-        var stats = content.balance().elementals().get(element);
+        var costs = content.balance().orbCosts();
         var slots = Arrays.asList(m.inventory);
         int slot = slots.indexOf(null);
-        if (stats == null || m.unlocked.contains(element) || m.summoned.contains(element)
-                || slots.contains(element) || slot < 0)
+        if (element == Element.NONE || m.unlocked.contains(element) || m.summoned.contains(element)
+                || slots.contains(element) || slot < 0 || m.orbPurchases >= costs.size())
             throw new IllegalArgumentException("Cannot use or buy this orb.");
-        if (m.gold < stats.cost()) throw new IllegalArgumentException("Not enough gold.");
-        m.gold -= stats.cost();
+        int cost = costs.get(m.orbPurchases);
+        if (m.gold < cost) throw new IllegalArgumentException("Not enough gold.");
+        m.gold -= cost;
+        m.orbPurchases++;
         m.inventory[slot] = element;
         dirty = true;
     }
@@ -919,7 +921,7 @@ final class TowerDefense {
 
     // Only structural changes require the roster, economy and built cells.
     record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass, int charges,
-                  Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
+                  int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
     record Building(int cell, String type, int level, int owner, double refund,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int disabledUntil,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Weakness weakness) {}
@@ -994,7 +996,7 @@ final class TowerDefense {
                 DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold,
-                        active(m) ? m.interest() : 0, m.flyClass, m.charges,
+                        active(m) ? m.interest() : 0, m.flyClass, m.charges, m.orbPurchases,
                         m.unlocked.clone(), m.summoned.clone(), Arrays.asList(m.inventory.clone()))).toList(), areas, frame(true), music);
     }
 }

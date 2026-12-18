@@ -269,6 +269,29 @@ class DefenseElementsTest {
         } finally { db.close(); }
     }
 
+    @Test void replacesLegacyElementPricesWithoutChangingOtherSettings(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("13").load().migrate();
+        ObjectNode saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        saved.remove("orbCosts");
+        for (var boss : saved.get("elementals")) ((ObjectNode) boss).put("cost", 45);
+        ((ObjectNode) saved.get("elementals").get("FIRE")).put("speed", 137);
+        saved.put("interestSeconds", 21);
+        try (var c = DriverManager.getConnection(url);
+             var insert = c.prepareStatement("INSERT INTO defense_balance(id, settings) VALUES (1, ?)")) {
+            insert.setString(1, saved.toString());
+            insert.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var balance = db.defenseSettings().block().balance();
+            assertEquals(DefenseBalance.DEFAULT.orbCosts(), balance.orbCosts());
+            assertEquals(137, balance.elementals().get(Element.FIRE).speed());
+            assertEquals(21, balance.interestSeconds());
+        } finally { db.close(); }
+    }
+
     @Test void olderBalanceGetsInterestIntervalWithoutResettingPrices(@TempDir Path temp) throws Exception {
         Path file = temp.resolve("game.sqlite");
         new AuthDatabase(file).close();

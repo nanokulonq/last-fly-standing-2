@@ -9,7 +9,7 @@ document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'NIKON', 'ARTHUR'] as const;
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
-const boss = { cost: 100, speed: 90, damage: 5, hpMultiplier: 12 };
+const boss = { speed: 90, damage: 5, hpMultiplier: 12 };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
   code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
@@ -19,7 +19,7 @@ const room: DefenseRoom = {
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
     balance: { enemyHp: 75, enemyHpMultiplier: 1, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
-      elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss },
+      orbCosts: [100, 200, 300], elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss },
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       water: [], electric: [], frost: [] },
     paths: [[{ x: 990, y: 274 }, { x: 990, y: 876 }, { x: 500, y: 876 }]], cells: [{ x: 2300, y: 2180 }],

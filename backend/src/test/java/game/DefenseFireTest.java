@@ -147,9 +147,9 @@ class DefenseFireTest {
         var fire = new java.util.ArrayList<>(defaults.fire());
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
         var bosses = new java.util.EnumMap<>(defaults.elementals());
-        bosses.put(Element.FIRE, new DefenseBalance.Elemental(75, 110, 8, 2.5));
+        bosses.put(Element.FIRE, new DefenseBalance.Elemental(110, 8, 2.5));
         var balance = new DefenseBalance(132, 1.275, 4, 5, fire, defaults.water(),
-                defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), bosses);
+                defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), List.of(75, 0, 330), bosses);
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();
