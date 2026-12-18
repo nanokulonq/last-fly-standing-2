@@ -124,6 +124,12 @@ final class TowerDefense {
             return model == EnemyType.VLAD && (tick - spawnedAt) % (13 * 60) >= 10 * 60;
         }
 
+        boolean driving(int tick) {
+            if (model != EnemyType.YARIK) return false;
+            int age = tick - spawnedAt;
+            return age >= 10 * 60 && age % (10 * 60) < 3 * 60;
+        }
+
         void advance(int tick) {
             if (reviveAt > tick) return;
             if (reviveAt == tick && reviveAt != 0) {
@@ -133,7 +139,7 @@ final class TowerDefense {
             }
             if (model == EnemyType.GOTH) hp = Math.min(type.hp(), hp + type.hp() * .07 * Engine.DT);
             if (attackAt != 0 || tick <= stunUntil) return;
-            travelTenths += tick <= slowUntil ? 7 : 10;
+            travelTenths += (tick <= slowUntil ? 7 : 10) * (driving(tick) ? 2 : 1);
             locate(tick);
         }
 
@@ -746,6 +752,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int reviveAt,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
@@ -771,7 +778,7 @@ final class TowerDefense {
                 Rewind rewind = c.history == null ? null : c.history.rewind;
                 enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp,
                         c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
-                        c.stunUntil > tick, c.slowUntil > tick, c.reviveAt, c.invulnerable(tick),
+                        c.stunUntil > tick, c.slowUntil > tick, c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }

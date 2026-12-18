@@ -4,9 +4,11 @@ import type { DefenseArt } from './DefenseArt';
 import { MentorRig } from './Mentor';
 import { AlexanderRig } from './MentorFinale';
 import { WalkerFigure } from './KirillDuo';
+import { YaroslavCar } from './Yaroslav';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Enemy = NonNullable<DefenseRoom['enemy']>;
+type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'stunned' | 'reviveAt' | 'driving'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -61,9 +63,9 @@ function walker(root: Container, parts: ReturnType<typeof walkerParts>, suitArm?
     const flowers = root.addChild(new Sprite(shirt));
     flowers.width = width; flowers.height = height;
     const step = gait(root, legs, 68, .3, 6);
-    return (distance: number, moving: boolean, _time: number, revived: boolean) => {
-      flowers.visible = !revived;
-      arm.visible = revived;
+    return (distance: number, moving: boolean, _time: number, effects: Effects) => {
+      flowers.visible = !effects.reviveAt;
+      arm.visible = !!effects.reviveAt;
       step(distance, moving);
       arm.rotation = -legs[1].rotation * .78;
     };
@@ -82,7 +84,19 @@ function character(root: Container, model: Enemy['model'], art: DefenseArt) {
   switch (model) {
     case 'TIMUR': return walker(root, art.timur);
     case 'KIRILL': return walker(root, art.kirill, art.arm);
-    case 'YARIK': return walker(root, art.yarik);
+    case 'YARIK': {
+      const figure = root.addChild(new Container());
+      const step = walker(figure, art.yarik);
+      const car = root.addChild(new YaroslavCar(art.car));
+      car.scale.set(.72);
+      car.pivot.y = -36;
+      return (distance: number, moving: boolean, time: number, effects: Effects) => {
+        figure.visible = !effects.driving;
+        car.visible = !!effects.driving;
+        if (car.visible) car.pose(distance / car.scale.x, moving ? .65 * Math.sin(distance * .05) : 0);
+        else step(distance, moving, time, effects);
+      };
+    }
     case 'ANDREY':
     case 'DIMA': {
       const actor = new WalkerFigure(model === 'DIMA' ? art.dima : art.andrey);
@@ -177,7 +191,7 @@ function motes(element: Element) {
 
 export class DefenseEnemy extends Container {
   private readonly body = new Container();
-  private readonly pose: (distance: number, moving: boolean, time: number, revived: boolean) => void;
+  private readonly pose: (distance: number, moving: boolean, time: number, effects: Effects) => void;
   private readonly walking: boolean;
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
@@ -211,7 +225,8 @@ export class DefenseEnemy extends Container {
   }
 
   update(time: number, walk: DefenseWalk, hit: boolean, arrival: number, attacking: boolean, flash: number,
-         burning = false, slowed = false, stunned = false, revived = false) {
+         effects: Effects = {}) {
+    const { burning = false, slowed = false, stunned = false } = effects;
     this.frost.visible = slowed;
     this.stars.visible = stunned;
     if (stunned) {
@@ -222,7 +237,7 @@ export class DefenseEnemy extends Container {
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
     if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
-    this.pose(walk.distance, !attacking && !stunned, time, revived);
+    this.pose(walk.distance, !attacking && !stunned, time, effects);
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking && !stunned) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));

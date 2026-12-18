@@ -4,10 +4,10 @@ import { DefenseView } from '../src/DefenseView';
 import { receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
 
 const app = new Application();
-await app.init({ width: 1080, height: 840, antialias: true });
+await app.init({ width: 1080, height: 1040, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
-const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'ARTHUR'] as const;
+const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'ARTHUR'] as const;
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
@@ -19,7 +19,7 @@ const room: DefenseRoom = {
       fire: [], water: [], electric: [], frost: [] },
     paths: [[{ x: 990, y: 274 }, { x: 990, y: 876 }, { x: 500, y: 876 }]], cells: [{ x: 0, y: 0 }], towers: [] },
   enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
-    { model, label: model, element: 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
+    { model, label: model, element: model === 'YARIK' ? 'ELECTRIC' : 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
 };
 receiveDefense(room);
 const view = new DefenseView(room, art);
@@ -38,6 +38,13 @@ app.ticker.add(clock => {
     for (const [id, model] of models.entries()) {
       const x = 1600 + id % 3 * 360, y = id < 3 ? 1190 : 1480;
       const e: typeof enemies[number] = { team: 0, route: 0, wave: id + 1, id, x, y, hp: id === 5 ? 150 : 75 };
+      if (model === 'YARIK') {
+        const cycle = tick % 600;
+        e.driving = cycle >= 210 && cycle < 390;
+        const distance = cycle + Math.min(180, Math.max(0, cycle - 210));
+        e.x = 1960 + (left.checked ? -1 : 1) * (distance - 390);
+        e.y = 1970;
+      }
       if (model === 'ARTHUR') {
         e.x = 1960 + (left.checked ? -1 : 1) * (phase - 180) * 2;
         e.y = 1740;
@@ -68,6 +75,6 @@ app.ticker.add(clock => {
     receiveFrame({ ...frame, enemies, shots, tick });
     last = tick;
   }
-  view.draw(room, 0, 1420, 1040, 1080, 840, null, -1, clock.deltaMS / 1000, -1);
+  view.draw(room, 0, 1420, 1040, 1080, 1040, null, -1, clock.deltaMS / 1000, -1);
 });
-document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur.';
+document.querySelector('#status')!.textContent = 'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik.';

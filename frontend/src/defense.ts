@@ -52,7 +52,7 @@ export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; slowed?: boolean; stunned?: boolean;
-    small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; rewind?: Point & { tick: number } })[];
+    small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };

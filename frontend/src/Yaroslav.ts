@@ -8,41 +8,56 @@ import type { KirillState } from './store';
 
 export const yaroslavTextures = sharedLoad(() => Promise.all([
   Assets.load<Texture>('/assets/kirill/vesta-cabriolet.svg'),
-  // Keep the original cabin crop while TD uses the entire figure.
+  // Both modes use the cabin crop. TD also loads the full figure for walking.
   Assets.load<Texture>('/assets/kirill/yaroslav-driver.svg').then(({ source, width }) =>
     new Texture({ source, frame: new Rectangle(0, 0, width, width * 166 / 136) })),
   Assets.load<Texture>('/assets/kirill/vesta-wheel.svg'),
 ] as const));
 
-export class YaroslavView {
-  readonly route = new Graphics();
-  readonly root = new Container();
-  private readonly ground = this.root.addChild(new Graphics());
-  private readonly rig = this.root.addChild(new Container());
-  private readonly cabin = this.rig.addChild(new Graphics());
+export class YaroslavCar extends Container {
   private readonly driver: Sprite;
   private readonly wheels: readonly [Sprite, Sprite];
-  private lastX = 0;
-  private lastY = 0;
-  private distance = 0;
 
   constructor([bodyArt, driverArt, wheelArt]: Awaited<ReturnType<typeof yaroslavTextures>>) {
-    this.cabin.ellipse(-12, -26, 59, 16).fill(0x362825).stroke({ color: 0x643819, width: 3 });
-    this.cabin.roundRect(-44, -51, 26, 29, 7).fill(0x693d31).stroke({ color: 0x38242a, width: 3 });
-    this.driver = this.rig.addChild(new Sprite(driverArt));
+    super();
+    const cabin = this.addChild(new Graphics());
+    cabin.ellipse(-12, -26, 59, 16).fill(0x362825).stroke({ color: 0x643819, width: 3 });
+    cabin.roundRect(-44, -51, 26, 29, 7).fill(0x693d31).stroke({ color: 0x38242a, width: 3 });
+    this.driver = this.addChild(new Sprite(driverArt));
     this.driver.anchor.set(.5, .93);
     this.driver.scale.set(.51);
     this.driver.position.set(-1, -21);
     const wheel = (x: number) => {
-      const sprite = this.rig.addChild(new Sprite(wheelArt));
+      const sprite = this.addChild(new Sprite(wheelArt));
       sprite.anchor.set(.5);
       sprite.position.set(x, 15);
       sprite.scale.set(.89);
       return sprite;
     };
     this.wheels = [wheel(-77), wheel(61)];
-    const body = this.rig.addChild(new Sprite(bodyArt));
+    const body = this.addChild(new Sprite(bodyArt));
     body.position.set(-128, -96);
+  }
+
+  pose(distance: number, bounce: number, facing = 1) {
+    this.y = -Math.abs(bounce) * 3;
+    this.rotation = facing * bounce * .033;
+    this.driver.rotation = bounce * .07;
+    for (const wheel of this.wheels) wheel.rotation = distance / 19;
+  }
+}
+
+export class YaroslavView {
+  readonly route = new Graphics();
+  readonly root = new Container();
+  private readonly ground = this.root.addChild(new Graphics());
+  private readonly rig: YaroslavCar;
+  private lastX = 0;
+  private lastY = 0;
+  private distance = 0;
+
+  constructor(art: Awaited<ReturnType<typeof yaroslavTextures>>) {
+    this.rig = this.root.addChild(new YaroslavCar(art));
     this.reset();
   }
 
@@ -83,11 +98,7 @@ export class YaroslavView {
     }
     this.rig.scale.set(facing * rx / 118, ry / 39);
     const speed = Math.min(1, roll / (Math.max(dt, .001) * 500));
-    const bounce = speed * Math.sin(this.distance * .19);
-    this.rig.y = -Math.abs(bounce) * 3;
-    this.rig.rotation = facing * bounce * .033;
-    this.driver.rotation = bounce * .07;
-    for (const wheel of this.wheels) wheel.rotation = this.distance / 19;
+    this.rig.pose(this.distance, speed * Math.sin(this.distance * .19), facing);
     this.route.visible = warning;
     if (!warning) return;
 

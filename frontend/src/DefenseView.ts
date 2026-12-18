@@ -431,7 +431,7 @@ export class DefenseView {
         const size = enemy.small ? .55 : 1;
         const maxHp = enemy.small ? wave.hp / 2 : wave.hp;
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), Math.hypot(x - door.x, y - door.y),
-          enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy.burning, enemy.slowed, enemy.stunned, !!enemy.reviveAt);
+          enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
         if (enemy.small) rig.scale.set(rig.scale.x * size);
         const bar = y + 58 * size;
         g.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);

@@ -187,6 +187,47 @@ class DefenseAbilitiesTest {
         assertEquals(72, v.hp);
     }
 
+    @Test void yarikDrivesForThreeSecondsEveryTenSecondsFromHisOwnSpawn() {
+        var y = spawn(YARIK, 30);
+        advance(599);
+        assertFalse(game.frame(true).enemies().getFirst().driving());
+        double before = y.y;
+        game.step();
+        assertEquals(before + 1, y.y, 1e-8);
+        var snapshot = game.snapshot("ABCDEF").frame();
+        assertTrue(snapshot.enemies().getFirst().driving());
+        assertFalse(snapshot.enemies().get(2).driving());
+        advance(179);
+        assertTrue(game.frame(false).enemies().getFirst().driving());
+        assertEquals(before + 180, y.y, 1e-8);
+        game.step();
+        assertFalse(game.frame(false).enemies().getFirst().driving());
+        assertEquals(before + 180.5, y.y, 1e-8);
+        advance(419);
+        assertFalse(game.frame(true).enemies().getFirst().driving());
+        game.step();
+        assertEquals(2, game.wave);
+        assertTrue(game.frame(true).enemies().getFirst().driving());
+        assertFalse(game.frame(true).enemies().getLast().driving());
+    }
+
+    @Test void yarikStillSlowsAndStunsWithoutExtendingTheDrive() {
+        var y = spawn(YARIK, 30);
+        advance(599);
+        double before = y.y;
+        y.stunUntil = game.tick + 60;
+        y.slowUntil = game.tick + 120;
+        advance(60);
+        assertEquals(before, y.y);
+        assertTrue(game.frame(true).enemies().getFirst().driving());
+        advance(60);
+        assertEquals(before + 42, y.y, 1e-8);
+        advance(60);
+        assertEquals(before + 102, y.y, 1e-8);
+        game.step();
+        assertEquals(before + 102.5, y.y, 1e-8);
+    }
+
     @Test void gothRegeneratesFractionallyWhileStunnedAndStopsAtMaximum() {
         var g = spawn(GOTH, 80);
         burn(g, 10);
