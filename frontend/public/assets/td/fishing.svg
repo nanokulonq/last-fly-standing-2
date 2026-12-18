@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="pond" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#3fb2c9"/>
+      <stop offset="1" stop-color="#14495a"/>
+    </radialGradient>
+    <clipPath id="badge"><circle cx="64" cy="64" r="52"/></clipPath>
+  </defs>
+  <circle cx="64" cy="68" r="58" fill="#060907" opacity=".55"/>
+  <circle cx="64" cy="64" r="58" fill="#101715"/>
+  <circle cx="64" cy="64" r="52" fill="url(#pond)" stroke="#9fe8f2" stroke-width="4"/>
+  <g clip-path="url(#badge)" fill="none" stroke="#c9f5ff" stroke-linecap="round" stroke-width="3" opacity=".55">
+    <path d="M14 92q10-6 20 0t20 0 20 0 20 0 20 0"/>
+    <path d="M22 104q10-6 20 0t20 0 20 0 20 0"/>
+  </g>
+  <path d="M22 26Q60 10 84 40" fill="none" stroke="#e5c07b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M84 40V64" fill="none" stroke="#f4f7f0" stroke-width="2"/>
+  <path d="M84 64v8a6 6 0 0 1-12 0" fill="none" stroke="#f4f7f0" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(52 76) rotate(-14)">
+    <path d="M-26 0c10-14 30-14 40 0-10 14-30 14-40 0z" fill="#ffb65a" stroke="#101715" stroke-width="3"/>
+    <path d="M14 0l12-10v20z" fill="#ff8953" stroke="#101715" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="-16" cy="-2" r="3" fill="#101715"/>
+    <path d="M-6-8q4 8 0 16" fill="none" stroke="#101715" stroke-width="2"/>
+  </g>
+</svg>
