@@ -237,7 +237,8 @@ class TowerDefenseTest {
         for (int x : new int[]{289, 419, 979, 1110}) build(1, 0, cell(x, 141));
         advance(OPENING_TICKS + 1);
         assertNull(game.lanes[0].enemies[0]);
-        assertEquals(4, game.frame(false).shots().size());
+        // Two hits on the left also deal 30 damage on the right, so the third shot clears the pair.
+        assertEquals(3, game.frame(false).shots().size());
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
         advance(30);
         assertEquals(2, game.lanes[0].kills);
