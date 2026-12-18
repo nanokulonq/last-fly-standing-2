@@ -137,9 +137,10 @@ class DefenseFireTest {
         var file = temp.resolve("game.sqlite");
         var db = new AuthDatabase(file);
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
-        var game = new TowerDefense(DefenseWaves.load());
-        game.join(1, "Player");
         var defaults = DefenseBalance.DEFAULT;
+        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1);
+        var game = new TowerDefense(new DefenseContent(TOWERS, timurWave::wave, defaults));
+        game.join(1, "Player");
         var fire = new java.util.ArrayList<>(defaults.fire());
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
         var settings = new DefenseBalance(132, 1.275, 5, fire, defaults.water(),
