@@ -6,7 +6,7 @@ import { categories, elements, fishingSpot, shopSpot, orbKeys, useDefense, type 
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
+type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E' | 'T') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
 
 function cellAt(room: DefenseRoom, { x, y }: Point) {
   return room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
@@ -49,8 +49,8 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const slot = orbKeys.findIndex(key => event.code === 'Key' + key);
     if (slot >= 0 && !event.repeat) controls.useSlot(slot);
     if (event.code === 'Escape') select(null);
-    if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE')) {
-      if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : 'E');
+    if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE' || event.code === 'KeyT')) {
+      if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : event.code === 'KeyE' ? 'E' : 'T');
       return;
     }
     const category = categories.find(e => event.code === 'Key' + elements[e].key);

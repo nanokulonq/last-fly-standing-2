@@ -265,6 +265,10 @@ public class GameServer implements WebSocketHandler {
                 game.upgrade(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
+            case "targetTower" -> {
+                game.target(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("targeting").asText());
+                return;
+            }
             case "sellTower" -> {
                 game.sell(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;

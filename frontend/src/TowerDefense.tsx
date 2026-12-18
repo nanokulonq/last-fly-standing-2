@@ -193,8 +193,13 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const stat = (base: number) => base > 0 && base * power < .01
     ? '<' + formatAmount(.01) : formatAmount(base * power);
   const owned = building && (building.owner === id || !room.players.some(p => p.id === building.owner));
-  function action(key: 'Q' | 'E') {
+  function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
+    if (key === 'T') {
+      send({ type: 'targetTower', team: me.team, epoch: room.epoch, cell: building.cell,
+        targeting: building.targeting === 'FIRST' ? 'NEAREST' : 'FIRST' });
+      return;
+    }
     if (key === 'Q' && (!next || me.gold < next.cost)) return;
     send({ type: key === 'Q' ? 'upgradeTower' : 'sellTower', team: me.team,
       epoch: room.epoch, cell: building.cell, level: building.level });
@@ -287,6 +292,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 <small>{t`${stat(next.attacksPerSecond)} attacks/s`}</small></span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
+            <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
+              <kbd>T</kbd><span>{t('Targeting')}<small>{building.targeting === 'FIRST'
+                ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
+            </button>
             <button className="td-sell" onClick={() => action('E')}>
               <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
