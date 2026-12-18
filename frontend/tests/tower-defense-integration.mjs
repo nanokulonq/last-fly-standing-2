@@ -41,8 +41,11 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
-  draft.elementals.FROST = { cost: 77, damage: 8, speed: 101, hpMultiplier: 3.25 };
-  for (const patch of [{ speed: 0 }, { hpMultiplier: -1 }, { damage: 101 }, { cost: -10 }]) {
+  draft.orbCosts = [77, 90, 43];
+  for (const orbCosts of [[], [100, 200], [1, 2, 3, 4], [1, -1, 3], [0, 1, 1000001], [1, 2.5, 3], [1, null, 3]])
+    assert.ok((await save({ ...draft, orbCosts })).failed);
+  draft.elementals.FROST = { damage: 8, speed: 101, hpMultiplier: 3.25 };
+  for (const patch of [{ speed: 0 }, { hpMultiplier: -1 }, { damage: 101 }, { cost: 77 }]) {
     const invalid = structuredClone(draft);
     Object.assign(invalid.elementals.FROST, patch);
     assert.ok((await save(invalid)).failed);
@@ -138,10 +141,19 @@ async function checkTowerBalance() {
     assert.equal(boss.route, 0);
     assert.deepEqual(admin.room.players[0].inventory, [null, null, null]);
     await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
+    assert.equal(admin.room.players[0].orbPurchases, 1);
+    host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'WATER' });
+    await admin.wait(c => c.room.players[0].orbPurchases === 2);
+    assert.equal(admin.room.players[0].gold, 43);
+    host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'ELECTRIC' });
+    await admin.wait(c => c.room.players[0].orbPurchases === 3);
+    assert.equal(admin.room.players[0].gold, 0);
+    assert.equal(admin.room.players[1].orbPurchases, 0);
     host.send({ type: 'surrender' });
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
     await host.wait(c => c.room.epoch > cell.epoch);
+    assert.equal(host.room.players[0].orbPurchases, 0);
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);

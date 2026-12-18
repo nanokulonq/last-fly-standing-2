@@ -115,6 +115,8 @@ function Orb({ element }: { element: Element }) {
 
 function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['players'][number]; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const prices = room.rules.balance.orbCosts;
+  const cost = prices[me.orbPurchases];
   useEffect(() => { dialog.current?.showModal(); }, []);
   return <dialog ref={dialog} className="td-shop panel" aria-labelledby="td-shop-title" onCancel={close}
     onClick={event => {
@@ -129,8 +131,14 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       <button className="text-button" aria-label={t('Close')} onClick={close}>✕</button>
     </div>
     <p>{t('Use an orb with Z, X or C to summon a boss at the nearest entrance. Defeat it to unlock its towers for yourself this match.')}</p>
+    <ol className="td-prices" aria-label={t('Orb prices by purchase order (gold)')}>
+      {prices.map((price, index) => <li key={index} aria-current={index === me.orbPurchases ? 'step' : undefined}>
+        <span>{t`Purchase ${index + 1}`}</span>
+        <b>{index < me.orbPurchases && '✓ '}{t`${formatAmount(price)} gold`}</b>
+      </li>)}
+    </ol>
     {categories.map(element => {
-      const { cost, hpMultiplier, damage } = room.rules.balance.elementals[element];
+      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
@@ -143,7 +151,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
           <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
         </div>
         {status ? <span role="status">{status}</span> :
-          <button className="secondary" disabled={me.gold < cost || !me.inventory.includes(null)}
+          <button className="secondary" disabled={cost === undefined || me.gold < cost || !me.inventory.includes(null)}
             aria-label={t`Buy orb · ${t(elements[element].name)}`}
             onClick={() => send({ type: 'buyOrb', epoch: room.epoch, element })}>
             {t`${formatAmount(cost)} gold`}

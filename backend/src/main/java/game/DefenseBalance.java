@@ -8,7 +8,7 @@ import static game.DefenseContent.*;
 /** Installation-wide saved values. A match keeps one immutable snapshot. */
 record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds, int burnSeconds, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
-                      int floodPercent, int bouncePercent, Map<Element, Elemental> elementals) {
+                      int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -20,15 +20,16 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 levels(180, 1, 35, 245, 1720, 17200),
                 levels(5000, .5, 50, 350, 2450, 24500),
                 levels(360, 1, 20, 210, 1470, 14700), 50, 50,
-                Map.of(Element.FIRE, new Elemental(100, 80, 5, 12),
-                        Element.ELECTRIC, new Elemental(100, 110, 5, 12),
-                        Element.FROST, new Elemental(100, 70, 5, 12),
-                        Element.WATER, new Elemental(100, 90, 5, 12)));
+                List.of(100, 200, 300),
+                Map.of(Element.FIRE, new Elemental(80, 5, 12),
+                        Element.ELECTRIC, new Elemental(110, 5, 12),
+                        Element.FROST, new Elemental(70, 5, 12),
+                        Element.WATER, new Elemental(90, 5, 12)));
     }
 
-    record Elemental(int cost, double speed, int damage, double hpMultiplier) {
+    record Elemental(double speed, int damage, double hpMultiplier) {
         Elemental {
-            if (cost < 0 || cost > 1_000_000 || !(speed > 0 && speed <= 5000)
+            if (!(speed > 0 && speed <= 5000)
                     || damage < 1 || damage > GOAL_HP || !(hpMultiplier > 0 && hpMultiplier <= 10000))
                 throw new IllegalArgumentException("Invalid defense settings.");
         }
@@ -46,6 +47,9 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 || Math.round(enemyHpMultiplier * 1000) / 1000.0 != enemyHpMultiplier
                 || water.size() != 4 || electric.size() != 4 || frost.size() != 4
                 || floodPercent < 0 || floodPercent > 100 || bouncePercent < 0 || bouncePercent > 100)
+            throw new IllegalArgumentException("Invalid defense settings.");
+        orbCosts = List.copyOf(orbCosts);
+        if (orbCosts.size() != 3 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
         if (!elementals.keySet().equals(Element.STRONG_AGAINST.keySet()))

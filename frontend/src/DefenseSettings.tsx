@@ -99,6 +99,7 @@ export function DefenseSettings() {
         const settings = structuredClone(saved);
         for (const key of ['enemyHp', 'enemyHpMultiplier', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
+        settings.orbCosts = data.getAll('orbCost').map(Number);
         for (const element of categories) {
           const boss = settings.elementals[element];
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
@@ -155,6 +156,15 @@ export function DefenseSettings() {
               })}
             </div>;
           })}
+          <fieldset hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-orb-costs">
+            <legend>{t('Orb prices by purchase order (gold)')}</legend>
+            <div className="td-globals">
+              {saved.orbCosts.map((cost, index) => <label key={index}>
+                {t`Purchase ${index + 1}`}
+                <input type="number" name="orbCost" required min={0} max={1000000} defaultValue={cost}/>
+              </label>)}
+            </div>
+          </fieldset>
           <div hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-levels">
             {categories.map(element => {
               const boss = saved.elementals[element];
@@ -163,7 +173,6 @@ export function DefenseSettings() {
                   step={step} defaultValue={boss[name]}/></label>;
               return <section key={element}>
                 <strong style={{ color: '#' + elements[element].color.toString(16) }}>{t(elementals[element].label)}</strong>
-                {field('cost', t('Orb cost'), 0, 1000000)}
                 {field('speed', t('Speed'), Number.MIN_VALUE, 5000, 'any')}
                 {field('damage', t('Goal damage'), 1, 100)}
                 {field('hpMultiplier', t('Wave HP multiplier'), Number.MIN_VALUE, 10000, 'any')}

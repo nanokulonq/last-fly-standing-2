@@ -17,6 +17,8 @@
 .td-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .td-globals { align-items: end; }
 .td-globals label { flex: 1; min-width: 0; }
+.td-orb-costs legend { color: #ffda78; font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+.td-editor .td-orb-costs .td-globals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .td-editor label { display: grid; gap: 4px; font-size: 13px; color: #c1ceb8; }
 .td-editor input, .td-editor select { color: white; font: inherit; font-size: 16px; font-weight: 700; min-width: 0; width: 100%; padding: 7px 10px; border: 1px solid #495d46; border-radius: 7px; background: #0e1811; }
 .td-editor input:focus, .td-editor select:focus { outline: 2px solid var(--lime); }
@@ -165,7 +167,10 @@
 .td-shop-title h2 { font-size: clamp(17px, 4vw, 24px); margin: 0 auto 0 0; }
 .td-shop-title b, .td-shop .secondary { color: #ffda78; }
 .td-shop.panel p { font-size: 14px; line-height: 1.5; color: #becdb7; margin: 12px 0; }
-.td-shop section { border-top: 1px solid #415348; padding: 14px 0; display: grid; align-items: center; gap: 14px; grid-template-columns: auto 1fr 108px; }
+.td-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; }
+.td-prices li { display: grid; gap: 3px; border: 1px solid #415348; padding: 6px; border-radius: 8px; font-size: 12px; text-align: center; color: #becdb7; }
+.td-prices [aria-current=step] { background: #373424; border-color: #ffda78; color: #ffda78; }
+.td-shop section { border-top: 1px solid #415348; padding: 10px 0; display: grid; align-items: center; gap: 14px; grid-template-columns: auto 1fr 108px; }
 .td-shop .td-orb { width: 44px; }
 .td-shop .td-orb svg { width: 27px; height: 27px; }
 .td-shop small { display: block; font-size: 13px; margin-top: 4px; color: #d7e5df; }
