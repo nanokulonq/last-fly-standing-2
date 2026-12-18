@@ -7,7 +7,7 @@ type Tab = Element | 'WAVES';
 const maxWaves = 128;
 const models: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
-  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl',
+  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur',
 };
 
 function readWaves(data: FormData) {

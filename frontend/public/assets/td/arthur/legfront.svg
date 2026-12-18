@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="105 208 79 100" width="79" height="100">
+<g stroke="#39292b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path d="M137 214 Q159 209 179 216 L178 249 Q162 256 135 249 L132 238 Z" fill="#487984"/>
+<path d="M164 216 L178 218 178 249 Q172 252 163 253Z" fill="#335965" stroke="none"/>
+<path d="M135 243 Q151 249 176 245" fill="none" stroke="#2d4e58" stroke-width="2"/>
+<path d="M141 219 Q137 226 137 235" fill="none" stroke="#7eb0ad" stroke-width="2.5"/>
+<path d="M140 251 L172 252 Q174 269 169 284 L139 284 Q142 270 140 251 Z" fill="#f2bb91"/>
+<path d="M159 255 L172 253 Q174 269 169 284 L159 284 Q161 271 159 255Z" fill="#d89b74" stroke="none"/>
+<path d="M144 276 Q155 279 164 274" fill="none" stroke="#d29371" stroke-width="2"/>
+<path d="M137 280 Q149 276 164 278 Q172 279 175 288 L175 296 Q173 301 164 301 L117 301 Q108 297 111 291 Q115 284 133 283Z" fill="#f6c49a"/>
+<path d="M153 280 Q165 277 171 282 L174 296 152 296 Z" fill="#37434b"/>
+<path d="M157 283 Q163 282 167 284" fill="none" stroke="#769194" stroke-width="3"/>
+<path d="M111 294 Q145 300 175 295 L175 299 Q173 305 118 303 Q110 302 111 294Z" fill="#292e35"/>
+<path d="M123 289 L122 294 M131 288 L130 294" fill="none" stroke="#c48964" stroke-width="1.4"/>
+</g>
+</svg>

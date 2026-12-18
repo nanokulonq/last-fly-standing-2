@@ -31,6 +31,105 @@ class DefenseAbilitiesTest {
         game.step();
     }
 
+    @Test void arthurSplitsOnceWithFreshEffectsAndHalfMaximumHpOnTheSameRoute() {
+        var a = spawn(ARTHUR, 120);
+        advance(15);
+        a.hp = 1;
+        a.slowUntil = game.tick + 100;
+        burn(a, 200);
+        assertEquals(520, game.members.get(1).gold);
+        assertEquals(20, game.shots.getLast().bounty());
+        var frame = game.frame(true);
+        assertEquals(4, frame.enemies().size());
+        var children = frame.enemies().stream().filter(TowerDefense.Target::small).toList();
+        assertEquals(3, children.size());
+        assertEquals(3, children.stream().map(TowerDefense.Target::x).distinct().count());
+        assertEquals(a.x, children.stream().mapToDouble(TowerDefense.Target::x).average().orElseThrow(), 1e-8);
+        for (var c : children) {
+            assertEquals(0, c.route());
+            assertEquals(1, c.wave());
+            assertFalse(c.slowed() || c.burning() || c.stunned());
+            assertEquals(37.5, c.hp());
+        }
+        game.step();
+        assertEquals(children.getFirst().y() + 2, game.frame(true).enemies().get(1).y(), 1e-8);
+        for (var c : lane.enemies) if (c != null && c.child != 0) {
+            assertEquals(0, c.bounty);
+            burn(c, c.hp);
+        }
+        assertEquals(1, game.frame(true).enemies().size());
+        assertEquals(4, lane.kills);
+        assertEquals(520, game.members.get(1).gold);
+        advance(60 - (game.tick - OPENING_TICKS));
+        assertEquals(0, game.frame(true).enemies().get(1).route());
+        assertEquals(1, game.frame(true).enemies().get(2).route());
+    }
+
+    @Test void simultaneousSplitsKeepTheWaveOpenUntilAllChildrenDie() {
+        var a = spawn(ARTHUR, 60);
+        advance(120);
+        int deadline = game.tick + AFTER_LAST_SPAWN_TICKS;
+        assertEquals(deadline, game.snapshot("ABCDEF").waveEndsAt());
+        for (var c : lane.enemies) if (c != null) {
+            c.nextBurn = game.tick + 1;
+            c.burnDamage = c.hp;
+        }
+        game.step();
+        var room = game.snapshot("ABCDEF");
+        assertEquals(0, room.spawnAt());
+        assertEquals(24, room.waveSize());
+        assertEquals(6, lane.kills);
+        assertEquals(18, room.frame().enemies().stream().map(TowerDefense.Target::id).distinct().count());
+        for (var c : lane.enemies) if (c != null) {
+            assertEquals(a.type.hp() / 2, c.hp);
+            c.nextBurn = game.tick + 1;
+            c.burnDamage = c.hp;
+        }
+        game.step();
+        assertEquals(24, lane.kills);
+        assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
+        assertTrue(game.frame(true).enemies().isEmpty());
+    }
+
+    @Test void childrenAtTheGoalWaitAFullAttackInterval() {
+        var a = spawn(ARTHUR, 1_000_000);
+        lane.nextPairAt = game.tick + 300;
+        lane.enemies[1].stunUntil = game.tick + 300;
+        game.step();
+        advance(58);
+        burn(a, a.hp);
+        assertEquals(3, game.frame(true).enemies().stream().filter(TowerDefense.Target::atGoal).count());
+        advance(59);
+        assertEquals(GOAL_HP, lane.hp);
+        game.step();
+        assertEquals(GOAL_HP - 3, lane.hp);
+    }
+
+    @Test void crowdedLaneReservesAllSplitsAndResumesReleasesWhenChildrenDie() {
+        game = new TowerDefense(new DefenseContent(TOWERS, n ->
+                new Wave(ARTHUR.enemy(Element.NONE, n, 60), DefenseWaves.MAX_PER_DOOR, 1)));
+        game.join(1, "Host");
+        game.reset(1, true);
+        advance(OPENING_TICKS + DefenseWaves.MAX_PER_DOOR);
+        lane = game.lanes[0];
+        int parents = TowerDefense.Lane.CAPACITY / 6 * 2;
+        assertEquals(parents, lane.spawned);
+        for (var c : lane.enemies) if (c != null) {
+            c.nextBurn = game.tick + 1;
+            c.burnDamage = c.hp;
+        }
+        game.step();
+        assertEquals(3 * parents, game.frame(true).enemies().size());
+        for (int i = 0; i < 6; i++) {
+            var c = lane.enemies[i];
+            c.nextBurn = game.tick + 1;
+            c.burnDamage = c.hp;
+        }
+        advance(2);
+        assertEquals(parents + 2, lane.spawned);
+        assertEquals(3 * parents - 4, game.frame(true).enemies().size());
+    }
+
     @Test void gravePausesTravelAndCannotBeHitOrPaidTwice() {
         var k = spawn(KIRILL, 60);
         k.slowUntil = game.tick + 100;
@@ -86,6 +185,47 @@ class DefenseAbilitiesTest {
         burn(v, 100);
         assertEquals(2, game.wave);
         assertEquals(72, v.hp);
+    }
+
+    @Test void yarikDrivesForThreeSecondsEveryTenSecondsFromHisOwnSpawn() {
+        var y = spawn(YARIK, 30);
+        advance(599);
+        assertFalse(game.frame(true).enemies().getFirst().driving());
+        double before = y.y;
+        game.step();
+        assertEquals(before + 1, y.y, 1e-8);
+        var snapshot = game.snapshot("ABCDEF").frame();
+        assertTrue(snapshot.enemies().getFirst().driving());
+        assertFalse(snapshot.enemies().get(2).driving());
+        advance(179);
+        assertTrue(game.frame(false).enemies().getFirst().driving());
+        assertEquals(before + 180, y.y, 1e-8);
+        game.step();
+        assertFalse(game.frame(false).enemies().getFirst().driving());
+        assertEquals(before + 180.5, y.y, 1e-8);
+        advance(419);
+        assertFalse(game.frame(true).enemies().getFirst().driving());
+        game.step();
+        assertEquals(2, game.wave);
+        assertTrue(game.frame(true).enemies().getFirst().driving());
+        assertFalse(game.frame(true).enemies().getLast().driving());
+    }
+
+    @Test void yarikStillSlowsAndStunsWithoutExtendingTheDrive() {
+        var y = spawn(YARIK, 30);
+        advance(599);
+        double before = y.y;
+        y.stunUntil = game.tick + 60;
+        y.slowUntil = game.tick + 120;
+        advance(60);
+        assertEquals(before, y.y);
+        assertTrue(game.frame(true).enemies().getFirst().driving());
+        advance(60);
+        assertEquals(before + 42, y.y, 1e-8);
+        advance(60);
+        assertEquals(before + 102, y.y, 1e-8);
+        game.step();
+        assertEquals(before + 102.5, y.y, 1e-8);
     }
 
     @Test void gothRegeneratesFractionallyWhileStunnedAndStopsAtMaximum() {

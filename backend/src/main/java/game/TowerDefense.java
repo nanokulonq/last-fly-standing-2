@@ -74,7 +74,7 @@ final class TowerDefense {
         final EnemyType model;
         private final History history;
         int reviveAt;
-        final int id, wave;
+        final int id, wave, routeIndex, child;
         final double bounty;
         double hp;
         int attackAt, segment;
@@ -87,17 +87,33 @@ final class TowerDefense {
         double x, y;
 
         Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty) {
+            this(type, tick, route, id, wave, bounty, 0);
+        }
+
+        private Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty, int child) {
             this.id = id;
+            this.child = child;
             this.wave = wave;
             this.bounty = bounty;
             this.route = route;
+            routeIndex = ROUTES.indexOf(route);
             x = route.getFirst().x();
             y = route.getFirst().y();
             this.type = type;
             model = EnemyType.valueOf(type.model());
             history = model == EnemyType.ALEXANDER ? new History(tick) : null;
-            hp = type.hp();
+            hp = maxHp();
             spawnedAt = tick;
+        }
+
+        double maxHp() { return child == 0 ? type.hp() : type.hp() * .5; }
+
+        Creep offspring(int tick, int id, int index) {
+            Creep copy = new Creep(type, tick, route, id, wave, 0, index);
+            copy.travelTenths = travelTenths;
+            copy.segment = segment;
+            copy.locate(tick);
+            return copy;
         }
 
         boolean targetable(int tick) {
@@ -106,6 +122,12 @@ final class TowerDefense {
 
         boolean invulnerable(int tick) {
             return model == EnemyType.VLAD && (tick - spawnedAt) % (13 * 60) >= 10 * 60;
+        }
+
+        boolean driving(int tick) {
+            if (model != EnemyType.YARIK) return false;
+            int age = tick - spawnedAt;
+            return age >= 10 * 60 && age % (10 * 60) < 3 * 60;
         }
 
         void advance(int tick) {
@@ -117,7 +139,7 @@ final class TowerDefense {
             }
             if (model == EnemyType.GOTH) hp = Math.min(type.hp(), hp + type.hp() * .07 * Engine.DT);
             if (attackAt != 0 || tick <= stunUntil) return;
-            travelTenths += tick <= slowUntil ? 7 : 10;
+            travelTenths += (tick <= slowUntil ? 7 : 10) * (driving(tick) ? 2 : 1);
             locate(tick);
         }
 
@@ -128,14 +150,19 @@ final class TowerDefense {
                 x = route.getLast().x();
                 y = route.getLast().y();
                 if (attackAt == 0) attackAt = tick + type.attackTicks();
-                return;
+            } else {
+                attackAt = 0;
+                while (route.get(segment + 1).distance() < distance) segment++;
+                Knot from = route.get(segment), to = route.get(segment + 1);
+                double t = (distance - from.distance()) / (to.distance() - from.distance());
+                x = from.x() + (to.x() - from.x()) * t;
+                y = from.y() + (to.y() - from.y()) * t;
             }
-            attackAt = 0;
-            while (route.get(segment + 1).distance() < distance) segment++;
-            Knot from = route.get(segment), to = route.get(segment + 1);
-            double t = (distance - from.distance()) / (to.distance() - from.distance());
-            x = from.x() + (to.x() - from.x()) * t;
-            y = from.y() + (to.y() - from.y()) * t;
+            // A compact triangle follows the same route progress, including at the exit.
+            if (child != 0) {
+                x += (child - 2) * 34;
+                y += child == 2 ? -46 : 32;
+            }
         }
 
         // Return true only on final death, regardless of the damage source.
@@ -155,9 +182,10 @@ final class TowerDefense {
     private record Flood(int due, double x, double y, int radius, double damage, int owner) {}
 
     static final class Lane {
-        // Room for two maximum-sized waves, even with arbitrarily slow custom enemies.
+        // Includes slots reserved for the children of living Arthurs.
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
-        int hp, kills, size, live, spawned, nextPairAt, nextId;
+        int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
+        final List<Creep> splits = new ArrayList<>();
         double clearedReward;
         Creep[] enemies = new Creep[0];
         final Turret[] towers = new Turret[CELLS.size()];
@@ -165,7 +193,12 @@ final class TowerDefense {
         // One shot per cell per tick at most, always removed after 30 ticks.
         final ArrayDeque<Flood> floods = new ArrayDeque<>();
 
-        void eliminate() { hp = size = live = 0; Arrays.fill(enemies, null); floods.clear(); }
+        void eliminate() {
+            hp = size = occupiedSlots = 0;
+            Arrays.fill(enemies, null);
+            floods.clear();
+            splits.clear();
+        }
 
         void beginWave(int tick, int waveSize) {
             kills = spawned = 0;
@@ -173,7 +206,7 @@ final class TowerDefense {
             nextPairAt = tick;
             for (Turret turret : towers) if (turret != null) turret.fireHits.clear();
             compact(false);
-            int capacity = Math.min(CAPACITY, live + waveSize);
+            int capacity = Math.min(CAPACITY, occupiedSlots + waveSize);
             if (enemies.length < capacity) enemies = Arrays.copyOf(enemies, capacity);
         }
 
@@ -193,14 +226,27 @@ final class TowerDefense {
         }
 
         void release(int tick, int wave, Wave definition, double bounty) {
-            if (tick < nextPairAt || spawned >= definition.size() || live + ROUTES.size() > CAPACITY) return;
+            if (tick < nextPairAt || spawned >= definition.size()) return;
+            // Reserve enough slots for every possible split, even through later waves.
+            int slots = ROUTES.size() * Math.max(1, definition.enemy().offspring());
+            if (occupiedSlots + slots > CAPACITY) return;
+            occupiedSlots += slots;
             if (size + ROUTES.size() > enemies.length) compact(true);
             for (var route : ROUTES) {
                 enemies[size++] = new Creep(definition.enemy(), tick, route, nextId++, wave, bounty);
-                live++;
                 spawned++;
             }
             nextPairAt = tick + definition.intervalTicks();
+        }
+
+        // Compact only after combat so a multi-target attack never changes slots mid-hit.
+        void splitAfterCombat(int tick) {
+            for (Creep parent : splits) {
+                int count = parent.type.offspring();
+                if (size + count > enemies.length) compact(true);
+                for (int i = 1; i <= count; i++) enemies[size++] = parent.offspring(tick, nextId++, i);
+            }
+            splits.clear();
         }
     }
 
@@ -303,7 +349,7 @@ final class TowerDefense {
         shots.clear();
         tick = wave = waveEndsAt = 0;
         currentWave = start ? content.wave().apply(1) : null;
-        waveSize = start ? currentWave.size() : 0;
+        waveSize = start ? currentWave.killCount() : 0;
         reward = waveReward(1);
         spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
@@ -442,7 +488,7 @@ final class TowerDefense {
             wave++;
             reward = waveReward(wave);
             bounty = reward / currentWave.countPerDoor();
-            waveSize = currentWave.size();
+            waveSize = currentWave.killCount();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
             for (Member m : members.values())
                 if (active(m)) m.charges += DefenseFishing.CHARGES_PER_WAVE * goldShares(m.team);
@@ -454,6 +500,7 @@ final class TowerDefense {
             if (lane.hp <= 0) continue;
             if (spawnAt == 0 && waveEndsAt == 0) lane.release(tick, wave, currentWave, bounty);
             fight(i, lane);
+            if (!lane.splits.isEmpty()) lane.splitAfterCombat(tick);
         }
         checkWave();
     }
@@ -636,16 +683,17 @@ final class TowerDefense {
                 if (ally == null || !ally.targetable(tick)) continue;
                 double dx = creep.x - ally.x, dy = creep.y - ally.y;
                 if (dx * dx + dy * dy <= TILE * TILE)
-                    ally.hp = Math.min(ally.type.hp(), ally.hp + ally.type.hp() * .2);
+                    ally.hp = Math.min(ally.maxHp(), ally.hp + ally.maxHp() * .2);
             }
             if (shots.size() < TEAMS * CELLS.size())
                 shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, 0, List.of(), null, TILE));
         }
-        lane.live--;
+        if (creep.child == 0 && creep.type.offspring() > 0) lane.splits.add(creep);
+        else lane.occupiedSlots--;
         if (spawnAt == 0 && creep.wave == wave) lane.kills++;
         dirty = true;
         Member owner = members.get(ownerId);
-        if (owner == null) return 0;
+        if (owner == null || creep.bounty == 0) return 0;
         owner.earn(creep.bounty);
         return creep.bounty;
     }
@@ -660,7 +708,7 @@ final class TowerDefense {
         for (Lane lane : lanes) {
             if (lane.hp <= 0) continue;
             alive = true;
-            if (lane.spawned < waveSize) allSpawned = false;
+            if (lane.spawned < currentWave.size()) allSpawned = false;
             if (lane.kills == waveSize) cleared = true;
         }
         if (!alive) {
@@ -697,11 +745,14 @@ final class TowerDefense {
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean small,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean atGoal,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean stunned,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int reviveAt,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
@@ -725,8 +776,9 @@ final class TowerDefense {
                 Creep c = lanes[i].enemies[slot];
                 if (c == null) continue;
                 Rewind rewind = c.history == null ? null : c.history.rewind;
-                enemies.add(new Target(i, c.id, c.wave, c.id % ROUTES.size(), c.x, c.y, c.hp, c.nextBurn != 0,
-                        c.stunUntil > tick, c.slowUntil > tick, c.reviveAt, c.invulnerable(tick),
+                enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp,
+                        c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
+                        c.stunUntil > tick, c.slowUntil > tick, c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }
