@@ -2,7 +2,7 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { categories, elements, fishingSpot, shopSpot, orbKeys, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
+import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, orbKeys, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
@@ -51,6 +51,13 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (event.code === 'Escape') select(null);
     if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE' || event.code === 'KeyT')) {
       if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : event.code === 'KeyE' ? 'E' : 'T');
+      return;
+    }
+    const index = purchaseKeys.findIndex(key => event.code === 'Key' + key);
+    if (typeof controls.choice === 'string' && index >= 0) {
+      const tower = catalog(room.rules.towers, controls.choice)[index];
+      const me = room.players.find(p => p.id === id)!;
+      if (!event.repeat && tower && me.gold >= tower.cost && !missingElement(tower, me.unlocked)) select(tower);
       return;
     }
     const category = categories.find(e => event.code === 'Key' + elements[e].key);
@@ -116,7 +123,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       select(built && controls.choice !== cell ? cell : null);
       return;
     }
-    if (cell < 0) return;
+    if (cell < 0 || controls.choice.dual === 'THERMAL' && overlapsThermal(room, team, cell, controls.choice.range)) return;
     send({ type: 'build', epoch: room.epoch, team, cell, tower: controls.choice.id });
     select(null);
   }

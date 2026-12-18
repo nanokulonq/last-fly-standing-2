@@ -1,5 +1,6 @@
 package game;
 
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -8,7 +9,8 @@ import static game.DefenseContent.*;
 /** Installation-wide saved values. A match keeps one immutable snapshot. */
 record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds, int burnSeconds, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
-                      int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals) {
+                      int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
+                      Map<Dual, List<DualLevel>> dual) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -24,7 +26,24 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 Map.of(Element.FIRE, new Elemental(80, 5, 12),
                         Element.ELECTRIC, new Elemental(110, 5, 12),
                         Element.FROST, new Elemental(70, 5, 12),
-                        Element.WATER, new Elemental(90, 5, 12)));
+                        Element.WATER, new Elemental(90, 5, 12)),
+                Map.of(Dual.THERMAL, List.of(
+                        new DualLevel(150, 2, 360, 1000, 0, 2, 0),
+                        new DualLevel(1050, 2, 360, 3000, 0, 4, 0),
+                        new DualLevel(7350, 2, 360, 9000, 0, 7, 0),
+                        new DualLevel(73500, 2, 360, 27000, 0, 15, 0)),
+                        Dual.SUPERCONDUCTOR, dualLevels(110, 2, 390, 0, 320, 0),
+                        Dual.TIDE, dualLevels(180, 1.2, 400, 150, 0, 0),
+                        Dual.PLASMA, dualLevels(125, 1.5, 380, 210, 450, 45),
+                        Dual.STORM, dualLevels(105, 1, 420, 150, 65, 0),
+                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55)));
+    }
+
+    private static List<DualLevel> dualLevels(int hit, double rate, int range, int radius, int skill, int burn) {
+        return List.of(new DualLevel(hit, rate, range, 1000, radius, skill, burn),
+                new DualLevel(hit * 7, rate, range, 3000, radius, skill * 7, burn * 7),
+                new DualLevel(hit * 49, rate, range, 9000, radius, skill * 49, burn * 49),
+                new DualLevel(hit * 490, rate, range, 27000, radius, skill * 490, burn * 490));
     }
 
     record Elemental(double speed, int damage, double hpMultiplier) {
@@ -54,6 +73,15 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         elementals = Map.copyOf(elementals);
         if (!elementals.keySet().equals(Element.STRONG_AGAINST.keySet()))
             throw new IllegalArgumentException("Invalid defense settings.");
+        var tiers = new EnumMap<Dual, List<DualLevel>>(Dual.class);
+        for (Dual type : Dual.values()) {
+            var levels = dual.get(type);
+            if (levels == null || levels.size() != 4 ||
+                    type == Dual.THERMAL && levels.stream().anyMatch(l -> l.skillDamage > 100))
+                throw new IllegalArgumentException("Invalid defense settings.");
+            tiers.put(type, List.copyOf(levels));
+        }
+        dual = Map.copyOf(tiers);
         fire = List.copyOf(fire);
         water = List.copyOf(water);
         electric = List.copyOf(electric);
@@ -61,6 +89,27 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
     }
 
     int interestTicks() { return interestSeconds * 60; }
+
+    // Thermal Shock uses a percentage of maximum HP. Other skills use flat damage.
+    record DualLevel(int damage, double attacksPerSecond, int range, int cost,
+                     int effectRadius, int skillDamage, int burnDamage) {
+        DualLevel {
+            validate(damage, range, effectRadius, cost, attacksPerSecond);
+            if (skillDamage < 0 || skillDamage > 1_000_000 || burnDamage < 0 || burnDamage > 1_000_000)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
+    }
+
+    Tower tier(Tower base, int index) {
+        if (base.dual() != null) return tower(base.dual(), index);
+        return base.basic() ? tower(base.element(), index) : base;
+    }
+
+    Tower tower(Dual type, int index) {
+        var tier = dual.get(type).get(index);
+        return new Tower(type.name(), type.label, type.damage, tier.cost, tier.range, tier.damage,
+                60 / tier.attacksPerSecond, type);
+    }
 
     Tower tower(Element element, int index) {
         return switch (element) {

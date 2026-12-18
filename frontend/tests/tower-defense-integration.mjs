@@ -41,6 +41,16 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  draft.dual.THERMAL[0].range = 432;
+  draft.dual.STEAM[3].burnDamage = 5432;
+  for (const patch of [{ skillDamage: 101 }, { attacksPerSecond: 0 }, { cost: -1 }, { range: 5001 }]) {
+    const invalid = structuredClone(draft);
+    Object.assign(invalid.dual.THERMAL[0], patch);
+    assert.ok((await save(invalid)).failed);
+  }
+  const missing = structuredClone(draft);
+  delete missing.dual.STORM;
+  assert.ok((await save(missing)).failed);
   draft.orbCosts = [77, 90, 43];
   for (const orbCosts of [[], [100, 200], [1, 2, 3, 4], [1, -1, 3], [0, 1, 1000001], [1, 2.5, 3], [1, null, 3]])
     assert.ok((await save({ ...draft, orbCosts })).failed);
@@ -69,7 +79,8 @@ async function checkTowerBalance() {
   draft.frost[3].cost = 6000;
   draft.floodPercent = 35;
   draft.bouncePercent = 45;
-  await rejected(host, { type: 'saveDefenseSettings', settings: { balance: draft, waves }, role: 'admin' });
+  // Stay below the non-admin frame limit to exercise the permission check itself.
+  await rejected(host, { type: 'saveDefenseSettings', settings: {}, role: 'admin' });
   assert.ok((await save({ ...draft, enemyHp: 1.5 })).failed);
   for (const enemyHpMultiplier of [0.99, 1.1234, 10.001])
     assert.ok((await save({ ...draft, enemyHpMultiplier })).failed);
@@ -106,6 +117,8 @@ async function checkTowerBalance() {
     assert.equal(admin.room.enemy.model, 'MENTOR');
     assert.equal(admin.room.waveSize, 14);
     assert.deepEqual(admin.room.rules.balance, draft);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'THERMAL').range, 432);
+    assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 6);
     assert.equal(admin.room.rules.interestTicks, 720);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);

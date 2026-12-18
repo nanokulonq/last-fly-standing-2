@@ -66,7 +66,8 @@ final class AuthDatabase {
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
                     UPDATE defense_balance SET settings=json_patch(?, settings)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
-                      AND (json_type(settings,'$.orbCosts') IS NULL OR
+                      AND (json_type(settings,'$.dual') IS NULL OR
+                           json_type(settings,'$.orbCosts') IS NULL OR
                            json_type(settings,'$.elementals') IS NULL OR
                            json_type(settings,'$.interestSeconds') IS NULL OR
                            json_type(settings,'$.enemyHpMultiplier') IS NULL OR

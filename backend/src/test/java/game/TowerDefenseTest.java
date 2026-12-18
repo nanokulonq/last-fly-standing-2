@@ -113,7 +113,7 @@ class TowerDefenseTest {
             custom.chooseClass(1, fly.name());
             for (Tower tower : TOWERS) {
                 custom.reset(1, true);
-                if (tower.element() != fly.element) {
+                if (tower.dual() != null || tower.element() != fly.element) {
                     assertThrows(IllegalArgumentException.class, () -> custom.build(1, custom.epoch, 0, 0, tower.id()));
                     assertEquals(500, custom.members.get(1).gold);
                     custom.surrender(1);
@@ -207,7 +207,7 @@ class TowerDefenseTest {
         assertThrows(IllegalArgumentException.class, () -> build(2, 0, -1));
         assertThrows(IllegalArgumentException.class, () -> game.build(2, game.epoch, 0, 1, "OTHER"));
         assertEquals(250, game.members.get(2).gold);
-        assertTrue(TOWERS.stream().allMatch(t -> t.cost() == 175));
+        assertTrue(TOWERS.stream().filter(Tower::basic).allMatch(t -> t.cost() == 175));
         assertEquals(75, game.members.get(1).gold);
         assertThrows(IllegalArgumentException.class, () -> build(1, 0, 10));
         build(2, 0, 10);

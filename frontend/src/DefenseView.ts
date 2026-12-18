@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, towerKeys, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, dualIds, levelsFor, overlapsThermal, type Dual, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
+import { drawZone, dualShot } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -51,7 +52,7 @@ function idleAim(p: Point, paths: Point[][]) {
 }
 
 type Mount = { base: Graphics; head: Container; range: number; color: number; born: number; fired: number;
-  type: string; level: number; element: Element };
+  type: string; dual?: Dual; level: number; element: Element };
 
 function flyHead(texture: Texture) {
   const head = new Container();
@@ -88,6 +89,7 @@ function lightning(sprite: Sprite, from: Point, to: Point, fade: number, scale: 
 class AreaView extends Container {
   readonly ward: Ward;
   readonly pads = new Graphics();
+  readonly fields = new Graphics();
   readonly mounts = new Map<number, Mount>();
   readonly crowd = new Container();
   readonly healthBars = new Graphics();
@@ -98,14 +100,14 @@ class AreaView extends Container {
   readonly enemies = new Map<number, Enemy>();
   private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
-  readonly previews = new Map<Element, { root: Container; base: Graphics }>();
+  readonly previews = new Map<Element | Dual, { root: Container; base: Graphics }>();
   readonly structures = new Container();
   readonly shots = new Container();
   readonly fishing: Sprite;
   readonly shop: Graphics;
   private usedShots = 0;
   private buildings?: DefenseRoom['areas'][number]['towers'];
-  highlighted = false;
+  highlighted: Tower | null = null;
 
   constructor(readonly art: DefenseArt, room: DefenseRoom, readonly team: number) {
     super();
@@ -117,8 +119,8 @@ class AreaView extends Container {
     this.fishing = this.addChild(new Sprite(art.fishing));
     this.fishing.anchor.set(.5);
     this.fishing.visible = false;
-    this.addChild(this.pads, this.structures);
-    for (const element of categories) {
+    this.addChild(this.fields, this.pads, this.structures);
+    for (const element of [...categories, ...dualIds]) {
       const base = pedestal();
       const root = this.addChild(new Container());
       root.addChild(base, flyHead(art.towers[element][0]));
@@ -127,7 +129,7 @@ class AreaView extends Container {
       this.previews.set(element, { root, base });
     }
     this.addChild(this.crowd, this.healthBars, this.bosses, this.shots, this.overlay);
-    this.refresh(room, false, 0);
+    this.refresh(room, null, 0);
   }
 
   resetCrowd(activeWave: number) {
@@ -156,7 +158,7 @@ class AreaView extends Container {
     return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type));
   }
 
-  refresh(room: DefenseRoom, highlighted: boolean, now: number) {
+  refresh(room: DefenseRoom, highlighted: Tower | null, now: number) {
     const { cells, towers, paths } = room.rules;
     const buildings = room.areas[this.team].towers;
     if (this.buildings === buildings && highlighted === this.highlighted) return;
@@ -169,14 +171,14 @@ class AreaView extends Container {
       if (current?.type === type && current.level === level) { remaining.delete(cell); continue; }
       const p = cells[cell], tower = towers.find(t => t.id === type)!;
       const { element } = tower;
-      const tier = room.rules.balance[towerKeys[element]][level - 1];
+      const tier = levelsFor(room.rules.balance, tower)[level - 1];
       const parts = this.previews.get(element)!;
       const base = this.structures.addChild(parts.base.clone());
-      const head = this.structures.addChild(flyHead(this.art.towers[element][level - 1]));
+      const head = this.structures.addChild(flyHead(this.art.towers[tower.dual ?? element][level - 1]));
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, level, base, head, element, range: tier.range,
+      this.mounts.set(cell, { type, dual: tower.dual, level, base, head, element, range: tier.range,
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -186,6 +188,7 @@ class AreaView extends Container {
       this.mounts.delete(cell);
     }
     if (highlighted) cells.forEach((cell, i) => {
+      if (highlighted.dual === 'THERMAL' && overlapsThermal(room, this.team, i, highlighted.range)) return;
       if (!this.mounts.has(i)) pad(this.pads, cell, colors[this.team]);
     });
   }
@@ -371,7 +374,11 @@ export class DefenseView {
       }
       layer.resetCrowd(room.spawnAt ? 0 : room.wave);
       const flash = layer.ward.update(time, area.hp, spawning);
-      layer.refresh(room, !!selected && mine === team && area.hp > 0, now);
+      layer.refresh(room, mine === team && area.hp > 0 ? selected : null, now);
+      layer.fields.clear();
+      if (area.hp) for (const zone of defenseWorld.zones.values()) {
+        if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3);
+      }
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
       layer.shop.visible = layer.fishing.visible = false;
@@ -402,8 +409,10 @@ export class DefenseView {
       }
 
       if (layer.highlighted && selected && hover >= 0) {
-        const { x, y } = cells[hover], color = elements[selected.element].color;
-        const preview = layer.previews.get(selected.element)!.root;
+        const { x, y } = cells[hover];
+        const blocked = selected.dual === 'THERMAL' && overlapsThermal(room, team, hover, selected.range);
+        const color = blocked ? 0xff4343 : elements[selected.element].color;
+        const preview = layer.previews.get(selected.dual ?? selected.element)!.root;
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
         preview.position.set(x, y);
         preview.visible = true;
@@ -424,9 +433,21 @@ export class DefenseView {
           wave.radius / 168 * (1 - .85 * fade ** 3), Math.min(1, fade * 2), wave.healing ? 0 : (1 - fade) * .8);
       }
       for (const beam of beams) if (beam.team === team) {
+        if (beam.cell < 0) {
+          const fade = 1 - (now - beam.started) / BEAM_MS;
+          if (fade <= 0) continue;
+          let from: Point = beam;
+          for (const link of beam.links ?? []) {
+            const to = impact(layer, link, beam.tick);
+            hits.add(link.target);
+            lightning(layer.effect(layer.art.shots.ELECTRIC), from, to, fade, .8);
+            from = to;
+          }
+          continue;
+        }
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (!mount) continue;
-        const duration = mount.element === 'ELECTRIC' ? BEAM_MS : PROJECTILE_MS;
+        const duration = !mount.dual && mount.element === 'ELECTRIC' ? BEAM_MS : PROJECTILE_MS;
         const elapsed = now - beam.started;
         if (elapsed >= duration) continue;
         if (mount.fired < beam.started) {
@@ -436,7 +457,10 @@ export class DefenseView {
         const fade = 1 - elapsed / duration;
         const texture = layer.art.shots[mount.element], end = impact(layer, beam, beam.tick);
         const scale = .42 + mount.level * .055;
-        if (mount.element === 'ELECTRIC') {
+        if (mount.dual) {
+          dualShot(g, mount.dual, cell, end, 1 - fade, beam.hot, beam.burst);
+          if (fade <= .28 || mount.dual === 'SUPERCONDUCTOR') hits.add(beam.target);
+        } else if (mount.element === 'ELECTRIC') {
           hits.add(beam.target);
           lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
           for (const link of beam.links ?? [])
