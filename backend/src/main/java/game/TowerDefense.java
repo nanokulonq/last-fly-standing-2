@@ -56,10 +56,12 @@ final class TowerDefense {
 
         void rewindIfReady(Creep c, int tick) {
             if (tick < readyAt || c.hp > c.type.hp() * .1) return;
+            int sample = tick % WINDOW;
+            if (health[sample] <= c.hp) return;
             rewind = new Rewind(tick, c.x, c.y);
             readyAt = tick + COOLDOWN;
-            c.hp = health[tick % WINDOW];
-            c.travelTenths = travel[tick % WINDOW];
+            c.hp = health[sample];
+            c.travelTenths = travel[sample];
             c.segment = 0;
             c.locate(tick);
         }

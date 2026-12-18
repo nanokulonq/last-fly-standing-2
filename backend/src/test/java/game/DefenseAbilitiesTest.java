@@ -128,6 +128,27 @@ class DefenseAbilitiesTest {
         assertEquals(0, lane.kills);
     }
 
+    @Test void rewindStaysReadyUntilTheHistoricalHealthIsStrictlyHigher() {
+        var a = spawn(ALEXANDER, 20);
+        advance(899);
+        burn(a, 70);
+        advance(2);
+        double returnY = a.y;
+        advance(297);
+        double before = a.y;
+        game.step(); // Cooldown ends with 5 HP both now and five seconds ago.
+        assertNull(game.frame(true).enemies().getFirst().rewind());
+        assertTrue(a.y > before);
+        a.hp = 7; // A heal makes the previous sample worse.
+        burn(a, 1);
+        assertEquals(6, a.hp);
+        assertNull(game.frame(true).enemies().getFirst().rewind());
+        burn(a, 2);
+        assertEquals(5, a.hp);
+        assertEquals(returnY, a.y);
+        assertEquals(game.tick, game.frame(true).enemies().getFirst().rewind().tick());
+    }
+
     @Test void lethalHitDuringInitialCooldownKillsAlexander() {
         var a = spawn(ALEXANDER, 60);
         advance(1198);
