@@ -229,7 +229,7 @@ async function checkArthur(editor, original) {
     m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(host.room.waveSize, 8);
   assert.ok(host.room.spawnAt > 0);
-  assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 120 + 120);
+  assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 120);
   assert.equal(host.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty).length, 2);
 }
 
@@ -256,7 +256,7 @@ try {
   await rejected(host, { type: 'fishCast', epoch });
   assert.equal(host.room.waveSize, 60);
   assert.equal(host.room.waveEndsAt, 0);
-  assert.equal(host.room.areas[0].waveGold, 120);
+  assert.ok(host.room.areas.every(a => !('waveGold' in a)));
   assert.equal(host.room.rules.interestTicks, 900);
   assert.equal(host.room.rules.interestPercent, 2);
   assert.ok(host.room.players.every(p => p.gold === 500 && p.interest === 10));
@@ -353,7 +353,6 @@ try {
   await guest.wait(c => c.room.players[1].flyClass === 'AQUARIUS');
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
-  assert.equal(spectator.room.areas[0].waveGold, 120);
   assert.equal(spectator.room.areas[0].kills, 0);
   assert.ok(spectator.room.players.every(p => p.gold === 500));
   assert.equal(spectator.room.frame.actors.length, 2);
@@ -379,14 +378,12 @@ try {
   guest.send({ type: 'start', training: true });
   await spectator.wait(c => c.room.state === 'PLAYING' && c.room.training);
   assert.ok(spectator.room.players.every(p => p.gold === 100_000 && p.interest === 2_000));
-  assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   await rejected(guest, { type: 'start', training: true });
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.state === 'PLAYING' && !c.room.training && c.room.frame.actors.length === 12);
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
-  assert.ok(spectator.room.areas.every(a => a.waveGold === 60));
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
   if (process.env.GAME_TEST_AUTH_URL) await checkTowerBalance();
   console.log('Tower Defense room, shuffle, movement, construction, fishing, spectating, host migration, restart and capacity passed');

@@ -69,7 +69,7 @@ class DefenseWavesTest {
         assertEquals(preview, game.snapshot("ABCDEF").enemy());
     }
 
-    @Test void changingSizesAndRepeatedModelsUseMatchWaveForHpAndBothRewards() throws IOException {
+    @Test void changingSizesAndRepeatedModelsUseMatchWaveForHpAndBounties() throws IOException {
         var content = load("[" + FIRST + "," + SECOND + "]");
         var tower = new Tower("TEST", "Test", Element.FIRE, 100, 10000, 1000, 1);
         var game = new TowerDefense(new DefenseContent(List.of(tower), content.wave()));
@@ -86,18 +86,18 @@ class DefenseWavesTest {
         assertEquals(0, game.spawnAt);
         advance(game, 6 * 15);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        for (var member : game.members.values()) assertEquals(270, member.gold);
+        for (var member : game.members.values()) assertEquals(210, member.gold);
         assertEquals("KIRILL", game.snapshot("ABCDEF").enemy().model());
         advance(game, BREAK_TICKS + 1);
         assertEquals(2, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.lanes[0].kills);
         advance(game, 3 * 60 + 1);
-        for (var member : game.members.values()) assertEquals(402, member.gold);
+        for (var member : game.members.values()) assertEquals(276, member.gold);
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
         assertEquals(150 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(555, member.gold); // 402 × 1.02 + 145.2
+        for (var member : game.members.values()) assertEquals(354, member.gold); // 276 × 1.02 + 72.6
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }
@@ -130,7 +130,7 @@ class DefenseWavesTest {
         int before = game.members.get(1).gold;
         game.step();
         assertEquals(deadline + 3 * 60, game.spawnAt);
-        assertEquals(before + 120, game.members.get(1).gold);
+        assertEquals(before, game.members.get(1).gold);
         var preview = game.snapshot("ABCDEF");
         assertEquals(0, preview.waveEndsAt());
         assertEquals("KIRILL", preview.enemy().model());
@@ -238,10 +238,9 @@ class DefenseWavesTest {
         game.leave(2);
         game.step();
         assertTrue(game.frame(true).enemies().isEmpty());
-        assertEquals(270, game.members.get(1).gold);
+        assertEquals(150, game.members.get(1).gold);
         assertEquals(0, game.frame(false).shots().getLast().bounty());
         assertEquals(2, game.snapshot("ABCDEF").areas().getFirst().kills());
-        assertEquals(120, game.snapshot("ABCDEF").areas().getFirst().waveGold());
     }
 
     @Test void invalidConfigurationFailsWithoutFallingBackToBundledWaves() {

@@ -140,13 +140,13 @@ class TowerDefenseTest {
         for (int i = 0; i < OPENING_TICKS + BREAK_TICKS + 2; i++) custom.step();
         var snapshot = custom.snapshot("ABCDEF");
         assertEquals(extra, snapshot.rules().towers().getLast());
-        assertEquals(240, snapshot.players().getFirst().gold()); // 240 earned before the first interest payment.
+        assertEquals(120, snapshot.players().getFirst().gold()); // Two kills before the first interest payment.
         assertEquals(2, snapshot.frame().enemies().size());
         assertEquals(boss, snapshot.enemy());
         for (var target : snapshot.frame().enemies()) assertEquals(150, target.hp());
     }
 
-    @Test void paysOnlyAfterLastPair() {
+    @Test void lastPairPaysOnlyItsBounties() {
         join(1); game.chooseClass(1, "AQUARIUS"); game.reset(1, true);
         game.members.get(1).gold = 2 * ELECTRIC.cost();
         for (int x : new int[]{289, 1110}) game.build(1, game.epoch, 0, cell(x, 141), "WATER_BASIC");
@@ -158,7 +158,7 @@ class TowerDefenseTest {
         int before = game.members.get(1).gold;
         game.step();
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(before + 4 + 120, game.members.get(1).gold);
+        assertEquals(before + 4, game.members.get(1).gold);
         assertEquals(60, game.snapshot("ABCDEF").areas().getFirst().kills());
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
@@ -237,7 +237,7 @@ class TowerDefenseTest {
         assertEquals(120, game.frame(false).enemies().size());
     }
 
-    @Test void firstClearStartsPreparationForEveryoneAndPaysEachSurvivorExactlyOnce() {
+    @Test void firstClearStartsPreparationForEveryoneWithoutPayingSurvivors() {
         join(3); game.reset(1, true);
         game.members.get(1).gold = 4 * ELECTRIC.cost();
         for (int x : new int[]{289, 419, 979, 1110}) build(1, 0, cell(x, 141));
@@ -257,13 +257,13 @@ class TowerDefenseTest {
         assertEquals(60, game.lanes[0].kills);
         assertEquals(0, game.lanes[1].kills);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(builder + 4 + 60, game.members.get(1).gold);
-        assertEquals(teammate + 60, game.members.get(2).gold);
-        assertEquals(other + 120, game.members.get(3).gold);
+        assertEquals(builder + 4, game.members.get(1).gold);
+        assertEquals(teammate, game.members.get(2).gold);
+        assertEquals(other, game.members.get(3).gold);
         var survivor = game.lanes[1].enemies[59];
         double y = survivor.y;
         game.leave(2);
-        assertEquals(60, game.snapshot("ABCDEF").areas().getFirst().waveGold());
+        assertEquals(60, game.snapshot("ABCDEF").areas().getFirst().kills());
         advance(BREAK_TICKS);
         assertEquals(2, game.wave);
         assertEquals(64, game.frame(false).enemies().size());
@@ -271,7 +271,7 @@ class TowerDefenseTest {
         assertTrue(survivor.y > y);
         assertEquals(60, game.lanes[1].enemies[60].id);
         assertEquals(0, game.lanes[1].kills);
-        assertEquals(other + 120, game.members.get(3).gold);
+        assertEquals(other, game.members.get(3).gold);
     }
 
     @Test void bothAttackOneGoalAndOnlyLastLossEndsPlay() {
