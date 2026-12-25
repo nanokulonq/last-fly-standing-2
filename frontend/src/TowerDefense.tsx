@@ -221,7 +221,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const power = building?.weakness?.factor ?? 1;
   const stat = (base: number) => base > 0 && base * power < .01
     ? '<' + formatAmount(.01) : formatAmount(base * power);
-  const owned = building && (building.owner === id || !room.players.some(p => p.id === building.owner));
+  const owned = building?.owner === id;
   function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
     if (key === 'T') {

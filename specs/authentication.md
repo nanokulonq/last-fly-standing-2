@@ -45,7 +45,7 @@ Production cookies are host-only, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
 
 ## Socket lifecycle and ownership
 
-Before upgrade, `/ws` requires the exact configured public Origin (scheme/hostname/port), an unexpired session and a completed profile; failures return 401/403. Bind the verified account, username and session deadline to the connection. Joining the same room from another socket of that account is rejected. Reconnect authenticates again and creates a new game member under [multiplayer](multiplayer.md).
+Before upgrade, `/ws` requires the exact configured public Origin (scheme/hostname/port), an unexpired session and a completed profile; failures return 401/403. Bind the verified account, username and session deadline to the connection. Joining the same room from another socket of that account is rejected. Reconnect authenticates again. [Room membership](multiplayer.md#membership-and-host) determines whether the account resumes a seat.
 
 Combat commands and ticks never access SQLite. Pre-match [Tower Defense settings and start](tower-defense.md#saved-balance) use the asynchronous database worker. The pulse checks the bound deadline/revocation flag, using ordinary disconnect cleanup. Logout/session rotation revoke that local session's sockets. Room/host permissions remain checked per command. Manual SQL deletion of a session affects subsequent HTTP/handshakes; live revocation is owned by logout/rotation and the bound deadline.
 

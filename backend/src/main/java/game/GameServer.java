@@ -43,6 +43,7 @@ public class GameServer implements WebSocketHandler {
     static final class Peer {
         AuthSession auth;
         PendingDefenseSettings settings;
+        int defenseId; // Stable across reconnects. Both peer maps remain keyed by socket ID.
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
@@ -146,19 +147,25 @@ public class GameServer implements WebSocketHandler {
                     do { room.code = code(); } while (rooms.containsKey(room.code));
                 } else {
                     room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
+                    // A join can be queued before the pulse has collected closed sockets.
+                    if (room != null && room.defense != null) {
+                        room.peers.values().stream().filter(peer -> expired(peer, p.lastSeen)).toList().forEach(this::disconnect);
+                        if (room.peers.isEmpty()) room = null;
+                    }
                     if (room == null) throw new IllegalArgumentException("Room not found. Check your invite link.");
                 }
-                if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
-                    throw new IllegalArgumentException("You are already in this room in another tab.");
-                if (room.defense != null) room.defense.join(p.id, p.auth.username);
-                else {
+                if (room.defense != null) {
+                    p.defenseId = room.defense.join(p.id, p.auth.username, p.auth.userId);
+                } else {
+                    if (room.peers.values().stream().anyMatch(member -> member.auth != null && member.auth.userId == p.auth.userId))
+                        throw new IllegalArgumentException("You are already in this room in another tab.");
                     Engine.Player joined = room.engine.join(p.id, p.auth.username, p.auth.userId);
                     joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selectedFor(joined.kit.kind);
                 }
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 p.auth.inRoom = true;
                 boolean snapshot = room.defense == null && room.state() != Engine.State.LOBBY;
-                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", p.id, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
+                p.send(json.writeValueAsString(Map.of("type", "welcome", "id", room.defense == null ? p.id : p.defenseId, "snapshot", snapshot, "binaryVersion", p.binaryVersion,
                         "canEditSettings", room.defense == null ? p.auth.canEditSettings() : p.auth.canEditDefense())));
                 broadcast(room);
                 if (snapshot) p.send(room.engine.snapshotFrame(p.binaryVersion == 2));
@@ -214,14 +221,14 @@ public class GameServer implements WebSocketHandler {
     private void defenseCommand(Peer p, String type, JsonNode m) throws com.fasterxml.jackson.core.JsonProcessingException {
         TowerDefense game = p.room.defense;
         switch (type) {
-            case "team" -> game.choose(p.id, integer(m, "team"));
-            case "class" -> game.chooseClass(p.id, m.path("class").asText());
-            case "shuffle" -> game.shuffle(p.id);
+            case "team" -> game.choose(p.defenseId, integer(m, "team"));
+            case "class" -> game.chooseClass(p.defenseId, m.path("class").asText());
+            case "shuffle" -> game.shuffle(p.defenseId);
             case "start" -> {
-                game.requireReset(p.id);
+                game.requireReset(p.defenseId);
                 if (p.room.start != null) return;
                 boolean training = m.path("training").booleanValue();
-                if (authDatabase == null) game.start(p.id, defenseContent, training);
+                if (authDatabase == null) game.start(p.defenseId, defenseContent, training);
                 else {
                     var request = new PendingDefenseSettings(p, authDatabase.defenseSettings().toFuture());
                     p.room.start = new PendingDefenseStart(request, training);
@@ -254,45 +261,45 @@ public class GameServer implements WebSocketHandler {
             }
             case "lobby" -> {
                 if (p.room.start != null) return;
-                game.reset(p.id, false);
+                game.reset(p.defenseId, false);
             }
-            case "surrender" -> game.surrender(p.id);
+            case "surrender" -> game.surrender(p.defenseId);
             case "build" -> {
-                game.build(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText());
+                game.build(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText());
                 return;
             }
             case "upgradeTower" -> {
-                game.upgrade(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
+                game.upgrade(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
             case "targetTower" -> {
-                game.target(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("targeting").asText());
+                game.target(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("targeting").asText());
                 return;
             }
             case "sellTower" -> {
-                game.sell(p.id, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
+                game.sell(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
             case "buyOrb" -> {
-                game.buyOrb(p.id, integer(m, "epoch"), m.path("element").asText());
+                game.buyOrb(p.defenseId, integer(m, "epoch"), m.path("element").asText());
                 return;
             }
             case "useOrb" -> {
-                game.useOrb(p.id, integer(m, "epoch"), integer(m, "slot"), m.path("element").asText());
+                game.useOrb(p.defenseId, integer(m, "epoch"), integer(m, "slot"), m.path("element").asText());
                 return;
             }
             case "fishCast" -> {
-                p.send(json.writeValueAsString(game.cast(p.id, integer(m, "epoch"), System.nanoTime())));
+                p.send(json.writeValueAsString(game.cast(p.defenseId, integer(m, "epoch"), System.nanoTime())));
                 return;
             }
             case "fishHook" -> {
                 if (!m.path("elapsed").isNumber()) throw new IllegalArgumentException("Invalid message or settings.");
-                p.send(json.writeValueAsString(game.hook(p.id, integer(m, "attempt"), m.path("elapsed").doubleValue(), System.nanoTime())));
+                p.send(json.writeValueAsString(game.hook(p.defenseId, integer(m, "attempt"), m.path("elapsed").doubleValue(), System.nanoTime())));
                 return;
             }
             case "move" -> {
                 if (m.path("x").isNumber() && m.path("y").isNumber())
-                    game.move(p.id, integer(m, "epoch"), integer(m, "seq"), m.path("x").doubleValue(), m.path("y").doubleValue());
+                    game.move(p.defenseId, integer(m, "epoch"), integer(m, "seq"), m.path("x").doubleValue(), m.path("y").doubleValue());
                 return;
             }
             default -> throw new IllegalArgumentException("Unknown message type.");
@@ -325,13 +332,13 @@ public class GameServer implements WebSocketHandler {
         if (!start.request.result.isDone()) return;
         room.start = null;
         Peer p = start.request.peer;
-        if (p.closed || p.room != room || p.id != room.defense.host || !p.auth.valid()) return;
+        if (p.closed || p.room != room || p.defenseId != room.defense.host || !p.auth.valid()) return;
         DefenseSettings settings = start.request.completed();
         if (settings == null) {
             p.send(json.writeValueAsString(Map.of("type", "error", "message", "Could not load defense settings.")));
             return;
         }
-        room.defense.start(p.id, settings.content(), start.training);
+        room.defense.start(p.defenseId, settings.content(), start.training);
         broadcast(room);
     }
 
@@ -352,14 +359,17 @@ public class GameServer implements WebSocketHandler {
         return SettingsPatch.read(json, node, previous);
     }
 
+    private static boolean expired(Peer p, long now) {
+        return p.closed || p.auth != null && !p.auth.valid() || now - p.lastSeen > 20_000_000_000L
+                || p.room == null && now - p.connected > 15_000_000_000L;
+    }
+
     void pulse() {
         try {
             long now = System.nanoTime(); accumulator += Math.min(.1, (now - lastTick) / 1e9); lastTick = now;
             for (int i = 0; i < 2048; i++) { Runnable cmd = commands.poll(); if (cmd == null) break; cmd.run(); }
             for (Peer p : new ArrayList<>(peers.values())) {
-                if (p.auth != null && !p.auth.valid()) p.closed = true;
-                if (now - p.lastSeen > 20_000_000_000L || (p.room == null && now - p.connected > 15_000_000_000L)) p.closed = true;
-                if (p.closed) disconnect(p);
+                if (expired(p, now)) disconnect(p);
                 else if (p.settings != null && p.settings.result.isDone()) {
                     sendDefenseSettings(p, p.settings.completed());
                     p.settings = null;
@@ -455,7 +465,7 @@ public class GameServer implements WebSocketHandler {
         if (p.auth != null) { p.auth.inRoom = false; p.auth.inMatch = false; }
         if (p.room != null) {
             Room room = p.room; room.peers.remove(p.id); p.room = null;
-            if (room.defense != null) room.defense.leave(p.id); else room.engine.leave(p.id);
+            if (room.defense != null) room.defense.leave(p.defenseId); else room.engine.leave(p.id);
             if (room.peers.isEmpty()) rooms.remove(room.code); else broadcast(room);
         }
     }

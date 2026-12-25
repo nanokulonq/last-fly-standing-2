@@ -385,6 +385,11 @@ try {
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.enemies.some(e => e.id === 3)));
   const next = spectator.messages.find(m => m.type === 'defense' && m.enemies.some(e => e.id === 3));
   assert.deepEqual(next.enemies.filter(e => e.team === 0).map(e => e.id), [1, 2, 3]);
+  const originalId = host.id;
+  await host.close();
+  await guest.wait(c => c.room.host === guest.id && c.room.players[0].online === false);
+  assert.equal(guest.room.areas[0].towers[0].owner, originalId);
+  assert.ok(guest.room.areas[0].hp > 0);
   await spectator.wait(c => c.room.frame.tick >= c.room.rules.interestTicks, 15000);
   assert.equal(spectator.room.players[2].interest, 0);
   for (const player of spectator.room.players.slice(0, 2)) {
@@ -393,8 +398,28 @@ try {
     assert.ok(Math.abs(player.interest - balance * 1.02 * .02) < 1e-8);
   }
   assert.equal(host.frames, 0);
+  host.room = null;
+  host.messages = [];
+  await host.open();
+  host.send({ type: 'join', code: guest.room.code });
+  await host.wait(c => c.room);
+  assert.equal(host.id, originalId);
+  assert.equal(host.room.host, guest.id);
+  assert.equal(host.room.epoch, epoch);
+  assert.equal(host.room.players.length, 3);
+  const restored = host.room.players[0];
+  assert.equal(restored.online, true);
+  assert.equal(restored.team, 0);
+  assert.equal(restored.flyClass, 'AQUARIUS');
+  assert.ok(restored.gold >= spectator.room.players[0].gold);
+  assert.equal(restored.charges, 5);
+  assert.equal(host.room.frame.actors[0].x, 1200);
+  host.send({ type: 'move', epoch, seq: 1, x: 1300, y: 600 });
+  await host.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x > 1200));
+  host.send({ type: 'sellTower', team: 0, cell, level: 1, epoch });
+  await guest.wait(c => c.room.areas[0].towers.length === 0);
   await host.close();
-  await guest.wait(c => c.room.host === guest.id);
+  await guest.wait(c => !c.room.players[0].online);
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
   spectator.send({ type: 'class', class: 'AQUARIUS' });
@@ -434,7 +459,7 @@ try {
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
   if (process.env.GAME_TEST_AUTH_URL) await checkTowerBalance();
-  console.log('Tower Defense room, shuffle, movement, construction, fishing, spectating, host migration, restart and capacity passed');
+  console.log('Tower Defense room, shuffle, movement, construction, fishing, spectating, reconnect, host migration, restart and capacity passed');
 } finally {
   await Promise.all(clients.map(c => c.close()));
 }

@@ -547,7 +547,7 @@ export class DefenseView {
         const v = y - 59 + 4 * Math.sin(time * 4);
         g.poly([x - 11, v, x + 11, v, x, v + 13]).fill(color).stroke({ width: 2, color: ink });
       }
-      this.label(player.name, layer.x + x, layer.y + y + 67, color);
+      this.label(player.online ? player.name : `${player.name} · ${t('Offline')}`, layer.x + x, layer.y + y + 67, color);
     }
     for (const payout of bounties) {
       const layer = this.areas[payout.team];

@@ -133,7 +133,7 @@ export type DefenseRoom = {
   enemyTypes: Record<number, EnemyType>;
   rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
-  players: { id: number; name: string; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
+  players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];
   areas: { hp: number; kills: number; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     targeting?: 'FIRST';

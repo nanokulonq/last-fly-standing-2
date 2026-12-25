@@ -11,7 +11,9 @@ import static game.DefenseMap.*;
 final class TowerDefense {
     static final class Member {
         final int id;
-        final String name;
+        final long userId;
+        String name;
+        boolean online = true;
         int team = -1, gold, sequence, charges, orbPurchases;
         DefenseFishing.Attempt fishing;
         final Element[] inventory = new Element[3];
@@ -21,7 +23,7 @@ final class TowerDefense {
         DefenseClass flyClass = DefenseClass.VOLT;
         double x, y, targetX, targetY;
 
-        Member(int id, String name) { this.id = id; this.name = name; }
+        Member(int id, String name, long userId) { this.id = id; this.name = name; this.userId = userId; }
 
         double interest() { return (gold + fractionalGold) * INTEREST_PERCENT / 100; }
 
@@ -48,7 +50,8 @@ final class TowerDefense {
         // Identity survives slot compaction. A removed or replaced enemy is never found again.
         Creep locked;
         private double powerBeforeHit;
-        int owner, invested, disabledUntil;
+        final int owner;
+        int invested, disabledUntil;
         double readyAt;
         final BitSet fireHits = new BitSet();
         boolean hot;
@@ -361,11 +364,24 @@ final class TowerDefense {
     }
 
     void join(int id, String name) {
+        join(id, name, id);
+    }
+
+    int join(int id, String name, long userId) {
+        // A reserved seat already counts towards capacity. Keep its ID for every pending effect.
+        for (Member m : members.values()) if (m.userId == userId) {
+            if (m.online) throw new IllegalArgumentException("You are already in this room in another tab.");
+            m.online = true;
+            m.name = name;
+            if (host == 0) host = m.id;
+            return m.id;
+        }
         if (members.size() >= TEAMS * TEAM_SIZE) throw new IllegalArgumentException("This room is full (12 players).");
-        if (members.isEmpty()) host = id;
-        Member member = new Member(id, name);
+        if (host == 0) host = id;
+        Member member = new Member(id, name, userId);
         members.put(id, member);
         if (state == Engine.State.LOBBY) seat(member);
+        return id;
     }
 
     private int count(int team) {
@@ -415,13 +431,17 @@ final class TowerDefense {
     }
 
     void leave(int id) {
-        Member m = members.remove(id);
-        if (m == null) return;
-        if (host == id) host = members.keySet().stream().findFirst().orElse(0);
-        if (state == Engine.State.PLAYING && m.team >= 0 && count(m.team) == 0) {
-            lanes[m.team].eliminate();
-            checkWave();
+        Member m = members.get(id);
+        if (m == null || !m.online) return;
+        m.online = false;
+        if (state != Engine.State.PLAYING || m.team < 0) members.remove(id);
+        else {
+            m.targetX = m.x;
+            m.targetY = m.y;
+            m.sequence = 0;
+            m.fishing = null;
         }
+        if (host == id) host = members.values().stream().filter(p -> p.online).mapToInt(p -> p.id).findFirst().orElse(0);
     }
 
     void requireReset(int id) {
@@ -474,8 +494,14 @@ final class TowerDefense {
     void surrender(int id) {
         if (id != host) throw new IllegalArgumentException("Only the host can do that.");
         if (state != Engine.State.PLAYING) throw new IllegalArgumentException("No match is running.");
+        defeat();
+    }
+
+    private void defeat() {
         state = Engine.State.DEFEAT;
+        members.values().removeIf(m -> !m.online);
         shots.clear();
+        dirty = true;
     }
 
     boolean active(Member m) {
@@ -551,7 +577,7 @@ final class TowerDefense {
                 || cell < 0 || cell >= CELLS.size())
             throw new IllegalArgumentException("Cannot change this tower.");
         Turret turret = lanes[team].towers[cell];
-        if (turret == null || (turret.owner != id && members.containsKey(turret.owner)))
+        if (turret == null || turret.owner != id)
             throw new IllegalArgumentException("Cannot change this tower.");
         return turret;
     }
@@ -590,7 +616,6 @@ final class TowerDefense {
         turret.type = next;
         turret.invested += next.cost();
         turret.level++;
-        turret.owner = id;
         dirty = true;
     }
 
@@ -1096,8 +1121,7 @@ final class TowerDefense {
             if (lane.kills == waveSize) cleared = true;
         }
         if (!alive) {
-            state = Engine.State.DEFEAT;
-            dirty = true;
+            defeat();
             return;
         }
         if (spawnAt != 0) return;
@@ -1114,7 +1138,7 @@ final class TowerDefense {
     }
 
     // Only structural changes require the roster, economy and built cells.
-    record Player(int id, String name, int team, int gold, double interest, DefenseClass flyClass, int charges,
+    record Player(int id, String name, boolean online, int team, int gold, double interest, DefenseClass flyClass, int charges,
                   int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
     record Building(int cell, String type, int level, int owner, double refund,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
@@ -1202,7 +1226,7 @@ final class TowerDefense {
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,
                 DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
-                members.values().stream().map(m -> new Player(m.id, m.name, m.team, m.gold,
+                members.values().stream().map(m -> new Player(m.id, m.name, m.online, m.team, m.gold,
                         active(m) ? m.interest() : 0, m.flyClass, m.charges, m.orbPurchases,
                         m.unlocked.clone(), m.summoned.clone(), Arrays.asList(m.inventory.clone()))).toList(), areas, frame(true), music);
     }

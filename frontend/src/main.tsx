@@ -18,7 +18,7 @@ import { DEFAULT_MUSIC_VOLUME, useBackgroundMusic } from './useBackgroundMusic';
 import { loadVolume, MUSIC_VOLUME_KEY, saveVolume, SOUND_VOLUME_KEY } from './audioPreferences.mjs';
 import { DEFAULT_SOUND_VOLUME, mountGameSounds, setSoundVolume } from './gameSounds';
 import { BrunoPhase, FightPhase, KirillPhase, isBrunoActive } from './protocol.mjs';
-import { disconnect, metrics, send, useGame, world } from './store';
+import { connect, disconnect, metrics, send, useGame, world } from './store';
 import { LanguageSwitch, useLanguage } from './LanguageSwitch';
 import { KeyBindingSettings, useBoundKey } from './KeyBindingSettings';
 import './style.css';
@@ -330,7 +330,15 @@ function App() {
       ? <DefenseLobby room={defense} invite={<Invite code={defense.code}/>} musicVolume={musicVolume}/>
       : <DefenseMatch key={defense.epoch} room={defense} Confirmation={SurrenderConfirmation} musicVolume={musicVolume}/>
       : !classic ? <Entry/> : classic.state === 'LOBBY' ? <Lobby {...audio}/> : <Match {...audio}/>}
-    {room && !connected && <div className="results-backdrop disconnected"><section className="panel"><h2>{t("Connection lost")}</h2><p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p><button className="primary" onClick={() => disconnect()}>{t("Back to start")}</button></section></div>}
+    {room && !connected && <div className="results-backdrop disconnected"><section className="panel">
+      <h2>{t("Connection lost")}</h2>
+      <p>{error ? errorText(error) : t('Your connection to the room has closed.')}</p>
+      {defense && <button className="primary" onClick={() => {
+        disconnect(false);
+        void connect(defense.code);
+      }}>{t('Reconnect')}</button>}
+      <button className={defense ? 'text-button' : 'primary'} onClick={() => disconnect()}>{t("Back to start")}</button>
+    </section></div>}
     </div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

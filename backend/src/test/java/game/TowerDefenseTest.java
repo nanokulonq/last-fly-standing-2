@@ -182,6 +182,48 @@ class TowerDefenseTest {
         assertEquals(12, game.frame(false).enemies().size());
     }
 
+    @Test void reconnectReservesTheFullSeatAndPersonalProgressButResetsSocketInput() {
+        join(12);
+        game.chooseClass(1, "AQUARIUS");
+        game.reset(1, true);
+        var m = game.members.get(1);
+        m.gold = TRAINING_GOLD;
+        int cell = CELLS.size() - 1;
+        game.build(1, game.epoch, 0, cell, "WATER_BASIC");
+        game.buyOrb(1, game.epoch, "FIRE");
+        advance(OPENING_TICKS);
+        game.move(1, game.epoch, 42, 900, 600);
+        game.step();
+        game.cast(1, game.epoch, 0);
+        double x = m.x;
+        int gold = m.gold;
+        game.leave(1);
+        assertEquals(2, game.host);
+        assertFalse(game.snapshot("ABCDEF").players().getFirst().online());
+        assertThrows(IllegalArgumentException.class, () -> game.sell(2, game.epoch, 0, cell, 1));
+        assertThrows(IllegalArgumentException.class, () -> game.join(13, m.name, 999));
+        advance(DefenseBalance.DEFAULT.interestTicks() - game.tick);
+        assertEquals(x, m.x);
+        assertEquals((int) (gold * 1.02), m.gold);
+        assertEquals(1, game.join(14, "Renamed", 1));
+        assertSame(m, game.members.get(1));
+        assertEquals(12, game.members.size());
+        assertTrue(m.online);
+        assertEquals("Renamed", m.name);
+        assertEquals(0, m.team);
+        assertEquals(DefenseClass.AQUARIUS, m.flyClass);
+        assertEquals(Element.FIRE, m.inventory[0]);
+        assertEquals(2, m.charges);
+        assertNull(m.fishing);
+        assertEquals(2, game.host);
+        assertThrows(IllegalArgumentException.class, () -> game.join(15, "Other", 1));
+        game.move(1, game.epoch, 1, 900, 600);
+        game.step();
+        assertTrue(m.x < x);
+        game.sell(1, game.epoch, 0, cell, 1);
+        assertNull(game.lanes[0].towers[cell]);
+    }
+
     @Test void startingGoldUsesEachFinalTeamRosterAndDoesNotChangeOnDeparture() {
         join(3);
         game.reset(1, true);
@@ -297,11 +339,12 @@ class TowerDefenseTest {
         assertTrue(remaining.stream().anyMatch(e -> e.wave() > 1));
         assertEquals(0, game.lanes[1].kills);
         int eliminated = game.members.get(3).gold;
-        advance(DefenseBalance.DEFAULT.interestTicks());
-        assertEquals(eliminated, game.members.get(3).gold);
         assertThrows(IllegalArgumentException.class, () -> build(3, 1, 9));
         game.leave(1); game.leave(2);
         assertEquals(3, game.host);
+        assertEquals(Engine.State.PLAYING, game.state);
+        advance(DefenseBalance.DEFAULT.interestTicks());
+        assertEquals(eliminated, game.members.get(3).gold);
         assertEquals(Engine.State.DEFEAT, game.state);
         game.reset(3, true);
         advance(OPENING_TICKS + travel + GOAL_HP / 2 * FIRST.attackTicks());
@@ -459,7 +502,7 @@ class TowerDefenseTest {
         assertEquals(x, p.x); assertEquals(y, p.y);
     }
 
-    @Test void spectatorsCannotMoveOrKeepAnAreaAlive() {
+    @Test void spectatorCannotMoveAndOfflineDefenderStillHasToProtectTheGoal() {
         join(1); game.choose(1, 5); game.reset(1, true);
         game.join(2, "Waiting");
         game.move(2, game.epoch, 1, 100, 100);
@@ -469,7 +512,12 @@ class TowerDefenseTest {
         assertEquals(1, game.frame(true).actors().size());
         assertEquals(5, game.frame(true).enemies().getFirst().team());
         game.leave(1);
+        assertEquals(Engine.State.PLAYING, game.state);
+        assertEquals(2, game.host);
+        int travel = (int)Math.ceil(ROUTES.getFirst().getLast().distance() * 60.0 / FIRST.speed());
+        advance(travel + GOAL_HP * FIRST.attackTicks());
         assertEquals(Engine.State.DEFEAT, game.state);
+        assertFalse(game.members.containsKey(1));
         game.reset(2, false);
         assertEquals(0, game.members.get(2).team);
     }
@@ -525,7 +573,8 @@ class TowerDefenseTest {
         assertEquals(18, quick.members.get(3).charges);
         quick.leave(2);
         for (int i = 0; i < waveTicks; i++) quick.step();
-        assertEquals(15, quick.members.get(1).charges);
+        assertEquals(9, quick.members.get(1).charges);
+        assertEquals(9, quick.members.get(2).charges);
         quick.surrender(1); quick.reset(1, true);
         assertEquals(0, quick.members.get(1).charges);
         assertNull(quick.members.get(1).fishing);
