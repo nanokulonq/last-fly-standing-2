@@ -7,6 +7,43 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LeaveRoomTest {
+    @Test void defenseReconnectCollectsClosedSocketsAndNeverRevivesAnEmptyRoom() throws Exception {
+        GameServer server = new GameServer(); server.shutdown();
+        assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
+        var host = connection(server, 1, 101);
+        server.command(host, "{\"type\":\"create\",\"game\":\"TOWER_DEFENSE\"}");
+        var room = host.room;
+        String join = "{\"type\":\"join\",\"code\":\"" + room.code + "\"}";
+        server.command(host, "{\"type\":\"start\"}");
+        var spectator = connection(server, 2, 102);
+        server.command(spectator, join);
+        host.closed = true;
+        var back = connection(server, 3, 101);
+        server.command(back, join);
+        server.disconnect(host);
+        assertTrue(host.closed);
+        assertFalse(host.auth.inRoom);
+        assertSame(room, back.room);
+        assertEquals(1, back.defenseId);
+        assertEquals(2, room.defense.host);
+        assertTrue(room.defense.members.get(1).online);
+        server.command(back, "{\"type\":\"leave\"}");
+        assertFalse(room.defense.members.get(1).online);
+        assertEquals(Engine.State.PLAYING, room.state());
+        spectator.closed = true;
+        var late = connection(server, 4, 101);
+        server.command(late, join);
+        assertNull(late.room);
+        assertTrue(server.rooms.isEmpty());
+    }
+
+    private GameServer.Peer connection(GameServer server, int id, long userId) {
+        var p = new GameServer.Peer(); p.id = id;
+        p.auth = new AuthSession("test", "csrf", userId, "Player" + userId, "user", Long.MAX_VALUE);
+        server.peers.put(id, p);
+        return p;
+    }
+
     @Test void explicitLeaveReleasesRoomAndLoadoutBeforeAcknowledgementAndClose() throws Exception {
         GameServer server = new GameServer(); server.shutdown();
         assertTrue(server.loop.awaitTermination(1, TimeUnit.SECONDS));
@@ -37,8 +74,7 @@ class LeaveRoomTest {
         assertTrue(server.rooms.isEmpty()); assertFalse(host.auth.inRoom);
     }
     private GameServer.Peer member(GameServer server, GameServer.Room room, int id) {
-        var p = new GameServer.Peer(); p.id = id; p.room = room;
-        p.auth = new AuthSession("test", "csrf", id, "Player" + id, "user", Long.MAX_VALUE); p.auth.inRoom = true;
-        room.engine.join(id, p.auth.username, id); room.peers.put(id, p); server.peers.put(id, p); return p;
+        var p = connection(server, id, id); p.room = room; p.auth.inRoom = true;
+        room.engine.join(id, p.auth.username, id); room.peers.put(id, p); return p;
     }
 }

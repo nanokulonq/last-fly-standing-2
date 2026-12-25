@@ -131,7 +131,7 @@ class MusicPlaybackTest {
         var room = defense ? new GameServer.Room(new TowerDefense(server.defenseContent)) : new GameServer.Room();
         room.code = "ABCDEF"; server.rooms.put(room.code, room);
         room.music = defense ? MusicPlayback.shuffled(tracks, new Random(1)) : new MusicPlayback(tracks, new Random(1));
-        if (defense) room.defense.join(1, host.auth.username);
+        if (defense) host.defenseId = room.defense.join(1, host.auth.username, host.auth.userId);
         else room.engine.join(1, host.auth.username, 1);
         room.peers.put(1, host); host.room = room;
         var hostMessages = new ArrayList<String>(); var guestMessages = new ArrayList<String>();

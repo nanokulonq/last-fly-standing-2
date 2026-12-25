@@ -492,6 +492,8 @@ export default {
   'ms · Connected': 'мс · Подключено',
   'Dismiss error': 'Закрыть ошибку',
   'Connection lost': 'Соединение потеряно',
+  'Reconnect': 'Переподключиться',
+  'Offline': 'Не в сети',
   'Your connection to the room has closed.': 'Соединение с комнатой закрыто.',
   'Back to start': 'В главное меню',
   'Choose your class': 'Выберите класс',

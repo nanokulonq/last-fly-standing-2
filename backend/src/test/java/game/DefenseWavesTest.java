@@ -219,7 +219,7 @@ class DefenseWavesTest {
         assertEquals(75 * 1.214, content.wave().apply(2).enemy().hp());
     }
 
-    @Test void onlyLastHitPaysAndAnAbsentBuilderDoesNotTransferBounties() throws IOException {
+    @Test void onlyLastHitPaysEvenWhenTheBuilderIsOffline() throws IOException {
         var content = load("[" + SECOND.replace("kirill", "andrey") + "]");
         var tower = new Tower("TEST", "Test", Element.ELECTRIC, 100, 10000, 40, 1);
         var game = new TowerDefense(new DefenseContent(List.of(tower), content.wave()));
@@ -239,7 +239,8 @@ class DefenseWavesTest {
         game.step();
         assertTrue(game.frame(true).enemies().isEmpty());
         assertEquals(150, game.members.get(1).gold);
-        assertEquals(0, game.frame(false).shots().getLast().bounty());
+        assertEquals(270, game.members.get(2).gold);
+        assertEquals(60, game.frame(false).shots().getLast().bounty());
         assertEquals(2, game.snapshot("ABCDEF").areas().getFirst().kills());
     }
 
