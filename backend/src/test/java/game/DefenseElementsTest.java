@@ -244,7 +244,7 @@ class DefenseElementsTest {
         String url = "jdbc:sqlite:" + file;
         org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("11").load().migrate();
         ObjectNode saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
-        saved.remove("dual");
+        saved.remove(List.of("dual", "triple", "tripleSkills"));
         saved.put("attacksPerSecond", 2.7);
         for (String key : List.of("fire", "water", "electric", "frost"))
             for (var level : saved.get(key)) ((ObjectNode) level).remove("attacksPerSecond");
@@ -260,6 +260,8 @@ class DefenseElementsTest {
         try {
             var balance = db.defenseSettings().block().balance();
             assertEquals(DefenseBalance.DEFAULT.dual(), balance.dual());
+            assertEquals(DefenseBalance.DEFAULT.triple(), balance.triple());
+            assertEquals(DefenseBalance.DEFAULT.tripleSkills(), balance.tripleSkills());
             assertEquals(345, balance.fire().get(1).cost());
             if (!fireOnly) assertEquals(1234, balance.electric().get(2).damage());
             for (int i = 0; i < 4; i++) {

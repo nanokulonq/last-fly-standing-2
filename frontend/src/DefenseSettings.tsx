@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
-import { dualIds, dualTowers, type Dual, type TowerLevel, type DefenseBalance, categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
+import { comboLevels, comboIds, comboTowers, type Combo, type TowerLevel, type DefenseBalance, categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 
-type Tab = Element | Dual | 'WAVES' | 'BOSSES';
-function towerTabs(balance: DefenseBalance): { element: Element | Dual; key: string; tiers: TowerLevel[] }[] {
+type Tab = Element | Combo | 'WAVES' | 'BOSSES';
+function towerTabs(balance: DefenseBalance): { element: Element | Combo; key: string; tiers: TowerLevel[] }[] {
   return [
     ...categories.map(element => ({ element, key: towerKeys[element], tiers: balance[towerKeys[element]] })),
-    ...dualIds.map(element => ({ element, key: element, tiers: balance.dual[element] })),
+    ...comboIds.map(element => ({ element, key: element, tiers: comboLevels(balance, element) })),
   ];
 }
 
@@ -106,6 +106,8 @@ export function DefenseSettings() {
         const settings = structuredClone(saved);
         for (const key of ['enemyHp', 'enemyHpMultiplier', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
+        for (const key of Object.keys(settings.tripleSkills) as (keyof DefenseBalance['tripleSkills'])[])
+          settings.tripleSkills[key] = Number(data.get(key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         for (const element of categories) {
           const boss = settings.elementals[element];
@@ -139,11 +141,14 @@ export function DefenseSettings() {
               </svg>{t('Waves')}
             </button>
           </div>
-          <div className="td-tabs td-dual-tabs">
-            {dualIds.map(id => <button type="button" key={id} aria-pressed={active === id} onClick={() => setActive(id)}>
-              <img src={towerArt(id, 1)} alt=""/>{t(dualTowers[id].name)}
-            </button>)}
-          </div>
+          {(['dual', 'triple'] as const).map(group =>
+            <div className={'td-tabs td-combo-tabs ' + group} key={group}>
+              {comboIds.filter(id => id in saved[group]).map(id =>
+                <button type="button" key={id} aria-pressed={active === id} onClick={() => setActive(id)}>
+                  <img src={towerArt(id, 1)} alt=""/>{t(comboTowers[id].name)}
+                </button>)}
+            </div>)}
+
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
             <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
@@ -151,6 +156,12 @@ export function DefenseSettings() {
             <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
             <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
             <label hidden={active !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
+            <label hidden={active !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
+          </div>
+          <div className="td-globals" hidden={active !== 'ION'} data-element="ION">
+            <label>{t('Damage per death (%)')}<input type="number" name="ionBonusPercent" required min={1} max={1000} defaultValue={saved.tripleSkills.ionBonusPercent}/></label>
+            <label>{t('Max stacks')}<input type="number" name="ionMaxStacks" required min={1} max={10} defaultValue={saved.tripleSkills.ionMaxStacks}/></label>
+            <label>{t('Pulse interval (60 ticks/s)')}<input type="number" name="ionPulseTicks" required min={6} max={180} defaultValue={saved.tripleSkills.ionPulseTicks}/></label>
           </div>
           {towerTabs(saved).map(({ element, key, tiers }) => {
             return <div key={element} hidden={active !== element} data-element={element} className="td-levels">
@@ -163,9 +174,11 @@ export function DefenseSettings() {
                   {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
                   {'skillDamage' in level && element !== 'TIDE' &&
                     field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
-                      element === 'STEAM' || element === 'STORM' ? t('Damage per pulse') : t('Bonus damage'),
+                      element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
+                      element === 'CYCLONE' ? t('Lightning damage') :
+                      ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
                       level.skillDamage, 0, element === 'THERMAL' ? 100 : 1000000)}
-                  {('burnRadius' in level || 'burnDamage' in level && (element === 'STEAM' || element === 'PLASMA')) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
+                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
                   {field('range', t('Attack range'), level.range, 1, 5000)}
                   {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, level.burnRadius, 0, 5000)
                     : element !== 'THERMAL' && element !== 'SUPERCONDUCTOR' && field('effectRadius', 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as Element], level.effectRadius, 0, 5000)}

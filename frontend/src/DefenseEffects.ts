@@ -1,16 +1,46 @@
 import type { Graphics } from 'pixi.js';
-import type { DefenseFrame, Dual, Point } from './defense';
+import type { DefenseFrame, Combo, Point } from './defense';
 
 const tau = Math.PI * 2;
 const colors = { THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
+  INSTABILITY: 0xffde41, CYCLONE: 0x6bfaff, GEYSER: 0xff673a, ION: 0x7d70ff,
   PLASMA: 0xff478f, STEAM: 0xffac65, STORM: 0x518fff };
 
-export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[number], tick: number) {
-  const { x, y, radius: r, type, until, id } = zone;
+export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[number], tick: number, mix = 1) {
+  const { radius: r, type, until, id, previous } = zone;
+  const x = previous ? previous.x + (zone.x - previous.x) * mix : zone.x;
+  const y = previous ? previous.y + (zone.y - previous.y) * mix : zone.y;
   if (!r) return;
   const color = colors[type], fade = Math.max(0, Math.min(1, (until - tick) / 18));
   const phase = tick / 60 + id;
   g.circle(x, y, r).fill({ color, alpha: .19 * fade }).stroke({ color, width: 4, alpha: .76 * fade });
+  if (type === 'CYCLONE') {
+    for (let i = 0; i < 3; i++) {
+      const a = i * tau / 3 + phase * 4;
+      g.moveTo(x, y);
+      for (let j = 1; j <= 12; j++) {
+        const angle = a + j * .24, d = r * j / 13;
+        g.lineTo(x + Math.cos(angle) * d, y + Math.sin(angle) * d);
+      }
+      g.stroke({ color: i === 1 ? 0x429aff : 0xe9ffff, width: 9, alpha: .68 * fade });
+      g.star(x - Math.cos(a) * r * .9, y - Math.sin(a) * r * .9, 6, 14, 4, a).fill({ color: 0xffffff, alpha: fade });
+    }
+    g.circle(x, y, r * .14).fill({ color: 0x1e4277, alpha: fade }).stroke({ color, width: 6, alpha: fade });
+    return;
+  }
+  if (type === 'ION') {
+    const heat = zone.stacks ?? 0;
+    for (let i = 0; i < 8; i++) {
+      const a = tau * i / 8 + phase, d = r * (.46 + .12 * Math.sin(phase * 5 + i));
+      g.circle(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (.35 + .05 * Math.cos(a * 3)))
+        .fill({ color: i % 2 ? 0xff54b1 : 0x27daff, alpha: (.18 + heat * .018) * fade });
+    }
+    for (let i = 0; i < heat; i++) {
+      const a = tau * i / heat - phase * 3;
+      g.star(x + Math.cos(a) * r * .8, y + Math.sin(a) * r * .8, 4, 15, 5, a).fill({ color: 0xffdf77, alpha: fade });
+    }
+    return;
+  }
   if (type === 'STORM') {
     const wave = Math.max(0, until - tick) % 30 / 30;
     g.circle(x, y, r * (1 - wave)).stroke({ color: 0x94fcff, width: 6, alpha: wave * fade });
@@ -32,16 +62,38 @@ export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[n
   }
 }
 
-export function dualShot(g: Graphics, type: Dual, from: Point, to: Point, age: number,
-                         hot = false, burst = 0) {
-  const color = hot ? 0xff7034 : colors[type];
+export function comboShot(g: Graphics, type: Combo, from: Point, to: Point, age: number,
+                         hot = false, burst = 0, stage = 0) {
+  const color = stage === 1 ? 0x77ffff : stage === 2 ? 0xff682f : hot ? 0xff7034 : colors[type];
   const dx = to.x - from.x, dy = to.y - from.y;
   const progress = Math.min(1, .1 + age * 1.25);
   const x = from.x + dx * progress, y = from.y + dy * progress;
   const alpha = Math.min(1, (1 - age) * 4);
   const angle = Math.atan2(dy, dx);
   const line = (width: number, tint = color) => ({ width, color: tint, alpha });
-  if (type === 'SUPERCONDUCTOR') {
+  if (type === 'INSTABILITY') {
+    for (let i = 0; i < 3; i++) {
+      const a = age * 12 + i * tau / 3;
+      g.beginPath().arc(x, y, 24, a, a + 1.65).stroke(line(6, [0x6cefff, 0xff6329, 0xffe547][i]));
+    }
+    g.star(x, y, stage === 1 ? 6 : stage === 2 ? 5 : 4, 20, 9, age * 9).fill({ color, alpha });
+  } else if (type === 'CYCLONE') {
+    for (let i = 0; i < 3; i++) {
+      const a = age * 16 + i * 2;
+      g.beginPath().arc(x, y + i * 11 - 11, 25 - i * 6, a, a + 4.7).stroke(line(6, i === 1 ? 0xffffff : color));
+    }
+  } else if (type === 'GEYSER') {
+    const h = Math.sin(progress * Math.PI) * 70;
+    g.star(x, y - h, 5, 23, 15, age * 13).fill({ color: 0x261834, alpha }).stroke(line(5));
+    g.star(x, y - h, 4, 13, 4, age * 13).fill({ color: 0xffb345, alpha });
+  } else if (type === 'ION') {
+    for (let i = 0; i < 7; i++) {
+      const t = progress * (1 - i * .085), d = 13 * Math.sin(i + age * 15);
+      for (const sign of [-1, 1])
+        g.circle(from.x + dx * t - sign * Math.sin(angle) * d, from.y + dy * t + sign * Math.cos(angle) * d, 11 - i)
+          .fill({ color: sign > 0 ? 0xff72db : 0x55efff, alpha });
+    }
+  } else if (type === 'SUPERCONDUCTOR') {
     for (const sign of [-1, 1]) {
       g.moveTo(from.x, from.y);
       for (let i = 1; i <= 16; i++) {
@@ -82,5 +134,24 @@ export function dualShot(g: Graphics, type: Dual, from: Point, to: Point, age: n
     g.circle(to.x, to.y, radius).stroke(line(burst ? 10 : 4));
     if (burst) g.star(to.x, to.y, 10, radius, radius * .55, age)
       .fill({ color, alpha: alpha * .38 }).stroke(line(4, 0xffffff));
+  }
+}
+
+export function obsidianShell(g: Graphics, x: number, y: number, size: number) {
+  for (let i = 0; i < 6; i++) {
+    const a = tau * i / 6;
+    const px = x + Math.cos(a) * 46 * size, py = y + Math.sin(a) * 44 * size;
+    g.star(px, py, 3, 18 * size, 10 * size, a).fill(0x26142e)
+      .stroke({ color: 0xff783d, width: 3 * size });
+  }
+}
+
+export function drawShards(g: Graphics, p: Point, radius: number, age: number) {
+  if (age >= 1) return;
+  for (let i = 0; i < 12; i++) {
+    const a = tau * i / 12, d = radius * (1 - (1 - age) ** 2) * (i % 2 ? 1 : .72);
+    const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+    g.star(x, y, 3, 22, 8, a + age * 4).fill({ color: 0x24102e, alpha: 1 - age })
+      .stroke({ color: 0xff9a41, width: 4, alpha: 1 - age });
   }
 }

@@ -58,7 +58,26 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         DefenseClass(Element element) { this.element = element; }
     }
 
-    enum Dual {
+    sealed interface Combination permits Dual, Triple {}
+
+    enum Triple implements Combination {
+        INSTABILITY("Instability Reactor", Element.ELECTRIC, Element.FROST, Element.FIRE),
+        CYCLONE("Eye of the Storm", Element.FROST, Element.WATER, Element.ELECTRIC),
+        GEYSER("Obsidian Geyser", Element.FIRE, Element.FROST, Element.WATER),
+        ION("Ion Storm", Element.WATER, Element.FIRE, Element.ELECTRIC);
+
+        final String label;
+        final Element damage;
+        final List<Element> required;
+
+        Triple(String label, Element damage, Element second, Element third) {
+            this.label = label;
+            this.damage = damage;
+            required = List.of(damage, second, third);
+        }
+    }
+
+    enum Dual implements Combination {
         THERMAL("Thermal Shock", Element.FROST, Element.FIRE),
         SUPERCONDUCTOR("Superconductor", Element.ELECTRIC, Element.FROST),
         TIDE("Ice Tide", Element.FROST, Element.WATER),
@@ -77,9 +96,10 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     }
 
     record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks,
-                 @JsonInclude(JsonInclude.Include.NON_NULL) Dual dual) {
+                 @JsonInclude(JsonInclude.Include.NON_NULL) Dual dual,
+                 @JsonInclude(JsonInclude.Include.NON_NULL) Triple triple) {
         Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks) {
-            this(id, label, element, cost, range, damage, reloadTicks, null);
+            this(id, label, element, cost, range, damage, reloadTicks, null, null);
         }
 
         boolean basic() { return id.equals(element.name() + "_BASIC"); }
@@ -121,10 +141,12 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         }
     }
 
-    static final List<Tower> TOWERS = Stream.concat(Stream.of(
+    static final List<Tower> TOWERS = Stream.of(Stream.of(
             DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
             DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0)),
-            Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0))).toList();
+            Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0)),
+            Arrays.stream(Triple.values()).map(t -> DefenseBalance.DEFAULT.tower(t, 0)))
+            .flatMap(stream -> stream).toList();
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,

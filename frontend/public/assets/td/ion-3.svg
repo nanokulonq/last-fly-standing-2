@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+ <defs>
+  <linearGradient id="glass" x2=".85" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#31edff"/><stop offset="1" stop-color="#8d37e3"/></linearGradient>
+  <linearGradient id="metal" x2=".28" y2="1"><stop stop-color="#31edff"/><stop offset=".55" stop-color="#8d37e3"/><stop offset="1" stop-color="#211545"/></linearGradient>
+  <radialGradient id="eye" cx=".35" cy=".28" r=".8"><stop stop-color="white"/><stop offset=".48" stop-color="#79fffa"/><stop offset="1" stop-color="#8d37e3"/></radialGradient>
+ </defs>
+ <g stroke="#211545" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <g>
+   <path d="M92 126 46 154 33 176M100 144 62 174 57 193M102 164 82 195 86 213" fill="none" stroke-width="9"/>
+   <g transform="translate(100 130) scale(0.96) translate(-100 -130)">
+    <path d="M91 141C-7 171 38 227 68 199Q92 194 91 141Z" fill="url(#glass)"/><circle cx="65" cy="180" r="7" fill="#31edff"/>
+    <path d="M98 122C56 12 12 55 25 95C-8 119 22 161 46 147C45 202 102 170 98 122Z" fill="url(#glass)"/>
+    <path d="M83 138Q44 142 41 78M52 119 25 118" fill="none" stroke="white" opacity=".8" stroke-width="4"/>
+    <path d="M100 129C46 152 29 109 12 139Q26 185 85 161Z" fill="#ff71cb"/><circle cx="62" cy="139" r="8" fill="#31edff" stroke-width="4"/>
+
+   </g>
+   <path d="M94 58Q85 22 51 28" fill="none"/><circle cx="51" cy="28" r="11" fill="#ff71cb"/>
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+   <path d="M92 126 46 154 33 176M100 144 62 174 57 193M102 164 82 195 86 213" fill="none" stroke-width="9"/>
+   <g transform="translate(100 130) scale(0.96) translate(-100 -130)">
+    <path d="M91 141C-7 171 38 227 68 199Q92 194 91 141Z" fill="url(#glass)"/><circle cx="65" cy="180" r="7" fill="#31edff"/>
+    <path d="M98 122C56 12 12 55 25 95C-8 119 22 161 46 147C45 202 102 170 98 122Z" fill="url(#glass)"/>
+    <path d="M83 138Q44 142 41 78M52 119 25 118" fill="none" stroke="white" opacity=".8" stroke-width="4"/>
+    <path d="M100 129C46 152 29 109 12 139Q26 185 85 161Z" fill="#ff71cb"/><circle cx="62" cy="139" r="8" fill="#31edff" stroke-width="4"/>
+
+   </g>
+   <path d="M94 58Q85 22 51 28" fill="none"/><circle cx="51" cy="28" r="11" fill="#ff71cb"/>
+  </g>
+  <path d="M89 171C78 239 106 206 120 232Q176 201 147 169Z" fill="#ff71cb"/>
+  <path d="M80 114Q60 192 120 211Q180 192 160 114Z" fill="url(#metal)"/>
+  <path d="M88 171Q120 190 152 171M99 192Q120 201 141 192" fill="none"/>
+  <g><path d="M100 112 68 124 80 165 101 150Z" fill="url(#glass)"/></g>
+  <g transform="translate(240 0) scale(-1 1)"><path d="M100 112 68 124 80 165 101 150Z" fill="url(#glass)"/></g>
+  <circle cx="120" cy="163" r="30" fill="#211545" stroke="#31edff" stroke-width="4"/>
+  <g stroke-width="4" transform="translate(120 163) scale(0.96) translate(-120 -163)"><ellipse cx="120" cy="163" rx="29" ry="12" transform="rotate(42 120 163)" fill="none" stroke="#ff77ce" stroke-width="5"/><ellipse cx="120" cy="163" rx="29" ry="12" transform="rotate(-42 120 163)" fill="none" stroke="#60ffff" stroke-width="5"/><circle cx="120" cy="163" r="9" stroke="none" fill="white"/></g>
+  <path d="M120 42C51 26 30 113 99 127L120 140 141 127C210 113 189 26 120 42Z" fill="url(#metal)"/>
+  <g>
+   <ellipse cx="84" cy="86" rx="27" ry="34" transform="rotate(19 84 86)" fill="url(#eye)"/>
+   <ellipse cx="81" cy="74" rx="10" ry="13" fill="white" stroke="none"/><circle cx="91" cy="97" r="5" fill="white" stroke="none"/>
+
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+   <ellipse cx="84" cy="86" rx="27" ry="34" transform="rotate(19 84 86)" fill="url(#eye)"/>
+   <ellipse cx="81" cy="74" rx="10" ry="13" fill="white" stroke="none"/><circle cx="91" cy="97" r="5" fill="white" stroke="none"/>
+
+  </g>
+  <path d="M111 111 120 121 129 111" fill="none" stroke-width="5"/>
+  <path d="M120 5C120 25 90 26 103 54Q120 76 137 54C150 26 120 25 120 5Z" fill="#ff71cb" stroke-width="5" transform="translate(120 57) scale(0.78) translate(-120 -57)"/>
+  <circle cx="120" cy="43" r="5" fill="white" stroke-width="3"/>
+ </g>
+</svg>

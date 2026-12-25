@@ -41,6 +41,13 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  draft.triple.GEYSER[0].range = 467;
+  draft.triple.CYCLONE[3].skillDamage = 102030;
+  draft.tripleSkills.cycloneMaxRate = 8;
+  const incomplete = structuredClone(draft);
+  incomplete.triple.ION.pop();
+  assert.ok((await save(incomplete)).failed);
+  assert.ok((await save({ ...draft, tripleSkills: { ...draft.tripleSkills, ionMaxStacks: 100 } })).failed);
   draft.dual.THERMAL[0].range = 432;
   draft.dual.STEAM[3].burnDamage = 5432;
   for (const patch of [{ skillDamage: 101 }, { attacksPerSecond: 0 }, { cost: -1 }, { range: 5001 }]) {
@@ -119,6 +126,10 @@ async function checkTowerBalance() {
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'THERMAL').range, 432);
     assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 6);
+    assert.equal(admin.room.rules.towers.filter(t => t.triple).length, 4);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'GEYSER').range, 467);
+    assert.deepEqual(admin.room.rules.balance.triple, draft.triple);
+    assert.deepEqual(admin.room.rules.balance.tripleSkills, draft.tripleSkills);
     assert.equal(admin.room.rules.interestTicks, 720);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').reloadTicks, 40);
@@ -172,9 +183,46 @@ async function checkTowerBalance() {
     assert.deepEqual(host.room.rules.balance, original.balance);
     await checkArthur(editor, original);
     await checkNikon(editor, original);
+    await checkTriples(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkTriples(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 10000;
+  Object.assign(balance.electric[0], { range: 5000, damage: 1000000 });
+  const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'NONE', speed: 50 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const epoch = host.room.epoch;
+  const { cells, paths } = host.room.rules;
+  const door = paths[0][0];
+  const nearby = cells.map((p, cell) => ({ cell, distance: Math.hypot(p.x - door.x, p.y - door.y) }))
+    .filter(p => p.distance < 400).map(p => p.cell);
+  const build = { type: 'build', epoch, team: 0, cell: nearby[0] };
+  await rejected(host, { ...build, tower: 'INSTABILITY' });
+  host.send({ ...build, tower: 'ELECTRIC_BASIC' });
+  for (const element of ['FIRE', 'FROST', 'WATER']) {
+    host.send({ type: 'buyOrb', epoch, element });
+    host.send({ type: 'useOrb', epoch, element, slot: 0 });
+  }
+  await host.wait(c => c.room.players[0].unlocked.length === 4);
+  host.send({ ...build, type: 'sellTower', level: 1 });
+  for (const [i, tower] of ['GEYSER', 'INSTABILITY', 'CYCLONE', 'ION'].entries())
+    host.send({ ...build, cell: nearby[i], tower });
+  await host.wait(c => c.room.areas[0].towers.length === 4);
+  const frame = await host.wait(c => c.messages.find(m => m.type === 'defense' && m.zones?.length === 2), 10000);
+  assert.deepEqual(frame.zones.map(z => z.type).sort(), ['CYCLONE', 'ION']);
+  assert.ok(frame.shots.some(s => s.shardRadius === balance.triple.GEYSER[0].effectRadius));
+  assert.ok(frame.shots.some(s => s.stage === 1));
+  const spectator = await join(host);
+  assert.ok(spectator.room.frame.zones.some(z => z.type === 'CYCLONE'));
 }
 
 async function checkNikon(editor, original) {
