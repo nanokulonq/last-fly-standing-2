@@ -113,7 +113,7 @@ class TowerDefenseTest {
             custom.chooseClass(1, fly.name());
             for (Tower tower : TOWERS) {
                 custom.reset(1, true);
-                if (tower.dual() != null || tower.element() != fly.element) {
+                if (tower.dual() != null || tower.triple() != null || tower.element() != fly.element) {
                     assertThrows(IllegalArgumentException.class, () -> custom.build(1, custom.epoch, 0, 0, tower.id()));
                     assertEquals(500, custom.members.get(1).gold);
                     custom.surrender(1);

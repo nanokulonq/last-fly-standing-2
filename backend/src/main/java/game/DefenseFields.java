@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
@@ -7,53 +8,98 @@ import java.util.TreeMap;
 import static game.DefenseContent.*;
 import static game.TowerDefense.*;
 
-/** Each impact has its own three-second lifetime, even after a sale or a target change. */
+/** Independent impact areas retain their firing stats after a sale or a target change. */
 final class DefenseFields {
-    // 5 attacks/s for 3 seconds. A sell/rebuild loop can only replace the oldest slot.
-    private static final int SLOTS = 15;
+    // At most five attacks/s for three seconds plus ten half-second extensions.
+    private static final int SLOTS = 40;
     private final int[] cursor = new int[DefenseMap.CELLS.size()];
 
-    record Zone(int team, int id, Dual type, double x, double y, int radius, int until) {
+    record Zone(int team, int id, Combination type, double x, double y, int radius, int until,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) int stacks) {}
+
+    static final class Field {
+        final int team, id, owner, start, radius;
+        final double damage, burn;
+        final Combination type;
+        final List<DefenseMap.Knot> route;
+        double x, y, distance;
+        int segment, until, stacks, progress;
+        boolean changed = true;
+
+        Field(int team, int id, Combination type, Creep target, DefenseBalance.ComboLevel tier,
+              int owner, double power, int tick) {
+            this.team = team;
+            this.id = id;
+            this.type = type;
+            this.owner = owner;
+            start = tick;
+            until = tick + 180;
+            x = target.x;
+            y = target.y;
+            radius = tier.effectRadius();
+            damage = tier.skillDamage() * power;
+            burn = tier.burnDamage() * power;
+            route = target.route;
+            segment = target.segment;
+            distance = target.travelTenths / 10.0 * Engine.DT * target.type.speed();
+        }
+
+        Zone sample() { return new Zone(team, id, type, x, y, radius, until, stacks); }
+
         boolean contains(Creep c) {
             double dx = x - c.x, dy = y - c.y;
             return dx * dx + dy * dy <= radius * radius;
         }
+
+        void move() {
+            if (distance >= route.getLast().distance()) return;
+            distance = Math.min(route.getLast().distance(), distance + 85 * Engine.DT);
+            while (route.get(segment + 1).distance() < distance) segment++;
+            var from = route.get(segment);
+            var to = route.get(segment + 1);
+            double t = (distance - from.distance()) / (to.distance() - from.distance());
+            x = from.x() + (to.x() - from.x()) * t;
+            y = from.y() + (to.y() - from.y()) * t;
+            changed = true;
+        }
     }
 
-    record Field(Zone zone, int owner, double damage, double burn, int start) {}
-
     private final TreeMap<Integer, Field> active = new TreeMap<>();
-    private final TreeMap<Integer, Zone> updates = new TreeMap<>();
     // Reuse a packed list for contact checks. Storm areas only matter on discharge ticks.
     private final ArrayList<Field> contact = new ArrayList<>();
 
     void clear() {
         active.clear();
-        updates.clear();
     }
 
     void sample(List<Zone> zones, boolean snapshot) {
-        if (snapshot) {
-            for (Field field : active.values()) zones.add(field.zone);
-        } else {
-            zones.addAll(updates.values());
-            updates.clear();
+        for (Field field : active.values()) {
+            if (snapshot || field.changed) zones.add(field.sample());
+            if (!snapshot) field.changed = false;
         }
     }
 
-    void place(int team, int cell, Dual type, double x, double y, DefenseBalance.DualLevel tier,
+    void place(int team, int cell, Combination type, Creep target, DefenseBalance.ComboLevel tier,
                int owner, double power, int tick) {
         int id = cell * SLOTS + cursor[cell];
         cursor[cell] = (cursor[cell] + 1) % SLOTS;
-        Zone zone = new Zone(team, id, type, x, y, tier.effectRadius(), tick + 180);
-        active.put(id, new Field(zone, owner, tier.skillDamage() * power, tier.burnDamage() * power, tick));
-        updates.put(id, zone);
+        active.put(id, new Field(team, id, type, target, tier, owner, power, tick));
     }
 
-    void step(TowerDefense game, int team, Lane lane) {
+    void death(Creep c, int tick, DefenseBalance.TripleSkills skills) {
+        for (Field field : active.values()) {
+            if (field.type != Triple.ION || field.stacks >= skills.ionMaxStacks() || tick > field.until
+                    || !field.contains(c)) continue;
+            field.stacks++;
+            field.until += 30;
+            field.changed = true;
+        }
+    }
+
+    void step(TowerDefense game, int team, Lane lane, DefenseBalance.TripleSkills skills) {
         if (active.isEmpty()) return;
         int tick = game.tick;
-        for (Field field : active.values()) if (field.zone.type != Dual.STORM && tick < field.zone.until)
+        for (Field field : active.values()) if ((field.type == Dual.STEAM || field.type == Dual.TIDE) && tick < field.until)
             contact.add(field);
         // Ice exposure and leaving steam are per enemy, including overlapping circles.
         for (int i = 0; i < lane.size; i++) {
@@ -63,9 +109,9 @@ final class DefenseFields {
             Field steam = null;
             for (int j = 0; j < contact.size(); j++) {
                 Field field = contact.get(j);
-                if (field.zone.type == Dual.TIDE) {
-                    if (!ice && field.zone.contains(c)) ice = true;
-                } else if ((steam == null || field.burn > steam.burn) && field.zone.contains(c)) {
+                if (field.type == Dual.TIDE) {
+                    if (!ice && field.contains(c)) ice = true;
+                } else if ((steam == null || field.burn > steam.burn) && field.contains(c)) {
                     steam = field;
                 }
             }
@@ -76,20 +122,50 @@ final class DefenseFields {
         }
 
         contact.clear();
-        var iterator = active.values().iterator();
-        while (iterator.hasNext()) {
-            Field field = iterator.next();
-            Zone z = field.zone;
-            if ((tick - field.start) % 30 == 0) {
-                if (z.type == Dual.STORM) discharge(game, team, lane, field);
-                if (z.type == Dual.STEAM) for (int i = 0; i < lane.size; i++) {
+        for (Field field : active.values()) {
+            int age = tick - field.start;
+            if (field.type == Triple.CYCLONE) cyclone(game, team, lane, field, skills.cycloneMaxRate());
+            else if (field.type == Dual.STORM && age % 30 == 0) discharge(game, team, lane, field);
+            else if (field.type == Dual.STEAM && age % 30 == 0 ||
+                    field.type == Triple.ION && age % skills.ionPulseTicks() == 0) {
+                // Capture damage once so a death benefits the next pulse, independent of slot order.
+                boolean ion = field.type == Triple.ION;
+                double damage = field.damage * (1 + field.stacks * skills.ionBonusPercent() / 100.0);
+                for (int i = 0; i < lane.size; i++) {
                     Creep c = lane.enemies[i];
-                    if (c != null && c.targetable(tick) && z.contains(c))
-                        game.secondaryHit(team, lane, i, field.damage, Element.FIRE, field.owner);
+                    if (c != null && c.targetable(tick) && field.contains(c))
+                        game.secondaryHit(team, lane, i, damage, ion ? Element.WATER : Element.FIRE, field.owner);
                 }
             }
-            if (tick >= z.until) iterator.remove();
+            game.resolveShards(team, lane);
         }
+        active.values().removeIf(field -> tick >= field.until);
+    }
+
+    private static void cyclone(TowerDefense game, int team, Lane lane, Field field, int limit) {
+        field.move();
+        int count = 0, target = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < lane.size; i++) {
+            Creep c = lane.enemies[i];
+            if (c == null || !c.targetable(game.tick) || !field.contains(c)) continue;
+            c.slowUntil = Math.max(c.slowUntil, game.tick + 2);
+            count++;
+            double dx = c.x - field.x, dy = c.y - field.y;
+            double distance = dx * dx + dy * dy;
+            if (distance < nearest) {
+                nearest = distance;
+                target = i;
+            }
+        }
+        field.progress += Math.min(count, limit);
+        if (field.progress < 60) return;
+        field.progress -= 60;
+        Creep c = lane.enemies[target];
+        if (game.shots.size() < TEAMS * DefenseMap.CELLS.size())
+            game.shots.add(new Shot(team, -1, -1, c.x + 30, c.y - 150, game.tick, 0,
+                    List.of(new Link(c.id, c.x, c.y)), null, null));
+        game.secondaryHit(team, lane, target, field.damage, Element.FROST, field.owner);
     }
 
     private static boolean alreadyHit(List<Link> links, int id) {
@@ -98,15 +174,14 @@ final class DefenseFields {
     }
 
     private static void discharge(TowerDefense game, int team, Lane lane, Field field) {
-        Zone z = field.zone;
-        double x = z.x, y = z.y;
+        double x = field.x, y = field.y;
         List<Link> links = new ArrayList<>(3);
         for (int jump = 0; jump < 3; jump++) {
             int target = -1;
             double nearest = Double.POSITIVE_INFINITY;
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
-                if (c == null || !c.targetable(game.tick) || !z.contains(c)) continue;
+                if (c == null || !c.targetable(game.tick) || !field.contains(c)) continue;
                 if (alreadyHit(links, c.id)) continue;
                 double dx = x - c.x, dy = y - c.y;
                 double distance = dx * dx + dy * dy;
@@ -124,6 +199,6 @@ final class DefenseFields {
             game.secondaryHit(team, lane, target, field.damage, Element.WATER, field.owner);
         }
         if (!links.isEmpty() && game.shots.size() < TEAMS * DefenseMap.CELLS.size())
-            game.shots.add(new Shot(team, -1, -1, z.x, z.y, game.tick, 0, links, null, null));
+            game.shots.add(new Shot(team, -1, -1, field.x, field.y, game.tick, 0, links, null, null));
     }
 }

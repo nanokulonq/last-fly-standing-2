@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+ <defs>
+  <linearGradient id="glass" x2=".85" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#ff6548"/><stop offset="1" stop-color="#8b51fa"/></linearGradient>
+  <linearGradient id="metal" x2=".28" y2="1"><stop stop-color="#ff6548"/><stop offset=".55" stop-color="#8b51fa"/><stop offset="1" stop-color="#241641"/></linearGradient>
+  <radialGradient id="eye" cx=".35" cy=".28" r=".8"><stop stop-color="white"/><stop offset=".48" stop-color="#6cffff"/><stop offset="1" stop-color="#8b51fa"/></radialGradient>
+ </defs>
+ <g stroke="#241641" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <g>
+   <path d="M92 126 46 154 33 176M100 144 62 174 57 193M102 164 82 195 86 213" fill="none" stroke-width="9"/>
+   <g transform="translate(100 130) scale(0.88) translate(-100 -130)">
+    <path d="M94 139 33 175 64 173 51 203 94 174Z" fill="#ffde42"/><circle cx="65" cy="180" r="7" fill="#ff6548"/>
+    <path d="M100 121 54 62 12 70 36 102 11 120 37 128 23 177 83 152Z" fill="url(#glass)"/>
+    <path d="M88 128 49 102 60 128 39 146" fill="none" stroke="white" opacity=".8" stroke-width="4"/>
+
+
+   </g>
+   <path d="M94 58Q85 22 51 28" fill="none"/><circle cx="51" cy="28" r="11" fill="#ffde42"/>
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+   <path d="M92 126 46 154 33 176M100 144 62 174 57 193M102 164 82 195 86 213" fill="none" stroke-width="9"/>
+   <g transform="translate(100 130) scale(0.88) translate(-100 -130)">
+    <path d="M94 139 33 175 64 173 51 203 94 174Z" fill="#ffde42"/><circle cx="65" cy="180" r="7" fill="#ff6548"/>
+    <path d="M100 121 54 62 12 70 36 102 11 120 37 128 23 177 83 152Z" fill="url(#glass)"/>
+    <path d="M88 128 49 102 60 128 39 146" fill="none" stroke="white" opacity=".8" stroke-width="4"/>
+
+
+   </g>
+   <path d="M94 58Q85 22 51 28" fill="none"/><circle cx="51" cy="28" r="11" fill="#ffde42"/>
+  </g>
+
+  <path d="M80 114Q60 192 120 211Q180 192 160 114Z" fill="url(#metal)"/>
+  <path d="M88 171Q120 190 152 171M99 192Q120 201 141 192" fill="none"/>
+  <g><path d="M100 112 68 124 80 165 101 150Z" fill="url(#glass)"/></g>
+  <g transform="translate(240 0) scale(-1 1)"><path d="M100 112 68 124 80 165 101 150Z" fill="url(#glass)"/></g>
+  <circle cx="120" cy="163" r="30" fill="#241641" stroke="#ff6548" stroke-width="4"/>
+  <g stroke-width="4" transform="translate(120 163) scale(0.88) translate(-120 -163)"><path d="M120 139 143 179H97Z" fill="#331c59" stroke="#fff" stroke-width="4"/><circle cx="120" cy="142" r="10" fill="#fff33a"/><circle cx="100" cy="177" r="10" fill="#ff5638"/><circle cx="140" cy="177" r="10" fill="#64ffff"/></g>
+  <path d="M120 42C51 26 30 113 99 127L120 140 141 127C210 113 189 26 120 42Z" fill="url(#metal)"/>
+  <g>
+   <ellipse cx="84" cy="86" rx="27" ry="34" transform="rotate(19 84 86)" fill="url(#eye)"/>
+   <ellipse cx="81" cy="74" rx="10" ry="13" fill="white" stroke="none"/><circle cx="91" cy="97" r="5" fill="white" stroke="none"/>
+
+  </g>
+  <g transform="translate(240 0) scale(-1 1)">
+   <ellipse cx="84" cy="86" rx="27" ry="34" transform="rotate(19 84 86)" fill="url(#eye)"/>
+   <ellipse cx="81" cy="74" rx="10" ry="13" fill="white" stroke="none"/><circle cx="91" cy="97" r="5" fill="white" stroke="none"/>
+
+  </g>
+  <path d="M111 111 120 121 129 111" fill="none" stroke-width="5"/>
+  <path d="M120 6 99 39 116 38 109 68 142 28 126 30 134 6Z" fill="#ffde42" stroke-width="5" transform="translate(120 57) scale(0.6) translate(-120 -57)"/>
+
+ </g>
+</svg>

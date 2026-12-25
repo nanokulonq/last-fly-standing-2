@@ -10,7 +10,8 @@ import static game.DefenseContent.*;
 record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds, int burnSeconds, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
-                      Map<Dual, List<DualLevel>> dual) {
+                      Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
+                      TripleSkills tripleSkills) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -28,22 +29,42 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         Element.FROST, new Elemental(70, 5, 12),
                         Element.WATER, new Elemental(90, 5, 12)),
                 Map.of(Dual.THERMAL, List.of(
-                        new DualLevel(150, 2, 360, 1000, 0, 2, 0),
-                        new DualLevel(1050, 2, 360, 3000, 0, 4, 0),
-                        new DualLevel(7350, 2, 360, 9000, 0, 7, 0),
-                        new DualLevel(73500, 2, 360, 27000, 0, 15, 0)),
+                        new ComboLevel(150, 2, 360, 1000, 0, 2, 0),
+                        new ComboLevel(1050, 2, 360, 3000, 0, 4, 0),
+                        new ComboLevel(7350, 2, 360, 9000, 0, 7, 0),
+                        new ComboLevel(73500, 2, 360, 27000, 0, 15, 0)),
                         Dual.SUPERCONDUCTOR, dualLevels(110, 2, 390, 0, 320, 0),
                         Dual.TIDE, dualLevels(180, 1.2, 400, 150, 0, 0),
                         Dual.PLASMA, dualLevels(125, 1.5, 380, 210, 450, 45),
                         Dual.STORM, dualLevels(105, 1, 420, 150, 65, 0),
-                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55)));
+                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55)),
+                Map.of(Triple.INSTABILITY, tripleLevels(360, 2, 430, 225, 900, 120),
+                        Triple.CYCLONE, tripleLevels(475, .8, 460, 210, 235, 0),
+                        Triple.GEYSER, tripleLevels(650, 1.4, 420, 230, 1050, 0),
+                        Triple.ION, tripleLevels(400, .8, 440, 200, 180, 0)),
+                new TripleSkills(6, 25, 6, 30));
     }
 
-    private static List<DualLevel> dualLevels(int hit, double rate, int range, int radius, int skill, int burn) {
-        return List.of(new DualLevel(hit, rate, range, 1000, radius, skill, burn),
-                new DualLevel(hit * 7, rate, range, 3000, radius, skill * 7, burn * 7),
-                new DualLevel(hit * 49, rate, range, 9000, radius, skill * 49, burn * 49),
-                new DualLevel(hit * 490, rate, range, 27000, radius, skill * 490, burn * 490));
+    record TripleSkills(int cycloneMaxRate, int ionBonusPercent, int ionMaxStacks, int ionPulseTicks) {
+        TripleSkills {
+            if (cycloneMaxRate < 1 || cycloneMaxRate > 20 || ionBonusPercent < 1 || ionBonusPercent > 1000
+                    || ionMaxStacks < 1 || ionMaxStacks > 10 || ionPulseTicks < 6 || ionPulseTicks > 180)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
+    }
+
+    private static List<ComboLevel> tripleLevels(int hit, double rate, int range, int radius, int skill, int burn) {
+        return List.of(new ComboLevel(hit, rate, range, 3000, radius, skill, burn),
+                new ComboLevel(hit * 6, rate, range, 9000, radius, skill * 6, burn * 6),
+                new ComboLevel(hit * 36, rate, range, 27000, radius, skill * 36, burn * 36),
+                new ComboLevel(hit * 360, rate, range, 81000, radius, skill * 360, burn * 360));
+    }
+
+    private static List<ComboLevel> dualLevels(int hit, double rate, int range, int radius, int skill, int burn) {
+        return List.of(new ComboLevel(hit, rate, range, 1000, radius, skill, burn),
+                new ComboLevel(hit * 7, rate, range, 3000, radius, skill * 7, burn * 7),
+                new ComboLevel(hit * 49, rate, range, 9000, radius, skill * 49, burn * 49),
+                new ComboLevel(hit * 490, rate, range, 27000, radius, skill * 490, burn * 490));
     }
 
     record Elemental(double speed, int damage, double hpMultiplier) {
@@ -73,27 +94,33 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         elementals = Map.copyOf(elementals);
         if (!elementals.keySet().equals(Element.STRONG_AGAINST.keySet()))
             throw new IllegalArgumentException("Invalid defense settings.");
-        var tiers = new EnumMap<Dual, List<DualLevel>>(Dual.class);
-        for (Dual type : Dual.values()) {
-            var levels = dual.get(type);
-            if (levels == null || levels.size() != 4 ||
-                    type == Dual.THERMAL && levels.stream().anyMatch(l -> l.skillDamage > 100))
-                throw new IllegalArgumentException("Invalid defense settings.");
-            tiers.put(type, List.copyOf(levels));
-        }
-        dual = Map.copyOf(tiers);
+        dual = copyTiers(dual, Dual.class);
+        triple = copyTiers(triple, Triple.class);
+        java.util.Objects.requireNonNull(tripleSkills);
+        if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100))
+            throw new IllegalArgumentException("Invalid defense settings.");
         fire = List.copyOf(fire);
         water = List.copyOf(water);
         electric = List.copyOf(electric);
         frost = List.copyOf(frost);
     }
 
+    private static <T extends Enum<T>> Map<T, List<ComboLevel>> copyTiers(Map<T, List<ComboLevel>> source, Class<T> key) {
+        var tiers = new EnumMap<T, List<ComboLevel>>(key);
+        for (T type : key.getEnumConstants()) {
+            var levels = source.get(type);
+            if (levels == null || levels.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
+            tiers.put(type, List.copyOf(levels));
+        }
+        return Map.copyOf(tiers);
+    }
+
     int interestTicks() { return interestSeconds * 60; }
 
     // Thermal Shock uses a percentage of maximum HP. Other skills use flat damage.
-    record DualLevel(int damage, double attacksPerSecond, int range, int cost,
+    record ComboLevel(int damage, double attacksPerSecond, int range, int cost,
                      int effectRadius, int skillDamage, int burnDamage) {
-        DualLevel {
+        ComboLevel {
             validate(damage, range, effectRadius, cost, attacksPerSecond);
             if (skillDamage < 0 || skillDamage > 1_000_000 || burnDamage < 0 || burnDamage > 1_000_000)
                 throw new IllegalArgumentException("Invalid defense settings.");
@@ -101,6 +128,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
     }
 
     Tower tier(Tower base, int index) {
+        if (base.triple() != null) return tower(base.triple(), index);
         if (base.dual() != null) return tower(base.dual(), index);
         return base.basic() ? tower(base.element(), index) : base;
     }
@@ -108,7 +136,13 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
     Tower tower(Dual type, int index) {
         var tier = dual.get(type).get(index);
         return new Tower(type.name(), type.label, type.damage, tier.cost, tier.range, tier.damage,
-                60 / tier.attacksPerSecond, type);
+                60 / tier.attacksPerSecond, type, null);
+    }
+
+    Tower tower(Triple type, int index) {
+        var tier = triple.get(type).get(index);
+        return new Tower(type.name(), type.label, type.damage, tier.cost, tier.range, tier.damage,
+                60 / tier.attacksPerSecond, null, type);
     }
 
     Tower tower(Element element, int index) {

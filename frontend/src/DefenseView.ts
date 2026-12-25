@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, dualIds, levelsFor, overlapsThermal, type Dual, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
-import { drawZone, dualShot } from './DefenseEffects';
+import { drawZone, comboShot, drawShards, obsidianShell } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -52,7 +52,7 @@ function idleAim(p: Point, paths: Point[][]) {
 }
 
 type Mount = { base: Graphics; head: Container; range: number; color: number; born: number; fired: number;
-  type: string; dual?: Dual; level: number; element: Element };
+  type: string; combo?: Combo; level: number; element: Element };
 
 function flyHead(texture: Texture) {
   const head = new Container();
@@ -100,7 +100,7 @@ class AreaView extends Container {
   readonly enemies = new Map<number, Enemy>();
   private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
-  readonly previews = new Map<Element | Dual, { root: Container; base: Graphics }>();
+  readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
   readonly structures = new Container();
   readonly shots = new Container();
   readonly fishing: Sprite;
@@ -120,7 +120,7 @@ class AreaView extends Container {
     this.fishing.anchor.set(.5);
     this.fishing.visible = false;
     this.addChild(this.fields, this.pads, this.structures);
-    for (const element of [...categories, ...dualIds]) {
+    for (const element of [...categories, ...comboIds]) {
       const base = pedestal();
       const root = this.addChild(new Container());
       root.addChild(base, flyHead(art.towers[element][0]));
@@ -174,11 +174,11 @@ class AreaView extends Container {
       const tier = levelsFor(room.rules.balance, tower)[level - 1];
       const parts = this.previews.get(element)!;
       const base = this.structures.addChild(parts.base.clone());
-      const head = this.structures.addChild(flyHead(this.art.towers[tower.dual ?? element][level - 1]));
+      const head = this.structures.addChild(flyHead(this.art.towers[tower.dual ?? tower.triple ?? element][level - 1]));
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, dual: tower.dual, level, base, head, element, range: tier.range,
+      this.mounts.set(cell, { type, combo: tower.dual ?? tower.triple, level, base, head, element, range: tier.range,
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -377,7 +377,7 @@ export class DefenseView {
       layer.refresh(room, mine === team && area.hp > 0 ? selected : null, now);
       layer.fields.clear();
       if (area.hp) for (const zone of defenseWorld.zones.values()) {
-        if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3);
+        if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3, mix);
       }
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
@@ -412,7 +412,7 @@ export class DefenseView {
         const { x, y } = cells[hover];
         const blocked = selected.dual === 'THERMAL' && overlapsThermal(room, team, hover, selected.range);
         const color = blocked ? 0xff4343 : elements[selected.element].color;
-        const preview = layer.previews.get(selected.dual ?? selected.element)!.root;
+        const preview = layer.previews.get(selected.dual ?? selected.triple ?? selected.element)!.root;
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
         preview.position.set(x, y);
         preview.visible = true;
@@ -434,6 +434,10 @@ export class DefenseView {
       }
       for (const beam of beams) if (beam.team === team) {
         if (beam.cell < 0) {
+          if (beam.shardRadius !== undefined) {
+            drawShards(g, beam, beam.shardRadius, (now - beam.started) / PROJECTILE_MS);
+            continue;
+          }
           const fade = 1 - (now - beam.started) / BEAM_MS;
           if (fade <= 0) continue;
           let from: Point = beam;
@@ -447,7 +451,7 @@ export class DefenseView {
         }
         const cell = cells[beam.cell], mount = layer.mounts.get(beam.cell);
         if (!mount) continue;
-        const duration = !mount.dual && mount.element === 'ELECTRIC' ? BEAM_MS : PROJECTILE_MS;
+        const duration = !mount.combo && mount.element === 'ELECTRIC' ? BEAM_MS : PROJECTILE_MS;
         const elapsed = now - beam.started;
         if (elapsed >= duration) continue;
         if (mount.fired < beam.started) {
@@ -457,9 +461,9 @@ export class DefenseView {
         const fade = 1 - elapsed / duration;
         const texture = layer.art.shots[mount.element], end = impact(layer, beam, beam.tick);
         const scale = .42 + mount.level * .055;
-        if (mount.dual) {
-          dualShot(g, mount.dual, cell, end, 1 - fade, beam.hot, beam.burst);
-          if (fade <= .28 || mount.dual === 'SUPERCONDUCTOR') hits.add(beam.target);
+        if (mount.combo) {
+          comboShot(g, mount.combo, cell, end, 1 - fade, beam.hot, beam.burst, beam.stage);
+          if (fade <= .28 || mount.combo === 'SUPERCONDUCTOR') hits.add(beam.target);
         } else if (mount.element === 'ELECTRIC') {
           hits.add(beam.target);
           lightning(layer.effect(texture), cell, end, fade, scale * 1.5);
@@ -514,6 +518,7 @@ export class DefenseView {
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), boss ? 90 : Math.hypot(x - door.x, y - door.y),
           enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
+        if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + 58 * size;
         const bars = boss ? g : layer.healthBars;
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
