@@ -259,8 +259,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         </span>}
         {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
           <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{room.waveSize}</strong></div>
-          <div className="td-stat"><span>{cleared ? t`Wave ${room.wave} cleared` : t('Wave reward')}</span>
-            <b>+{formatAmount(area.waveGold)}</b></div>
+          {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
         </div>}
       </div>
       <div className="td-actions">

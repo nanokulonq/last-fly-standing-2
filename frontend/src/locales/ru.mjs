@@ -180,7 +180,6 @@ export default {
   '{0} gold': '{0} золота',
   'Interest': 'Проценты',
   'Interest interval (s)': 'Интервал начисления процентов (с)',
-  'Wave reward': 'Награда за волну',
   'Fishing': 'Рыбалка',
   'Charges': 'Заряды',
   'Charges: {0}': 'Заряды: {0}',

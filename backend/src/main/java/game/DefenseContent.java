@@ -34,8 +34,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_PERCENT = 2;
 
-    static double waveReward(int number) {
-        return 60 * Math.pow(1.10, number - 1);
+    static double killBounty(int number, int countPerDoor) {
+        return 60 * Math.pow(1.10, number - 1) / countPerDoor;
     }
 
     enum Element {

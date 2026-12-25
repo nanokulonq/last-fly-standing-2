@@ -256,7 +256,6 @@ final class TowerDefense {
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
         final List<Creep> bosses = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
-        double clearedReward;
         Creep[] enemies = new Creep[0];
         final Turret[] towers = new Turret[CELLS.size()];
         int weakenedUntil;
@@ -278,7 +277,6 @@ final class TowerDefense {
 
         void beginWave(int tick, int waveSize) {
             kills = spawned = 0;
-            clearedReward = 0;
             nextPairAt = tick;
             for (Turret turret : towers) if (turret != null) turret.fireHits.clear();
             compact(false);
@@ -340,7 +338,7 @@ final class TowerDefense {
     int host, epoch, tick, wave, spawnAt;
     private int waveEndsAt, waveSize;
     private Wave currentWave;
-    private double reward, bounty;
+    private double bounty;
     boolean dirty;
     final List<Shot> shots = new ArrayList<>();
 
@@ -444,7 +442,6 @@ final class TowerDefense {
         tick = wave = waveEndsAt = 0;
         currentWave = start ? content.wave().apply(1) : null;
         waveSize = start ? currentWave.killCount() : 0;
-        reward = waveReward(1);
         spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
         state = start ? Engine.State.PLAYING : Engine.State.LOBBY;
@@ -674,8 +671,7 @@ final class TowerDefense {
         }
         if (tick == spawnAt) {
             wave++;
-            reward = waveReward(wave);
-            bounty = reward / currentWave.countPerDoor();
+            bounty = killBounty(wave, currentWave.countPerDoor());
             waveSize = currentWave.killCount();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
             for (Member m : members.values()) if (active(m)) {
@@ -1045,18 +1041,9 @@ final class TowerDefense {
         if (cleared || (waveEndsAt != 0 && tick >= waveEndsAt)) {
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
-            for (Member m : members.values()) if (active(m)) {
-                Lane lane = lanes[m.team];
-                lane.clearedReward = personalReward(m.team);
-                m.earn(lane.clearedReward);
-            }
             spawnAt = tick + BREAK_TICKS;
             dirty = true;
         }
-    }
-
-    private double personalReward(int team) {
-        return reward * goldShares(team);
     }
 
     // Only structural changes require the roster, economy and built cells.
@@ -1066,7 +1053,7 @@ final class TowerDefense {
                     @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int disabledUntil,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Weakness weakness) {}
-    record Area(int hp, int kills, double waveGold, List<Building> towers) {}
+    record Area(int hp, int kills, List<Building> towers) {}
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
@@ -1139,8 +1126,7 @@ final class TowerDefense {
                 if (turret != null) built.add(new Building(i, turret.type.id(), turret.level, turret.owner,
                         turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null, turret.disabledUntil > tick ? turret.disabledUntil : 0, turret.weakness));
             }
-            double waveGold = lane.hp <= 0 ? 0 : lane.clearedReward > 0 ? lane.clearedReward : personalReward(team);
-            areas.add(new Area(lane.hp, lane.kills, waveGold, built));
+            areas.add(new Area(lane.hp, lane.kills, built));
         }
         if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,

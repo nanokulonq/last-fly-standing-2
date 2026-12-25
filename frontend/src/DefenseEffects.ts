@@ -51,8 +51,9 @@ export function dualShot(g: Graphics, type: Dual, from: Point, to: Point, age: n
       g.stroke(line(6, sign === 1 ? 0xffed63 : color));
     }
   } else if (type === 'TIDE') {
+    // Pixi continues an arc from the previous stroke's endpoint unless it starts a new path.
     for (let i = 0; i < 3; i++)
-      g.arc(x - i * 13 * Math.cos(angle), y - i * 13 * Math.sin(angle), 24 - i * 4,
+      g.beginPath().arc(x - i * 13 * Math.cos(angle), y - i * 13 * Math.sin(angle), 24 - i * 4,
         angle - 1.3, angle + 1.3).stroke(line(8 - i, i === 1 ? 0x3984ff : color));
   } else if (type === 'STEAM') {
     for (let i = 0; i < 6; i++) {
