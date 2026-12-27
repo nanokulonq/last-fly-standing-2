@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
-  catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, flies,
+  bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, flies,
   requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
   type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
@@ -65,24 +65,25 @@ function TowerLevels({ element, prefix, tiers }: { element: TowerId; prefix: str
       {tiers.map((_, i) => <strong key={i}><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>)}
     </div>
     {field('damage', t('Hit damage'), 1)}
-    {field('attacksPerSecond', t('Attacks/s'), 0.1, 5, 0.1)}
+    {field('attacksPerSecond', element === 'MINT' ? t('Max volleys/s') : t('Attacks/s'), 0.1, 5, 0.1)}
     {'critChance' in level && <>
       {field('critChance', t('Crit chance (%)'), 0, 100)}
       {field('critPercent', t('Critical damage (%)'), 100, 1000)}
     </>}
-    {'skillDamage' in level && !['TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
+    {'skillDamage' in level && !['CRUCIBLE', 'ELECTROLYSIS', 'TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
       field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
         element === 'SYNTHESIZER' ? t('Water splash damage') :
-        element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
+        element === 'MINT' ? t('Bonus crit damage (%)') :
+        element === 'GEYSER' || element === 'STATUE' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
         element === 'CYCLONE' ? t('Lightning damage') :
-        ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
-        0, element === 'THERMAL' ? 100 : 1000000)}
-    {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'))}
+        ['ACID', 'STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
+        0, element === 'THERMAL' ? 100 : element === 'MINT' ? 1000 : 1000000)}
+    {('burnRadius' in level || 'burnDamage' in level && ['CRUCIBLE', 'STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'))}
     {field('range', t('Attack range'), 1, 5000)}
     {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, 0, 5000)
       : 'effectRadius' in level && !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',
         element === 'FLAMETHROWER' ? t('Cone end half-width') :
-        ['HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], 0, 5000)}
+        ['MINT', 'HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], 0, 5000)}
     {'auraRadius' in level && <>
       {field('auraRadius', t('Aura radius'), 0, 5000)}
       {field('bonusPercent', t('Resonance (%)'), 0, 1000)}
@@ -293,7 +294,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.tripleSkills[key] = Number(data.get(key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         settings.armorPercent = Number(data.get('armorPercent'));
-        for (const element of categories) {
+        for (const element of bossElements) {
           const boss = settings.elementals[element];
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
             boss[field] = Number(data.get(`boss.${element}.${field}`));
@@ -371,7 +372,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
               </div>
             </div>
             <div data-section="BOSSES" hidden={section !== 'BOSSES'}>
-              {categories.map(element => {
+              {bossElements.map(element => {
                 const boss = saved.elementals[element];
                 const field = (name: keyof typeof boss, label: string, min: number, max: number, step: number | 'any' = 1) =>
                   <label>{label}<input type="number" name={`boss.${element}.${name}`} required min={min} max={max}

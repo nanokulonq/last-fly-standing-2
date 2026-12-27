@@ -66,6 +66,8 @@ final class AuthDatabase {
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
                     UPDATE defense_balance SET settings=json_patch(?, CASE
                         WHEN json_array_length(settings,'$.orbCosts')=3
+                        THEN json_insert(settings,'$.orbCosts[#]',?,'$.orbCosts[#]',?)
+                        WHEN json_array_length(settings,'$.orbCosts')=4
                         THEN json_insert(settings,'$.orbCosts[#]',?)
                         ELSE settings END)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
@@ -74,7 +76,13 @@ final class AuthDatabase {
                            json_type(settings,'$.dual.FLAMETHROWER') IS NULL OR
                            json_type(settings,'$.dual.CRYOCANNON') IS NULL OR
                            json_type(settings,'$.dual.HYDROCANNON') IS NULL OR
-                           json_array_length(settings,'$.orbCosts')=3 OR
+                           json_array_length(settings,'$.orbCosts') IN (3,4) OR
+                           json_type(settings,'$.neutral') IS NULL OR
+                           json_type(settings,'$.dual.CRUCIBLE') IS NULL OR
+                           json_type(settings,'$.dual.STATUE') IS NULL OR
+                           json_type(settings,'$.dual.ELECTROLYSIS') IS NULL OR
+                           json_type(settings,'$.dual.ACID') IS NULL OR
+                           json_type(settings,'$.dual.MINT') IS NULL OR
                            json_type(settings,'$.dual') IS NULL OR
                            json_type(settings,'$.triple') IS NULL OR
                            json_type(settings,'$.synthesizer') IS NULL OR
@@ -88,7 +96,9 @@ final class AuthDatabase {
                             AND json_type(settings,'$.frost') IS NULL))
                     """)) {
                 p.setString(1, seed);
-                p.setInt(2, defaults.orbCosts().getLast());
+                p.setInt(2, defaults.orbCosts().get(3));
+                p.setInt(3, defaults.orbCosts().get(4));
+                p.setInt(4, defaults.orbCosts().get(4));
                 p.executeUpdate();
             }
             initialDefenseSettings = readDefenseSettings(true);

@@ -12,7 +12,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
-                      double armorPercent) {
+                      double armorPercent, List<BasicLevel> neutral) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -24,26 +24,36 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 levels(180, 1, 35, 245, 1720, 17200),
                 levels(5000, .5, 50, 350, 2450, 24500),
                 levels(360, 1, 20, 210, 1470, 14700), 50, 50,
-                List.of(100, 200, 300, 400),
+                List.of(100, 200, 300, 400, 500),
                 Map.of(Element.FIRE, new Elemental(80, 5, 12),
                         Element.ELECTRIC, new Elemental(110, 5, 12),
                         Element.FROST, new Elemental(70, 5, 12),
                         Element.WATER, new Elemental(90, 5, 12),
                         Element.PHYSICAL, new Elemental(80, 5, 12)),
-                Map.of(Dual.THERMAL, List.of(
-                        new ComboLevel(150, 2, 360, 1000, 0, 2, 0),
-                        new ComboLevel(1050, 2, 360, 3000, 0, 4, 0),
-                        new ComboLevel(7350, 2, 360, 9000, 0, 7, 0),
-                        new ComboLevel(73500, 2, 360, 27000, 0, 15, 0)),
-                        Dual.SUPERCONDUCTOR, dualLevels(110, 2, 390, 0, 320, 0),
-                        Dual.TIDE, dualLevels(180, 1.2, 400, 150, 0, 0),
-                        Dual.PLASMA, dualLevels(125, 1.5, 380, 210, 450, 45),
-                        Dual.STORM, dualLevels(105, 1, 420, 150, 65, 0),
-                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55),
-                        Dual.FLAMETHROWER, dualLevels(36, 5, 335, 170, 0, 40),
-                        Dual.CRYOCANNON, dualLevels(220, 1.2, 410, 0, 0, 0),
-                        Dual.RAILGUN, dualLevels(600, .5, 850, 32, 0, 0),
-                        Dual.HYDROCANNON, dualLevels(45, 5, 455, 44, 0, 0)),
+                Map.ofEntries(
+                        Map.entry(Dual.THERMAL, List.of(
+                                new ComboLevel(150, 2, 360, 1000, 0, 2, 0),
+                                new ComboLevel(1050, 2, 360, 3000, 0, 4, 0),
+                                new ComboLevel(7350, 2, 360, 9000, 0, 7, 0),
+                                new ComboLevel(73500, 2, 360, 27000, 0, 15, 0))),
+                        Map.entry(Dual.SUPERCONDUCTOR, dualLevels(110, 2, 390, 0, 320, 0)),
+                        Map.entry(Dual.TIDE, dualLevels(180, 1.2, 400, 150, 0, 0)),
+                        Map.entry(Dual.PLASMA, dualLevels(125, 1.5, 380, 210, 450, 45)),
+                        Map.entry(Dual.STORM, dualLevels(105, 1, 420, 150, 65, 0)),
+                        Map.entry(Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55)),
+                        Map.entry(Dual.FLAMETHROWER, dualLevels(36, 5, 335, 170, 0, 40)),
+                        Map.entry(Dual.CRYOCANNON, dualLevels(220, 1.2, 410, 0, 0, 0)),
+                        Map.entry(Dual.RAILGUN, dualLevels(600, .5, 850, 32, 0, 0)),
+                        Map.entry(Dual.HYDROCANNON, dualLevels(45, 5, 455, 44, 0, 0)),
+                        Map.entry(Dual.CRUCIBLE, dualLevels(80, 1, 380, 150, 0, 60)),
+                        Map.entry(Dual.STATUE, dualLevels(70, 2.5, 390, 175, 300, 0)),
+                        Map.entry(Dual.ELECTROLYSIS, dualLevels(55, 1, 385, 220, 0, 0)),
+                        Map.entry(Dual.ACID, dualLevels(90, .7, 400, 165, 55, 0)),
+                        Map.entry(Dual.MINT, List.of(
+                                new ComboLevel(140, 2, 440, 1000, 24, 50, 0),
+                                new ComboLevel(980, 2, 440, 3000, 24, 100, 0),
+                                new ComboLevel(6860, 2, 440, 9000, 24, 150, 0),
+                                new ComboLevel(68600, 2, 440, 27000, 24, 200, 0)))),
                 Map.of(Triple.INSTABILITY, tripleLevels(360, 2, 430, 225, 900, 120),
                         Triple.CYCLONE, tripleLevels(475, .8, 460, 210, 235, 0),
                         Triple.GEYSER, tripleLevels(650, 1.4, 420, 230, 1050, 0),
@@ -56,7 +66,13 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         new GunLevel(6, 5, 360, 175, 10, 200),
                         new GunLevel(42, 5, 360, 700, 15, 200),
                         new GunLevel(294, 5, 360, 2500, 20, 225),
-                        new GunLevel(2940, 5, 360, 8000, 25, 250)), 1);
+                        new GunLevel(2940, 5, 360, 8000, 25, 250)), 1, List.of(
+                        new BasicLevel(24, 2, 360, 175), new BasicLevel(168, 2, 360, 700),
+                        new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)));
+    }
+
+    record BasicLevel(int damage, double attacksPerSecond, int range, int cost) {
+        BasicLevel { validate(damage, range, 0, cost, attacksPerSecond); }
     }
 
     record GunLevel(int damage, double attacksPerSecond, int range, int cost, int critChance, int critPercent) {
@@ -129,7 +145,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         if (orbCosts.size() != DefenseClass.values().length - 1 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
-        if (elementals.size() != DefenseClass.values().length || elementals.containsKey(Element.NONE)
+        if (elementals.size() != DefenseClass.values().length - 1 || elementals.containsKey(Element.NONE)
+                || elementals.containsKey(Element.NEUTRAL)
                 || !(armorPercent >= .01 && armorPercent <= 100)
                 || Math.round(armorPercent * 100) / 100.0 != armorPercent)
             throw new IllegalArgumentException("Invalid defense settings.");
@@ -137,9 +154,11 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         triple = copyTiers(triple, Triple.class);
         java.util.Objects.requireNonNull(tripleSkills);
         physical = List.copyOf(physical);
+        neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);
-        if (physical.size() != 4 || synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
-        if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100))
+        if (neutral.size() != 4 || physical.size() != 4 || synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
+        if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100)
+                || dual.get(Dual.MINT).stream().anyMatch(l -> l.skillDamage > 1000))
             throw new IllegalArgumentException("Invalid defense settings.");
         fire = List.copyOf(fire);
         water = List.copyOf(water);
@@ -159,7 +178,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
 
     int interestTicks() { return interestSeconds * 60; }
 
-    // Thermal Shock uses a percentage of maximum HP. Other skills use flat damage.
+    // Thermal Shock and Mint use percentages of max HP and bonus critical damage respectively.
     record ComboLevel(int damage, double attacksPerSecond, int range, int cost,
                      int effectRadius, int skillDamage, int burnDamage) {
         ComboLevel {
@@ -197,6 +216,10 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
             case WATER -> water.get(index).tower(element, "Water fly");
             case ELECTRIC -> electric.get(index).tower(element, "Electric fly");
             case FROST -> frost.get(index).tower(element, "Cryofly");
+            case NEUTRAL -> {
+                var tier = neutral.get(index);
+                yield new Tower("NEUTRAL_BASIC", "Transmuter", element, tier.cost, tier.range, tier.damage, 60 / tier.attacksPerSecond);
+            }
             case PHYSICAL -> {
                 var tier = physical.get(index);
                 yield new Tower("PHYSICAL_BASIC", "Machine Gun", element, tier.cost, tier.range, tier.damage, 60 / tier.attacksPerSecond);

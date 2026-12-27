@@ -20,7 +20,7 @@ final class DefenseWaves {
         Definition {
             if (countPerDoor < 1 || countPerDoor > MAX_PER_DOOR)
                 throw new IllegalArgumentException("countPerDoor must be between 1 and " + MAX_PER_DOOR);
-            if (enemyType == null || element == null || element == Element.PHYSICAL)
+            if (enemyType == null || element == null || element == Element.PHYSICAL || element == Element.NEUTRAL)
                 throw new IllegalArgumentException("enemyType and element are required");
             if (!Double.isFinite(speed) || speed <= 0)
                 throw new IllegalArgumentException("speed must be finite and positive");

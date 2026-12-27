@@ -32,12 +32,12 @@
 .td-sections button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: linear-gradient(transparent, #c8ed8312); }
 .td-editor button[aria-pressed]:hover { background-color: #293729; color: white; }
 .td-towers { display: grid; grid-template-columns: 242px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px 22px; }
-.td-class-filter { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.td-class-filter { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .td-class-filter button, .td-tower-list button { display: flex; align-items: center; gap: 8px; padding: 6px 10px; text-align: left; font-size: 14px; border-radius: 9px; }
-.td-class-filter button { background: #101914; border-color: #394536; }
+.td-class-filter button { padding-inline: 5px; gap: 5px; background: #101914; border-color: #394536; }
 .td-class-filter button[aria-pressed=true], .td-tower-list button[aria-pressed=true] { border-color: #94b864; background: #324429; color: white; }
 .td-class-filter small { display: block; font-size: 12px; font-weight: 500; }
-.td-class-filter .class-portrait { width: 42px; height: 42px; }
+.td-class-filter .class-portrait { width: 36px; height: 36px; }
 .td-tower-list, .td-tower-details { overflow: auto; scrollbar-color: #58674d transparent; }
 .td-tower-list { padding-right: 12px; border-right: 1px solid #394536; }
 .td-tower-list strong { display: block; margin: 0 0 3px 6px; font-size: 11px; color: #a7b49c; text-transform: uppercase; letter-spacing: 1px; }
@@ -121,7 +121,7 @@
   .td-editor.panel p { font-size: 12px; }
   .td-sections { padding: 0; grid-template-columns: 1fr 1fr 1.4fr 1fr; }
   .td-sections button { font-size: 13px; }
-  .td-class-filter { gap: 4px; grid-template-columns: .75fr 1fr 1.3fr 1fr 1fr; }
+  .td-class-filter { gap: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .td-class-filter button { flex-direction: column; font-size: clamp(10px, 2.7vw, 13px); gap: 0; }
   .td-tier-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 13px; }
   .td-tier-row span { grid-column: 1 / -1; }
@@ -229,11 +229,11 @@
 .td-tools button { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #6c9053; background: #2b452f; color: white; font-weight: 700; border-radius: 9px; padding: 9px 14px; }
 .td-tools kbd { background: #10211b; color: inherit; padding: 2px 6px; margin: 0; font-size: 15px; border-radius: 5px; }
 .td-tools button[aria-pressed=true], .td-tools button:hover { border-color: var(--lime); background: #406339; }
-.td-categories { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr 1.25fr; gap: 4px; }
+.td-categories { display: grid; grid-template-columns: 1.65fr 1fr 1fr .95fr 1.25fr 1.22fr; gap: 4px; }
 .td-tools .td-categories button { justify-content: center; flex-wrap: wrap; padding: 6px 2px; gap: 4px; background: #192c26; border-color: #40564c; }
 .td-tools .td-categories button:is(:hover, [aria-pressed=true]) { border-color: currentColor; background: #32493d; }
 .td-categories span { width: 100%; font-size: 11px; }
-.td-inventory { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.td-inventory { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .td-tools .td-inventory button { padding: 3px 6px; justify-content: center; gap: 6px; }
 .td-tools .td-inventory button:disabled { opacity: .68; background: #101f1c; border-color: #42584e; }
 .td-tools .td-categories button:disabled { opacity: .48; background: #11201c; border-color: #40564c; }
@@ -250,7 +250,7 @@
 .td-shop-title h2 { font-size: clamp(17px, 4vw, 24px); margin: 0 auto 0 0; }
 .td-shop-title b, .td-shop .secondary { color: #ffda78; }
 .td-shop.panel p { font-size: 14px; line-height: 1.5; color: #becdb7; margin: 12px 0; }
-.td-prices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; }
+.td-prices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; }
 .td-prices li { display: grid; gap: 3px; border: 1px solid #415348; padding: 6px; border-radius: 8px; font-size: 12px; text-align: center; color: #becdb7; }
 .td-prices [aria-current=step] { background: #373424; border-color: #ffda78; color: #ffda78; }
 .td-shop section { border-top: 1px solid #415348; padding: 10px 0; display: grid; align-items: center; gap: 14px; grid-template-columns: auto 1fr 108px; }
@@ -307,7 +307,7 @@
   .td-bank { padding: 1px 3px 4px; gap: 4px 8px; }
   .td-bank > b { font-size: 13px; }
   .td-interest { font-size: 11px; }
-  .td-categories { grid-template-columns: repeat(5, 1fr); }
+  .td-categories { grid-template-columns: repeat(6, 1fr); }
   .td-categories span { position: absolute; clip-path: inset(50%); }
   .td-tools .td-categories button { gap: 0; }
   .td-tools kbd { padding: 2px; }

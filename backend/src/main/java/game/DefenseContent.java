@@ -39,12 +39,13 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     }
 
     enum Element {
-        ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NONE;
+        ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NEUTRAL, NONE;
 
         static final Map<Element, Element> STRONG_AGAINST = Map.of(
                 ELECTRIC, WATER, FROST, ELECTRIC, FIRE, FROST, WATER, FIRE);
 
         double multiplier(Element target) {
+            if (this == NEUTRAL) return .5;
             if (STRONG_AGAINST.get(this) == target) return 2;
             if (STRONG_AGAINST.get(target) == this) return .5;
             return 1;
@@ -52,7 +53,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     }
 
     enum DefenseClass {
-        VOLT(Element.ELECTRIC), CRYO(Element.FROST), PYROMANCER(Element.FIRE), AQUARIUS(Element.WATER), ENGINEER(Element.PHYSICAL);
+        VOLT(Element.ELECTRIC), CRYO(Element.FROST), PYROMANCER(Element.FIRE), AQUARIUS(Element.WATER), ENGINEER(Element.PHYSICAL),
+        ALCHEMIST(Element.NEUTRAL);
 
         final Element element;
         DefenseClass(Element element) { this.element = element; }
@@ -87,7 +89,12 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         FLAMETHROWER("Flamethrower", Element.FIRE, Element.PHYSICAL),
         CRYOCANNON("Cryocannon", Element.PHYSICAL, Element.FROST),
         RAILGUN("Railgun", Element.PHYSICAL, Element.ELECTRIC),
-        HYDROCANNON("Hydrocannon", Element.WATER, Element.PHYSICAL);
+        HYDROCANNON("Hydrocannon", Element.WATER, Element.PHYSICAL),
+        CRUCIBLE("Golden Crucible", Element.FIRE, Element.NEUTRAL),
+        STATUE("Golden Statue", Element.FROST, Element.NEUTRAL),
+        ELECTROLYSIS("Electrolysis", Element.ELECTRIC, Element.NEUTRAL),
+        ACID("Acid Bath", Element.NEUTRAL, Element.WATER),
+        MINT("Mint", Element.PHYSICAL, Element.NEUTRAL);
 
         final String label;
         final Element damage, other;
@@ -137,7 +144,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
             if (this == TIMUR) hp *= 2;
             String label = switch (element) {
                 case NONE -> baseName;
-                case PHYSICAL -> throw new IllegalArgumentException(element.name());
+                case PHYSICAL, NEUTRAL -> throw new IllegalArgumentException(element.name());
                 case ELECTRIC -> "AI " + baseName;
                 case FROST -> "Frostbitten " + baseName;
                 case FIRE -> "Hot " + baseName;
@@ -150,7 +157,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final List<Tower> TOWERS = Stream.of(Stream.of(
             DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
             DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0),
-            DefenseBalance.DEFAULT.tower(Element.PHYSICAL, 0)),
+            DefenseBalance.DEFAULT.tower(Element.PHYSICAL, 0), DefenseBalance.DEFAULT.tower(Element.NEUTRAL, 0)),
             Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0)),
             Arrays.stream(Triple.values()).map(t -> DefenseBalance.DEFAULT.tower(t, 0)),
             Stream.of(DefenseBalance.DEFAULT.synthesizer().getFirst().tower()))

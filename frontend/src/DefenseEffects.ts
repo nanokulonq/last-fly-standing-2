@@ -2,7 +2,8 @@ import type { Graphics } from 'pixi.js';
 import type { DefenseFrame, Combo, Element, Point } from './defense';
 
 const tau = Math.PI * 2;
-const colors = { FLAMETHROWER: 0xff7432, CRYOCANNON: 0xaafaff, RAILGUN: 0xbb91ff, HYDROCANNON: 0x4aa5ff, SYNTHESIZER: 0xd8acff, THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
+const colors = { ACID: 0xa2ff36, CRUCIBLE: 0xffb019, ELECTROLYSIS: 0xc98bff, STATUE: 0xffd66e, MINT: 0xffc431,
+  FLAMETHROWER: 0xff7432, CRYOCANNON: 0xaafaff, RAILGUN: 0xbb91ff, HYDROCANNON: 0x4aa5ff, SYNTHESIZER: 0xd8acff, THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
   INSTABILITY: 0xffde41, CYCLONE: 0x6bfaff, GEYSER: 0xff673a, ION: 0x7d70ff,
   PLASMA: 0xff478f, STEAM: 0xffac65, STORM: 0x518fff };
 
@@ -14,6 +15,17 @@ export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[n
   const color = colors[type], fade = Math.max(0, Math.min(1, (until - tick) / 18));
   const phase = tick / 60 + id;
   g.circle(x, y, r).fill({ color, alpha: .19 * fade }).stroke({ color, width: 4, alpha: .76 * fade });
+  if (type === 'ACID' || type === 'CRUCIBLE') {
+    const acid = type === 'ACID';
+    g.circle(x, y, r * .88).fill({ color: acid ? 0x58dd18 : 0xff5b0d, alpha: .31 * fade });
+    for (let i = 0; i < 8; i++) {
+      const t = (phase * 1.6 + i * .37) % 1, a = i * 2.4 + id;
+      const d = r * (.22 + .18 * (i % 4));
+      g.circle(x + Math.cos(a)*d, y + Math.sin(a)*d - t*r*.17, r * (.03 + .07*t))
+        .fill({ color, alpha: (1-t) * fade }).stroke({ width: 3, color: acid ? 0xe7ff97 : 0xfff496, alpha: fade * (1-t) });
+    }
+    return;
+  }
   if (type === 'CYCLONE') {
     for (let i = 0; i < 3; i++) {
       const a = i * tau / 3 + phase * 4;
@@ -146,13 +158,13 @@ export function obsidianShell(g: Graphics, x: number, y: number, size: number) {
   }
 }
 
-export function drawShards(g: Graphics, p: Point, radius: number, age: number) {
+export function drawShards(g: Graphics, p: Point, radius: number, age: number, gold = false) {
   if (age >= 1) return;
   for (let i = 0; i < 12; i++) {
     const a = tau * i / 12, d = radius * (1 - (1 - age) ** 2) * (i % 2 ? 1 : .72);
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
-    g.star(x, y, 3, 22, 8, a + age * 4).fill({ color: 0x24102e, alpha: 1 - age })
-      .stroke({ color: 0xff9a41, width: 4, alpha: 1 - age });
+    g.star(x, y, 3, 22, 8, a + age * 4).fill({ color: gold ? 0xffbd36 : 0x24102e, alpha: 1 - age })
+      .stroke({ color: gold ? 0xfff3a5 : 0xff9a41, width: 4, alpha: 1 - age });
   }
 }
 

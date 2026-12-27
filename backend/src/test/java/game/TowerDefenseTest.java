@@ -105,9 +105,10 @@ class TowerDefenseTest {
 
     @Test void classesStartWithTheirOwnElementAndDamageUsesTowerAndEnemyElements() {
         double[][] damage = {{50, 25, 50, 100, 50, 50}, {40, 20, 10, 20, 20, 20}, {10, 20, 10, 5, 10, 10},
-                {17.5, 35, 70, 35, 35, 35}, {6, 6, 6, 6, 6, 6}};
-        double[] reload = {120, 60, 18.75, 60, 12};
+                {17.5, 35, 70, 35, 35, 35}, {6, 6, 6, 6, 6, 6}, {12, 12, 12, 12, 12, 12}};
+        double[] reload = {120, 60, 18.75, 60, 12, 30};
         for (DefenseClass fly : DefenseClass.values()) for (Element element : Element.values()) {
+            if (element == Element.NEUTRAL) continue;
             var enemy = new Enemy("TIMUR", "Test", element, 150, 70, 1, 60);
             var custom = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 1, SPAWN_INTERVAL)));
             custom.join(1, "Host");
@@ -124,7 +125,7 @@ class TowerDefenseTest {
                 custom.build(1, custom.epoch, 0, cell(289, 141), tower.id());
                 for (int i = 0; i <= OPENING_TICKS; i++) custom.step();
                 assertEquals(reload[tower.element().ordinal()], tower.reloadTicks());
-                assertEquals(150 - damage[tower.element().ordinal()][element.ordinal()], custom.lanes[0].enemies[0].hp);
+                assertEquals(150 - damage[tower.element().ordinal()][element == Element.NONE ? 5 : element.ordinal()], custom.lanes[0].enemies[0].hp);
                 custom.surrender(1);
             }
         }

@@ -82,7 +82,7 @@ class DefenseSummonsTest {
         game.useOrb(1, 1, 1, "WATER");
         assertThrows(IllegalArgumentException.class, () -> game.useOrb(1, 1, 1, "WATER"));
         assertThrows(IllegalArgumentException.class, () -> game.buyOrb(1, 1, "WATER"));
-        assertArrayEquals(new Element[]{Element.FIRE, null, Element.FROST, null}, m.inventory);
+        assertArrayEquals(new Element[]{Element.FIRE, null, Element.FROST, null, null}, m.inventory);
         var frame = game.frame(true);
         assertEquals(1, frame.enemies().size());
         var boss = frame.enemies().getFirst();
@@ -93,7 +93,7 @@ class DefenseSummonsTest {
         game.chooseClass(1, "CRYO");
         game.reset(1, true);
         assertEquals(Set.of(Element.FROST), m.unlocked);
-        assertArrayEquals(new Element[4], m.inventory);
+        assertArrayEquals(new Element[5], m.inventory);
         assertTrue(m.summoned.isEmpty());
         assertTrue(game.frame(true).enemies().isEmpty());
     }

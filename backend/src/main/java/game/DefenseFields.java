@@ -20,6 +20,8 @@ final class DefenseFields {
     static final class Field {
         final int team, id, owner, start, radius;
         final double damage, burn;
+        final DefenseBalance.ComboLevel tier;
+        final double power;
         final Combination type;
         final List<DefenseMap.Knot> route;
         double x, y, distance;
@@ -29,6 +31,8 @@ final class DefenseFields {
         Field(int team, int id, Combination type, Creep target, DefenseBalance.ComboLevel tier,
               int owner, double power, int tick) {
             this.team = team;
+            this.tier = tier;
+            this.power = power;
             this.id = id;
             this.type = type;
             this.owner = owner;
@@ -64,12 +68,28 @@ final class DefenseFields {
         }
     }
 
+    // Death can happen while iterating active fields. Publish its pools after combat.
+    private final List<Field> molten = new ArrayList<>();
+    private int poolCursor;
+
+    void molten(int team, Creep c, DefenseAlchemy.Credit credit, int tick) {
+        int id = cursor.length * SLOTS + poolCursor;
+        poolCursor = (poolCursor + 1) % (Lane.CAPACITY * TEAM_SIZE);
+        molten.add(new Field(team, id, Dual.CRUCIBLE, c, credit.tier, credit.owner, credit.power, tick));
+    }
+
+    void flushMolten() {
+        for (Field pool : molten) active.put(pool.id, pool);
+        molten.clear();
+    }
+
     private final TreeMap<Integer, Field> active = new TreeMap<>();
     // Reuse a packed list for contact checks. Storm areas only matter on discharge ticks.
     private final ArrayList<Field> contact = new ArrayList<>();
 
     void clear() {
         active.clear();
+        molten.clear();
     }
 
     void sample(List<Zone> zones, boolean snapshot) {
@@ -99,22 +119,37 @@ final class DefenseFields {
     void step(TowerDefense game, int team, Lane lane, DefenseBalance.TripleSkills skills) {
         if (active.isEmpty()) return;
         int tick = game.tick;
-        for (Field field : active.values()) if ((field.type == Dual.STEAM || field.type == Dual.TIDE) && tick < field.until)
+        for (Field field : active.values()) if ((field.type == Dual.STEAM || field.type == Dual.TIDE) && tick < field.until
+                || field.type == Dual.ACID || field.type == Dual.CRUCIBLE)
             contact.add(field);
-        // Ice exposure and leaving steam are per enemy, including overlapping circles.
+        // Count exposure once per enemy across overlapping circles of the same kind.
         for (int i = 0; i < lane.size; i++) {
             Creep c = lane.enemies[i];
             if (c == null || !c.targetable(tick)) continue;
-            boolean ice = false;
+            boolean ice = false, acid = false;
             Field steam = null;
             for (int j = 0; j < contact.size(); j++) {
                 Field field = contact.get(j);
                 if (field.type == Dual.TIDE) {
                     if (!ice && field.contains(c)) ice = true;
+                } else if (field.type == Dual.ACID) {
+                    if (!acid && field.contains(c)) acid = true;
+                } else if (field.type == Dual.CRUCIBLE) {
+                    if (field.contains(c)) DefenseAlchemy.ignite(game, c, field.tier, field.owner, field.power);
                 } else if ((steam == null || field.burn > steam.burn) && field.contains(c)) {
                     steam = field;
                 }
             }
+            if (acid) {
+                // The last contact is followed by 180 full ticks of lingering corrosion.
+                if (tick >= c.acidUntil) c.corrosion = 0;
+                if (tick > c.acidUntil - 180) c.acidTicks = 0;
+                c.acidUntil = tick + 1 + 180;
+                if (++c.acidTicks == 60) {
+                    c.acidTicks = 0;
+                    c.corrosion = Math.min(6, c.corrosion + 1);
+                }
+            } else c.acidTicks = 0;
             if (!ice) c.iceTicks = 0;
             else if (++c.iceTicks == 101) c.stun(tick, 45);
             if (c.steam != null && steam == null) game.burn(c, c.steam.burn, c.steam.owner, Element.FIRE);
@@ -126,15 +161,15 @@ final class DefenseFields {
             int age = tick - field.start;
             if (field.type == Triple.CYCLONE) cyclone(game, team, lane, field, skills.cycloneMaxRate());
             else if (field.type == Dual.STORM && age % 30 == 0) discharge(game, team, lane, field);
-            else if (field.type == Dual.STEAM && age % 30 == 0 ||
+            else if ((field.type == Dual.STEAM || field.type == Dual.ACID) && age % 30 == 0 ||
                     field.type == Triple.ION && age % skills.ionPulseTicks() == 0) {
                 // Capture damage once so a death benefits the next pulse, independent of slot order.
-                boolean ion = field.type == Triple.ION;
+                Element element = field.type == Triple.ION ? Element.WATER : field.type == Dual.ACID ? Element.NEUTRAL : Element.FIRE;
                 double damage = field.damage * (1 + field.stacks * skills.ionBonusPercent() / 100.0);
                 for (int i = 0; i < lane.size; i++) {
                     Creep c = lane.enemies[i];
                     if (c != null && c.targetable(tick) && field.contains(c))
-                        game.secondaryHit(team, lane, i, damage, ion ? Element.WATER : Element.FIRE, field.owner);
+                        game.secondaryHit(team, lane, i, damage, element, field.owner);
                 }
             }
             game.resolveShards(team, lane);
