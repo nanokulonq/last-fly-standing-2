@@ -21,6 +21,7 @@ const room: DefenseRoom = {
     balance: { enemyHp: 75, enemyHpMultiplier: 1, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
       orbCosts: [100, 200, 300], elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss },
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
+      synthesizer: [],
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },
       tripleSkills: { cycloneMaxRate: 6, ionBonusPercent: 25, ionMaxStacks: 6, ionPulseTicks: 30 },
       dual: { THERMAL: [], SUPERCONDUCTOR: [], TIDE: [], PLASMA: [], STORM: [], STEAM: [] },

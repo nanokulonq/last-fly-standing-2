@@ -149,6 +149,11 @@ export function DefenseSettings() {
                 </button>)}
             </div>)}
 
+          <div className="td-tabs td-synth-tab">
+            <button type="button" aria-pressed={active === 'SYNTHESIZER'} onClick={() => setActive('SYNTHESIZER')}>
+              <img src={towerArt('SYNTHESIZER', 1)} alt=""/>{t(comboTowers.SYNTHESIZER.name)}
+            </button>
+          </div>
           <div className="td-globals">
             <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
             <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
@@ -174,14 +179,19 @@ export function DefenseSettings() {
                   {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
                   {'skillDamage' in level && element !== 'TIDE' &&
                     field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
+                      element === 'SYNTHESIZER' ? t('Water splash damage') :
                       element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
                       element === 'CYCLONE' ? t('Lightning damage') :
                       ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
                       level.skillDamage, 0, element === 'THERMAL' ? 100 : 1000000)}
-                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
+                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
                   {field('range', t('Attack range'), level.range, 1, 5000)}
                   {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, level.burnRadius, 0, 5000)
                     : element !== 'THERMAL' && element !== 'SUPERCONDUCTOR' && field('effectRadius', 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as Element], level.effectRadius, 0, 5000)}
+                  {'auraRadius' in level && <>
+                    {field('auraRadius', t('Aura radius'), level.auraRadius, 0, 5000)}
+                    {field('bonusPercent', t('Resonance (%)'), level.bonusPercent, 0, 1000)}
+                  </>}
                   {field('cost', t('Gold cost'), level.cost)}
                 </section>;
               })}

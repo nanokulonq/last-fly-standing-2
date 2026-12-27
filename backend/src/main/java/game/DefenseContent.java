@@ -102,6 +102,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
             this(id, label, element, cost, range, damage, reloadTicks, null, null);
         }
 
+        boolean synthesizer() { return id.equals("SYNTHESIZER"); }
         boolean basic() { return id.equals(element.name() + "_BASIC"); }
     }
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
@@ -145,7 +146,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
             DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
             DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0)),
             Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0)),
-            Arrays.stream(Triple.values()).map(t -> DefenseBalance.DEFAULT.tower(t, 0)))
+            Arrays.stream(Triple.values()).map(t -> DefenseBalance.DEFAULT.tower(t, 0)),
+            Stream.of(DefenseBalance.DEFAULT.synthesizer().getFirst().tower()))
             .flatMap(stream -> stream).toList();
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,

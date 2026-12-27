@@ -68,6 +68,7 @@ final class AuthDatabase {
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
                       AND (json_type(settings,'$.dual') IS NULL OR
                            json_type(settings,'$.triple') IS NULL OR
+                           json_type(settings,'$.synthesizer') IS NULL OR
                            json_type(settings,'$.tripleSkills') IS NULL OR
                            json_type(settings,'$.orbCosts') IS NULL OR
                            json_type(settings,'$.elementals') IS NULL OR

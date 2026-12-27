@@ -41,6 +41,12 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  draft.synthesizer[0].range = 510;
+  draft.synthesizer[3].auraRadius = 499;
+  const badAura = structuredClone(draft);
+  badAura.synthesizer[1].auraRadius = -1;
+  assert.ok((await save(badAura)).failed);
+  assert.ok((await save({ ...draft, synthesizer: draft.synthesizer.slice(1) })).failed);
   draft.triple.GEYSER[0].range = 467;
   draft.triple.CYCLONE[3].skillDamage = 102030;
   draft.tripleSkills.cycloneMaxRate = 8;
@@ -128,6 +134,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 6);
     assert.equal(admin.room.rules.towers.filter(t => t.triple).length, 4);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'GEYSER').range, 467);
+    assert.equal(admin.room.rules.towers.find(t => t.id === 'SYNTHESIZER').range, 510);
     assert.deepEqual(admin.room.rules.balance.triple, draft.triple);
     assert.deepEqual(admin.room.rules.balance.tripleSkills, draft.tripleSkills);
     assert.equal(admin.room.rules.interestTicks, 720);
@@ -207,6 +214,7 @@ async function checkTriples(editor, original) {
     .filter(p => p.distance < 400).map(p => p.cell);
   const build = { type: 'build', epoch, team: 0, cell: nearby[0] };
   await rejected(host, { ...build, tower: 'INSTABILITY' });
+  await rejected(host, { ...build, tower: 'SYNTHESIZER' });
   host.send({ ...build, tower: 'ELECTRIC_BASIC' });
   for (const element of ['FIRE', 'FROST', 'WATER']) {
     host.send({ type: 'buyOrb', epoch, element });
@@ -223,6 +231,20 @@ async function checkTriples(editor, original) {
   assert.ok(frame.shots.some(s => s.stage === 1));
   const spectator = await join(host);
   assert.ok(spectator.room.frame.zones.some(z => z.type === 'CYCLONE'));
+  const cyclone = cells[nearby[2]];
+  const cell = nearby.slice(4).find(i => Math.hypot(cells[i].x - cyclone.x, cells[i].y - cyclone.y) < 380);
+  const tower = (client, type) => client.room.areas[0].towers.find(t => t.type === type);
+  host.send({ ...build, cell, tower: 'SYNTHESIZER' });
+  await spectator.wait(c => tower(c, 'SYNTHESIZER')?.phase === 'FROST');
+  assert.equal(tower(spectator, 'CYCLONE').resonance, 25);
+  const until = tower(spectator, 'SYNTHESIZER').phaseUntil;
+  host.send({ ...build, cell, type: 'upgradeTower', level: 1 });
+  await spectator.wait(c => tower(c, 'CYCLONE').resonance === 50);
+  assert.equal(tower(spectator, 'SYNTHESIZER').phaseUntil, until);
+  await spectator.wait(c => c.messages.some(m => m.shots?.some(s => s.phase === 'FROST')));
+  await spectator.wait(c => tower(c, 'SYNTHESIZER').phase === 'ELECTRIC');
+  assert.equal(tower(spectator, 'CYCLONE').resonance, undefined);
+  assert.equal(tower(spectator, 'SYNTHESIZER').phaseUntil, until + 300);
 }
 
 async function checkNikon(editor, original) {
