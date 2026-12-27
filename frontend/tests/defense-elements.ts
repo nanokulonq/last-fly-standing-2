@@ -7,7 +7,7 @@ import { elements, flies, type FlyClass } from '../src/defense';
 
 const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH', 'ARTHUR', 'NIKON'] as const;
 const app = new Application();
-await app.init({ width: 900, height: 150 + models.length * 137, antialias: true, background: '#192321' });
+await app.init({ width: 1110, height: 150 + models.length * 137, antialias: true, background: '#192321' });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const actors: Fly[] = [], enemies: DefenseEnemy[] = [];
@@ -21,7 +21,7 @@ for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
   title.anchor.set(.5);
   title.position.set(x, 120);
   for (const [row, model] of models.entries()) {
-    const definition = { element, model, label: model, hp: 75 };
+    const definition = { element: element === 'PHYSICAL' ? 'NONE' as const : element, model, label: model, hp: 75 };
     const rig = app.stage.addChild(new DefenseEnemy(art, definition));
     rig.position.set(x, 207 + row * 137);
     enemies.push(rig);
@@ -41,4 +41,4 @@ app.ticker.add(clock => {
   }
   for (const enemy of enemies) enemy.update(time, walk, false, 100, attacking, flash);
 });
-document.querySelector('#status')!.textContent = 'Each column applies one element to every enemy model.';
+document.querySelector('#status')!.textContent = 'The Engineer column shows neutral enemies. Other columns show the four elements.';

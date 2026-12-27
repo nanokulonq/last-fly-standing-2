@@ -16,7 +16,7 @@ final class TowerDefense {
         boolean online = true;
         int team = -1, gold, sequence, charges, orbPurchases;
         DefenseFishing.Attempt fishing;
-        final Element[] inventory = new Element[3];
+        final Element[] inventory = new Element[DefenseClass.values().length - 1];
         final EnumSet<Element> unlocked = EnumSet.noneOf(Element.class);
         final EnumSet<Element> summoned = EnumSet.noneOf(Element.class);
         private double fractionalGold;
@@ -54,6 +54,8 @@ final class TowerDefense {
         int builtAt, phaseUntil, resonance, fireResonance;
         Element phase;
         int invested, disabledUntil;
+        int streamStart, streamTick = -1, coolUntil;
+        double direction;
         double readyAt;
         final BitSet fireHits = new BitSet();
         boolean hot;
@@ -124,7 +126,8 @@ final class TowerDefense {
         final double bounty;
         double hp;
         int attackAt, segment;
-        int stunUntil, slowUntil, iceTicks;
+        int stunUntil, slowUntil, iceTicks, frozenUntil;
+        int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
         int cascade;
         Shell shell;
@@ -197,7 +200,7 @@ final class TowerDefense {
         }
 
         boolean boss(Element element) {
-            return summon != null && summon.element == element;
+            return summon != null && type.element() == element;
         }
 
         boolean invulnerable(int tick) {
@@ -218,9 +221,16 @@ final class TowerDefense {
                 return;
             }
             if (model == EnemyType.GOTH) hp = Math.min(type.hp(), hp + type.hp() * .07 * Engine.DT);
-            if (attackAt != 0 || tick <= stunUntil) return;
+            if (attackAt != 0 || tick <= stunUntil || tick <= frozenUntil) return;
             int speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
             travelTenths += speed * (driving(tick) ? 2 : 1);
+            locate(tick);
+        }
+
+        void pushBack(int tick) {
+            double progress = Math.min(route.getLast().distance(), travelTenths / 10.0 * Engine.DT * type.speed());
+            travelTenths = Math.round(Math.max(0, progress - TILE / 3.0) * 10 / (Engine.DT * type.speed()));
+            segment = 0;
             locate(tick);
         }
 
@@ -249,7 +259,7 @@ final class TowerDefense {
         // Return true only on final death, regardless of the damage source.
         boolean applyDamage(double damage, int tick) {
             if (invulnerable(tick)) return false;
-            hp -= damage;
+            hp -= tick < frozenUntil ? 2 * damage : damage;
             // A hit in the last second of cooldown schedules the shield for the first ready tick.
             // Otherwise a ready shield starts immediately after the triggering hit.
             if (shieldReadyAt != 0 && damage > 0 && hp > 0 && shieldReadyAt - tick <= 60) {
@@ -261,7 +271,8 @@ final class TowerDefense {
             if (model != EnemyType.KIRILL || reviveAt != 0) return true;
             hp = 0;
             reviveAt = tick + 3 * 60;
-            stunUntil = slowUntil = nextBurn = burnUntil = iceTicks = 0;
+            jetTick = -1;
+            pushReady = frozenUntil = stunUntil = slowUntil = nextBurn = burnUntil = iceTicks = 0;
             thermalUntil = shifts = charge = plasma = cascade = 0;
             shell = null;
             temperature = null;
@@ -282,6 +293,7 @@ final class TowerDefense {
         final List<Creep> bosses = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
         Creep[] enemies = new Creep[0];
+        long[] piercing = new long[0];
         final Turret[] towers = new Turret[CELLS.size()];
         int weakenedUntil, nextPhase = Integer.MAX_VALUE;
         // Each victim can contribute at most one shell before the next tower fires.
@@ -677,9 +689,11 @@ final class TowerDefense {
                 || !m.inventory[slot].name().equals(expected))
             throw new IllegalArgumentException("Cannot use or buy this orb.");
         Element element = m.inventory[slot];
-        var stats = content.balance().elementals().get(element);
+        // The Engineer orb currently summons Raging Vlad but grants its own unlock.
+        Element boss = element == Element.PHYSICAL ? Element.FIRE : element;
+        var stats = content.balance().elementals().get(boss);
         double hp = stats.hpMultiplier() * currentWave.enemy().hp();
-        var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
+        var type = new Enemy(boss.name(), boss.name(), boss, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
                 Math.hypot(path.getFirst().x() - m.x, path.getFirst().y() - m.y))).orElseThrow();
         Lane lane = lanes[m.team];
@@ -822,7 +836,10 @@ final class TowerDefense {
                 turret.weakness = null;
                 dirty = true;
             }
-            if (!occupied || turret.readyAt > tick || turret.disabledUntil > tick) continue;
+            boolean stream = turret.type.dual() == Dual.FLAMETHROWER || turret.type.dual() == Dual.HYDROCANNON;
+            if (!occupied || turret.disabledUntil > tick || turret.coolUntil > tick) continue;
+            boolean ready = turret.readyAt <= tick;
+            if (!ready && !(stream && turret.streamTick == tick - 1)) continue;
             int target = -1, locked = -1;
             double nearest = Double.POSITIVE_INFINITY;
             for (int slot = 0; slot < lane.size; slot++) {
@@ -843,8 +860,14 @@ final class TowerDefense {
             Creep creep = lane.enemies[target];
             if (turret.targeting == Targeting.FIRST) turret.locked = creep;
             // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
-            turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
+            if (ready) turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
             // Secondary kills can weaken the firing tower. Use one damage value for the whole shot.
+            if (stream || turret.type.dual() == Dual.CRYOCANNON || turret.type.dual() == Dual.RAILGUN
+                    || turret.type.basic() && turret.type.element() == Element.PHYSICAL) {
+                DefenseEngineer.attack(this, team, lane, i, target, turret, content.balance(), ready);
+                resolveShards(team, lane);
+                continue;
+            }
             if (turret.type.synthesizer()) {
                 DefenseResonance.attack(this, team, lane, i, target, turret, content.balance().synthesizer().get(turret.level - 1));
                 resolveShards(team, lane);
@@ -873,7 +896,7 @@ final class TowerDefense {
                 creep.history.remember(creep, tick);
             }
             if (creep.attackAt == 0) continue;
-            if (creep.stunUntil > tick) { creep.attackAt++; continue; }
+            if (creep.stunUntil > tick || creep.frozenUntil > tick) { creep.attackAt++; continue; }
             if (tick < creep.attackAt) continue;
             creep.attackAt = tick + creep.type.attackTicks();
             lane.hp -= creep.type.damage();
@@ -941,7 +964,7 @@ final class TowerDefense {
         double paid = hit(team, lane, target, total, element, turret.owner);
         if (shots.size() < TEAMS * CELLS.size())
             shots.add(new Shot(team, cell, creep.id, x, y, tick, paid, List.of(), null, null,
-                    type == Dual.THERMAL && element == Element.FIRE, burst, stage, null, null));
+                    type == Dual.THERMAL && element == Element.FIRE, burst, stage, null, null, false));
     }
 
     private void explode(int team, Lane lane, Creep center, DefenseBalance.ComboLevel tier,
@@ -1059,7 +1082,7 @@ final class TowerDefense {
             Shell shell = event.shell;
             if (shots.size() < TEAMS * CELLS.size())
                 shots.add(new Shot(team, -1, -1, event.x, event.y, tick, 0, List.of(), null, null,
-                        false, 0, 0, shell.radius, null));
+                        false, 0, 0, shell.radius, null, false));
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 if (c == null || c == event.source || !c.targetable(tick)) continue;
@@ -1103,8 +1126,8 @@ final class TowerDefense {
             lane.bosses.remove(creep);
             Member summoner = members.get(creep.summon.owner);
             if (summoner != null) {
-                summoner.summoned.remove(creep.type.element());
-                summoner.unlocked.add(creep.type.element());
+                summoner.summoned.remove(creep.summon.element);
+                summoner.unlocked.add(creep.summon.element);
             }
             dirty = true;
             return 0;
@@ -1192,6 +1215,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean stunned,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean frozen,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean obsidian,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int reviveAt,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
@@ -1207,14 +1231,17 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int burst,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int stage,
                 @JsonInclude(JsonInclude.Include.NON_NULL) Integer shardRadius,
-                @JsonInclude(JsonInclude.Include.NON_NULL) Element phase) {
+                @JsonInclude(JsonInclude.Include.NON_NULL) Element phase,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean critical) {
         Shot(int team, int cell, int target, double x, double y, int tick, double bounty, List<Link> links,
              Integer floodRadius, Integer healRadius) {
-            this(team, cell, target, x, y, tick, bounty, links, floodRadius, healRadius, false, 0, 0, null, null);
+            this(team, cell, target, x, y, tick, bounty, links, floodRadius, healRadius, false, 0, 0, null, null, false);
         }
     }
+    record Jet(int team, int cell, double direction, int heat, int cooling) {}
     record Frame(String type, int epoch, int tick, List<Position> actors, List<Target> enemies, List<Shot> shots,
-                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseFields.Zone> zones) {}
+                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseFields.Zone> zones,
+                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Jet> jets) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
                     int wave, int waveSize, int spawnAt, int waveEndsAt, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
                     MapRules rules, List<Player> players, List<Area> areas, Frame frame,
@@ -1225,9 +1252,15 @@ final class TowerDefense {
         for (Member m : members.values()) if (active(m)) actors.add(new Position(m.id, m.x, m.y));
         List<Target> enemies = new ArrayList<>();
         List<DefenseFields.Zone> zones = new ArrayList<>();
+        List<Jet> jets = new ArrayList<>();
         for (int i = 0; i < TEAMS; i++) {
             if (lanes[i].hp <= 0) continue;
             lanes[i].fields.sample(zones, snapshot);
+            for (int cell = 0; cell < lanes[i].towers.length; cell++) {
+                Turret t = lanes[i].towers[cell];
+                if (t != null && (t.streamTick == tick || t.coolUntil > tick))
+                    jets.add(new Jet(i, cell, t.direction, t.streamTick - t.streamStart, Math.max(0, t.coolUntil - tick)));
+            }
             for (int slot = 0; slot < lanes[i].size; slot++) {
                 Creep c = lanes[i].enemies[slot];
                 if (c == null) continue;
@@ -1235,11 +1268,11 @@ final class TowerDefense {
                 enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp, c.summon,
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
-                        c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0, c.shell != null, c.reviveAt, c.invulnerable(tick), c.driving(tick),
+                        c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0, c.frozenUntil > tick, c.shell != null, c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }
-        return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots), zones);
+        return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots), zones, jets);
     }
 
     Snapshot snapshot(String code) {

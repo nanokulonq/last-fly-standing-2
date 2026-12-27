@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js';
 import type { DefenseFrame, Combo, Element, Point } from './defense';
 
 const tau = Math.PI * 2;
-const colors = { SYNTHESIZER: 0xd8acff, THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
+const colors = { FLAMETHROWER: 0xff7432, CRYOCANNON: 0xaafaff, RAILGUN: 0xbb91ff, HYDROCANNON: 0x4aa5ff, SYNTHESIZER: 0xd8acff, THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
   INSTABILITY: 0xffde41, CYCLONE: 0x6bfaff, GEYSER: 0xff673a, ION: 0x7d70ff,
   PLASMA: 0xff478f, STEAM: 0xffac65, STORM: 0x518fff };
 

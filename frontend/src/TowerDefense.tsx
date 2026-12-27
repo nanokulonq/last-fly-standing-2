@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, orbKeys, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, type DefenseBalance, purchaseKeys, overlapsThermal, type Combo, type ComboLevel, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, orbKeys, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, type DefenseBalance, purchaseKeys, overlapsThermal, type Combo, type ComboLevel, type GunLevel, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
@@ -9,10 +9,20 @@ import { FlyPortrait } from './Classes';
 import { FishingGame } from './FishingGame';
 import './defense.css';
 
-function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripleSkills'], factor = 1) {
+const freezeChance = [2, 5, 10, 15];
+
+function gunInfo(level: GunLevel) {
+  return t`Armor-Piercing Rounds · ${level.critChance}% chance of ${level.critPercent}% damage for the whole bullet. Up to ${level.targets} targets, each takes 25% less than the previous one.`;
+}
+
+function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripleSkills'], factor = 1, tier = 1) {
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
+    case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
+    case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
+    case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
+    case 'HYDROCANNON': return t('Water Hammer · Pierces in a line. After 3s under the jet, enemies are pushed back along their route, at most once every 5s.');
     case 'SYNTHESIZER': return t`Elemental Resonance · Every 5s switch between mass slow, chain stuns, water splash (+${skill}) and burning (${burn}/s).`;
     case 'INSTABILITY': return t`Cascade Reaction · Slow, burn for ${burn}/s, then charge. All three trigger a ${skill} damage blast and a 1s stun.`;
     case 'CYCLONE': return t`Ice Cyclone · A 3s moving storm slows enemies inside. Each enemy adds one strike/s, up to ${skills.cycloneMaxRate}. Each strike deals ${skill}.`;
@@ -27,8 +37,16 @@ function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripl
   }
 }
 
-function badgeColor(element: keyof typeof enemyElements) {
-  return '#' + enemyElements[element].color.toString(16);
+function branchName(element: Element) {
+  return element === 'PHYSICAL' ? t('Engineer') : t(elements[element].name);
+}
+
+function unlockHint(element: Element) {
+  return t`Use the ${branchName(element)} orb and defeat ${t(elementals[element].label)}`;
+}
+
+function badgeColor(element: Element | 'NONE') {
+  return '#' + (element === 'NONE' ? enemyElements.NONE : elements[element]).color.toString(16);
 }
 
 function Emblem({ element }: { element: Element }) {
@@ -97,7 +115,7 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
           })}
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
-          <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
+          <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R/T to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
           <div className="td-start-actions">
             <button className="secondary" disabled={!host} onClick={() => send({ type: 'start', training: true })}
               title={t('Each player starts with 100,000 gold.')}>{t('Start training')}</button>
@@ -148,7 +166,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       <b>{t`${formatAmount(me.gold)} gold`}</b>
       <button className="text-button" aria-label={t('Close')} onClick={close}>✕</button>
     </div>
-    <p>{t('Use an orb with Z, X or C to summon a boss at the nearest entrance. Defeat it to unlock its towers for yourself this match.')}</p>
+    <p>{t('Use an orb with Z, X, C or V to summon a boss at the nearest entrance. Defeat it to unlock the towers of the chosen orb for this match.')}</p>
     <ol className="td-prices" aria-label={t('Orb prices by purchase order (gold)')}>
       {prices.map((price, index) => <li key={index} aria-current={index === me.orbPurchases ? 'step' : undefined}>
         <span>{t`Purchase ${index + 1}`}</span>
@@ -156,7 +174,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       </li>)}
     </ol>
     {categories.map(element => {
-      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
+      const { hpMultiplier, damage } = room.rules.balance.elementals[elementals[element].element];
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
@@ -164,13 +182,13 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       return <section key={element}>
         <Orb element={element}/>
         <div>
-          <strong style={{ color: badgeColor(element) }}>{t(elements[element].name)} · {t(boss.label)}</strong>
+          <strong style={{ color: badgeColor(element) }}>{branchName(element)} · {t(boss.label)}</strong>
           <small>{t(boss.skill)}</small>
           <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
         </div>
         {status ? <span role="status">{status}</span> :
           <button className="secondary" disabled={cost === undefined || me.gold < cost || !me.inventory.includes(null)}
-            aria-label={t`Buy orb · ${t(elements[element].name)}`}
+            aria-label={t`Buy orb · ${branchName(element)}`}
             onClick={() => send({ type: 'buyOrb', epoch: room.epoch, element })}>
             {t`${formatAmount(cost)} gold`}
           </button>}
@@ -216,7 +234,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
   const enemy = room.enemy?.element;
-  const matchup = (element: Element) => !enemy || enemy === 'NONE' ? 1 :
+  const matchup = (element: Element) => !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
   const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
   const speed = building?.weakness?.factor ?? 1;
@@ -289,7 +307,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         <GoldMeter player={me} rules={room.rules}/>
         <div className="td-inventory" role="group" aria-label={t('Inventory')}>
           {me.inventory.map((element, slot) => {
-            const title = element ? t`Summon ${t(elementals[element].label)}` : t('Empty slot');
+            const title = element ? branchName(element) + ' · ' + t`Summon ${t(elementals[element].label)}` : t('Empty slot');
             return <button key={slot} title={title} aria-label={orbKeys[slot] + ' · ' + title}
               disabled={!element} onClick={() => activateOrb(slot)}>
               <kbd>{orbKeys[slot]}</kbd>{element ? <Orb element={element}/> : <span className="td-empty-orb"/>}
@@ -300,8 +318,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           <div className="td-built">
             <img src={towerArt(combo ?? tower.element, building.level)} alt=""/>
             <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
-              {combo && <small>{requiredElements(tower).map(e => t(elements[e].name)).join(' + ')}</small>}
-              {tower.triple && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
+              {combo && <small>{requiredElements(tower).map(branchName).join(' + ')}</small>}
+              {(tower.triple || requiredElements(tower).includes('PHYSICAL')) && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
               {tower.dual !== 'THERMAL' && multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
                 {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
               </small>}
@@ -320,11 +338,11 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
               <small>{t('Attack range')} {(current ?? tower).range}</small>
               {current && 'skillDamage' in current && combo && <>
-                <small>{skillInfo(combo, current, balance.tripleSkills, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier))}</small>
+                <small>{skillInfo(combo, current, balance.tripleSkills, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
                 {'auraRadius' in current && <small>{t`Matching towers within ${current.auraRadius} gain +${current.bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}</small>}
                 {current.effectRadius > 0 && <small>{t('Effect radius')} {current.effectRadius}</small>}
               </>}
-              {current && !('skillDamage' in current) && <small>{'burnDamage' in current
+              {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo(current) : 'burnDamage' in current
                 ? t`${stat(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
@@ -340,6 +358,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
                 <small>{t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
+                {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)} · ${next.targets} targets`}</small>}
+                {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
@@ -359,14 +379,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             const others = requiredElements(tower).filter(e => e !== category);
             const skill = id && describe(id);
             return <div key={tower.id} onPointerEnter={() => setHovered(id)} onPointerLeave={() => setHovered(undefined)}
-              title={locked ? t`Defeat ${t(elementals[locked].label)} to unlock` : undefined}>
+              title={locked ? unlockHint(locked) : undefined}>
               <button disabled={!!locked || me.gold < tower.cost} onClick={() => select(tower)}
                 onFocus={() => setHovered(id)} onBlur={() => setHovered(undefined)} aria-description={skill}>
                 <kbd>{purchaseKeys[i]}</kbd><img src={towerArt(id ?? category, 1)} alt=""/>
                 <span>{t(tower.label)}
                   <small>{t`${tower.damage} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small>
                   {id && <small>{others.map(e => <span key={e} style={{ color: badgeColor(e) }}>
-                    {me.unlocked.includes(e) ? '+ ' : '🔒 '}{t(elements[e].name)} </span>)}</small>}
+                    {me.unlocked.includes(e) ? '+ ' : '🔒 '}{branchName(e)} </span>)}</small>}
                 </span>
                 <b>{t`${tower.cost} gold`}</b>
               </button>
@@ -387,19 +407,21 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
             {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.')}</small>}
             {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
-            <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => strongAgainst[e] === category)!].name)}</small>
+            {category === 'PHYSICAL' ? <><small>{gunInfo(balance.physical[0])}</small>
+              <small>{t('Physical damage · ×1 against every element')}</small></> :
+              <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => e !== 'PHYSICAL' && strongAgainst[e] === category)!].name)}</small>}
           </div>}
         </div>}
         {selected && selectedId && <small>{t(selected.label)} · {describe(selectedId)}</small>}
         {!building && <div className="td-categories">
           {categories.map(e => <button key={e} disabled={!me.unlocked.includes(e)}
-            title={me.unlocked.includes(e) ? t(elements[e].name) : t`Defeat ${t(elementals[e].label)} to unlock`}
+            title={me.unlocked.includes(e) ? branchName(e) : unlockHint(e)}
             aria-pressed={category === e || !!selected && requiredElements(selected).includes(e)}
             style={{ color: badgeColor(e) }} onClick={() => select(category === e ? null : e)}>
             {me.unlocked.includes(e) ? !category && <kbd>{elements[e].key}</kbd> :
               <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 0 1 8 0v3M8 11v3"/>
-              </svg>}<Emblem element={e}/><span>{t(elements[e].name)}</span>
+              </svg>}<Emblem element={e}/><span>{branchName(e)}</span>
           </button>)}
         </div>}
         <small>{building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>

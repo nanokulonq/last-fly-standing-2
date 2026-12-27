@@ -104,13 +104,15 @@ class TowerDefenseTest {
     }
 
     @Test void classesStartWithTheirOwnElementAndDamageUsesTowerAndEnemyElements() {
-        double[][] damage = {{50, 25, 50, 100, 50}, {40, 20, 10, 20, 20}, {10, 20, 10, 5, 10}, {17.5, 35, 70, 35, 35}};
-        double[] reload = {120, 60, 18.75, 60};
+        double[][] damage = {{50, 25, 50, 100, 50, 50}, {40, 20, 10, 20, 20, 20}, {10, 20, 10, 5, 10, 10},
+                {17.5, 35, 70, 35, 35, 35}, {6, 6, 6, 6, 6, 6}};
+        double[] reload = {120, 60, 18.75, 60, 12};
         for (DefenseClass fly : DefenseClass.values()) for (Element element : Element.values()) {
             var enemy = new Enemy("TIMUR", "Test", element, 150, 70, 1, 60);
             var custom = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(enemy, 1, SPAWN_INTERVAL)));
             custom.join(1, "Host");
             custom.chooseClass(1, fly.name());
+            custom.random = new java.util.Random(0); // First bullet is not critical.
             for (Tower tower : TOWERS) {
                 custom.reset(1, true);
                 if (tower.dual() != null || tower.triple() != null || tower.synthesizer() || tower.element() != fly.element) {
