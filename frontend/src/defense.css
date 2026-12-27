@@ -30,6 +30,8 @@
 .td-editor input:invalid { border-color: #ff785f; }
 .td-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .td-levels section { display: grid; gap: 10px; background: #232e23; border: 1px solid #45563d; padding: 12px; border-radius: 12px; }
+.td-levels .td-combine { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+.td-levels .td-combine strong { grid-column: 1 / -1; min-height: 0; }
 .td-levels img { width: 44px; }
 .td-editor footer { margin-top: 16px; padding-top: 14px; height: auto; min-height: 0; font-size: 15px; letter-spacing: normal; justify-content: end; flex-wrap: wrap; }
 .td-editor footer span { color: var(--lime); margin-right: auto; }
@@ -80,6 +82,7 @@
   .td-tabs img { width: 26px; }
   .td-globals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-levels { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .td-levels .td-combine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-levels section { padding: 7px; }
   .td-levels strong { font-size: 13px; gap: 4px; }
   .td-levels img, .td-options img { width: 28px; }

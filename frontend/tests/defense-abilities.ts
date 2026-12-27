@@ -19,7 +19,7 @@ const room: DefenseRoom = {
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
     balance: { enemyHp: 75, enemyHpMultiplier: 1, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
-      orbCosts: [100, 200, 300, 400], elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss },
+      orbCosts: [100, 200, 300, 400], armorPercent: 1, elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss, PHYSICAL: boss },
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       physical: [], synthesizer: [],
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },

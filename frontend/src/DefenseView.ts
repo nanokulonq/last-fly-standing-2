@@ -1,10 +1,10 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
-import { engineerShot, drawJet, frozenShell } from './DefenseEngineer';
+import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
-import { DefenseWalk } from './defenseWalk.mjs';
+import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
 
@@ -53,7 +53,7 @@ function idleAim(p: Point, paths: Point[][]) {
 }
 
 type Mount = { base: Graphics; head: Container; range: number; color: number; born: number; fired: number;
-  type: string; combo?: Combo; level: number; element: Element };
+  type: string; combo?: Combo; level: number; element: Element; direction?: number };
 
 function flyHead(texture: Texture) {
   const head = new Container();
@@ -167,9 +167,13 @@ class AreaView extends Container {
     this.highlighted = highlighted;
     this.pads.clear();
     const remaining = new Set(this.mounts.keys());
-    for (const { cell, type, level } of buildings) {
+    for (const { cell, type, level, direction } of buildings) {
       const current = this.mounts.get(cell);
-      if (current?.type === type && current.level === level) { remaining.delete(cell); continue; }
+      if (current?.type === type && current.level === level) {
+        current.direction = direction;
+        remaining.delete(cell);
+        continue;
+      }
       const p = cells[cell], tower = towers.find(t => t.id === type)!;
       const { element } = tower;
       const tier = levelsFor(room.rules.balance, tower)[level - 1];
@@ -178,8 +182,8 @@ class AreaView extends Container {
       const head = this.structures.addChild(flyHead(this.art.towers[comboId(tower) ?? element][level - 1]));
       base.position.copyFrom(p);
       head.position.copyFrom(p);
-      head.rotation = current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, combo: comboId(tower), level, base, head, element, range: tier.range,
+      head.rotation = direction ?? current?.head.rotation ?? idleAim(p, paths);
+      this.mounts.set(cell, { type, combo: comboId(tower), level, base, head, element, direction, range: tier.range,
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -281,10 +285,10 @@ class AreaView extends Container {
       const rise = 1 - (1 - age) ** 3 + .11 * Math.sin(age * Math.PI);
       if (age < 1) this.overlay.circle(base.x, base.y, 30 + 40 * age)
         .stroke({ width: 4, color: colors[this.team], alpha: 1 - age });
-      const enemy = nearestTarget(base, this.enemies, range);
-      if (enemy && now - fired >= BEAM_MS) {
-        const aim = Math.atan2(enemy.y - base.y, enemy.x - base.x);
-        head.rotation = turn(head.rotation, aim, dt);
+      if (mount.direction !== undefined) head.rotation = mount.direction;
+      else if (now - fired >= BEAM_MS) {
+        const enemy = nearestTarget(base, this.enemies, range);
+        if (enemy) head.rotation = turn(head.rotation, Math.atan2(enemy.y - base.y, enemy.x - base.x), dt);
       }
       base.scale.set(rise);
       head.scale.set(rise * (1 - .2 * Math.max(0, 1 - (now - fired) / BEAM_MS)), rise);
@@ -372,6 +376,7 @@ export class DefenseView {
         }
         walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
+        if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
       }
       layer.resetCrowd(room.spawnAt ? 0 : room.wave);
       const flash = layer.ward.update(time, area.hp, spawning);
@@ -419,14 +424,23 @@ export class DefenseView {
           .stroke({ color: 0xd6acff, width: 5 });
         preview.position.set(x, y);
         preview.visible = true;
-        const enemy = nearestTarget(cells[hover], enemies, selected.range);
-        preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : idleAim(cells[hover], paths);
+        if (selected.dual === 'RAILGUN' || selected.dual === 'HYDROCANNON') {
+          preview.rotation = -Math.PI / 2;
+          firingLane(g, cells[hover], preview.rotation, selected.range, room.rules.balance.dual[selected.dual][0].effectRadius, color);
+        } else {
+          const enemy = nearestTarget(cells[hover], enemies, selected.range);
+          preview.rotation = enemy ? Math.atan2(enemy.y - y, enemy.x - x) : idleAim(cells[hover], paths);
+        }
       }
 
       const focus = mine === team ? layer.mounts.get(inspected) : null;
       if (focus) {
         const { x, y } = focus.base;
         g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
+        if (focus.direction !== undefined && (focus.combo === 'RAILGUN' || focus.combo === 'HYDROCANNON')) {
+          const tier = room.rules.balance.dual[focus.combo][focus.level - 1];
+          firingLane(g, cells[inspected], focus.direction, focus.range, tier.effectRadius, focus.color);
+        }
         if (focus.combo === 'SYNTHESIZER') g.circle(x, y, room.rules.balance.synthesizer[focus.level - 1].auraRadius)
           .stroke({ color: 0xd6acff, width: 5 });
         g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
@@ -560,12 +574,13 @@ export class DefenseView {
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         if (enemy.frozen) frozenShell(g, x, y, size);
         if (enemy.obsidian) obsidianShell(g, x, y, size);
-        const bar = y + 58 * size;
+        const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;
+        const color = wave.element === 'NONE' ? enemyElements.NONE.color : elements[wave.element].color;
         const bars = boss ? g : layer.healthBars;
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
-        bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(enemyElements[wave.element].color);
+        bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
         if (boss) {
-          this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, enemyElements[wave.element].color);
+          this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
         } else if (this.root.scale.x > .55) {
           const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
           if (enemy.small) label.scale.set(.75);

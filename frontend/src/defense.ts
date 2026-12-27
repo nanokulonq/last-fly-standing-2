@@ -37,7 +37,7 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export const orbKeys = ['Z', 'X', 'C', 'V'];
-const bosses = {
+export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
     skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
   ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
@@ -46,8 +46,9 @@ const bosses = {
     skill: 'Halves tower attack speed within 480 units.' },
   WATER: { model: 'TIMUR', label: 'Timur the Water Carrier', element: 'WATER',
     skill: 'Every 10s, a wave doubles movement speed for 3s.' },
+  PHYSICAL: { model: 'COMBINE', label: 'Gomselmash Combine', element: 'PHYSICAL',
+    skill: 'Armor · Each projectile or effect deals at most {0}% of max HP per tick.' },
 } as const;
-export const elementals = { ...bosses, PHYSICAL: bosses.FIRE };
 export type EnemyArt = EnemyType | typeof elementals[Element];
 export const comboTowers = {
   THERMAL: { name: 'Thermal Shock', others: ['FIRE'] },
@@ -104,14 +105,15 @@ type Tier = { damage: number; cost: number; range: number; attacksPerSecond: num
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
-  physical: (SkillLevel & { critChance: number; critPercent: number; targets: number })[];
+  physical: (Tier & { critChance: number; critPercent: number })[];
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
   triple: Record<Triple, ComboLevel[]>;
   tripleSkills: { cycloneMaxRate: number; ionBonusPercent: number; ionMaxStacks: number; ionPulseTicks: number };
   dual: Record<Dual, ComboLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   orbCosts: number[];
-  elementals: Record<Affinity, { speed: number; damage: number; hpMultiplier: number }>;
+  elementals: Record<Element, { speed: number; damage: number; hpMultiplier: number }>;
+  armorPercent: number;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };
@@ -159,7 +161,7 @@ export type DefenseRoom = {
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];
   areas: { hp: number; kills: number; towers: { cell: number; type: string; level: number; owner: number; refund: number;
-    targeting?: 'FIRST'; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
+    targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 

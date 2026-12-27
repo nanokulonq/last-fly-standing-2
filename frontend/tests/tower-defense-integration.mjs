@@ -73,6 +73,13 @@ async function checkTowerBalance() {
   for (const orbCosts of [[], [100, 200], [1, 2, 3], [1, -1, 3, 4], [0, 1, 1000001, 4], [1, 2.5, 3, 4], [1, null, 3, 4]])
     assert.ok((await save({ ...draft, orbCosts })).failed);
   draft.elementals.FROST = { damage: 8, speed: 101, hpMultiplier: 3.25 };
+  draft.elementals.PHYSICAL = { damage: 6, speed: 80, hpMultiplier: 4.5 };
+  draft.armorPercent = 1.25;
+  for (const armorPercent of [0, -1, 100.01, 1.001])
+    assert.ok((await save({ ...draft, armorPercent })).failed);
+  const noCombine = structuredClone(draft);
+  delete noCombine.elementals.PHYSICAL;
+  assert.ok((await save(noCombine)).failed);
   for (const patch of [{ speed: 0 }, { hpMultiplier: -1 }, { damage: 101 }, { cost: 77 }]) {
     const invalid = structuredClone(draft);
     Object.assign(invalid.elementals.FROST, patch);
@@ -187,6 +194,10 @@ async function checkTowerBalance() {
     await admin.wait(c => c.room.players[0].orbPurchases === 3);
     assert.equal(admin.room.players[0].gold, 0);
     assert.equal(admin.room.players[1].orbPurchases, 0);
+    admin.send({ type: 'buyOrb', epoch: cell.epoch, element: 'PHYSICAL' });
+    admin.send({ type: 'useOrb', epoch: cell.epoch, element: 'PHYSICAL', slot: 0 });
+    const combine = await host.wait(c => c.room.frame.enemies.find(e => e.summon?.element === 'PHYSICAL'));
+    assert.deepEqual(combine.summon, { owner: admin.id, element: 'PHYSICAL', maxHp: 310 * 4.5 });
     host.send({ type: 'surrender' });
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
@@ -207,7 +218,7 @@ async function checkTowerBalance() {
 async function checkEngineer(editor, original) {
   const balance = structuredClone(original.balance);
   balance.enemyHp = 100000;
-  balance.elementals.FIRE.hpMultiplier = .00001;
+  for (const element of ['FIRE', 'WATER', 'ELECTRIC']) balance.elementals[element].hpMultiplier = .00001;
   Object.assign(balance.physical[0], { range: 5000, critChance: 100 });
   const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'FROST', speed: 40 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
@@ -227,11 +238,33 @@ async function checkEngineer(editor, original) {
   host.send({ type: 'buyOrb', epoch, element: 'FIRE' });
   host.send({ type: 'useOrb', epoch, element: 'FIRE', slot: 0 });
   await host.wait(c => c.room.players[0].unlocked.includes('FIRE'));
-  await host.wait(c => c.messages.some(m => m.shots?.some(s => s.critical)));
+  const shot = await host.wait(c => c.messages.flatMap(m => m.shots ?? []).find(s => s.critical));
+  assert.ok(shot.target >= 0);
+  for (const element of ['WATER', 'ELECTRIC']) {
+    host.send({ type: 'buyOrb', epoch, element });
+    host.send({ type: 'useOrb', epoch, element, slot: 0 });
+    await host.wait(c => c.room.players[0].unlocked.includes(element));
+  }
+  const aim = { type: 'aimTower', epoch, team: 0, cell: cell + 2, direction: 0 };
+  await rejected(host, { ...aim, cell: cell + 1 });
+  host.send({ ...build, tower: 'RAILGUN', cell: cell + 2 });
+  host.send({ ...build, tower: 'HYDROCANNON', cell: cell + 3 });
+  const built = (c, offset) => c.room.areas[0].towers.find(t => t.cell === cell + offset);
+  await host.wait(c => built(c, 3));
+  assert.equal(built(host, 2).direction, -Math.PI / 2);
+  assert.equal(built(host, 3).direction, -Math.PI / 2);
+  await rejected(host, { ...aim, direction: 'invalid' });
+  host.send(aim);
+  host.send({ ...aim, cell: cell + 3, direction: Math.PI / 4 });
+  await host.wait(c => built(c, 3).direction === Math.PI / 4);
+  assert.equal(built(host, 2).direction, 0);
   host.send(build);
   await host.wait(c => c.messages.some(m => m.jets?.some(j => j.cell === cell)), 10000);
   const spectator = await join(host);
   assert.ok(spectator.room.frame.jets.some(j => j.cell === cell));
+  assert.equal(built(spectator, 2).direction, 0);
+  assert.ok(spectator.room.frame.jets.some(j => j.cell === cell + 3 && j.direction === Math.PI / 4));
+  await rejected(spectator, { ...aim, direction: Math.PI });
   host.send({ type: 'surrender' });
 }
 

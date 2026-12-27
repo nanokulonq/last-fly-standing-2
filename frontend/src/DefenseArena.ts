@@ -105,6 +105,15 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (!playable(room) || captured !== null) return;
     pointer = { x: event.clientX, y: event.clientY };
     if (event.button === 2) {
+      if (typeof controls.choice === 'number') {
+        const tower = room.areas[team].towers.find(b => b.cell === controls.choice);
+        if (tower?.owner === id && tower.direction !== undefined) {
+          const point = camera.local(team, pointer), origin = room.rules.cells[tower.cell];
+          const dx = point.x - origin.x, dy = point.y - origin.y;
+          if (dx || dy) send({ type: 'aimTower', epoch: room.epoch, team, cell: tower.cell, direction: Math.atan2(dy, dx) });
+          return;
+        }
+      }
       if (controls.choice !== null) { select(null); return; }
       movement.press(event.pointerId, pointer, performance.now());
       return;

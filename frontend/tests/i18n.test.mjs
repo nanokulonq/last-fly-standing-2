@@ -95,7 +95,7 @@ test('catalog covers UI templates, content descriptors, drops and every server u
       }
       if (name === 'Pickups.tsx' && ts.isPropertyAssignment(node) && ['name', 'description'].includes(node.name.getText(tree)) && ts.isStringLiteral(node.initializer)) keys.add(node.initializer.text);
       if (name === 'Classes.tsx' && ts.isPropertyAssignment(node) && ['name', 'role', 'passive'].includes(node.name.getText(tree)) && ts.isStringLiteral(node.initializer)) keys.add(node.initializer.text);
-      if (name === 'defense.ts' && ts.isPropertyAssignment(node) && node.name.getText(tree) === 'name' && ts.isStringLiteral(node.initializer)) keys.add(node.initializer.text);
+      if (name === 'defense.ts' && ts.isPropertyAssignment(node) && ['name', 'label', 'skill'].includes(node.name.getText(tree)) && ts.isStringLiteral(node.initializer)) keys.add(node.initializer.text);
       if (name === 'GameSettings.tsx' && ts.isPropertyAssignment(node) && node.name.getText(tree) === 'label' && ts.isStringLiteral(node.initializer)) keys.add(node.initializer.text);
       ts.forEachChild(node, visit);
     }

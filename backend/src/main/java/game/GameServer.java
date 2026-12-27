@@ -276,6 +276,11 @@ public class GameServer implements WebSocketHandler {
                 game.target(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("targeting").asText());
                 return;
             }
+            case "aimTower" -> {
+                if (!m.path("direction").isNumber()) throw new IllegalArgumentException("Invalid message or settings.");
+                game.aim(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("direction").doubleValue());
+                return;
+            }
             case "sellTower" -> {
                 game.sell(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;

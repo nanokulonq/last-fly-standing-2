@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DefenseWalk } from '../src/defenseWalk.mjs';
+import { combineRotation, DefenseWalk } from '../src/defenseWalk.mjs';
+
+test('the upward-facing cutter follows mirrored bends, including a stationary join and the exit', () => {
+  for (const side of [-1, 1]) {
+    const path = [{ x: 0, y: 0 }, { x: 0, y: 500 }, { x: side * 500, y: 500 }, { x: side * 500, y: 0 }];
+    const angle = (x, y) => combineRotation(path, side * x, y);
+    assert.equal(angle(0, 0), Math.PI);
+    assert.equal(angle(20, 480), side * .75 * Math.PI);
+    assert.equal(angle(250, 500), side * Math.PI / 2);
+    assert.equal(angle(480, 480), side * Math.PI / 4);
+    assert.equal(angle(500, 0), 0);
+  }
+});
 
 test('mirrored lanes keep their heading through vertical runs and turn with the route', () => {
   for (const side of [-1, 1]) {

@@ -115,8 +115,38 @@ function nikonFlight(root: Container, art: DefenseArt['nikon']) {
   };
 }
 
+function combine(root: Container, art: DefenseArt) {
+  root.pivot.set(160, 160);
+  root.scale.set(.36);
+  root.addChild(new Sprite(art.vlad.combine));
+  // Fit moving slats between the gold supports on the Classic header.
+  const slats = [0, 1, 2].map(() => {
+    const bar = root.addChild(new Graphics());
+    for (const x of [69, 117, 167, 217]) bar.rect(x, -3, 34, 6);
+    return bar.fill(0xffedb5);
+  });
+  const teeth = root.addChild(new Graphics());
+  for (let x = 43; x < 290; x += 20) teeth.poly([x - 8, 24, x, 11, x + 8, 24]);
+  teeth.fill(0xfff4d0).stroke({ color: 0x43333a, width: 2 });
+  const beacon = root.addChild(new Sprite(art.glow));
+  beacon.anchor.set(.5);
+  beacon.position.set(160, 156);
+  beacon.tint = 0xffb025;
+  beacon.blendMode = 'add';
+  return (distance: number, _moving: boolean, time: number) => {
+    teeth.x = 6 * Math.sin(distance * .32);
+    for (let i = 0; i < slats.length; i++) {
+      const angle = distance * .085 + i * Math.PI * 2 / 3;
+      slats[i].y = 50 + 14 * Math.sin(angle);
+      slats[i].scale.y = Math.max(0, Math.cos(angle));
+    }
+    beacon.scale.set(.32 + .22 * Math.cos(time * 9));
+  };
+}
+
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
+    case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
     case 'KIRILL': return walker(root, art.kirill, art.arm);
@@ -257,7 +287,11 @@ export class DefenseEnemy extends Container {
 
   constructor(art: DefenseArt, enemy: EnemyArt) {
     super();
-    this.addChild(new Graphics().ellipse(0, 53, 33, 10).fill({ color: 0x11151d, alpha: .55 }));
+    const vehicle = enemy.model === 'COMBINE';
+    const shadow = this.addChild(new Graphics());
+    if (vehicle) shadow.circle(0, 6, 48);
+    else shadow.ellipse(0, 53, 33, 10);
+    shadow.fill({ color: 0x11151d, alpha: .55 });
     if (enemy.element !== 'NONE') {
       this.aura = this.addChild(new Sprite(art.glow));
       this.aura.anchor.set(.5);
@@ -266,8 +300,8 @@ export class DefenseEnemy extends Container {
       this.aura.blendMode = 'add';
     }
     this.pose = character(this.addChild(this.body), enemy.model, art);
-    this.walking = enemy.model !== 'ALEXANDER';
-    if (enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
+    this.walking = !vehicle && enemy.model !== 'ALEXANDER';
+    if (!vehicle && enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
     this.flames = this.addChild(new Sprite(art.burn));
     this.flames.anchor.set(.5, 1);
     this.flames.y = 56;
@@ -293,12 +327,13 @@ export class DefenseEnemy extends Container {
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
     if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
+    else this.body.rotation = walk.rotation;
     this.pose(walk.distance, !attacking && !stunned && !effects.frozen, time, effects);
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking && !stunned && !effects.frozen) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));
-    if (this.aura && this.particles) {
-      this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);
+    if (this.aura) this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);
+    if (this.particles) {
       this.particles.y = 6 * Math.sin(time * 4);
       this.particles.alpha = .76 + .23 * Math.cos(time * 7);
     }
