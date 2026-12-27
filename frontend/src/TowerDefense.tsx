@@ -15,10 +15,19 @@ function gunInfo(level: GunLevel) {
   return t`Single target · ${level.critChance}% chance to deal ${level.critPercent}% damage.`;
 }
 
+function stoneInfo(tier: number) {
+  return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${tier * 50}% of its bounty whoever kills it.`;
+}
+
 function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripleSkills'], factor = 1, tier = 1) {
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
+    case 'CRUCIBLE': return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds 5% bounty for you, up to 50%. Death leaves a burning pool.`;
+    case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you 50% extra and deals ${skill} shard damage.`;
+    case 'ELECTROLYSIS': return t('Metal Ionization · Lightning chains to up to 5 targets. Each hit pays you 10% of the bounty, up to 50% per enemy. Kill rewards stay intact.');
+    case 'ACID': return t`Corrosion · Acid deals ${skill} every 0.5s. Each second increases all incoming damage by 5%, up to 30%. Lasts 3s after leaving.`;
+    case 'MINT': return t`Coinage · Every 10 nearby deaths pay you 20% of their total bounty and trigger 10 coins. Each pierces 3 targets and has a 30% chance to deal +${level.skillDamage}% damage.`;
     case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
     case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
     case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
@@ -38,7 +47,7 @@ function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripl
 }
 
 function branchName(element: Element) {
-  return element === 'PHYSICAL' ? t('Engineer') : t(elements[element].name);
+  return element === 'NEUTRAL' ? t('Alchemist') : element === 'PHYSICAL' ? t('Engineer') : t(elements[element].name);
 }
 
 function unlockHint(element: Element) {
@@ -116,7 +125,7 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
           })}
         </div>
         <div className="start-section"><div><strong>{host ? t('Squad ready?') : t('Waiting for the host')}</strong>
-          <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R/T to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
+          <p>{t('Right-click to move or hold to follow the cursor · Q/W/E/R/T/Y to choose towers · Middle-drag to pan · Scroll to zoom')}</p></div>
           <div className="td-start-actions">
             <button className="secondary" disabled={!host} onClick={() => send({ type: 'start', training: true })}
               title={t('Each player starts with 100,000 gold.')}>{t('Start training')}</button>
@@ -167,7 +176,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       <b>{t`${formatAmount(me.gold)} gold`}</b>
       <button className="text-button" aria-label={t('Close')} onClick={close}>✕</button>
     </div>
-    <p>{t('Use an orb with Z, X, C or V to summon a boss at the nearest entrance. Defeat it to unlock the towers of the chosen orb for this match.')}</p>
+    <p>{t('Use an orb with Z, X, C, V or N to summon a boss at the nearest entrance. Defeat it to unlock the towers of the chosen orb for this match.')}</p>
     <ol className="td-prices" aria-label={t('Orb prices by purchase order (gold)')}>
       {prices.map((price, index) => <li key={index} aria-current={index === me.orbPurchases ? 'step' : undefined}>
         <span>{t`Purchase ${index + 1}`}</span>
@@ -175,7 +184,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       </li>)}
     </ol>
     {categories.map(element => {
-      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
+      const { hpMultiplier, damage } = room.rules.balance.elementals[element === 'NEUTRAL' ? 'FIRE' : element];
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
@@ -235,7 +244,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
   const enemy = room.enemy?.element;
-  const matchup = (element: Element) => !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
+  const matchup = (element: Element) => element === 'NEUTRAL' ? .5 : !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
   const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
   const speed = building?.weakness?.factor ?? 1;
@@ -248,7 +257,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
     if (key === 'T') {
-      if (aiming) return;
+      if (aiming || combo === 'MINT') return;
       send({ type: 'targetTower', team: me.team, epoch: room.epoch, cell: building.cell,
         targeting: building.targeting === 'FIRST' ? 'NEAREST' : 'FIRST' });
       return;
@@ -322,7 +331,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             <img src={towerArt(combo ?? tower.element, building.level)} alt=""/>
             <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
               {combo && <small>{requiredElements(tower).map(branchName).join(' + ')}</small>}
-              {(tower.triple || requiredElements(tower).includes('PHYSICAL')) && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
+              {(tower.triple || requiredElements(tower).some(e => e === 'PHYSICAL' || e === 'NEUTRAL')) && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
               {tower.dual !== 'THERMAL' && multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
                 {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
               </small>}
@@ -340,6 +349,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {t('Frost')} {stat(current.damage * multiplier)} · {t('Fire')} {stat(current.damage * matchup('FIRE'), hotPower)} · {t`${stat(current.attacksPerSecond, speed)} attacks/s`}
               </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
               <small>{t('Attack range')} {(current ?? tower).range}</small>
+              {combo === 'MINT' && <small>{t`Metal · ${building.metal ?? 0}/10`}</small>}
               {current && 'skillDamage' in current && combo && <>
                 <small>{skillInfo(combo, current, balance.tripleSkills, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
                 {'auraRadius' in current && <small>{t`Matching towers within ${current.auraRadius} gain +${current.bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}</small>}
@@ -347,6 +357,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               </>}
               {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo(current) : 'burnDamage' in current
                 ? t`${stat(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
+                : !('effectRadius' in current) ? stoneInfo(building.level)
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
                 : t`Thunderstrike · 30% damage to neighbors · 0.5s stun · ${current.effectRadius} radius`}</small>}
@@ -362,11 +373,12 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
                 <small>{t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
+                {!combo && tower.element === 'NEUTRAL' && <small>{t('Philosopher’s Stone')} +{(building.level + 1) * 50}%</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
-            {!aiming && <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
+            {!aiming && combo !== 'MINT' && <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
               <kbd>T</kbd><span>{t('Targeting')}<small>{building.targeting === 'FIRST'
                 ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
             </button>}
@@ -401,8 +413,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {t`Matching towers within ${balance.synthesizer[0].auraRadius} gain +${balance.synthesizer[0].bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}
             </small> : <small style={{ color: badgeColor(preview.element) }}>
               {t('Damage type')} · {t(elements[preview.element].name)}
+              {preview.element === 'NEUTRAL' && ' ×0.5'}
               {preview.dual === 'THERMAL' && ' / ' + t('Fire')}
-              {['STEAM', 'TIDE', 'STORM', 'CYCLONE', 'ION'].includes(previewId) &&
+              {['ACID', 'CRUCIBLE', 'STEAM', 'TIDE', 'STORM', 'CYCLONE', 'ION'].includes(previewId) &&
                 ' · ' + t`${comboLevels(balance, previewId)[0].effectRadius} radius · 3s`}
             </small>}
           </div> : <div className="td-skill-preview">
@@ -410,9 +423,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
             {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.')}</small>}
             {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
-            {category === 'PHYSICAL' ? <><small>{gunInfo(balance.physical[0])}</small>
+            {category === 'NEUTRAL' ? <><small>{stoneInfo(1)}</small><small>{t('Neutral damage · ×0.5 against all enemies')}</small></> :
+              category === 'PHYSICAL' ? <><small>{gunInfo(balance.physical[0])}</small>
               <small>{t('Physical damage · ×1 against every element')}</small></> :
-              <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => e !== 'PHYSICAL' && strongAgainst[e] === category)!].name)}</small>}
+              <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => e !== 'PHYSICAL' && e !== 'NEUTRAL' && strongAgainst[e] === category)!].name)}</small>}
           </div>}
         </div>}
         {selected && selectedId && <small>{t(selected.label)} · {describe(selectedId)}</small>}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+ <defs>
+  <linearGradient id="gold" x2=".28" y2="1"><stop stop-color="#fffdd1"/><stop offset=".55" stop-color="#ffc333"/><stop offset="1" stop-color="#b75712"/></linearGradient>
+  <linearGradient id="coat" x2=".28" y2="1"><stop stop-color="#c5ffff"/><stop offset=".55" stop-color="#68dbff"/><stop offset="1" stop-color="#3853af"/></linearGradient>
+  <linearGradient id="glass" x2=".28" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#c5ffff"/><stop offset="1" stop-color="#68dbff"/></linearGradient>
+  <radialGradient id="eye" cx=".35" cy=".35" r=".72"><stop stop-color="#c5ffff"/><stop offset=".53" stop-color="#68dbff"/><stop offset="1" stop-color="#3853af"/></radialGradient>
+ </defs>
+ <g stroke="#14172a" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+  <path d="M85 114 44 132 34 162M86 147 50 169 53 198M98 183 75 208 81 221" fill="none" stroke="#14172a" stroke-width="8"/><path d="M89 77Q74 19 44 36" fill="none" stroke="#14172a" stroke-width="6"/><circle cx="44" cy="36" r="7" fill="url(#gold)" stroke-width="4"/><g transform="translate(95 134) scale(0.74) translate(-95 -134)"><path d="M98 140 46 154 12 126 7 77 28 54 68 86Z" fill="url(#glass)" stroke="#14172a" stroke-width="6"/><path d="M85 131 30 81M58 107 32 116M58 108 56 91" fill="none" stroke="#3853af" stroke-width="4"/></g>
+  <g transform="translate(240 0) scale(-1 1)"><path d="M85 114 44 132 34 162M86 147 50 169 53 198M98 183 75 208 81 221" fill="none" stroke="#14172a" stroke-width="8"/><path d="M89 77Q74 19 44 36" fill="none" stroke="#14172a" stroke-width="6"/><circle cx="44" cy="36" r="7" fill="url(#gold)" stroke-width="4"/><g transform="translate(95 134) scale(0.74) translate(-95 -134)"><path d="M98 140 46 154 12 126 7 77 28 54 68 86Z" fill="url(#glass)" stroke="#14172a" stroke-width="6"/><path d="M85 131 30 81M58 107 32 116M58 108 56 91" fill="none" stroke="#3853af" stroke-width="4"/></g></g>
+  <path d="M79 118Q56 198 120 226Q184 198 161 118Z" fill="url(#coat)" stroke="#14172a" stroke-width="8"/><path d="M81 174Q120 194 159 174L153 193Q120 210 87 193Z" fill="url(#gold)" stroke="#14172a" stroke-width="5"/>
+  <path d="M60 100C60 35 180 35 180 100Q180 155 120 155Q60 155 60 100Z" fill="url(#coat)" stroke="#14172a" stroke-width="7"/>
+  <g transform="rotate(16 85 106)"><ellipse cx="85" cy="106" rx="31" ry="37" fill="#14172a"/><ellipse cx="85" cy="106" rx="23" ry="29" fill="url(#eye)" stroke-width="4"/><circle cx="78" cy="94" r="9" fill="white" stroke-width="0"/><circle cx="92" cy="112" r="4" fill="white" stroke-width="0"/></g>
+  <g transform="translate(240 0) scale(-1 1)"><g transform="rotate(16 85 106)"><ellipse cx="85" cy="106" rx="31" ry="37" fill="#14172a"/><ellipse cx="85" cy="106" rx="23" ry="29" fill="url(#eye)" stroke-width="4"/><circle cx="78" cy="94" r="9" fill="white" stroke-width="0"/><circle cx="92" cy="112" r="4" fill="white" stroke-width="0"/></g></g>
+  <path d="M113 126Q120 134 127 126" fill="none" stroke="#14172a" stroke-width="4"/>
+  <circle cx="120" cy="162" r="20" fill="url(#gold)" stroke-width="5"/><circle cx="120" cy="162" r="13" fill="#3853af" stroke-width="3"/><g transform="translate(120 162) scale(0.75) translate(-120 -162)"><path d="M120 144 132 162 120 181 108 162Z" fill="#c5ffff" stroke="#14172a" stroke-width="2"/></g>
+  <g transform="translate(120 77) scale(0.76) translate(-120 -77)"><path d="M120 6 148 47 120 83 92 47Z" fill="url(#glass)" stroke="#14172a" stroke-width="6"/><path d="M120 6 109 46 120 83 132 46Z" fill="url(#gold)" stroke="#14172a" stroke-width="3"/><path d="M92 47H148" fill="none" stroke="#14172a" stroke-width="3"/></g>
+ </g>
+</svg>

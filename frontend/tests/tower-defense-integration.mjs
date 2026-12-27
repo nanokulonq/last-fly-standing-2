@@ -59,6 +59,10 @@ async function checkTowerBalance() {
   incomplete.triple.ION.pop();
   assert.ok((await save(incomplete)).failed);
   assert.ok((await save({ ...draft, tripleSkills: { ...draft.tripleSkills, ionMaxStacks: 100 } })).failed);
+  draft.neutral[0].damage = 37;
+  draft.dual.MINT[3].skillDamage = 212;
+  draft.dual.ACID[1].skillDamage = 422;
+  assert.ok((await save({ ...draft, neutral: draft.neutral.slice(1) })).failed);
   draft.dual.THERMAL[0].range = 432;
   draft.dual.STEAM[3].burnDamage = 5432;
   for (const patch of [{ skillDamage: 101 }, { attacksPerSecond: 0 }, { cost: -1 }, { range: 5001 }]) {
@@ -69,8 +73,8 @@ async function checkTowerBalance() {
   const missing = structuredClone(draft);
   delete missing.dual.STORM;
   assert.ok((await save(missing)).failed);
-  draft.orbCosts = [77, 90, 43, 400];
-  for (const orbCosts of [[], [100, 200], [1, 2, 3], [1, -1, 3, 4], [0, 1, 1000001, 4], [1, 2.5, 3, 4], [1, null, 3, 4]])
+  draft.orbCosts = [77, 90, 43, 400, 505];
+  for (const orbCosts of [[], [100, 200], [1, 2, 3], [1, 2, 3, 4], [1, -1, 3, 4, 5], [0, 1, 1000001, 4, 5], [1, 2.5, 3, 4, 5], [1, null, 3, 4, 5]])
     assert.ok((await save({ ...draft, orbCosts })).failed);
   draft.elementals.FROST = { damage: 8, speed: 101, hpMultiplier: 3.25 };
   draft.elementals.PHYSICAL = { damage: 6, speed: 80, hpMultiplier: 4.5 };
@@ -118,7 +122,7 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, bouncePercent: 101 })).failed);
   assert.ok((await save({ ...draft, electric: draft.electric.slice(1) })).failed);
   for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
-    { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' },
+    { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' }, { element: 'NEUTRAL' },
     { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
   ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
     assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
@@ -145,7 +149,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.waveSize, 14);
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'THERMAL').range, 432);
-    assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 10);
+    assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 15);
     assert.equal(admin.room.rules.towers.filter(t => t.triple).length, 4);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'GEYSER').range, 467);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'SYNTHESIZER').range, 510);
@@ -184,7 +188,7 @@ async function checkTowerBalance() {
     const boss = await admin.wait(c => c.room.frame.enemies.find(e => e.summon));
     assert.deepEqual(boss.summon, { owner: host.id, element: 'FROST', maxHp: 310 * 3.25 });
     assert.equal(boss.route, 0);
-    assert.deepEqual(admin.room.players[0].inventory, [null, null, null, null]);
+    assert.deepEqual(admin.room.players[0].inventory, [null, null, null, null, null]);
     await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
     assert.equal(admin.room.players[0].orbPurchases, 1);
     host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'WATER' });
@@ -210,9 +214,40 @@ async function checkTowerBalance() {
     await checkNikon(editor, original);
     await checkTriples(editor, original);
     await checkEngineer(editor, original);
+    await checkAlchemy(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkAlchemy(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100000;
+  balance.elementals.FIRE.hpMultiplier = .00001;
+  Object.assign(balance.neutral[0], { range: 5000, damage: 30 });
+  balance.dual.CRUCIBLE[0].range = 5000;
+  const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'NONE', speed: 40 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'ALCHEMIST' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { epoch } = host.room;
+  assert.deepEqual(host.room.players[0].unlocked, ['NEUTRAL']);
+  const build = { type: 'build', epoch, team: 0, cell: 0, tower: 'CRUCIBLE' };
+  await rejected(host, build);
+  host.send({ ...build, tower: 'NEUTRAL_BASIC', cell: 1 });
+  host.send({ type: 'buyOrb', epoch, element: 'FIRE' });
+  host.send({ type: 'useOrb', epoch, element: 'FIRE', slot: 0 });
+  await host.wait(c => c.room.players[0].unlocked.includes('FIRE'));
+  host.send(build);
+  const sample = await host.wait(c => c.messages.flatMap(m => m.enemies ?? []).find(e => e.marked && e.burning), 10000);
+  assert.equal(sample.hp, balance.enemyHp - 15 - balance.dual.CRUCIBLE[0].damage);
+  const viewer = await join(host);
+  assert.ok(viewer.room.frame.enemies.some(e => e.marked));
+  host.send({ type: 'surrender' });
 }
 
 async function checkEngineer(editor, original) {

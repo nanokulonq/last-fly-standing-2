@@ -1,0 +1,249 @@
+package game;
+
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static game.DefenseContent.*;
+import static game.DefenseMap.*;
+import static game.TowerDefense.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class DefenseAlchemyTest {
+    private static final int CELL = CELLS.indexOf(new Cell(809, 395));
+    private static final Enemy ENEMY = new Enemy("DIMA", "Test", Element.NONE, 100000, 1, 1, 60);
+    private final DefenseContent content = new DefenseContent(TOWERS, n -> new Wave(ENEMY, 10, 60));
+    private final TowerDefense game = new TowerDefense(content);
+    private Lane lane;
+    private Member first, second;
+
+    @BeforeEach void start() {
+        game.join(1, "Host");
+        game.join(2, "Ally");
+        game.chooseClass(1, "ALCHEMIST");
+        game.start(1, content, true);
+        first = game.members.get(1);
+        second = game.members.get(2);
+        lane = game.lanes[0];
+        lane.enemies = new Creep[40];
+    }
+
+    private Creep at(int x, double bounty) {
+        Creep c = new Creep(ENEMY, 0, ROUTES.getFirst(), lane.nextId++, 1, bounty);
+        c.x = CELLS.get(CELL).x() + x;
+        c.y = CELLS.get(CELL).y();
+        c.attackAt = 9999;
+        lane.enemies[lane.size++] = c;
+        lane.occupiedSlots++;
+        return c;
+    }
+
+    private Turret build(String id) {
+        first.unlocked.addAll(EnumSet.allOf(Element.class));
+        game.build(1, 1, 0, CELL, id);
+        return lane.towers[CELL];
+    }
+
+    private void steps(int count) {
+        for (int i = 0; i < count; i++) game.step();
+    }
+
+    @Test void neutralOrbSharesFireBossButUnlocksOnlyAlchemy() {
+        assertEquals(EnumSet.of(Element.NEUTRAL), first.unlocked);
+        for (var orb : List.of("FIRE", "WATER", "FROST", "PHYSICAL", "NEUTRAL")) game.buyOrb(2, 1, orb);
+        game.useOrb(2, 1, 4, "NEUTRAL");
+        var boss = lane.enemies[0];
+        assertTrue(boss.boss(Element.FIRE));
+        assertEquals(Element.NEUTRAL, boss.summon.element());
+        assertEquals(.5, Element.NEUTRAL.multiplier(boss.type.element()));
+        assertEquals(2, Element.WATER.multiplier(boss.type.element()));
+        game.hit(0, lane, 0, boss.hp, Element.WATER, 1);
+        assertEquals(EnumSet.of(Element.ELECTRIC, Element.NEUTRAL), second.unlocked);
+        game.build(2, 1, 0, CELL, "ELECTROLYSIS");
+        assertThrows(IllegalArgumentException.class, () -> game.build(2, 1, 0, CELL + 1, "CRUCIBLE"));
+    }
+
+    @Test void marksRefreshPerOwnerAndStackWithGoldRushAndOrdinaryKill() {
+        var c = at(50, 100);
+        build("NEUTRAL_BASIC");
+        steps(1);
+        assertTrue(game.frame(true).enemies().getFirst().marked());
+        game.sell(1, 1, 0, CELL, 1);
+        var tier = DefenseBalance.DEFAULT.dual().get(Dual.CRUCIBLE).getFirst();
+        DefenseAlchemy.ignite(game, c, tier, 1, 1);
+        steps(120);
+        DefenseAlchemy.mark(c, game.tick, 1, 3);
+        DefenseAlchemy.mark(c, game.tick, 1, 1);
+        DefenseAlchemy.mark(c, game.tick, 2, 4);
+        int gold = first.gold;
+        assertEquals(100, game.hit(0, lane, 0, c.hp, Element.FIRE, 2));
+        assertEquals(gold + 160, first.gold);
+        assertEquals(TRAINING_GOLD + 300, second.gold);
+        var expired = at(40, 100);
+        DefenseAlchemy.mark(expired, 1, 1, 1);
+        assertTrue(DefenseAlchemy.marked(expired, 300));
+        assertFalse(DefenseAlchemy.marked(expired, 301));
+    }
+
+    @Test void crucibleBurnPaysAtExpiryAndLeavesAPoolEvenAfterSale() {
+        Creep c = at(30, 100);
+        Creep outside = at(200, 100);
+        build("CRUCIBLE");
+        steps(1);
+        assertEquals(61, c.nextBurn);
+        assertEquals(0, outside.nextBurn);
+        game.sell(1, 1, 0, CELL, 1);
+        int gold = first.gold;
+        c.hp = 180;
+        steps(180);
+        assertNull(lane.enemies[0]);
+        assertEquals(gold + 115, first.gold);
+        assertEquals(Dual.CRUCIBLE, game.frame(true).zones().getFirst().type());
+        outside.x -= 100;
+        steps(1);
+        assertEquals(242, outside.nextBurn);
+    }
+
+    @Test void statueRespectsStunImmunityAndShattersOnAnAllyKill() {
+        Creep c = at(50, 100), neighbor = at(120, 100);
+        build("STATUE");
+        steps(73);
+        assertEquals(4, c.gilding);
+        c.attackAt = 0;
+        c.advance(game.tick);
+        assertEquals(8, c.travelTenths);
+        c.attackAt = 9999;
+        c.x = CELLS.get(CELL).x() + 50;
+        c.y = CELLS.get(CELL).y();
+        steps(24);
+        assertEquals(game.tick + 90, c.stunUntil);
+        assertTrue(game.frame(true).enemies().getFirst().golden());
+        int gold = first.gold;
+        game.hit(0, lane, 0, c.hp, Element.ELECTRIC, 2);
+        game.resolveShards(0, lane);
+        assertEquals(gold + 50, first.gold);
+        assertEquals(ENEMY.hp() - 300, neighbor.hp);
+        assertEquals(TRAINING_GOLD + 100, second.gold);
+        neighbor.stun(game.tick);
+        steps(120);
+        assertEquals(0, neighbor.statueUntil);
+    }
+
+    @Test void lightningExtractsOnlyFiveTimesPerPlayerWithoutStunningOrConsumingKills() {
+        for (int i = 1; i <= 6; i++) at(50 * i, 100);
+        build("ELECTROLYSIS");
+        int gold = first.gold;
+        steps(1);
+        assertEquals(4, game.shots.getLast().links().size());
+        assertEquals(0, lane.enemies[0].stunUntil);
+        assertEquals(gold + 50, first.gold);
+        assertEquals(ENEMY.hp(), lane.enemies[5].hp);
+        for (int i = 0; i < 10; i++) {
+            DefenseAlchemy.extract(game, lane.enemies[0], 1);
+            DefenseAlchemy.extract(game, lane.enemies[0], 2);
+        }
+        game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 2);
+        assertEquals(gold + 90, first.gold);
+        assertEquals(TRAINING_GOLD + 150, second.gold);
+    }
+
+    @Test void overlappingAcidCountsOnceLingersAndMultipliesFreeze() {
+        var c = at(50, 100);
+        build("ACID");
+        steps(31);
+        assertEquals(ENEMY.hp() - 45 - 27.5, c.hp);
+        steps(90);
+        assertEquals(2, c.corrosion);
+        steps(240);
+        assertEquals(6, c.corrosion);
+        c.x += 1000;
+        c.frozenUntil = 1000;
+        steps(180);
+        double hp = c.hp;
+        game.hit(0, lane, 0, 100, Element.WATER, 2);
+        assertEquals(hp - 260, c.hp, .00001);
+        steps(1);
+        game.hit(0, lane, 0, 100, Element.WATER, 2);
+        assertEquals(hp - 460, c.hp, .00001);
+        assertEquals(0, game.frame(true).enemies().getFirst().corrosion());
+    }
+
+    @Test void mintStoresDeathsAcrossUpgradeAndRollsOncePerPiercingCoin() {
+        var mint = build("MINT");
+        for (int i = 0; i < 10; i++) at(mint.type.range(), 2);
+        for (int i = 0; i < 9; i++) game.hit(0, lane, i, ENEMY.hp(), Element.FIRE, 2);
+        steps(2);
+        assertTrue(game.shots.isEmpty());
+        assertEquals(9, game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().metal());
+        game.upgrade(1, 1, 0, CELL, 1);
+        int gold = first.gold;
+        game.hit(0, lane, 9, ENEMY.hp(), Element.FIRE, 2);
+        assertEquals(gold + 4, first.gold);
+        assertEquals(TRAINING_GOLD + 20, second.gold);
+        for (int i = 1; i <= 4; i++) at(i * 50, 2);
+        game.random = new Random(12);
+        steps(1);
+        assertEquals(10, game.shots.size());
+        long crits = game.shots.stream().filter(Shot::critical).count();
+        assertTrue(crits > 0 && crits < 10);
+        for (int i = 10; i < 13; i++) assertEquals(ENEMY.hp() - (10 + crits) * mint.type.damage(), lane.enemies[i].hp);
+        assertEquals(ENEMY.hp(), lane.enemies[13].hp);
+        assertEquals(0, mint.volleys);
+    }
+
+    @Test void overlappingMintsShareOneChargePerPlayerAndReleaseSoldCells() {
+        var closest = build("MINT");
+        game.build(1, 1, 0, CELL + 1, "MINT");
+        second.unlocked.addAll(first.unlocked);
+        game.build(2, 1, 0, CELL - 1, "MINT");
+        for (int i = 0; i < 2; i++) {
+            at(0, 100);
+            game.hit(0, lane, i, ENEMY.hp(), Element.FIRE, 2);
+            if (i == 0) game.sell(1, 1, 0, CELL, 1);
+        }
+        assertEquals(1, closest.metal);
+        assertEquals(1, lane.towers[CELL + 1].metal);
+        assertEquals(2, lane.towers[CELL - 1].metal);
+    }
+
+    @Test void goldRushCountsBurningTimeOnlyAndCapsIndependentlyOfSharedBurnDamage() {
+        Creep c = at(0, 100);
+        var tier = DefenseBalance.DEFAULT.dual().get(Dual.CRUCIBLE).getFirst();
+        for (int tick : List.of(1, 100, 400, 580, 760)) {
+            game.tick = tick;
+            DefenseAlchemy.ignite(game, c, tier, 1, 1);
+        }
+        game.tick = 810;
+        DefenseAlchemy.ignite(game, c, tier, 2, .5);
+        assertEquals(1, c.burnOwner);
+        game.tick = 1010;
+        game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 1);
+        assertEquals(TRAINING_GOLD + 150, first.gold);
+        assertEquals(TRAINING_GOLD + 15, second.gold);
+    }
+
+    @Test void addsTiersAndFifthPriceToExistingSettings(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.neutral', '$.dual.ACID',
+                        '$.dual.CRUCIBLE', '$.dual.MINT', '$.dual.STATUE', '$.dual.ELECTROLYSIS', '$.orbCosts[4]'),
+                        '$.dual.THERMAL[2].cost', 1234, '$.orbCosts[3]', 87)
+                    """);
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var b = db.defenseSettings().block().balance();
+            assertEquals(List.of(100, 200, 300, 87, 500), b.orbCosts());
+            assertEquals(1234, b.dual().get(Dual.THERMAL).get(2).cost());
+            assertEquals(DefenseBalance.DEFAULT.neutral(), b.neutral());
+            assertEquals(4, b.dual().get(Dual.MINT).size());
+        } finally { db.close(); }
+    }
+}

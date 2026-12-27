@@ -13,7 +13,7 @@ const art = await loadDefenseArt();
 const actors: Fly[] = [], enemies: DefenseEnemy[] = [];
 const walk = new DefenseWalk(0, 0, 1);
 for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
-  const x = 115 + col * 222, { element, name } = flies[id];
+  const x = 92 + col * 185, { element, name } = flies[id];
   const pilot = app.stage.addChild(new Fly(art.flies[id]));
   pilot.scale.set(1.18);
   actors.push(pilot);
@@ -21,7 +21,7 @@ for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
   title.anchor.set(.5);
   title.position.set(x, 120);
   for (const [row, model] of models.entries()) {
-    const definition = { element: element === 'PHYSICAL' ? 'NONE' as const : element, model, label: model, hp: 75 };
+    const definition = { element: element === 'PHYSICAL' || element === 'NEUTRAL' ? 'NONE' as const : element, model, label: model, hp: 75 };
     const rig = app.stage.addChild(new DefenseEnemy(art, definition));
     rig.position.set(x, 207 + row * 137);
     enemies.push(rig);
@@ -30,7 +30,7 @@ for (const [col, id] of (Object.keys(flies) as FlyClass[]).entries()) {
 app.ticker.add(clock => {
   actors.forEach((fly, col) => {
     fly.update(clock.deltaMS / 1000, -Math.PI / 2, true);
-    fly.position.set(115 + col * 222, 54 + fly.motion.bob);
+    fly.position.set(92 + col * 185, 54 + fly.motion.bob);
   });
   const time = performance.now() / 1000;
   const attacking = document.querySelector<HTMLInputElement>('#attacking')!.checked;
@@ -41,4 +41,4 @@ app.ticker.add(clock => {
   }
   for (const enemy of enemies) enemy.update(time, walk, false, 100, attacking, flash);
 });
-document.querySelector('#status')!.textContent = 'The Engineer column shows neutral enemies. Other columns show the four elements.';
+document.querySelector('#status')!.textContent = 'The Engineer and Alchemist columns show enemies without an element. Other columns show the four elements.';

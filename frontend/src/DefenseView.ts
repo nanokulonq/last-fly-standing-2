@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
+import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
@@ -454,7 +455,7 @@ export class DefenseView {
       for (const beam of beams) if (beam.team === team) {
         if (beam.cell < 0) {
           if (beam.shardRadius !== undefined) {
-            drawShards(g, beam, beam.shardRadius, (now - beam.started) / PROJECTILE_MS);
+            drawShards(g, beam, beam.shardRadius, (now - beam.started) / PROJECTILE_MS, beam.phase === 'FROST');
             continue;
           }
           const fade = 1 - (now - beam.started) / BEAM_MS;
@@ -479,6 +480,23 @@ export class DefenseView {
         }
         const fade = 1 - elapsed / duration;
         const end = impact(layer, beam, beam.tick);
+        if (mount.combo === 'ELECTROLYSIS') {
+          ionArc(g, cell, end, 1 - fade);
+          hits.add(beam.target);
+          let from = end;
+          for (const link of beam.links ?? []) {
+            const to = impact(layer, link, beam.tick);
+            ionArc(g, from, to, 1 - fade);
+            hits.add(link.target);
+            from = to;
+          }
+          continue;
+        }
+        if (mount.element === 'NEUTRAL' || mount.combo === 'MINT' || mount.combo === 'STATUE' || mount.combo === 'CRUCIBLE') {
+          alchemyShot(g, mount.type, cell, end, 1 - fade, beam.stage, beam.critical, beam.burst);
+          if (fade <= .3 && beam.target >= 0) hits.add(beam.target);
+          continue;
+        }
         if (mount.element === 'PHYSICAL') {
           engineerShot(g, mount.type, cell, end, 1 - fade, beam.critical);
           if (fade <= .3 && beam.target >= 0) hits.add(beam.target);
@@ -531,6 +549,7 @@ export class DefenseView {
       }
       for (const tower of area.towers) {
         const { weakness, disabledUntil, phase, phaseUntil, resonance, fireResonance } = tower;
+        if (tower.type === 'MINT') metalGauge(g, cells[tower.cell].x, cells[tower.cell].y, tower.metal ?? 0);
         if (!weakness && !disabledUntil && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
         if (phase && phaseUntil)
@@ -572,6 +591,8 @@ export class DefenseView {
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), boss ? 90 : Math.hypot(x - door.x, y - door.y),
           enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
+        rig.tint = enemy.golden ? 0xffc92c : 0xffffff;
+        alchemyStatus(g, x, y, size, phase, enemy);
         if (enemy.frozen) frozenShell(g, x, y, size);
         if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;

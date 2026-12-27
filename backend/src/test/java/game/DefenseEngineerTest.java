@@ -321,14 +321,14 @@ class DefenseEngineerTest {
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
             s.executeUpdate("""
                     UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.physical', '$.dual.FLAMETHROWER',
-                        '$.dual.CRYOCANNON', '$.dual.RAILGUN', '$.dual.HYDROCANNON', '$.orbCosts[3]'),
+                        '$.dual.CRYOCANNON', '$.dual.RAILGUN', '$.dual.HYDROCANNON', '$.orbCosts[4]', '$.orbCosts[3]'),
                         '$.dual.THERMAL[2].cost', 1234, '$.orbCosts[1]', 89)
                     """);
         }
         var db = new AuthDatabase(file);
         try {
             var b = db.defenseSettings().block().balance();
-            assertEquals(List.of(100, 89, 300, 400), b.orbCosts());
+            assertEquals(List.of(100, 89, 300, 400, 500), b.orbCosts());
             assertEquals(1234, b.dual().get(Dual.THERMAL).get(2).cost());
             assertEquals(DefenseBalance.DEFAULT.physical(), b.physical());
             assertEquals(DefenseBalance.DEFAULT.dual().get(Dual.RAILGUN), b.dual().get(Dual.RAILGUN));
