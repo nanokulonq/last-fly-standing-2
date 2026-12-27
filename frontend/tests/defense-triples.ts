@@ -1,13 +1,13 @@
 import { Application, Graphics, Sprite, Text } from 'pixi.js';
 import { loadDefenseArt } from '../src/DefenseArt';
-import { comboShot, drawShards, drawZone, obsidianShell } from '../src/DefenseEffects';
-import { comboTowers, type Triple } from '../src/defense';
+import { comboShot, drawShards, drawZone, obsidianShell, synthShot, phaseRing } from '../src/DefenseEffects';
+import { comboTowers, elements, type Triple } from '../src/defense';
 
 const app = new Application();
-await app.init({ width: 1080, height: 760, background: 0x11201e, antialias: true });
+await app.init({ width: 1080, height: 936, background: 0x11201e, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
-const towers: Triple[] = ['INSTABILITY', 'CYCLONE', 'GEYSER', 'ION'];
+const towers: (Triple | 'SYNTHESIZER')[] = ['INSTABILITY', 'CYCLONE', 'GEYSER', 'ION', 'SYNTHESIZER'];
 const effects = app.stage.addChild(new Graphics());
 const label = (text: string, x: number, y: number) => {
   const title = app.stage.addChild(new Text({ text, style: { fill: 0xd9f4e3, fontSize: 18, fontFamily: 'Arial' } }));
@@ -31,6 +31,13 @@ app.ticker.add(() => {
   effects.clear();
   for (const [row, type] of towers.entries()) {
     const y = 124 + row * 176, x = 952 + (type === 'CYCLONE' ? 45 * Math.sin(time) : 0);
+    if (type === 'SYNTHESIZER') {
+      const phase = (['FROST', 'ELECTRIC', 'WATER', 'FIRE'] as const)[Math.floor(time) % 4];
+      const color = elements[phase].color;
+      phaseRing(effects, x, y, color, 1 - age);
+      if (phase !== 'ELECTRIC') synthShot(effects, { x: 640, y }, { x, y }, age, phase, color, 76);
+      continue;
+    }
     const stage = Math.floor(time) % 3 + 1;
     if (type === 'CYCLONE' || type === 'ION') drawZone(effects, {
       x, y, radius: 76, id: row, team: 0, type, until: 1e9, stacks: Math.floor(time) % 7,

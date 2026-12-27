@@ -1,8 +1,8 @@
 import type { Graphics } from 'pixi.js';
-import type { DefenseFrame, Combo, Point } from './defense';
+import type { DefenseFrame, Combo, Element, Point } from './defense';
 
 const tau = Math.PI * 2;
-const colors = { THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
+const colors = { SYNTHESIZER: 0xd8acff, THERMAL: 0x62eeff, SUPERCONDUCTOR: 0x85ffff, TIDE: 0x9feaff,
   INSTABILITY: 0xffde41, CYCLONE: 0x6bfaff, GEYSER: 0xff673a, ION: 0x7d70ff,
   PLASMA: 0xff478f, STEAM: 0xffac65, STORM: 0x518fff };
 
@@ -154,4 +154,41 @@ export function drawShards(g: Graphics, p: Point, radius: number, age: number) {
     g.star(x, y, 3, 22, 8, a + age * 4).fill({ color: 0x24102e, alpha: 1 - age })
       .stroke({ color: 0xff9a41, width: 4, alpha: 1 - age });
   }
+}
+
+const facets = [0x93faff, 0xffdc4d, 0x478aff, 0xff673a];
+
+export function synthShot(g: Graphics, from: Point, to: Point, age: number, phase: Element, color: number, radius: number) {
+  const t = Math.min(1, age / .55);
+  const x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t;
+  if (t < 1) {
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + t * 5;
+      g.star(x + Math.cos(a) * 18, y + Math.sin(a) * 18, 4, 12, 6, a).fill(facets[i]);
+    }
+    g.circle(x, y, 13).fill(color).stroke({ color: 0xffffff, width: 3 });
+    return;
+  }
+  const impact = (age - .55) / .45, alpha = 1 - impact, r = radius * Math.sqrt(impact);
+  g.circle(x, y, r).fill({ color, alpha: alpha * .18 }).stroke({ color, width: 8, alpha });
+  if (phase === 'WATER') {
+    g.circle(x, y, r * .74).stroke({ color: 0xdbefff, width: 6, alpha });
+    g.circle(x, y, r * .48).stroke({ color, width: 10, alpha });
+  } else {
+    for (let i = 0; i < 10; i++) {
+      const a = i * tau / 10, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (phase === 'FROST')
+        g.star(px, py, 6, 22, 6, a).fill({ color, alpha }).stroke({ color: 0xffffff, width: 2, alpha });
+      else g.poly([px - 14, py, px + 4, py - 28 - 38 * impact, px + 14, py, px, py + 12])
+        .fill({ color: 0xff4821, alpha }).stroke({ color: 0xffdf6c, width: 4, alpha });
+    }
+  }
+}
+
+export function phaseRing(g: Graphics, x: number, y: number, color: number, remaining: number) {
+  g.circle(x, y, 54).stroke({ color: 0x201532, width: 10 });
+  const a = -Math.PI / 2, end = a + tau * Math.max(0, Math.min(1, remaining));
+  g.beginPath().arc(x, y, 54, a, end).stroke({ color, width: 7 });
+  g.star(x + 54 * Math.cos(end), y + 54 * Math.sin(end), 4, 15, 7, end)
+    .fill(color).stroke({ color: 0xffffff, width: 2 });
 }

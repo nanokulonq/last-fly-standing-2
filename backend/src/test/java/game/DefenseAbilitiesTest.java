@@ -166,6 +166,33 @@ class DefenseAbilitiesTest {
         assertEquals(GOAL_HP, lane.hp);
     }
 
+    @Test void vladWaitsForDamageAndCountsExactlyTheLastSecondOfCooldown() {
+        var early = spawn(VLAD, 10);
+        var recent = lane.enemies[1];
+        advance(539);
+        early.applyDamage(1, game.tick);
+        game.step();
+        recent.applyDamage(1, game.tick);
+        advance(59);
+        assertFalse(recent.invulnerable(game.tick));
+        game.step();
+        assertTrue(recent.invulnerable(game.tick));
+        assertFalse(early.invulnerable(game.tick));
+        early.applyDamage(0, game.tick);
+        advance(90);
+        assertFalse(early.invulnerable(game.tick));
+        burn(early, 2);
+        assertEquals(72, early.hp);
+        assertTrue(early.invulnerable(game.tick));
+        advance(179);
+        assertTrue(early.invulnerable(game.tick));
+        game.step();
+        assertFalse(early.invulnerable(game.tick));
+        advance(600);
+        assertFalse(early.invulnerable(game.tick));
+        assertTrue(early.applyDamage(72, game.tick));
+    }
+
     @Test void vladBlocksHitsForThreeSecondsThenWaitsTenMoreEvenAcrossWaves() {
         var v = spawn(VLAD, 10);
         advance(598);

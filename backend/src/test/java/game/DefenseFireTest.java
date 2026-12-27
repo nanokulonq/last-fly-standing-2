@@ -150,7 +150,7 @@ class DefenseFireTest {
         bosses.put(Element.FIRE, new DefenseBalance.Elemental(110, 8, 2.5));
         var balance = new DefenseBalance(132, 1.275, 4, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), List.of(75, 0, 330), bosses,
-                defaults.dual(), defaults.triple(), defaults.tripleSkills());
+                defaults.dual(), defaults.triple(), defaults.tripleSkills(), defaults.synthesizer());
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();

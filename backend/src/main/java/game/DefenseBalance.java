@@ -11,7 +11,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
-                      TripleSkills tripleSkills) {
+                      TripleSkills tripleSkills, List<SynthLevel> synthesizer) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -42,7 +42,26 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         Triple.CYCLONE, tripleLevels(475, .8, 460, 210, 235, 0),
                         Triple.GEYSER, tripleLevels(650, 1.4, 420, 230, 1050, 0),
                         Triple.ION, tripleLevels(400, .8, 440, 200, 180, 0)),
-                new TripleSkills(6, 25, 6, 30));
+                new TripleSkills(6, 25, 6, 30), List.of(
+                        new SynthLevel(3600, 1.5, 460, 15000, 220, 5200, 1900, 380, 25),
+                        new SynthLevel(10800, 1.5, 470, 30000, 230, 15600, 5700, 400, 50),
+                        new SynthLevel(32400, 1.5, 480, 60000, 240, 46800, 17100, 420, 75),
+                        new SynthLevel(97200, 1.5, 490, 120000, 250, 140400, 51300, 440, 100)));
+    }
+
+    record SynthLevel(int damage, double attacksPerSecond, int range, int cost, int effectRadius,
+                      int skillDamage, int burnDamage, int auraRadius, int bonusPercent) {
+        SynthLevel {
+            validate(damage, range, effectRadius, cost, attacksPerSecond);
+            if (skillDamage < 0 || skillDamage > 1_000_000 || burnDamage < 0 || burnDamage > 1_000_000
+                    || auraRadius < 0 || auraRadius > 5000 || bonusPercent < 0 || bonusPercent > 1000)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
+
+        Tower tower() {
+            return new Tower("SYNTHESIZER", "Elemental Synthesizer", Element.FROST,
+                    cost, range, damage, 60 / attacksPerSecond);
+        }
     }
 
     record TripleSkills(int cycloneMaxRate, int ionBonusPercent, int ionMaxStacks, int ionPulseTicks) {
@@ -97,6 +116,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         dual = copyTiers(dual, Dual.class);
         triple = copyTiers(triple, Triple.class);
         java.util.Objects.requireNonNull(tripleSkills);
+        synthesizer = List.copyOf(synthesizer);
+        if (synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
         if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100))
             throw new IllegalArgumentException("Invalid defense settings.");
         fire = List.copyOf(fire);
@@ -128,6 +149,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
     }
 
     Tower tier(Tower base, int index) {
+        if (base.synthesizer()) return synthesizer.get(index).tower();
         if (base.triple() != null) return tower(base.triple(), index);
         if (base.dual() != null) return tower(base.dual(), index);
         return base.basic() ? tower(base.element(), index) : base;

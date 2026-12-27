@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
-import { drawZone, comboShot, drawShards, obsidianShell } from './DefenseEffects';
+import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -174,11 +174,11 @@ class AreaView extends Container {
       const tier = levelsFor(room.rules.balance, tower)[level - 1];
       const parts = this.previews.get(element)!;
       const base = this.structures.addChild(parts.base.clone());
-      const head = this.structures.addChild(flyHead(this.art.towers[tower.dual ?? tower.triple ?? element][level - 1]));
+      const head = this.structures.addChild(flyHead(this.art.towers[comboId(tower) ?? element][level - 1]));
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, combo: tower.dual ?? tower.triple, level, base, head, element, range: tier.range,
+      this.mounts.set(cell, { type, combo: comboId(tower), level, base, head, element, range: tier.range,
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -412,8 +412,10 @@ export class DefenseView {
         const { x, y } = cells[hover];
         const blocked = selected.dual === 'THERMAL' && overlapsThermal(room, team, hover, selected.range);
         const color = blocked ? 0xff4343 : elements[selected.element].color;
-        const preview = layer.previews.get(selected.dual ?? selected.triple ?? selected.element)!.root;
+        const preview = layer.previews.get(comboId(selected) ?? selected.element)!.root;
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
+        if (selected.id === 'SYNTHESIZER') g.circle(x, y, room.rules.balance.synthesizer[0].auraRadius)
+          .stroke({ color: 0xd6acff, width: 5 });
         preview.position.set(x, y);
         preview.visible = true;
         const enemy = nearestTarget(cells[hover], enemies, selected.range);
@@ -424,6 +426,8 @@ export class DefenseView {
       if (focus) {
         const { x, y } = focus.base;
         g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
+        if (focus.combo === 'SYNTHESIZER') g.circle(x, y, room.rules.balance.synthesizer[focus.level - 1].auraRadius)
+          .stroke({ color: 0xd6acff, width: 5 });
         g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
       }
       layer.resetShots();
@@ -461,7 +465,21 @@ export class DefenseView {
         const fade = 1 - elapsed / duration;
         const texture = layer.art.shots[mount.element], end = impact(layer, beam, beam.tick);
         const scale = .42 + mount.level * .055;
-        if (mount.combo) {
+        if (beam.phase === 'ELECTRIC') {
+          hits.add(beam.target);
+          const bolt = layer.art.shots.ELECTRIC;
+          lightning(layer.effect(bolt), cell, end, fade, 1.15);
+          let from = end;
+          for (const link of beam.links ?? []) {
+            const to = impact(layer, link, beam.tick);
+            lightning(layer.effect(bolt), from, to, fade, .95);
+            hits.add(link.target);
+            from = to;
+          }
+        } else if (beam.phase) {
+          synthShot(g, cell, end, 1 - fade, beam.phase, elements[beam.phase].color, beam.burst ?? 0);
+          if (fade <= .45) hits.add(beam.target);
+        } else if (mount.combo) {
           comboShot(g, mount.combo, cell, end, 1 - fade, beam.hot, beam.burst, beam.stage);
           if (fade <= .28 || mount.combo === 'SUPERCONDUCTOR') hits.add(beam.target);
         } else if (mount.element === 'ELECTRIC') {
@@ -483,9 +501,16 @@ export class DefenseView {
       }
       layer.animateTowers(now, dt);
       for (const tower of area.towers) {
-        const { weakness, disabledUntil } = tower;
-        if (!weakness && !disabledUntil) continue;
+        const { weakness, disabledUntil, phase, phaseUntil, resonance, fireResonance } = tower;
+        if (!weakness && !disabledUntil && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
+        if (phase && phaseUntil)
+          phaseRing(g, x, y, elements[phase].color, (phaseUntil - current.tick - mix * 3) / 300);
+        if (resonance || fireResonance) {
+          const tint = resonance ? layer.mounts.get(tower.cell)!.color : elements.FIRE.color;
+          g.moveTo(x - 15, y + 52).lineTo(x, y + 38).lineTo(x + 15, y + 52)
+            .stroke({ color: tint, width: 8 });
+        }
         if (disabledUntil && disabledUntil > current.tick) {
           g.circle(x, y, 51).fill({ color: 0x290613, alpha: .58 }).stroke({ color: 0xff595e, width: 5 });
           g.moveTo(x - 35, y + 35).lineTo(x + 35, y - 35).stroke({ color: 0xff595e, width: 7 });

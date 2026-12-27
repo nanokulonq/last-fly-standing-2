@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, orbKeys, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboLevels, type DefenseBalance, purchaseKeys, overlapsThermal, type Combo, type ComboLevel, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, orbKeys, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, type DefenseBalance, purchaseKeys, overlapsThermal, type Combo, type ComboLevel, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
@@ -13,6 +13,7 @@ function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripl
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
+    case 'SYNTHESIZER': return t`Elemental Resonance · Every 5s switch between mass slow, chain stuns, water splash (+${skill}) and burning (${burn}/s).`;
     case 'INSTABILITY': return t`Cascade Reaction · Slow, burn for ${burn}/s, then charge. All three trigger a ${skill} damage blast and a 1s stun.`;
     case 'CYCLONE': return t`Ice Cyclone · A 3s moving storm slows enemies inside. Each enemy adds one strike/s, up to ${skills.cycloneMaxRate}. Each strike deals ${skill}.`;
     case 'GEYSER': return t`Eruption · Electric damage or death shatters the obsidian shell, dealing ${skill} damage to nearby enemies.`;
@@ -187,7 +188,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const [hovered, setHovered] = useState<Combo>();
   const category = typeof choice === 'string' ? choice : null;
   const options = category ? catalog(room.rules.towers, category) : [];
-  const preview = hovered && options.find(tower => (tower.dual ?? tower.triple) === hovered);
+  const preview = hovered && options.find(tower => comboId(tower) === hovered);
   const selected = typeof choice === 'object' ? choice : null;
   const { strongAgainst } = room.rules;
   useEffect(() => setHovered(undefined), [category]);
@@ -202,9 +203,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const canvas = useRef<HTMLDivElement>(null);
   const building = area?.towers.find(b => b.cell === choice);
   const tower = building && room.rules.towers.find(t => t.id === building.type);
-  const combo = tower?.dual ?? tower?.triple;
-  const previewId = preview && (preview.dual ?? preview.triple);
-  const selectedId = selected?.dual ?? selected?.triple;
+  const combo = tower && comboId(tower);
+  const previewId = preview && comboId(preview);
+  const selectedId = selected && comboId(selected);
   const balance = room.rules.balance;
   const describe = (id: Combo) => skillInfo(id, comboLevels(balance, id)[0], balance.tripleSkills);
   const { fire, burnSeconds, floodPercent, bouncePercent } = balance;
@@ -217,10 +218,12 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const enemy = room.enemy?.element;
   const matchup = (element: Element) => !enemy || enemy === 'NONE' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
-  const multiplier = tower ? matchup(tower.element) : 1;
-  const power = building?.weakness?.factor ?? 1;
-  const stat = (base: number) => base > 0 && base * power < .01
-    ? '<' + formatAmount(.01) : formatAmount(base * power);
+  const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
+  const speed = building?.weakness?.factor ?? 1;
+  const power = speed * (1 + (building?.resonance ?? 0) / 100);
+  const hotPower = speed * (1 + (building?.fireResonance ?? 0) / 100);
+  const stat = (base: number, factor = power) => base > 0 && base * factor < .01
+    ? '<' + formatAmount(.01) : formatAmount(base * factor);
   const owned = building?.owner === id;
   function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
@@ -302,13 +305,23 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {tower.dual !== 'THERMAL' && multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
                 {t`Against ${t(enemyElements[enemy].name)} ×${formatAmount(multiplier)}`}
               </small>}
+              {building.phase && <small style={{ color: badgeColor(building.phase) }}>
+                {t('Active phase')} · {t(elements[building.phase].name)}
+              </small>}
+              {!!building.resonance && <small style={{ color: badgeColor(tower.element) }}>
+                {t('Elemental Resonance')} · {t(elements[tower.element].name)} +{building.resonance}%
+              </small>}
+              {!!building.fireResonance && <small style={{ color: badgeColor('FIRE') }}>
+                {t('Elemental Resonance')} · {t('Fire')} +{building.fireResonance}%
+              </small>}
               {building.weakness && <small style={{ color: '#f2bcff' }}>{t`Nikon · Weakness ×${building.weakness.stacks}`}</small>}
               {tower.dual === 'THERMAL' && current ? <small>
-                {t('Frost')} {stat(current.damage * multiplier)} · {t('Fire')} {stat(current.damage * matchup('FIRE'))} · {t`${stat(current.attacksPerSecond)} attacks/s`}
-              </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks)} attacks/s`}</small>}
+                {t('Frost')} {stat(current.damage * multiplier)} · {t('Fire')} {stat(current.damage * matchup('FIRE'), hotPower)} · {t`${stat(current.attacksPerSecond, speed)} attacks/s`}
+              </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
               <small>{t('Attack range')} {(current ?? tower).range}</small>
               {current && 'skillDamage' in current && combo && <>
-                <small>{skillInfo(combo, current, balance.tripleSkills, power * (tower.dual === 'THERMAL' ? 1 : multiplier))}</small>
+                <small>{skillInfo(combo, current, balance.tripleSkills, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier))}</small>
+                {'auraRadius' in current && <small>{t`Matching towers within ${current.auraRadius} gain +${current.bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}</small>}
                 {current.effectRadius > 0 && <small>{t('Effect radius')} {current.effectRadius}</small>}
               </>}
               {current && !('skillDamage' in current) && <small>{'burnDamage' in current
@@ -326,7 +339,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnRadius' in next
                 ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
-                <small>{t`${stat(next.attacksPerSecond)} attacks/s`}</small></span>
+                <small>{t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
+                {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
             <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
@@ -341,7 +355,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         {category && <div className="td-options td-catalog">
           <div className="td-catalog-list">{options.map((tower, i) => {
             const locked = missingElement(tower, me.unlocked);
-            const id = tower.dual ?? tower.triple;
+            const id = comboId(tower);
             const others = requiredElements(tower).filter(e => e !== category);
             const skill = id && describe(id);
             return <div key={tower.id} onPointerEnter={() => setHovered(id)} onPointerLeave={() => setHovered(undefined)}
@@ -360,12 +374,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           })}</div>
           {preview && previewId ? <div className="td-skill-preview">
             <small>{describe(previewId)}</small>
-            <small style={{ color: badgeColor(preview.element) }}>
+            {previewId === 'SYNTHESIZER' ? <small>
+              {t`Matching towers within ${balance.synthesizer[0].auraRadius} gain +${balance.synthesizer[0].bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}
+            </small> : <small style={{ color: badgeColor(preview.element) }}>
               {t('Damage type')} · {t(elements[preview.element].name)}
               {preview.dual === 'THERMAL' && ' / ' + t('Fire')}
               {['STEAM', 'TIDE', 'STORM', 'CYCLONE', 'ION'].includes(previewId) &&
                 ' · ' + t`${comboLevels(balance, previewId)[0].effectRadius} radius · 3s`}
-            </small>
+            </small>}
           </div> : <div className="td-skill-preview">
             {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
             {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
