@@ -3,6 +3,21 @@ import type { DefenseFrame, Point } from './defense';
 
 type Jet = NonNullable<DefenseFrame['jets']>[number];
 
+// Intersect the forward strip with the tower's range circle, matching the server.
+export function firingLane(g: Graphics, from: Point, angle: number, range: number, halfWidth: number, color: number) {
+  const dx = Math.cos(angle), dy = Math.sin(angle), width = Math.min(halfWidth, range);
+  const arc = Math.asin(width / range);
+  const x = from.x + range * dx, y = from.y + range * dy;
+  if (width > 0) g.beginPath().moveTo(from.x + dy * width, from.y - dx * width)
+    .arc(from.x, from.y, range, angle - arc, angle + arc)
+    .lineTo(from.x - dy * width, from.y + dx * width).closePath()
+    .fill({ color, alpha: .24 }).stroke({ color, width: 4, alpha: .95 });
+  const size = Math.min(28, range / 3);
+  g.moveTo(from.x, from.y).lineTo(x, y).stroke({ color: 0xffffff, width: 3, alpha: .78 });
+  g.poly([x, y, x - size * (dx + .7 * dy), y - size * (dy - .7 * dx),
+    x - size * (dx - .7 * dy), y - size * (dy + .7 * dx)]).fill(0xffffff);
+}
+
 export function engineerShot(g: Graphics, type: string, from: Point, end: Point, age: number, critical = false) {
   const angle = Math.atan2(end.y - from.y, end.x - from.x);
   const dx = Math.cos(angle), dy = Math.sin(angle), distance = Math.hypot(end.x - from.x, end.y - from.y);
@@ -21,10 +36,12 @@ export function engineerShot(g: Graphics, type: string, from: Point, end: Point,
     return;
   }
   const ice = type === 'CRYOCANNON';
-  const d = Math.min(1, age / (ice ? .74 : .55)) * (distance - start);
+  const r = ice ? 13 : critical ? 9 : 6;
+  const d = Math.min(1, age / .74) * Math.max(0, distance - start - (ice ? 0 : 1.7 * r));
   const px = x + d * dx, py = y + d * dy;
   const tint = ice ? 0x7effff : critical ? 0xff6d22 : 0xffd76c;
-  g.moveTo(x, y).lineTo(px, py).stroke({ color: tint, width: ice ? 12 : critical ? 8 : 4, alpha: .55 * alpha });
+  const tail = ice ? 0 : Math.max(0, d - 55);
+  g.moveTo(x + tail * dx, y + tail * dy).lineTo(px, py).stroke({ color: tint, width: ice ? 12 : critical ? 8 : 4, alpha: .55 * alpha });
   if (age < .4) g.star(x, y, 5, (1 - age * 2.5) * 31, 8, angle).fill({ color: tint, alpha });
   if (ice) {
     for (let i = 0; i < 3; i++) {
@@ -38,12 +55,15 @@ export function engineerShot(g: Graphics, type: string, from: Point, end: Point,
       .lineTo(from.x - dy * side + 12 * Math.cos(18 * age), from.y + dx * side + 12 * Math.sin(18 * age))
       .stroke({ width: 6, color: 0xffba39, alpha });
   }
-  const r = ice ? 13 : critical ? 9 : 6;
+  if (!ice && age >= .74) {
+    g.star(end.x, end.y, 6, r * 4 * alpha, r, angle + age).fill({ color: tint, alpha });
+    return;
+  }
   g.poly([px + 1.7*r*dx, py + 1.7*r*dy, px - r*dy, py + r*dx,
     px - r*(dx+dy), py + r*(dx-dy), px + r*(dy-dx), py - r*(dx+dy), px + r*dy, py - r*dx])
     .fill({ color: ice ? 0x6786a9 : 0x9ca6ae, alpha }).stroke({ color: ice ? tint : 0x192331, width: 3, alpha });
   g.moveTo(px - dx*r, py - dy*r).lineTo(px + dx*r, py + dy*r).stroke({ color: 0xffffff, width: 4, alpha });
-  if (age > .72) g.star(end.x, end.y, ice ? 6 : 4, r * 3, r, angle + age).fill({ color: tint, alpha });
+  if (ice && age > .72) g.star(end.x, end.y, 6, r * 3, r, angle + age).fill({ color: tint, alpha });
 }
 
 export function drawJet(g: Graphics, from: Point, jet: Jet, range: number, width: number, fire: boolean, time: number) {

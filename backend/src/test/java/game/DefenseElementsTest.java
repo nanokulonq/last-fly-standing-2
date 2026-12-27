@@ -280,6 +280,7 @@ class DefenseElementsTest {
         org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("13").load().migrate();
         ObjectNode saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
         saved.remove("orbCosts");
+        ((ObjectNode) saved.get("elementals")).remove("PHYSICAL");
         for (var boss : saved.get("elementals")) ((ObjectNode) boss).put("cost", 45);
         ((ObjectNode) saved.get("elementals").get("FIRE")).put("speed", 137);
         saved.put("interestSeconds", 21);

@@ -11,7 +11,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
-                      TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical) {
+                      TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
+                      double armorPercent) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -27,7 +28,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 Map.of(Element.FIRE, new Elemental(80, 5, 12),
                         Element.ELECTRIC, new Elemental(110, 5, 12),
                         Element.FROST, new Elemental(70, 5, 12),
-                        Element.WATER, new Elemental(90, 5, 12)),
+                        Element.WATER, new Elemental(90, 5, 12),
+                        Element.PHYSICAL, new Elemental(80, 5, 12)),
                 Map.of(Dual.THERMAL, List.of(
                         new ComboLevel(150, 2, 360, 1000, 0, 2, 0),
                         new ComboLevel(1050, 2, 360, 3000, 0, 4, 0),
@@ -51,18 +53,16 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         new SynthLevel(10800, 1.5, 470, 30000, 230, 15600, 5700, 400, 50),
                         new SynthLevel(32400, 1.5, 480, 60000, 240, 46800, 17100, 420, 75),
                         new SynthLevel(97200, 1.5, 490, 120000, 250, 140400, 51300, 440, 100)), List.of(
-                        new GunLevel(6, 5, 360, 175, 26, 10, 200, 2),
-                        new GunLevel(42, 5, 360, 700, 26, 15, 200, 3),
-                        new GunLevel(294, 5, 360, 2500, 26, 20, 225, 4),
-                        new GunLevel(2940, 5, 360, 8000, 26, 25, 250, 5)));
+                        new GunLevel(6, 5, 360, 175, 10, 200),
+                        new GunLevel(42, 5, 360, 700, 15, 200),
+                        new GunLevel(294, 5, 360, 2500, 20, 225),
+                        new GunLevel(2940, 5, 360, 8000, 25, 250)), 1);
     }
 
-    record GunLevel(int damage, double attacksPerSecond, int range, int cost, int effectRadius,
-                    int critChance, int critPercent, int targets) {
+    record GunLevel(int damage, double attacksPerSecond, int range, int cost, int critChance, int critPercent) {
         GunLevel {
-            validate(damage, range, effectRadius, cost, attacksPerSecond);
-            if (critChance < 0 || critChance > 100 || critPercent < 100 || critPercent > 1000
-                    || targets < 1 || targets > 100)
+            validate(damage, range, 0, cost, attacksPerSecond);
+            if (critChance < 0 || critChance > 100 || critPercent < 100 || critPercent > 1000)
                 throw new IllegalArgumentException("Invalid defense settings.");
         }
     }
@@ -129,7 +129,9 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         if (orbCosts.size() != DefenseClass.values().length - 1 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
-        if (!elementals.keySet().equals(Element.STRONG_AGAINST.keySet()))
+        if (elementals.size() != DefenseClass.values().length || elementals.containsKey(Element.NONE)
+                || !(armorPercent >= .01 && armorPercent <= 100)
+                || Math.round(armorPercent * 100) / 100.0 != armorPercent)
             throw new IllegalArgumentException("Invalid defense settings.");
         dual = copyTiers(dual, Dual.class);
         triple = copyTiers(triple, Triple.class);

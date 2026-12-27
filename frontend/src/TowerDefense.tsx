@@ -12,7 +12,7 @@ import './defense.css';
 const freezeChance = [2, 5, 10, 15];
 
 function gunInfo(level: GunLevel) {
-  return t`Armor-Piercing Rounds · ${level.critChance}% chance of ${level.critPercent}% damage for the whole bullet. Up to ${level.targets} targets, each takes 25% less than the previous one.`;
+  return t`Single target · ${level.critChance}% chance to deal ${level.critPercent}% damage.`;
 }
 
 function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripleSkills'], factor = 1, tier = 1) {
@@ -174,7 +174,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       </li>)}
     </ol>
     {categories.map(element => {
-      const { hpMultiplier, damage } = room.rules.balance.elementals[elementals[element].element];
+      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
@@ -183,7 +183,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
         <Orb element={element}/>
         <div>
           <strong style={{ color: badgeColor(element) }}>{branchName(element)} · {t(boss.label)}</strong>
-          <small>{t(boss.skill)}</small>
+          <small>{t(boss.skill, formatAmount(room.rules.balance.armorPercent))}</small>
           <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
         </div>
         {status ? <span role="status">{status}</span> :
@@ -243,9 +243,11 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const stat = (base: number, factor = power) => base > 0 && base * factor < .01
     ? '<' + formatAmount(.01) : formatAmount(base * factor);
   const owned = building?.owner === id;
+  const aiming = owned && building?.direction !== undefined;
   function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
     if (key === 'T') {
+      if (aiming) return;
       send({ type: 'targetTower', team: me.team, epoch: room.epoch, cell: building.cell,
         targeting: building.targeting === 'FIRST' ? 'NEAREST' : 'FIRST' });
       return;
@@ -358,15 +360,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
                 <small>{t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
-                {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)} · ${next.targets} targets`}</small>}
+                {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(next.cost)} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}
-            <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
+            {!aiming && <button className="td-targeting" aria-pressed={building.targeting === 'FIRST'} onClick={() => action('T')}>
               <kbd>T</kbd><span>{t('Targeting')}<small>{building.targeting === 'FIRST'
                 ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
-            </button>
+            </button>}
             <button className="td-sell" onClick={() => action('E')}>
               <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
@@ -424,7 +426,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               </svg>}<Emblem element={e}/><span>{branchName(e)}</span>
           </button>)}
         </div>}
-        <small>{building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
+        <small>{aiming ? t('Right-click to aim · Esc to deselect') : building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}

@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.EnumSet;
@@ -46,7 +47,7 @@ class DefenseEngineerTest {
         return c;
     }
 
-    @Test void machineGunRollsOnceAndPiercesInDistanceOrder() {
+    @Test void machineGunOnlyHitsItsSelectedTargetAndReportsImpact() {
         build("PHYSICAL_BASIC");
         game.upgrade(1, 1, 0, CELL, 1);
         game.random = new Random() {
@@ -60,18 +61,22 @@ class DefenseEngineerTest {
         var first = at(100, 0);
         var third = at(250, 0);
         game.step();
-        assertTrue(game.shots.getFirst().critical());
+        var bullet = game.shots.getFirst();
+        assertTrue(bullet.critical());
+        assertEquals(first.id, bullet.target());
+        assertEquals(first.x, bullet.x());
+        assertEquals(first.y, bullet.y());
         assertEquals(HP - 84, first.hp);
-        assertEquals(HP - 63, second.hp);
-        assertEquals(HP - 47.25, third.hp);
-        for (var c : List.of(far, behind, miss)) assertEquals(HP, c.hp);
+        for (var c : List.of(second, third, far, behind, miss)) assertEquals(HP, c.hp);
         steps(12);
         assertEquals(HP - 126, first.hp);
         assertFalse(game.shots.getLast().critical());
+        assertEquals(HP, third.hp);
     }
 
     @Test void railgunAcceleratesUpToFourTimesAndStopsAtRange() {
         var turret = build("RAILGUN");
+        game.aim(1, 1, 0, CELL, 0);
         var outside = at(851, 0);
         var edge = at(850, 0);
         for (int i = 0; i < 12; i++) at(60 + 50 * i, 0);
@@ -82,6 +87,51 @@ class DefenseEngineerTest {
         assertEquals(HP, outside.hp);
         game.step();
         assertEquals(HP - 4800, edge.hp);
+    }
+
+    @Test void railgunStartsNorthAndHoldsTheOwnersBearingThroughUpgrades() {
+        var t = build("RAILGUN");
+        game.step();
+        assertEquals(CELLS.get(CELL).y() - t.type.range(), game.shots.getLast().y(), .001);
+        var east = at(75, 0);
+        var north = at(0, -180);
+        steps(119);
+        assertEquals(HP, north.hp);
+        game.step();
+        assertEquals(HP - t.type.damage(), north.hp);
+        assertEquals(HP, east.hp);
+        assertEquals(CELLS.get(CELL).y() - t.type.range(), game.shots.getLast().y(), .001);
+        assertThrows(IllegalArgumentException.class, () -> game.target(1, 1, 0, CELL, "FIRST"));
+        assertThrows(IllegalArgumentException.class, () -> game.aim(1, 0, 0, CELL, 0));
+        assertThrows(IllegalArgumentException.class, () -> game.aim(1, 1, 0, CELL, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> game.aim(1, 1, 0, CELL, 4));
+        game.aim(1, 1, 0, CELL, 0);
+        game.upgrade(1, 1, 0, CELL, 1);
+        assertEquals(0, game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().direction());
+        steps(119);
+        assertEquals(HP, east.hp);
+        game.step();
+        assertEquals(HP - t.type.damage(), east.hp);
+    }
+
+    @Test void hydrocannonStreamsEvenWhenItsBearingIsEmpty() {
+        build("HYDROCANNON");
+        game.step();
+        assertEquals(-Math.PI / 2, game.frame(true).jets().getFirst().direction());
+        var north = at(44, -100);
+        var east = at(100, 0);
+        steps(12);
+        assertEquals(HP - 45, north.hp);
+        assertEquals(HP, east.hp);
+        game.aim(1, 1, 0, CELL, Math.PI / 2);
+        game.step();
+        assertEquals(Math.PI / 2, game.frame(true).jets().getFirst().direction());
+        assertEquals(game.tick - 1, north.jetTick);
+        game.aim(1, 1, 0, CELL, 0);
+        steps(11);
+        assertEquals(0, game.frame(true).jets().getFirst().direction());
+        assertEquals(HP - 45, east.hp);
+        assertEquals(HP - 45, north.hp);
     }
 
     @Test void flameHitsConeEveryTwelveTicksHeatsAndVents() {
@@ -140,6 +190,7 @@ class DefenseEngineerTest {
 
     @Test void interruptedJetRequiresFreshExposureAndPushBackCancelsGoalAttack() {
         var t = build("HYDROCANNON");
+        game.aim(1, 1, 0, CELL, 0);
         var c = at(120, 0);
         steps(160);
         t.disabledUntil = game.tick + 2;
@@ -153,23 +204,33 @@ class DefenseEngineerTest {
         assertEquals(c.route.getLast().y() + 80, c.y, .1);
     }
 
+    private void aimJetsAt(TowerDefense.Creep creep, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            for (int cell = CELL; cell <= CELL + 1; cell++) {
+                var p = CELLS.get(cell);
+                game.aim(1, 1, 0, cell, Math.atan2(creep.y - p.y(), creep.x - p.x()));
+            }
+            game.step();
+        }
+    }
+
     @Test void overlappingJetsCountOnceAndRewindAlongTheRoute() {
         build("HYDROCANNON");
         game.build(1, 1, 0, CELL + 1, "HYDROCANNON");
-        steps(OPENING_TICKS + 1);
+        steps(OPENING_TICKS);
         var c = lane.enemies[0];
-        steps(179);
+        aimJetsAt(c, 180);
         assertEquals(1800, c.travelTenths);
         game.step();
         assertEquals(1010, c.travelTenths);
         assertEquals(ROUTES.getFirst().getFirst().y() + 101, c.y, .001);
-        steps(299);
+        aimJetsAt(c, 299);
         assertEquals(4000, c.travelTenths);
         game.step();
         assertEquals(3210, c.travelTenths);
     }
 
-    @Test void physicalOrbSharesFireBossButGrantsOnlyEngineer() {
+    @Test void combineAndFireBossHaveIndependentAbilitiesAndUnlocks() {
         game.join(1, "Host");
         game.start(1, content, true);
         lane = game.lanes[0];
@@ -177,12 +238,81 @@ class DefenseEngineerTest {
         for (var orb : List.of("FIRE", "WATER", "FROST", "PHYSICAL")) game.buyOrb(1, 1, orb);
         game.useOrb(1, 1, 0, "FIRE");
         game.useOrb(1, 1, 3, "PHYSICAL");
-        assertEquals(lane.enemies[0].type, lane.enemies[1].type);
-        assertTrue(lane.enemies[1].boss(Element.FIRE));
+        var vlad = lane.enemies[0];
+        var combine = lane.enemies[1];
+        assertTrue(combine.boss(Element.PHYSICAL));
+        assertTrue(vlad.boss(Element.FIRE));
+        steps(600);
+        vlad.applyDamage(HP, game.tick);
+        assertTrue(vlad.invulnerable(game.tick));
+        for (int i = 0; i < 99; i++) game.hit(0, lane, 1, 20 * HP, Element.PHYSICAL, 1);
+        assertFalse(combine.invulnerable(game.tick));
+        assertEquals(combine.maxHp() / 100, combine.hp);
+        assertFalse(owner.unlocked.contains(Element.PHYSICAL));
         game.hit(0, lane, 1, 20 * HP, Element.PHYSICAL, 1);
         assertEquals(EnumSet.of(Element.FIRE), owner.summoned);
         assertEquals(EnumSet.of(Element.ELECTRIC, Element.PHYSICAL), owner.unlocked);
         game.build(1, 1, 0, CELL, "RAILGUN");
+    }
+
+    @Test void customArmorPercentDoesNotRequireAnExtraHitForRoundingResidue() throws Exception {
+        var json = DefenseSettings.JSON;
+        ObjectNode settings = json.valueToTree(DefenseBalance.DEFAULT);
+        settings.put("armorPercent", 2.5);
+        var custom = new DefenseContent(TOWERS, n ->
+                new Wave(new Enemy("DIMA", "Test", Element.NONE, 3, 60, 1, 60), 1, 1))
+                .withBalance(json.treeToValue(settings, DefenseBalance.class));
+        game.join(1, "Host");
+        game.start(1, custom, true);
+        game.buyOrb(1, 1, "PHYSICAL");
+        game.useOrb(1, 1, 0, "PHYSICAL");
+        lane = game.lanes[0];
+        for (int i = 0; i < 39; i++) game.hit(0, lane, 0, 100, Element.WATER, 1);
+        assertEquals(.9, lane.bosses.getFirst().hp, 1e-10);
+        game.hit(0, lane, 0, 100, Element.WATER, 1);
+        assertTrue(lane.bosses.isEmpty());
+    }
+
+    @Test void armorCapsBurnAndHitsIndependentlyAfterFreezeAndPreservesSmallHits() {
+        game.join(1, "Host");
+        game.start(1, content, true);
+        lane = game.lanes[0];
+        game.buyOrb(1, 1, "PHYSICAL");
+        game.useOrb(1, 1, 0, "PHYSICAL");
+        var combine = lane.bosses.getFirst();
+        double limit = combine.maxHp() / 100;
+        game.burn(combine, limit, 1, Element.FIRE);
+        combine.frozenUntil = 180;
+        steps(60);
+        assertEquals(combine.maxHp() - limit, combine.hp);
+        game.secondaryHit(0, lane, 0, limit, Element.ELECTRIC, 1);
+        game.secondaryHit(0, lane, 0, 3.25, Element.WATER, 1);
+        assertEquals(combine.maxHp() - 2 * limit - 6.5, combine.hp);
+        steps(60);
+        assertEquals(combine.maxHp() - 3 * limit - 6.5, combine.hp);
+    }
+
+    @Test void migratesPiercingSettingsAndBackfillsCombineWithoutResettingEdits(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("14").load().migrate();
+        try (var c = DriverManager.getConnection(url); var s = c.prepareStatement("""
+                INSERT INTO defense_balance(id, settings) VALUES (1,
+                    json_set(json_remove(?, '$.elementals.PHYSICAL', '$.armorPercent'),
+                        '$.elementals.FIRE.speed', 137, '$.physical[0].targets', 3,
+                        '$.physical[3].effectRadius', 25, '$.physical[3].critChance', 42))
+                """)) {
+            s.setString(1, DefenseSettings.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+            s.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var b = db.defenseSettings().block().balance();
+            assertEquals(137, b.elementals().get(Element.FIRE).speed());
+            assertEquals(42, b.physical().getLast().critChance());
+            assertEquals(DefenseBalance.DEFAULT.elementals().get(Element.PHYSICAL), b.elementals().get(Element.PHYSICAL));
+            assertEquals(1, b.armorPercent());
+        } finally { db.close(); }
     }
 
     @Test void backfillsOldSettingsWithoutChangingPricesOrExistingPairs(@TempDir Path temp) throws Exception {

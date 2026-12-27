@@ -80,7 +80,8 @@ final class AuthDatabase {
                            json_type(settings,'$.synthesizer') IS NULL OR
                            json_type(settings,'$.tripleSkills') IS NULL OR
                            json_type(settings,'$.orbCosts') IS NULL OR
-                           json_type(settings,'$.elementals') IS NULL OR
+                           json_type(settings,'$.elementals.PHYSICAL') IS NULL OR
+                           json_type(settings,'$.armorPercent') IS NULL OR
                            json_type(settings,'$.interestSeconds') IS NULL OR
                            json_type(settings,'$.enemyHpMultiplier') IS NULL OR
                            (json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL

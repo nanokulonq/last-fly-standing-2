@@ -46,7 +46,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/timur/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/character_idle.svg'),
     Assets.load<Texture>('/assets/kirill/hawaiian-shirt.svg'),
-    parts('vlad/', ['legback', 'legfront', 'armback', 'torso', 'mhead', 'armfront', 'arm-upper', 'arm-forearm', 'sword']),
+    parts('vlad/', ['legback', 'legfront', 'armback', 'torso', 'mhead', 'armfront', 'arm-upper', 'arm-forearm', 'sword', 'combine']),
     brunoTexture(),
     parts('kirill/dima-', ['leg', 'arm', 'torso', 'head']),
     parts('kirill/andrey-', ['leg', 'arm', 'torso', 'head']),

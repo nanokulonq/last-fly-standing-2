@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
 import java.util.random.RandomGenerator;
@@ -55,13 +56,19 @@ final class TowerDefense {
         Element phase;
         int invested, disabledUntil;
         int streamStart, streamTick = -1, coolUntil;
-        double direction;
+        double direction = -Math.PI / 2;
         double readyAt;
         final BitSet fireHits = new BitSet();
         boolean hot;
         int level = 1;
         Turret(Tower type, int owner) { this.type = type; this.owner = owner; invested = type.cost(); }
         double refund() { return invested * .8; }
+        boolean manualAim() { return type.dual() == Dual.RAILGUN || type.dual() == Dual.HYDROCANNON; }
+
+        void reload(int tick) {
+            // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
+            readyAt = (tick - readyAt < 1 ? readyAt : tick) + type.reloadTicks();
+        }
 
         double power() { return weakness == null ? 1 : weakness.factor(); }
 
@@ -111,7 +118,7 @@ final class TowerDefense {
         }
     }
 
-    record Summon(int owner, Element element, double maxHp) {}
+    record Summon(int owner, Element element, double maxHp, @JsonIgnore double hitLimit) {}
 
     static final class Creep {
         private static final int SHIELD_DURATION = 3 * 60, SHIELD_COOLDOWN = 10 * 60;
@@ -259,7 +266,15 @@ final class TowerDefense {
         // Return true only on final death, regardless of the damage source.
         boolean applyDamage(double damage, int tick) {
             if (invulnerable(tick)) return false;
-            hp -= tick < frozenUntil ? 2 * damage : damage;
+            if (tick < frozenUntil) damage *= 2;
+            // Each projectile or effect resolves once per victim, after all damage bonuses.
+            if (boss(Element.PHYSICAL)) {
+                hp -= Math.min(damage, summon.hitLimit);
+                // Repeated fractional hits can leave a rounding residue after a full health bar.
+                if (hp < summon.maxHp * 1e-12) hp = 0;
+                return hp <= 0;
+            }
+            hp -= damage;
             // A hit in the last second of cooldown schedules the shield for the first ready tick.
             // Otherwise a ready shield starts immediately after the triggering hit.
             if (shieldReadyAt != 0 && damage > 0 && hp > 0 && shieldReadyAt - tick <= 60) {
@@ -295,7 +310,7 @@ final class TowerDefense {
         Creep[] enemies = new Creep[0];
         long[] piercing = new long[0];
         final Turret[] towers = new Turret[CELLS.size()];
-        int weakenedUntil, nextPhase = Integer.MAX_VALUE;
+        int nextPhase = Integer.MAX_VALUE;
         // Each victim can contribute at most one shell before the next tower fires.
         final ArrayDeque<Shatter> shards = new ArrayDeque<>();
         final DefenseFields fields = new DefenseFields();
@@ -305,7 +320,6 @@ final class TowerDefense {
 
         void eliminate() {
             hp = size = occupiedSlots = 0;
-            weakenedUntil = 0;
             for (Turret turret : towers) if (turret != null) turret.weakness = null;
             bosses.clear();
             Arrays.fill(enemies, null);
@@ -617,6 +631,7 @@ final class TowerDefense {
 
     void target(int id, int epoch, int team, int cell, String mode) {
         Turret turret = ownedTower(id, epoch, team, cell);
+        if (turret.manualAim()) throw new IllegalArgumentException("Cannot change this tower.");
         Targeting targeting;
         try {
             targeting = Targeting.valueOf(mode);
@@ -626,6 +641,15 @@ final class TowerDefense {
         if (turret.targeting == targeting) return;
         turret.targeting = targeting;
         turret.locked = null;
+        dirty = true;
+    }
+
+    void aim(int id, int epoch, int team, int cell, double direction) {
+        Turret turret = ownedTower(id, epoch, team, cell);
+        if (!turret.manualAim() || !Double.isFinite(direction) || Math.abs(direction) > Math.PI)
+            throw new IllegalArgumentException("Cannot change this tower.");
+        if (turret.direction == direction) return;
+        turret.direction = direction;
         dirty = true;
     }
 
@@ -689,15 +713,14 @@ final class TowerDefense {
                 || !m.inventory[slot].name().equals(expected))
             throw new IllegalArgumentException("Cannot use or buy this orb.");
         Element element = m.inventory[slot];
-        // The Engineer orb currently summons Raging Vlad but grants its own unlock.
-        Element boss = element == Element.PHYSICAL ? Element.FIRE : element;
-        var stats = content.balance().elementals().get(boss);
+        var stats = content.balance().elementals().get(element);
         double hp = stats.hpMultiplier() * currentWave.enemy().hp();
-        var type = new Enemy(boss.name(), boss.name(), boss, hp, stats.speed(), stats.damage(), 60);
+        var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
                 Math.hypot(path.getFirst().x() - m.x, path.getFirst().y() - m.y))).orElseThrow();
         Lane lane = lanes[m.team];
-        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, new Summon(id, element, hp)));
+        var summon = new Summon(id, element, hp, hp * content.balance().armorPercent() / 100);
+        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, summon));
         m.inventory[slot] = null;
         m.summoned.add(element);
         dirty = true;
@@ -820,7 +843,6 @@ final class TowerDefense {
         }
         resolveFloods(team, lane);
         lane.fields.step(this, team, lane, content.balance().tripleSkills());
-        if (!occupied && lane.weakenedUntil < tick) return;
 
         for (int i = 0; i < lane.towers.length; i++) {
             Turret turret = lane.towers[i];
@@ -836,10 +858,18 @@ final class TowerDefense {
                 turret.weakness = null;
                 dirty = true;
             }
-            boolean stream = turret.type.dual() == Dual.FLAMETHROWER || turret.type.dual() == Dual.HYDROCANNON;
-            if (!occupied || turret.disabledUntil > tick || turret.coolUntil > tick) continue;
+            if (turret.disabledUntil > tick || turret.coolUntil > tick) continue;
             boolean ready = turret.readyAt <= tick;
-            if (!ready && !(stream && turret.streamTick == tick - 1)) continue;
+            if (turret.manualAim()) {
+                if (!ready && turret.type.dual() == Dual.RAILGUN) continue;
+                var tier = content.balance().dual().get(turret.type.dual()).get(turret.level - 1);
+                if (ready) turret.reload(tick);
+                DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready);
+                resolveShards(team, lane);
+                continue;
+            }
+            boolean stream = turret.type.dual() == Dual.FLAMETHROWER;
+            if (!occupied || !ready && !(stream && turret.streamTick == tick - 1)) continue;
             int target = -1, locked = -1;
             double nearest = Double.POSITIVE_INFINITY;
             for (int slot = 0; slot < lane.size; slot++) {
@@ -859,10 +889,9 @@ final class TowerDefense {
             if (target < 0) continue;
             Creep creep = lane.enemies[target];
             if (turret.targeting == Targeting.FIRST) turret.locked = creep;
-            // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
-            if (ready) turret.readyAt = (tick - turret.readyAt < 1 ? turret.readyAt : tick) + turret.type.reloadTicks();
+            if (ready) turret.reload(tick);
             // Secondary kills can weaken the firing tower. Use one damage value for the whole shot.
-            if (stream || turret.type.dual() == Dual.CRYOCANNON || turret.type.dual() == Dual.RAILGUN
+            if (stream || turret.type.dual() == Dual.CRYOCANNON
                     || turret.type.basic() && turret.type.element() == Element.PHYSICAL) {
                 DefenseEngineer.attack(this, team, lane, i, target, turret, content.balance(), ready);
                 resolveShards(team, lane);
@@ -1140,7 +1169,6 @@ final class TowerDefense {
                 double dx = creep.x - cell.x(), dy = creep.y - cell.y();
                 if (dx * dx + dy * dy > Weakness.RADIUS * Weakness.RADIUS) continue;
                 turret.weaken(tick);
-                lane.weakenedUntil = turret.weakness.until();
             }
         }
         if (creep.model == EnemyType.MENTOR) {
@@ -1198,6 +1226,7 @@ final class TowerDefense {
                   int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
     record Building(int cell, String type, int level, int owner, double refund,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
+                    @JsonInclude(JsonInclude.Include.NON_NULL) Double direction,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int disabledUntil,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Weakness weakness,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Element phase,
@@ -1289,7 +1318,8 @@ final class TowerDefense {
             for (int i = 0; i < lane.towers.length; i++) {
                 Turret turret = lane.towers[i];
                 if (turret != null) built.add(new Building(i, turret.type.id(), turret.level, turret.owner,
-                        turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null, turret.disabledUntil > tick ? turret.disabledUntil : 0,
+                        turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null,
+                        turret.manualAim() ? turret.direction : null, turret.disabledUntil > tick ? turret.disabledUntil : 0,
                         turret.weakness, turret.phase, turret.phaseUntil, turret.resonance, turret.fireResonance));
             }
             areas.add(new Area(lane.hp, lane.kills, built));
