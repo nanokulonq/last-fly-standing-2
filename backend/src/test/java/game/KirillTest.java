@@ -148,9 +148,8 @@ class KirillTest {
         bringQuestionToBoss(e);
         e.step();
         assertEquals(KirillHazards.MUMBLE_COUNT, mumbles(e));
-        double toDecoy = Math.atan2(decoy.y - e.body().y, decoy.x - e.body().x);
         for (var f : kirill(e).hazards.flights) if (f.kind == MUMBLE)
-            assertTrue(Math.abs(Math.atan2(Math.sin(Math.atan2(f.vy, f.vx) - toDecoy), Math.cos(Math.atan2(f.vy, f.vx) - toDecoy))) <= .35 + 1e-9);
+            assertTrue(aimedAt(e, f, decoy), "Each phrase aims at the decoy");
 
         kirill(e).phase = FINAL;
         e.targets.primary().effects.resetFrost();
@@ -163,14 +162,21 @@ class KirillTest {
         return kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).count();
     }
 
+    private static boolean aimedAt(Engine e, KirillHazards.Flight phrase, Engine.Player target) {
+        double bearing = Math.atan2(target.y - e.body().y, target.x - e.body().x);
+        double offset = Math.IEEEremainder(Math.atan2(phrase.vy, phrase.vx) - bearing, 2 * Math.PI);
+        return Math.abs(offset) <= .35 + 1e-9;
+    }
+
     @Test void questionsEmbarrassOnContactAndEveryCombatPhaseAnswersWithMumbledPhrases() {
         for (var phase : new Kirill.Phase[]{PREPARATION, INTERVIEW, FINAL}) {
             Engine e = match();
             slowBoss(e, 4000);
             kirill(e).phase = phase;
-            Engine.Player fly = e.players.get(1);
-            place(fly, e.body().x - 400, e.body().y);
-            place(e.players.get(2), e.body().x - 400, e.body().y + 1);
+            Engine.Player fly = e.players.get(1), other = e.players.get(2);
+            // Separate the two aim cones so a shot between the flies cannot pass.
+            place(fly, e.body().x - 400, e.body().y - 200);
+            place(other, e.body().x - 400, e.body().y + 200);
             e.step();
             KirillHazards.Flight question = bringQuestionToBoss(e);
             int id = question.id;
@@ -181,8 +187,8 @@ class KirillTest {
             assertEquals(KirillHazards.MUMBLE_COUNT, mumbles(e));
             for (var f : kirill(e).hazards.flights) if (f.kind == MUMBLE) {
                 assertEquals(420, Math.hypot(f.vx, f.vy), 1e-9);
-                assertTrue(f.vx < 0, "Each phrase flies toward a fly");
-                assertTrue(Math.abs(Math.atan2(f.vy, -f.vx)) <= .35 + 1e-9);
+                assertTrue(aimedAt(e, f, fly) || aimedAt(e, f, other),
+                        () -> phase + " phrase outside both flies' aim cones: " + f.vx + ", " + f.vy);
             }
             assertEquals(10, fly.hp);
             var phrase = kirill(e).hazards.flights.stream().filter(f -> f.kind == MUMBLE).findFirst().orElseThrow();
