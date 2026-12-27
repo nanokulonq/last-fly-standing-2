@@ -11,7 +11,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
-                      TripleSkills tripleSkills, List<SynthLevel> synthesizer) {
+                      TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -23,7 +23,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 levels(180, 1, 35, 245, 1720, 17200),
                 levels(5000, .5, 50, 350, 2450, 24500),
                 levels(360, 1, 20, 210, 1470, 14700), 50, 50,
-                List.of(100, 200, 300),
+                List.of(100, 200, 300, 400),
                 Map.of(Element.FIRE, new Elemental(80, 5, 12),
                         Element.ELECTRIC, new Elemental(110, 5, 12),
                         Element.FROST, new Elemental(70, 5, 12),
@@ -37,7 +37,11 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         Dual.TIDE, dualLevels(180, 1.2, 400, 150, 0, 0),
                         Dual.PLASMA, dualLevels(125, 1.5, 380, 210, 450, 45),
                         Dual.STORM, dualLevels(105, 1, 420, 150, 65, 0),
-                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55)),
+                        Dual.STEAM, dualLevels(90, 1, 370, 150, 75, 55),
+                        Dual.FLAMETHROWER, dualLevels(36, 5, 335, 170, 0, 40),
+                        Dual.CRYOCANNON, dualLevels(220, 1.2, 410, 0, 0, 0),
+                        Dual.RAILGUN, dualLevels(600, .5, 850, 32, 0, 0),
+                        Dual.HYDROCANNON, dualLevels(45, 5, 455, 44, 0, 0)),
                 Map.of(Triple.INSTABILITY, tripleLevels(360, 2, 430, 225, 900, 120),
                         Triple.CYCLONE, tripleLevels(475, .8, 460, 210, 235, 0),
                         Triple.GEYSER, tripleLevels(650, 1.4, 420, 230, 1050, 0),
@@ -46,7 +50,21 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         new SynthLevel(3600, 1.5, 460, 15000, 220, 5200, 1900, 380, 25),
                         new SynthLevel(10800, 1.5, 470, 30000, 230, 15600, 5700, 400, 50),
                         new SynthLevel(32400, 1.5, 480, 60000, 240, 46800, 17100, 420, 75),
-                        new SynthLevel(97200, 1.5, 490, 120000, 250, 140400, 51300, 440, 100)));
+                        new SynthLevel(97200, 1.5, 490, 120000, 250, 140400, 51300, 440, 100)), List.of(
+                        new GunLevel(6, 5, 360, 175, 26, 10, 200, 2),
+                        new GunLevel(42, 5, 360, 700, 26, 15, 200, 3),
+                        new GunLevel(294, 5, 360, 2500, 26, 20, 225, 4),
+                        new GunLevel(2940, 5, 360, 8000, 26, 25, 250, 5)));
+    }
+
+    record GunLevel(int damage, double attacksPerSecond, int range, int cost, int effectRadius,
+                    int critChance, int critPercent, int targets) {
+        GunLevel {
+            validate(damage, range, effectRadius, cost, attacksPerSecond);
+            if (critChance < 0 || critChance > 100 || critPercent < 100 || critPercent > 1000
+                    || targets < 1 || targets > 100)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
     }
 
     record SynthLevel(int damage, double attacksPerSecond, int range, int cost, int effectRadius,
@@ -108,7 +126,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                 || floodPercent < 0 || floodPercent > 100 || bouncePercent < 0 || bouncePercent > 100)
             throw new IllegalArgumentException("Invalid defense settings.");
         orbCosts = List.copyOf(orbCosts);
-        if (orbCosts.size() != 3 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
+        if (orbCosts.size() != DefenseClass.values().length - 1 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
         if (!elementals.keySet().equals(Element.STRONG_AGAINST.keySet()))
@@ -116,8 +134,9 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         dual = copyTiers(dual, Dual.class);
         triple = copyTiers(triple, Triple.class);
         java.util.Objects.requireNonNull(tripleSkills);
+        physical = List.copyOf(physical);
         synthesizer = List.copyOf(synthesizer);
-        if (synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
+        if (physical.size() != 4 || synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
         if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100))
             throw new IllegalArgumentException("Invalid defense settings.");
         fire = List.copyOf(fire);
@@ -176,6 +195,10 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
             case WATER -> water.get(index).tower(element, "Water fly");
             case ELECTRIC -> electric.get(index).tower(element, "Electric fly");
             case FROST -> frost.get(index).tower(element, "Cryofly");
+            case PHYSICAL -> {
+                var tier = physical.get(index);
+                yield new Tower("PHYSICAL_BASIC", "Machine Gun", element, tier.cost, tier.range, tier.damage, 60 / tier.attacksPerSecond);
+            }
             case NONE -> throw new IllegalArgumentException("Unknown tower.");
         };
     }

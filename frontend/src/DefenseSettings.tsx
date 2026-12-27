@@ -161,7 +161,7 @@ export function DefenseSettings() {
   const [active, setActive] = useState<Tab>('FIRE');
   if (!allowed) return null;
 
-  const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
+  const radiusLabels = { PHYSICAL: t('Shot half-width'), WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
   function open() {
     setSubmitted(false);
     useBalance.setState({ saved: null, pending: true, failed: false });
@@ -192,6 +192,7 @@ export function DefenseSettings() {
           settings.tripleSkills[key] = Number(data.get(key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         for (const element of categories) {
+          if (element === 'PHYSICAL') continue;
           const boss = settings.elementals[element];
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
             boss[field] = Number(data.get(`boss.${element}.${field}`));
@@ -259,17 +260,24 @@ export function DefenseSettings() {
                   <strong><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>
                   {field('damage', t('Hit damage'), level.damage, 1)}
                   {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
-                  {'skillDamage' in level && element !== 'TIDE' &&
+                  {'critChance' in level && <>
+                    {field('critChance', t('Crit chance (%)'), level.critChance, 0, 100)}
+                    {field('critPercent', t('Critical damage (%)'), level.critPercent, 100, 1000)}
+                    {field('targets', t('Targets per shot'), level.targets, 1, 100)}
+                  </>}
+                  {'skillDamage' in level && !['TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
                     field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
                       element === 'SYNTHESIZER' ? t('Water splash damage') :
                       element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
                       element === 'CYCLONE' ? t('Lightning damage') :
                       ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
                       level.skillDamage, 0, element === 'THERMAL' ? 100 : 1000000)}
-                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
+                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
                   {field('range', t('Attack range'), level.range, 1, 5000)}
                   {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, level.burnRadius, 0, 5000)
-                    : element !== 'THERMAL' && element !== 'SUPERCONDUCTOR' && field('effectRadius', 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as Element], level.effectRadius, 0, 5000)}
+                    : !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',
+                      element === 'FLAMETHROWER' ? t('Cone end half-width') :
+                      ['HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as Element], level.effectRadius, 0, 5000)}
                   {'auraRadius' in level && <>
                     {field('auraRadius', t('Aura radius'), level.auraRadius, 0, 5000)}
                     {field('bonusPercent', t('Resonance (%)'), level.bonusPercent, 0, 1000)}
@@ -289,7 +297,7 @@ export function DefenseSettings() {
             </div>
           </fieldset>
           <div hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-levels">
-            {categories.map(element => {
+            {categories.filter(e => e !== 'PHYSICAL').map(element => {
               const boss = saved.elementals[element];
               const field = (name: keyof typeof boss, label: string, min: number, max: number, step: number | 'any' = 1) =>
                 <label>{label}<input type="number" name={`boss.${element}.${name}`} required min={min} max={max}

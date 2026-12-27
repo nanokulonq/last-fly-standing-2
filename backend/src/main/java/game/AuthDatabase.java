@@ -64,9 +64,18 @@ final class AuthDatabase {
             }
             // Fill missing balance fields in legacy saves without replacing edits.
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
-                    UPDATE defense_balance SET settings=json_patch(?, settings)
+                    UPDATE defense_balance SET settings=json_patch(?, CASE
+                        WHEN json_array_length(settings,'$.orbCosts')=3
+                        THEN json_insert(settings,'$.orbCosts[#]',?)
+                        ELSE settings END)
                     WHERE id=1 AND json_type(settings,'$.fire')='array'
-                      AND (json_type(settings,'$.dual') IS NULL OR
+                      AND (json_type(settings,'$.physical') IS NULL OR
+                           json_type(settings,'$.dual.RAILGUN') IS NULL OR
+                           json_type(settings,'$.dual.FLAMETHROWER') IS NULL OR
+                           json_type(settings,'$.dual.CRYOCANNON') IS NULL OR
+                           json_type(settings,'$.dual.HYDROCANNON') IS NULL OR
+                           json_array_length(settings,'$.orbCosts')=3 OR
+                           json_type(settings,'$.dual') IS NULL OR
                            json_type(settings,'$.triple') IS NULL OR
                            json_type(settings,'$.synthesizer') IS NULL OR
                            json_type(settings,'$.tripleSkills') IS NULL OR
@@ -78,6 +87,7 @@ final class AuthDatabase {
                             AND json_type(settings,'$.frost') IS NULL))
                     """)) {
                 p.setString(1, seed);
+                p.setInt(2, defaults.orbCosts().getLast());
                 p.executeUpdate();
             }
             initialDefenseSettings = readDefenseSettings(true);

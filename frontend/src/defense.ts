@@ -11,16 +11,21 @@ const amountFormats = {
   en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
 };
 export const formatAmount = (value: number) => amountFormats[getLanguage()].format(value);
-export const elements = {
+const affinities = {
   ELECTRIC: { key: 'Q', name: 'Electricity', color: 0xffd961, path: 'M14 1 3 14h7l-1 9 12-14h-8z' },
   FROST: { key: 'W', name: 'Frost', color: 0xb9f6ff, path: 'M12 1l2 7 6-2-4 6 4 6-6-2-2 7-2-7-6 2 4-6-4-6 6 2z' },
   FIRE: { key: 'E', name: 'Fire', color: 0xff8953, path: 'M10 1c1 6-6 9-6 14a8 8 0 0 0 16 0c0-3-1-6-4-9l-1 5Q15 4 10 1' },
   WATER: { key: 'R', name: 'Water', color: 0x579eff, path: 'M12 1Q4 10 4 14a8 8 0 0 0 16 0Q20 10 12 1' },
 };
+export const elements = {
+  ...affinities,
+  PHYSICAL: { key: 'T', name: 'Physical', color: 0xffbe64, path: 'M6 17V8L10 2H14L18 8V17ZM5 19H19V22H5Z' },
+};
+export type Affinity = keyof typeof affinities;
 export type Element = keyof typeof elements;
 export const categories = Object.keys(elements) as Element[];
 export const enemyElements = {
-  ...elements,
+  ...affinities,
   NONE: { name: 'No element', color: 0xe1e6e8 },
 };
 export const flies = {
@@ -28,10 +33,11 @@ export const flies = {
   CRYO: { name: 'Cryofly', skin: 'cryofly', element: 'FROST' },
   PYROMANCER: { name: 'Pyromancer', skin: 'pyrofly', element: 'FIRE' },
   AQUARIUS: { name: 'Aquarius', skin: 'aquafly', element: 'WATER' },
+  ENGINEER: { name: 'Engineer', skin: 'engineerfly', element: 'PHYSICAL' },
 } as const;
 export type FlyClass = keyof typeof flies;
-export const orbKeys = ['Z', 'X', 'C'];
-export const elementals = {
+export const orbKeys = ['Z', 'X', 'C', 'V'];
+const bosses = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
     skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
   ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
@@ -41,6 +47,7 @@ export const elementals = {
   WATER: { model: 'TIMUR', label: 'Timur the Water Carrier', element: 'WATER',
     skill: 'Every 10s, a wave doubles movement speed for 3s.' },
 } as const;
+export const elementals = { ...bosses, PHYSICAL: bosses.FIRE };
 export type EnemyArt = EnemyType | typeof elementals[Element];
 export const comboTowers = {
   THERMAL: { name: 'Thermal Shock', others: ['FIRE'] },
@@ -49,6 +56,10 @@ export const comboTowers = {
   PLASMA: { name: 'Plasma Reactor', others: ['FIRE'] },
   STORM: { name: 'Thunderstorm', others: ['ELECTRIC'] },
   STEAM: { name: 'Steam Reactor', others: ['WATER'] },
+  FLAMETHROWER: { name: 'Flamethrower', others: ['PHYSICAL'] },
+  CRYOCANNON: { name: 'Cryocannon', others: ['FROST'] },
+  RAILGUN: { name: 'Railgun', others: ['ELECTRIC'] },
+  HYDROCANNON: { name: 'Hydrocannon', others: ['PHYSICAL'] },
   INSTABILITY: { name: 'Instability Reactor', others: ['FROST', 'FIRE'] },
   CYCLONE: { name: 'Eye of the Storm', others: ['WATER', 'ELECTRIC'] },
   GEYSER: { name: 'Obsidian Geyser', others: ['FROST', 'WATER'] },
@@ -59,7 +70,7 @@ export type Combo = keyof typeof comboTowers;
 export type Triple = { [K in Combo]: typeof comboTowers[K]['others']['length'] extends 2 ? K : never }[Combo];
 type Dual = Exclude<Combo, Triple | 'SYNTHESIZER'>;
 export const comboIds = Object.keys(comboTowers) as Combo[];
-export const purchaseKeys = ['Q', 'W', 'D', 'F', 'A', 'S', 'G', 'H'];
+export const purchaseKeys = ['Q', 'W', 'D', 'F', 'B', 'A', 'S', 'G', 'H'];
 
 export function comboId(tower: Tower): Combo | undefined {
   return tower.id === 'SYNTHESIZER' ? 'SYNTHESIZER' : tower.dual ?? tower.triple;
@@ -93,18 +104,20 @@ type Tier = { damage: number; cost: number; range: number; attacksPerSecond: num
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
+  physical: (SkillLevel & { critChance: number; critPercent: number; targets: number })[];
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
   triple: Record<Triple, ComboLevel[]>;
   tripleSkills: { cycloneMaxRate: number; ionBonusPercent: number; ionMaxStacks: number; ionPulseTicks: number };
   dual: Record<Dual, ComboLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   orbCosts: number[];
-  elementals: Record<Element, { speed: number; damage: number; hpMultiplier: number }>;
+  elementals: Record<Affinity, { speed: number; damage: number; hpMultiplier: number }>;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
 };
-export type TowerLevel = DefenseBalance['synthesizer'][number] | DefenseBalance['fire'][number] | SkillLevel | ComboLevel;
-export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost' } as const;
+export type GunLevel = DefenseBalance['physical'][number];
+export type TowerLevel = GunLevel | DefenseBalance['synthesizer'][number] | DefenseBalance['fire'][number] | SkillLevel | ComboLevel;
+export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost', PHYSICAL: 'physical' } as const;
 export const towerArt = (id: Element | Combo, level: number) => '/assets/td/' + id.toLowerCase() + '-' + level + '.svg';
 export const comboLevels = (balance: DefenseBalance, combo: Combo) =>
   combo === 'SYNTHESIZER' ? balance.synthesizer :
@@ -123,14 +136,15 @@ export const useBalance = create<{ saved: SavedDefense | null; pending: boolean;
 export type Tower = { triple?: Triple; dual?: Dual; id: string; element: Element; label: string; cost: number; range: number; damage: number; reloadTicks: number };
 type Zone = Point & { type: Combo; stacks?: number; previous?: Point; team: number; id: number; radius: number; until: number };
 export type DefenseFrame = {
+  jets?: { team: number; cell: number; direction: number; heat: number; cooling: number }[];
   zones?: Zone[];
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; slowed?: boolean; stunned?: boolean;
+  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number;
     small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
-    phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
+    critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
 type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON';
   label: string; element: keyof typeof enemyElements; hp: number };
@@ -140,7 +154,7 @@ export type DefenseRoom = {
   wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   enemyTypes: Record<number, EnemyType>;
-  rules: { strongAgainst: Record<Element, Element>; columns: number; width: number; height: number; tile: number; paths: Point[][];
+  rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];

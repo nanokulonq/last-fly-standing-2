@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
+import { engineerShot, drawJet, frozenShell } from './DefenseEngineer';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { DefenseWalk } from './defenseWalk.mjs';
@@ -463,7 +464,13 @@ export class DefenseView {
           mount.head.rotation = Math.atan2(beam.y - cell.y, beam.x - cell.x);
         }
         const fade = 1 - elapsed / duration;
-        const texture = layer.art.shots[mount.element], end = impact(layer, beam, beam.tick);
+        const end = impact(layer, beam, beam.tick);
+        if (mount.element === 'PHYSICAL') {
+          engineerShot(g, mount.type, cell, end, 1 - fade, beam.critical);
+          if (fade <= .3 && beam.target >= 0) hits.add(beam.target);
+          continue;
+        }
+        const texture = layer.art.shots[mount.element];
         const scale = .42 + mount.level * .055;
         if (beam.phase === 'ELECTRIC') {
           hits.add(beam.target);
@@ -500,6 +507,14 @@ export class DefenseView {
         }
       }
       layer.animateTowers(now, dt);
+      for (const jet of current.jets ?? []) {
+        if (jet.team !== team) continue;
+        const mount = layer.mounts.get(jet.cell);
+        if (!mount || (mount.combo !== 'FLAMETHROWER' && mount.combo !== 'HYDROCANNON')) continue;
+        mount.head.rotation = jet.direction;
+        const tier = room.rules.balance.dual[mount.combo][mount.level - 1];
+        drawJet(g, cells[jet.cell], jet, tier.range, tier.effectRadius, mount.combo === 'FLAMETHROWER', time);
+      }
       for (const tower of area.towers) {
         const { weakness, disabledUntil, phase, phaseUntil, resonance, fireResonance } = tower;
         if (!weakness && !disabledUntil && !phase && !resonance && !fireResonance) continue;
@@ -543,6 +558,7 @@ export class DefenseView {
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), boss ? 90 : Math.hypot(x - door.x, y - door.y),
           enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
+        if (enemy.frozen) frozenShell(g, x, y, size);
         if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + 58 * size;
         const bars = boss ? g : layer.healthBars;

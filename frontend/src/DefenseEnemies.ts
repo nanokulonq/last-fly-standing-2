@@ -8,7 +8,7 @@ import { WalkerFigure } from './KirillDuo';
 import { YaroslavCar } from './Yaroslav';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
-type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'stunned' | 'reviveAt' | 'driving'>;
+type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -293,9 +293,9 @@ export class DefenseEnemy extends Container {
     if (burning) this.flames.scale.set(.72 + .04 * Math.sin(time * 16), .75 + .11 * Math.sin(time * 21));
     this.body.y = 0;
     if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
-    this.pose(walk.distance, !attacking && !stunned, time, effects);
+    this.pose(walk.distance, !attacking && !stunned && !effects.frozen, time, effects);
     this.body.tint = hit ? 0xff958b : 0xffffff;
-    if (attacking && !stunned) this.body.y -= 9 * flash;
+    if (attacking && !stunned && !effects.frozen) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));
     if (this.aura && this.particles) {
       this.aura.alpha = hit ? .95 : .49 + .12 * Math.sin(time * 6);

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+ <defs>
+  <linearGradient id="armor" x2=".35" y2="1"><stop stop-color="#fff299"/><stop offset=".48" stop-color="#efa33c"/><stop offset="1" stop-color="#83381b"/></linearGradient>
+  <linearGradient id="steel" x2=".35" y2="1"><stop stop-color="#fbffff"/><stop offset=".48" stop-color="#9eb1c8"/><stop offset="1" stop-color="#354661"/></linearGradient>
+  <linearGradient id="glass" x2=".35" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#fff299"/><stop offset="1" stop-color="#efa33c"/></linearGradient>
+  <radialGradient id="lens" cx=".35" cy=".35" r=".72"><stop stop-color="white"/><stop offset=".5" stop-color="#32f9e1"/><stop offset="1" stop-color="#1b3454"/></radialGradient>
+ </defs>
+ <g stroke="#10182a" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+  <path d="M93 107 52 128 41 163 M94 144 54 167 49 192 M99 174 76 202 80 218" fill="none" stroke="#10182a" stroke-width="9"/><path d="M95 79Q78 23 48 32" fill="none" stroke="#10182a" stroke-width="6"/><circle cx="48" cy="32" r="8" fill="url(#armor)" stroke-width="4"/>
+  <g transform="translate(240 0) scale(-1 1)"><path d="M93 107 52 128 41 163 M94 144 54 167 49 192 M99 174 76 202 80 218" fill="none" stroke="#10182a" stroke-width="9"/><path d="M95 79Q78 23 48 32" fill="none" stroke="#10182a" stroke-width="6"/><circle cx="48" cy="32" r="8" fill="url(#armor)" stroke-width="4"/></g>
+  <path d="M83 115Q53 194 120 222Q187 194 157 115Z" fill="url(#steel)" stroke="#10182a" stroke-width="8"/><path d="M83 160Q120 181 157 160L154 183Q120 206 86 183Z" fill="url(#armor)" stroke="#10182a" stroke-width="6"/><path d="M94 199Q120 214 146 199" fill="none" stroke="#10182a" stroke-width="6"/>
+  <path d="M120 59C36 33 29 147 91 146L120 155 149 146C211 147 204 33 120 59Z" fill="url(#armor)" stroke="#10182a" stroke-width="8"/>
+  <g transform="rotate(18 83 105)"><ellipse cx="83" cy="105" rx="29" ry="36" fill="#10182a"/><ellipse cx="83" cy="105" rx="23" ry="30" fill="url(#lens)" stroke-width="3"/><circle cx="76" cy="92" r="9" fill="white" stroke-width="0"/><circle cx="90" cy="112" r="4" fill="white" stroke-width="0"/></g>
+  <g transform="translate(240 0) scale(-1 1)"><g transform="rotate(18 83 105)"><ellipse cx="83" cy="105" rx="29" ry="36" fill="#10182a"/><ellipse cx="83" cy="105" rx="23" ry="30" fill="url(#lens)" stroke-width="3"/><circle cx="76" cy="92" r="9" fill="white" stroke-width="0"/><circle cx="90" cy="112" r="4" fill="white" stroke-width="0"/></g></g>
+  <path d="M115 58Q74 33 48 67L51 89 79 73 107 90Z" fill="url(#armor)" stroke="#10182a" stroke-width="6"/><circle cx="69" cy="63" r="4" fill="#fff299" stroke-width="1"/>
+  <g transform="translate(240 0) scale(-1 1)"><path d="M115 58Q74 33 48 67L51 89 79 73 107 90Z" fill="url(#armor)" stroke="#10182a" stroke-width="6"/><circle cx="69" cy="63" r="4" fill="#fff299" stroke-width="1"/></g>
+  <circle cx="120" cy="160" r="26" fill="#83381b" stroke-width="5"/>
+  <rect x="110" y="145" width="20" height="35" rx="5" fill="url(#steel)" stroke-width="5"/><path d="M112 149 120 137 128 149Z" fill="#fff299" stroke="#10182a" stroke-width="3"/>
+  <rect x="104" y="51" width="32" height="23" rx="8" fill="url(#steel)" stroke-width="5"/><circle cx="120" cy="62" r="7" fill="#fff299" stroke-width="2"/>
+ </g>
+</svg>

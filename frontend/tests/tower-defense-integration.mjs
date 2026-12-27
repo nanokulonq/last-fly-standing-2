@@ -41,6 +41,11 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  draft.physical[0].range = 412;
+  draft.dual.RAILGUN[3].damage = 310000;
+  const invalidGun = structuredClone(draft);
+  invalidGun.physical[1].critChance = 101;
+  assert.ok((await save(invalidGun)).failed);
   draft.synthesizer[0].range = 510;
   draft.synthesizer[3].auraRadius = 499;
   const badAura = structuredClone(draft);
@@ -64,8 +69,8 @@ async function checkTowerBalance() {
   const missing = structuredClone(draft);
   delete missing.dual.STORM;
   assert.ok((await save(missing)).failed);
-  draft.orbCosts = [77, 90, 43];
-  for (const orbCosts of [[], [100, 200], [1, 2, 3, 4], [1, -1, 3], [0, 1, 1000001], [1, 2.5, 3], [1, null, 3]])
+  draft.orbCosts = [77, 90, 43, 400];
+  for (const orbCosts of [[], [100, 200], [1, 2, 3], [1, -1, 3, 4], [0, 1, 1000001, 4], [1, 2.5, 3, 4], [1, null, 3, 4]])
     assert.ok((await save({ ...draft, orbCosts })).failed);
   draft.elementals.FROST = { damage: 8, speed: 101, hpMultiplier: 3.25 };
   for (const patch of [{ speed: 0 }, { hpMultiplier: -1 }, { damage: 101 }, { cost: 77 }]) {
@@ -106,7 +111,7 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, bouncePercent: 101 })).failed);
   assert.ok((await save({ ...draft, electric: draft.electric.slice(1) })).failed);
   for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
-    { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' },
+    { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' },
     { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
   ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
     assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
@@ -116,7 +121,9 @@ async function checkTowerBalance() {
   editor.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await editor.wait(c => c.room);
   try {
-    const full = { balance: draft, waves: Array(128).fill(waves[0]) };
+    const full = { balance: draft, waves: Array(128).fill({
+      ...waves[0], enemyType: 'ALEXANDER', element: 'ELECTRIC', speed: 101.23456789012345, spawnIntervalSeconds: 1 / 3,
+    }) };
     assert.deepEqual((await balanceRequest(admin, full)).settings, full);
     assert.deepEqual((await save(draft)).settings.waves, waves);
     assert.deepEqual((await balanceRequest(editor)).settings.waves, waves);
@@ -131,7 +138,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.waveSize, 14);
     assert.deepEqual(admin.room.rules.balance, draft);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'THERMAL').range, 432);
-    assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 6);
+    assert.equal(admin.room.rules.towers.filter(t => t.dual).length, 10);
     assert.equal(admin.room.rules.towers.filter(t => t.triple).length, 4);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'GEYSER').range, 467);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'SYNTHESIZER').range, 510);
@@ -170,7 +177,7 @@ async function checkTowerBalance() {
     const boss = await admin.wait(c => c.room.frame.enemies.find(e => e.summon));
     assert.deepEqual(boss.summon, { owner: host.id, element: 'FROST', maxHp: 310 * 3.25 });
     assert.equal(boss.route, 0);
-    assert.deepEqual(admin.room.players[0].inventory, [null, null, null]);
+    assert.deepEqual(admin.room.players[0].inventory, [null, null, null, null]);
     await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
     assert.equal(admin.room.players[0].orbPurchases, 1);
     host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'WATER' });
@@ -191,9 +198,41 @@ async function checkTowerBalance() {
     await checkArthur(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
+    await checkEngineer(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkEngineer(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100000;
+  balance.elementals.FIRE.hpMultiplier = .00001;
+  Object.assign(balance.physical[0], { range: 5000, critChance: 100 });
+  const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'FROST', speed: 40 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'ENGINEER' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { epoch, rules } = host.room;
+  assert.deepEqual(host.room.players[0].unlocked, ['PHYSICAL']);
+  const door = rules.paths[0][0];
+  const cell = rules.cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < 280);
+  const build = { type: 'build', epoch, team: 0, cell, tower: 'FLAMETHROWER' };
+  await rejected(host, build);
+  host.send({ ...build, cell: cell + 1, tower: 'PHYSICAL_BASIC' });
+  host.send({ type: 'buyOrb', epoch, element: 'FIRE' });
+  host.send({ type: 'useOrb', epoch, element: 'FIRE', slot: 0 });
+  await host.wait(c => c.room.players[0].unlocked.includes('FIRE'));
+  await host.wait(c => c.messages.some(m => m.shots?.some(s => s.critical)));
+  host.send(build);
+  await host.wait(c => c.messages.some(m => m.jets?.some(j => j.cell === cell)), 10000);
+  const spectator = await join(host);
+  assert.ok(spectator.room.frame.jets.some(j => j.cell === cell));
+  host.send({ type: 'surrender' });
 }
 
 async function checkTriples(editor, original) {

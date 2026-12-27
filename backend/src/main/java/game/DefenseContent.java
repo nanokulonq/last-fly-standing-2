@@ -39,7 +39,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     }
 
     enum Element {
-        ELECTRIC, FROST, FIRE, WATER, NONE;
+        ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NONE;
 
         static final Map<Element, Element> STRONG_AGAINST = Map.of(
                 ELECTRIC, WATER, FROST, ELECTRIC, FIRE, FROST, WATER, FIRE);
@@ -52,7 +52,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     }
 
     enum DefenseClass {
-        VOLT(Element.ELECTRIC), CRYO(Element.FROST), PYROMANCER(Element.FIRE), AQUARIUS(Element.WATER);
+        VOLT(Element.ELECTRIC), CRYO(Element.FROST), PYROMANCER(Element.FIRE), AQUARIUS(Element.WATER), ENGINEER(Element.PHYSICAL);
 
         final Element element;
         DefenseClass(Element element) { this.element = element; }
@@ -83,7 +83,11 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         TIDE("Ice Tide", Element.FROST, Element.WATER),
         PLASMA("Plasma Reactor", Element.ELECTRIC, Element.FIRE),
         STORM("Thunderstorm", Element.WATER, Element.ELECTRIC),
-        STEAM("Steam Reactor", Element.FIRE, Element.WATER);
+        STEAM("Steam Reactor", Element.FIRE, Element.WATER),
+        FLAMETHROWER("Flamethrower", Element.FIRE, Element.PHYSICAL),
+        CRYOCANNON("Cryocannon", Element.PHYSICAL, Element.FROST),
+        RAILGUN("Railgun", Element.PHYSICAL, Element.ELECTRIC),
+        HYDROCANNON("Hydrocannon", Element.WATER, Element.PHYSICAL);
 
         final String label;
         final Element damage, other;
@@ -133,6 +137,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
             if (this == TIMUR) hp *= 2;
             String label = switch (element) {
                 case NONE -> baseName;
+                case PHYSICAL -> throw new IllegalArgumentException(element.name());
                 case ELECTRIC -> "AI " + baseName;
                 case FROST -> "Frostbitten " + baseName;
                 case FIRE -> "Hot " + baseName;
@@ -144,7 +149,8 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
     static final List<Tower> TOWERS = Stream.of(Stream.of(
             DefenseBalance.DEFAULT.tower(Element.ELECTRIC, 0), DefenseBalance.DEFAULT.tower(Element.FROST, 0),
-            DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0)),
+            DefenseBalance.DEFAULT.tower(Element.FIRE, 0), DefenseBalance.DEFAULT.tower(Element.WATER, 0),
+            DefenseBalance.DEFAULT.tower(Element.PHYSICAL, 0)),
             Arrays.stream(Dual.values()).map(d -> DefenseBalance.DEFAULT.tower(d, 0)),
             Arrays.stream(Triple.values()).map(t -> DefenseBalance.DEFAULT.tower(t, 0)),
             Stream.of(DefenseBalance.DEFAULT.synthesizer().getFirst().tower()))

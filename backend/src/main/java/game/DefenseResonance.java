@@ -67,7 +67,7 @@ final class DefenseResonance {
         double paid = game.hit(team, lane, target, damage * phase.multiplier(center.type.element()), phase, turret.owner);
         if (game.shots.size() < TEAMS * CELLS.size())
             game.shots.add(new Shot(team, cell, center.id, x, y, game.tick, paid, links,
-                    null, null, false, radius, 0, null, phase));
+                    null, null, false, radius, 0, null, phase, false));
     }
 
     // Only the first victim needs to be in tower range. Each jump starts at the last impact.
