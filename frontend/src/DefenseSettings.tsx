@@ -10,6 +10,32 @@ import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 
 type Section = 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
+
+function MentorSettings({ skills }: { skills: DefenseBalance['mentorSkills'] }) {
+  const field = (name: keyof typeof skills, label: string, max: number) =>
+    <label>{label}<input type="number" name={`mentor.${name}`} required min={1} max={max} defaultValue={skills[name]}/></label>;
+  return <>
+    <div className="td-mentor-skill">
+      <strong>{t('Adaptation')}</strong>
+      {field('hits', t('Consecutive hits'), 100)}
+      {field('resistancePercent', t('Resistance gain (%)'), 100)}
+      {field('capPercent', t('Resistance cap (%)'), 100)}
+      {field('resistanceSeconds', t('Resistance duration (s)'), 60)}
+    </div>
+    <div className="td-mentor-skill">
+      <strong>{t('AI Transformation')}</strong>
+      {field('pulseRadius', t('Pulse radius'), 5000)}
+      {field('disableSeconds', t('Tower shutdown (s)'), 60)}
+      {field('cooldownSeconds', t('Pulse cooldown (s)'), 60)}
+    </div>
+    <div className="td-mentor-skill">
+      <strong>{t('Future Mentees')}</strong>
+      {field('jumpTiles', t('Jump distance (tiles)'), 50)}
+      {field('revivePercent', t('Restored HP (%)'), 100)}
+    </div>
+  </>;
+}
+
 type TowerId = Element | Combo;
 type Selection = { category: Element; id: TowerId };
 const towerId = (tower: Tower) => comboId(tower) ?? tower.element;
@@ -294,6 +320,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.tripleSkills[key] = Number(data.get(key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         settings.armorPercent = Number(data.get('armorPercent'));
+        for (const key of Object.keys(settings.mentorSkills) as (keyof DefenseBalance['mentorSkills'])[])
+          settings.mentorSkills[key] = Number(data.get(`mentor.${key}`));
         for (const element of bossElements) {
           const boss = settings.elementals[element];
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
@@ -387,6 +415,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                   {element === 'PHYSICAL' && <label>{t('Armor · max HP per hit (%)')}
                     <input type="number" name="armorPercent" required min={0.01} max={100} step="0.01"
                       defaultValue={saved.armorPercent}/></label>}
+                  {element === 'NEUTRAL' && <MentorSettings skills={saved.mentorSkills}/>}
                 </section>;
               })}
             </div>

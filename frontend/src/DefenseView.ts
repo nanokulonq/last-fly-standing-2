@@ -225,8 +225,14 @@ class AreaView extends Container {
     sprite.rotation = rotation;
   }
 
-  bossAbility(enemy: Enemy, x: number, y: number, time: number, cells: Point[]) {
+  bossAbility(enemy: Enemy, x: number, y: number, time: number, cells: Point[], tick: number) {
     const g = this.overlay;
+    if (enemy.rewind) {
+      const age = Math.min(1, (tick - enemy.rewind.tick) / 60);
+      const color = elements.NEUTRAL.color;
+      g.circle(enemy.rewind.x, enemy.rewind.y, 110 * (1 - age)).stroke({ color, width: 9, alpha: 1 - age });
+      g.circle(x, y, 65 + 100 * age).stroke({ color, width: 9, alpha: 1 - age });
+    }
     if (enemy.invulnerable) this.symbol(this.art.abilities.guard, x, y, BOSS_SIZE * .87, .94);
     if (enemy.summon?.element === 'FROST') {
       g.circle(x, y, 480).fill({ color: 0x76daff, alpha: .09 })
@@ -449,8 +455,13 @@ export class DefenseView {
       layer.resetShots();
       for (const wave of pulses) if (wave.team === team && wave.until > now) {
         const fade = (wave.until - now) / FLOOD_MS;
-        layer.symbol(wave.healing ? layer.art.abilities.heal : layer.art.flood, wave.x, wave.y,
-          wave.radius / 168 * (1 - .85 * fade ** 3), Math.min(1, fade * 2), wave.healing ? 0 : (1 - fade) * .8);
+        const radius = wave.radius * (1 - .85 * fade ** 3);
+        if (wave.kind === 'disable') {
+          g.circle(wave.x, wave.y, radius).fill({ color: elements.NEUTRAL.color, alpha: .22 * fade })
+            .stroke({ color: elements.NEUTRAL.color, width: 12, alpha: fade });
+          g.circle(wave.x, wave.y, radius * .85).stroke({ color: 0xf6ffdd, width: 4, alpha: fade });
+        } else layer.symbol(wave.kind === 'heal' ? layer.art.abilities.heal : layer.art.flood, wave.x, wave.y,
+          radius / 168, Math.min(1, fade * 2), wave.kind === 'heal' ? 0 : (1 - fade) * .8);
       }
       for (const beam of beams) if (beam.team === team) {
         if (beam.cell < 0) {
@@ -580,7 +591,7 @@ export class DefenseView {
         const { x, y } = walk;
         if (!boss && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
-        if (boss) layer.bossAbility(enemy, x, y, phase, cells);
+        if (boss) layer.bossAbility(enemy, x, y, phase, cells, current.tick + mix * 3);
         else layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, current.tick + mix * 3, phase);
         if (enemy.hp <= 0) continue;
         const rig = layer.enemyRig(poolKey(enemy), wave);
@@ -602,6 +613,14 @@ export class DefenseView {
         bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
         if (boss) {
           this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
+          if (enemy.resistance) {
+            let offset = 74;
+            for (const key of Object.keys(enemy.resistance) as (keyof typeof enemy.resistance)[]) {
+              const info = elements[key];
+              this.label(`${t(info.name)} −${enemy.resistance[key]}%`, ox + x, oy + bar + offset, info.color);
+              offset += 32;
+            }
+          }
         } else if (this.root.scale.x > .55) {
           const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
           if (enemy.small) label.scale.set(.75);

@@ -53,19 +53,116 @@ class DefenseAlchemyTest {
         for (int i = 0; i < count; i++) game.step();
     }
 
-    @Test void neutralOrbSharesFireBossButUnlocksOnlyAlchemy() {
+    @Test void greedyMentorJumpsOnceBeforeUnlockingOnlyAlchemyForSummoner() {
         assertEquals(EnumSet.of(Element.NEUTRAL), first.unlocked);
         for (var orb : List.of("FIRE", "WATER", "FROST", "PHYSICAL", "NEUTRAL")) game.buyOrb(2, 1, orb);
         game.useOrb(2, 1, 4, "NEUTRAL");
         var boss = lane.enemies[0];
-        assertTrue(boss.boss(Element.FIRE));
+        assertTrue(boss.boss(Element.NEUTRAL));
         assertEquals(Element.NEUTRAL, boss.summon.element());
         assertEquals(.5, Element.NEUTRAL.multiplier(boss.type.element()));
-        assertEquals(2, Element.WATER.multiplier(boss.type.element()));
+        assertEquals(1, Element.WATER.multiplier(boss.type.element()));
+        var start = boss.route.getFirst();
         game.hit(0, lane, 0, boss.hp, Element.WATER, 1);
+        assertSame(boss, lane.enemies[0]);
+        assertEquals(boss.maxHp() * .15, boss.hp, .001);
+        assertEquals(3 * TILE, boss.travelTenths / 10 * Engine.DT * boss.type.speed(), .001);
+        assertNotEquals(start.x(), boss.x); // The jump crossed the first bend.
+        assertEquals(start.y(), game.frame(true).enemies().getFirst().rewind().y());
+        assertTrue(second.summoned.contains(Element.NEUTRAL));
+        assertFalse(second.unlocked.contains(Element.NEUTRAL));
+        game.hit(0, lane, 0, boss.hp, Element.PHYSICAL, 1);
+        assertTrue(lane.bosses.isEmpty());
         assertEquals(EnumSet.of(Element.ELECTRIC, Element.NEUTRAL), second.unlocked);
         game.build(2, 1, 0, CELL, "ELECTROLYSIS");
         assertThrows(IllegalArgumentException.class, () -> game.build(2, 1, 0, CELL + 1, "CRUCIBLE"));
+    }
+
+    private Creep mentor() {
+        game.buyOrb(2, 1, "NEUTRAL");
+        game.useOrb(2, 1, 0, "NEUTRAL");
+        return lane.enemies[0];
+    }
+
+    private void checkHit(Element element, double expected) {
+        var boss = lane.enemies[0];
+        double before = boss.hp;
+        game.secondaryHit(0, lane, 0, 100, element, 1);
+        assertEquals(expected, before - boss.hp, .001);
+    }
+
+    @Test void adaptationCountsConsecutiveHitsAndRefreshesEachElementIndependently() {
+        mentor();
+        checkHit(Element.WATER, 100);
+        checkHit(Element.WATER, 100);
+        checkHit(Element.PHYSICAL, 100);
+        for (int i = 0; i < 15; i++) checkHit(Element.WATER, 100 - 15 * Math.min(4, i / 3));
+        checkHit(Element.NEUTRAL, 50);
+        for (int i = 0; i < 3; i++) checkHit(Element.FIRE, 100);
+        game.tick = 599;
+        checkHit(Element.WATER, 40);
+        game.tick = 600;
+        checkHit(Element.FIRE, 100);
+        assertEquals(java.util.Map.of(Element.WATER, 60), game.frame(true).enemies().getFirst().resistance());
+        game.tick = 1199;
+        checkHit(Element.WATER, 100);
+        assertTrue(game.frame(false).enemies().getFirst().resistance().isEmpty());
+    }
+
+    @Test void pulseLocksNearbyTowersOnDamageAndRespectsLongerLocksAndCooldown() {
+        var boss = mentor();
+        var near = build("FIRE_BASIC");
+        game.build(1, 1, 0, CELL - 1, "FIRE_BASIC");
+        boss.x = CELLS.get(CELL).x() + TILE;
+        boss.y = CELLS.get(CELL).y();
+        game.tick = 1;
+        game.hit(0, lane, 0, 0, Element.FIRE, 1);
+        assertEquals(0, near.disabledUntil);
+        checkHit(Element.NEUTRAL, 50);
+        assertEquals(61, near.disabledUntil);
+        assertEquals(0, lane.towers[CELL - 1].disabledUntil);
+        assertEquals(TILE, game.shots.getFirst().burst());
+        game.tick = 300;
+        checkHit(Element.PHYSICAL, 100);
+        assertEquals(61, near.disabledUntil);
+        lane.towers[CELL - 1].disabledUntil = 450;
+        boss.x -= TILE;
+        game.tick++;
+        checkHit(Element.PHYSICAL, 100);
+        assertEquals(361, near.disabledUntil);
+        assertEquals(450, lane.towers[CELL - 1].disabledUntil);
+    }
+
+    @Test void lethalBurnJumpsToExitWithoutPassingItOrAttackingImmediately() {
+        var boss = mentor();
+        double end = boss.route.getLast().distance();
+        boss.travelTenths = (end - 150) * 10 / (boss.type.speed() * Engine.DT);
+        game.burn(boss, boss.hp, 1, Element.FIRE);
+        steps(60);
+        assertEquals(boss.route.getLast().y(), boss.y);
+        assertEquals(game.tick + 60, boss.attackAt);
+        assertEquals(boss.maxHp() * .15, boss.hp, .001);
+        steps(60);
+        assertTrue(second.unlocked.contains(Element.NEUTRAL));
+        assertEquals(GOAL_HP, lane.hp);
+    }
+
+    @Test void existingFireEditsSurviveMentorDefaults(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.elementals.NEUTRAL',
+                        '$.mentorSkills'), '$.elementals.FIRE.speed', 137)
+                    """);
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var b = db.defenseSettings().block().balance();
+            assertEquals(137, b.elementals().get(Element.FIRE).speed());
+            assertEquals(DefenseBalance.DEFAULT.elementals().get(Element.NEUTRAL), b.elementals().get(Element.NEUTRAL));
+            assertEquals(DefenseBalance.DEFAULT.mentorSkills(), b.mentorSkills());
+        } finally { db.close(); }
     }
 
     @Test void marksRefreshPerOwnerAndStackWithGoldRushAndOrdinaryKill() {

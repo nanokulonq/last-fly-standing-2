@@ -184,7 +184,8 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       </li>)}
     </ol>
     {categories.map(element => {
-      const { hpMultiplier, damage } = room.rules.balance.elementals[element === 'NEUTRAL' ? 'FIRE' : element];
+      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
+      const skills = room.rules.balance.mentorSkills;
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 0 ? t`In slot ${orbKeys[slot]}` : null;
@@ -193,7 +194,11 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
         <Orb element={element}/>
         <div>
           <strong style={{ color: badgeColor(element) }}>{branchName(element)} · {t(boss.label)}</strong>
-          <small>{t(boss.skill, formatAmount(room.rules.balance.armorPercent))}</small>
+          {boss.element === 'NEUTRAL' ? <>
+            <small>{t`Adaptation · Every ${skills.hits} consecutive hits of one element grant +${skills.resistancePercent}% resistance to it, up to ${skills.capPercent}%. Each hit refreshes the ${skills.resistanceSeconds}s timer. Excludes physical and neutral damage.`}</small>
+            <small>{t`AI Transformation · On damage, disables towers within ${skills.pulseRadius} units for ${skills.disableSeconds}s. Cooldown ${skills.cooldownSeconds}s.`}</small>
+            <small>{t`Future Mentees · On the first lethal hit, jumps ${skills.jumpTiles} tiles ahead with ${skills.revivePercent}% HP.`}</small>
+          </> : <small>{t(boss.skill, formatAmount(room.rules.balance.armorPercent))}</small>}
           <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
         </div>
         {status ? <span role="status">{status}</span> :

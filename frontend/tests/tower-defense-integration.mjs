@@ -78,6 +78,13 @@ async function checkTowerBalance() {
     assert.ok((await save({ ...draft, orbCosts })).failed);
   draft.elementals.FROST = { damage: 8, speed: 101, hpMultiplier: 3.25 };
   draft.elementals.PHYSICAL = { damage: 6, speed: 80, hpMultiplier: 4.5 };
+  draft.elementals.NEUTRAL = { damage: 3, speed: 95, hpMultiplier: 6.5 };
+  draft.mentorSkills.jumpTiles = 4;
+  const noMentor = structuredClone(draft);
+  delete noMentor.elementals.NEUTRAL;
+  assert.ok((await save(noMentor)).failed);
+  for (const patch of [{ hits: 0 }, { capPercent: 101 }, { jumpTiles: 1.5 }, { cooldownSeconds: 0 }, { revivePercent: 0 }])
+    assert.ok((await save({ ...draft, mentorSkills: { ...draft.mentorSkills, ...patch } })).failed);
   draft.armorPercent = 1.25;
   for (const armorPercent of [0, -1, 100.01, 1.001])
     assert.ok((await save({ ...draft, armorPercent })).failed);
@@ -215,9 +222,43 @@ async function checkTowerBalance() {
     await checkTriples(editor, original);
     await checkEngineer(editor, original);
     await checkAlchemy(editor, original);
+    await checkGreedyMentor(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkGreedyMentor(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100;
+  balance.elementals.NEUTRAL.hpMultiplier = 2;
+  Object.assign(balance.mentorSkills, { hits: 1, resistancePercent: 25, capPercent: 25,
+    pulseRadius: 5000, revivePercent: 25 });
+  Object.assign(balance.fire[0], { range: 5000, damage: 100, attacksPerSecond: 2, burnDamage: 0 });
+  const waves = [{ ...original.waves[0], enemyType: 'DIMA' }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'PYROMANCER' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { epoch } = host.room;
+  host.send({ type: 'build', epoch, team: 0, cell: 0, tower: 'FIRE_BASIC' });
+  host.send({ type: 'buyOrb', epoch, element: 'NEUTRAL' });
+  host.send({ type: 'useOrb', epoch, element: 'NEUTRAL', slot: 0 });
+  await host.wait(c => c.room.areas[0].towers[0]?.disabledUntil);
+  const viewer = await join(host);
+  const boss = viewer.room.frame.enemies.find(e => e.summon?.element === 'NEUTRAL');
+  assert.equal(boss.summon.maxHp, 200);
+  assert.deepEqual(boss.resistance, { FIRE: 25 });
+  const pulse = await host.wait(c => c.messages.flatMap(m => m.shots ?? []).find(s => s.cell === -1 && s.phase === 'NEUTRAL'));
+  assert.equal(pulse.burst, 5000);
+  assert.equal(host.room.areas[0].towers[0].disabledUntil, pulse.tick + 60);
+  const jump = await viewer.wait(c => c.messages.flatMap(m => m.enemies ?? []).find(e => e.id === boss.id && e.rewind));
+  assert.equal(jump.hp, 50);
+  await host.wait(c => c.room.players[0].unlocked.includes('NEUTRAL'));
+  host.send({ type: 'surrender' });
 }
 
 async function checkAlchemy(editor, original) {
