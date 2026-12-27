@@ -225,15 +225,15 @@
 .td-map button[data-alive=false] { color: #95a29c; background: #15241e; }
 .td-map span { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--lime); }
 .td-map .mine, .td-map button:hover { border-color: var(--lime); color: var(--lime); }
-.td-tools { display: grid; width: min(100%, 370px); padding: 8px; gap: 6px; text-align: center; }
+.td-tools { display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 420px); padding: 8px; gap: 6px; text-align: center; }
 .td-tools button { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #6c9053; background: #2b452f; color: white; font-weight: 700; border-radius: 9px; padding: 9px 14px; }
-.td-tools kbd { background: #10211b; color: inherit; padding: 2px 6px; font-size: 15px; border-radius: 5px; }
+.td-tools kbd { background: #10211b; color: inherit; padding: 2px 6px; margin: 0; font-size: 15px; border-radius: 5px; }
 .td-tools button[aria-pressed=true], .td-tools button:hover { border-color: var(--lime); background: #406339; }
 .td-categories { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr 1.25fr; gap: 4px; }
 .td-tools .td-categories button { justify-content: center; flex-wrap: wrap; padding: 6px 2px; gap: 4px; background: #192c26; border-color: #40564c; }
 .td-tools .td-categories button:is(:hover, [aria-pressed=true]) { border-color: currentColor; background: #32493d; }
 .td-categories span { width: 100%; font-size: 11px; }
-.td-inventory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.td-inventory { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .td-tools .td-inventory button { padding: 3px 6px; justify-content: center; gap: 6px; }
 .td-tools .td-inventory button:disabled { opacity: .68; background: #101f1c; border-color: #42584e; }
 .td-tools .td-categories button:disabled { opacity: .48; background: #11201c; border-color: #40564c; }
@@ -270,14 +270,18 @@
   .td-shop .td-orb { display: none; }
 }
 .td-options { display: grid; gap: 7px; padding-bottom: 6px; }
-.td-options button { flex-wrap: wrap; }
-.td-tools .td-catalog button { width: 100%; gap: 6px; padding: 6px 8px; font-size: 13px; }
+.td-inspect button { flex-wrap: wrap; }
+.td-tools .td-catalog button { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; width: 100%; gap: 6px; padding: 6px 8px; font-size: 13px; }
 .td-tools .td-catalog button:disabled { opacity: .8; pointer-events: none; background: #17241f; border-color: #3a5146; color: #bac9c4; }
-.td-catalog button small { padding: 0; font-size: 11px; }
-.td-catalog { max-height: 57dvh; grid-template-rows: minmax(0, 1fr) auto; }
+.td-tools .td-catalog button small { padding: 0; text-wrap: wrap; }
+.td-catalog button small span { display: inline-block; white-space: nowrap; }
+.td-catalog button small span:not(:last-child) { margin-right: 5px; }
+/* Leave room for the bank, inventory, category buttons and top controls on short screens. */
+.td-catalog, .td-inspect { max-height: clamp(180px, 100dvh - 324px, 57dvh); }
+.td-catalog { grid-template-rows: minmax(0, 1fr) auto; }
 .td-catalog-list > div:hover button { border-color: #9baa8f; }
 .td-catalog-list { display: grid; gap: 5px; overflow-y: auto; pointer-events: auto; scrollbar-width: thin; }
-.td-inspect { max-height: 57dvh; overflow-y: auto; pointer-events: auto; }
+.td-inspect { overflow-y: auto; pointer-events: auto; }
 .td-catalog img { width: 36px; }
 .td-skill-preview { min-height: 82px; display: grid; align-content: center; gap: 5px; }
 .td-options button span { text-align: left; flex: 1; }
@@ -290,7 +294,7 @@
   .td-top, .td-bottom { left: 12px; right: 12px; }
   .td-top { top: 10px; }
   .td-bottom { bottom: 10px; }
-  .td-tools { width: min(100%, 340px); font-size: 14px; padding: 7px; gap: 5px; }
+  .td-tools { font-size: 14px; padding: 7px; gap: 5px; }
   .td-tools button { padding: 6px 10px; }
   .td-info { padding: 10px 12px; font-size: 13px; gap: 5px 10px; }
 }
@@ -314,6 +318,14 @@
   .td-tools { padding: 5px; gap: 3px; font-size: 12px; }
   .td-tools button { padding: 4px 6px; }
   .td-tools small { font-size: 10px; }
+}
+@media (max-width: 540px) {
+  .td-bottom { flex-direction: column-reverse; gap: 4px; }
+  .td-map { grid-template-columns: repeat(6, 30px); }
+  .td-tools { max-height: calc(100dvh - 60px); }
+  .td-tools .td-inventory button { padding-inline: 2px; gap: 3px; }
+  .td-tools .td-catalog button { gap: 4px; padding: 5px 4px; font-size: 12px; }
+  .td-catalog img { width: 28px; }
 }
 
 .td-fish-backdrop { z-index: 6; }
