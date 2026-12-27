@@ -112,6 +112,8 @@ final class TowerDefense {
     record Summon(int owner, Element element, double maxHp) {}
 
     static final class Creep {
+        private static final int SHIELD_DURATION = 3 * 60, SHIELD_COOLDOWN = 10 * 60;
+        private int shieldReadyAt, shieldUntil;
         final Summon summon;
         int laserCell = -1;
         final Enemy type;
@@ -151,6 +153,7 @@ final class TowerDefense {
             y = route.getFirst().y();
             this.type = type;
             model = summon == null ? EnemyType.valueOf(type.model()) : null;
+            if (model == EnemyType.VLAD || boss(Element.FIRE)) shieldReadyAt = tick + SHIELD_COOLDOWN;
             history = model == EnemyType.ALEXANDER ? new History(tick) : null;
             hp = maxHp();
             spawnedAt = tick;
@@ -198,7 +201,7 @@ final class TowerDefense {
         }
 
         boolean invulnerable(int tick) {
-            return (model == EnemyType.VLAD || boss(Element.FIRE)) && (tick - spawnedAt) % (13 * 60) >= 10 * 60;
+            return tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
         }
 
         boolean driving(int tick) {
@@ -247,6 +250,12 @@ final class TowerDefense {
         boolean applyDamage(double damage, int tick) {
             if (invulnerable(tick)) return false;
             hp -= damage;
+            // A hit in the last second of cooldown schedules the shield for the first ready tick.
+            // Otherwise a ready shield starts immediately after the triggering hit.
+            if (shieldReadyAt != 0 && damage > 0 && hp > 0 && shieldReadyAt - tick <= 60) {
+                shieldUntil = Math.max(shieldReadyAt, tick) + SHIELD_DURATION;
+                shieldReadyAt = shieldUntil + SHIELD_COOLDOWN;
+            }
             if (history != null) history.rewindIfReady(this, tick);
             if (hp > 0) return false;
             if (model != EnemyType.KIRILL || reviveAt != 0) return true;
@@ -1034,8 +1043,9 @@ final class TowerDefense {
         Creep c = lane.enemies[slot];
         Shell shell = c.shell;
         double x = c.x, y = c.y;
+        boolean shatter = shell != null && element == Element.ELECTRIC && damage > 0 && !c.invulnerable(tick);
         boolean dead = c.applyDamage(damage, tick);
-        if (shell != null && (dead || element == Element.ELECTRIC && damage > 0 && !c.invulnerable(tick))) {
+        if (shell != null && (dead || shatter)) {
             c.shell = null;
             lane.shards.addLast(new Shatter(c, x, y, shell));
         }

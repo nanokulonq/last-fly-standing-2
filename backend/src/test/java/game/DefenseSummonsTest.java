@@ -186,8 +186,11 @@ class DefenseSummonsTest {
         step(599);
         assertFalse(vlad.invulnerable(game.tick));
         game.step();
+        assertFalse(vlad.invulnerable(game.tick));
         vlad.applyDamage(123, game.tick);
-        assertEquals(vlad.maxHp(), vlad.hp);
+        assertTrue(vlad.invulnerable(game.tick));
+        vlad.applyDamage(50, game.tick);
+        assertEquals(vlad.maxHp() - 123, vlad.hp);
         step(179);
         assertEquals((599 + 360) * 10, timur.travelTenths);
         game.step();

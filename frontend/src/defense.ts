@@ -33,7 +33,7 @@ export type FlyClass = keyof typeof flies;
 export const orbKeys = ['Z', 'X', 'C'];
 export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
-    skill: 'Becomes invulnerable for 3s after each 10s cooldown.' },
+    skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
   ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
     skill: 'Every 10s, eye lasers disable the nearest tower for 3s.' },
   FROST: { model: 'ALEXANDER', label: 'Frostbitten Alexander', element: 'FROST',

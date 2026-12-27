@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { moveWave, waveDrop } from './defenseWaves.mjs';
 import { comboLevels, comboIds, comboTowers, type Combo, type TowerLevel, type DefenseBalance, categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
@@ -29,23 +30,104 @@ function readWaves(data: FormData) {
 }
 
 function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: () => void }) {
-  // Keep each row's inputs mounted when the preceding wave is removed.
+  // Keep unsaved input values attached to their row across moves and deletions.
   const [rows, setRows] = useState(() => initial.map((wave, id) => ({ wave, id })));
   const nextId = useRef(initial.length);
+  const list = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const cancelDrag = useRef<() => void>(null);
+  useEffect(() => () => cancelDrag.current?.(), []);
+
+  function move(from: number, to: number, handle: HTMLButtonElement) {
+    const next = moveWave(rows, from, to);
+    if (next === rows) return;
+    setRows(next);
+    onEdit();
+    requestAnimationFrame(() => {
+      handle.focus({ preventScroll: true });
+      handle.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function startDrag(event: PointerEvent<HTMLButtonElement>, from: number) {
+    if (!event.isPrimary || event.button !== 0 || cancelDrag.current || event.currentTarget.matches(':disabled')) return;
+    const handle: HTMLButtonElement = event.currentTarget;
+    const container = list.current!;
+    const header = container.firstElementChild!, first = header.nextElementSibling!;
+    const { pointerId, clientY: startY } = event;
+    let x = event.clientX, y = startY, to = from, frame = 0, moved = false;
+    const drop = () => waveDrop(x, y, container.getBoundingClientRect(),
+      header.getBoundingClientRect().height, first.getBoundingClientRect(), rows.length);
+    function update() {
+      const { index, scroll } = drop();
+      if (index !== to) {
+        to = index;
+        setDrag({ from, to });
+      }
+      frame = 0;
+      if (scroll && (scroll < 0 ? container.scrollTop > 0 : container.scrollTop + container.clientHeight < container.scrollHeight)) {
+        container.scrollTop += Math.sign(scroll) * Math.ceil(Math.abs(scroll) / 4);
+        frame = requestAnimationFrame(update);
+      }
+    }
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    function cancel() {
+      listeners.abort();
+      cancelAnimationFrame(frame);
+      cancelDrag.current = null;
+      setDrag(null);
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+    }
+    handle.setPointerCapture(pointerId);
+    cancelDrag.current = cancel;
+    handle.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      moved ||= Math.abs(y - startY) > 3;
+      if (moved && !frame) frame = requestAnimationFrame(update);
+    }, options);
+    handle.addEventListener('pointerup', e => {
+      if (e.pointerId !== pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      cancel();
+      if (moved) move(from, drop().index, handle);
+    }, options);
+    handle.addEventListener('lostpointercapture', cancel, options);
+    handle.addEventListener('pointercancel', cancel, options);
+    window.addEventListener('blur', cancel, options);
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') e.preventDefault();
+      cancel();
+    }, options);
+    setDrag({ from, to });
+  }
   const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)')];
   return <>
     <div className="td-wave-toolbar">
-      <span>{t('Waves')} · {rows.length} / {maxWaves}</span>
+      <span>{drag && drag.to >= 0 ? `${drag.from + 1} → ${drag.to + 1}` : `${t('Waves')} · ${rows.length} / ${maxWaves}`}</span>
       <button className="secondary" type="button" disabled={rows.length >= maxWaves} onClick={event => {
         const last = readWaves(new FormData(event.currentTarget.form!)).at(-1)!;
         setRows([...rows, { id: nextId.current++, wave: last }]);
         onEdit();
       }}>+ {t('Add wave')}</button>
     </div>
-    <div className="td-wave-list">
+    <div className="td-wave-list" ref={list}>
       <div className="td-wave-head" aria-hidden="true"><span>#</span>{headings.map(label => <span key={label}>{label}</span>)}</div>
-      {rows.map(({ wave, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row">
-        <strong>{i + 1}</strong>
+      {rows.map(({ wave, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row"
+        data-drag={drag?.from === i ? 'source' : drag?.to === i ? (i < drag.from ? 'before' : 'after') : undefined}>
+        <button type="button" className="td-wave-handle" disabled={rows.length === 1}
+          aria-label={t`Move wave ${i + 1}`} title={t('Drag or use ↑ and ↓ to move the wave')}
+          onPointerDown={event => startDrag(event, i)} onKeyDown={event => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            move(i, i + (event.key === 'ArrowUp' ? -1 : 1), event.currentTarget);
+          }}>
+          <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+            {[3, 8, 13].map(y => <g key={y}><circle cx="2" cy={y} r="1.5"/><circle cx="8" cy={y} r="1.5"/></g>)}
+          </svg>{i + 1}
+        </button>
         <label><span>{headings[0]}</span>
           <select name="enemyType" aria-label={headings[0]} defaultValue={wave.enemyType} autoFocus={id >= initial.length}>
             {Object.entries(models).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
