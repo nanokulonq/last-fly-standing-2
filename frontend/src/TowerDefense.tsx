@@ -78,6 +78,7 @@ type DefenseProps = { room: DefenseRoom; musicVolume: ReactNode };
 export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { invite: ReactNode }) {
   const id = useGame(s => s.id);
   const host = id === room.host;
+  const flyClass = room.players.find(p => p.id === id)!.flyClass;
   useEffect(() => { void loadDefenseArt().catch(() => {}); }, []);
   return <main className="lobby">
     <div className="page-heading lobby-heading"><h1>Tower Defense</h1>{musicVolume}</div>
@@ -85,8 +86,8 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
       <aside className="room-panel panel td-invite">
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
         {invite}
-        <ClassPicker flyClass={room.players.find(p => p.id === id)!.flyClass}/>
-        <DefenseSettings/>
+        <ClassPicker flyClass={flyClass}/>
+        <DefenseSettings towers={room.rules.towers} flyClass={flyClass}/>
       </aside>
       <section className="setup-panel panel td-setup">
         <div className="td-team-heading">
@@ -437,7 +438,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {ended && <div className="results-backdrop"><section className="panel td-end">
       <h2>{t('Defeat')}</h2><p>Tower Defense · {room.training && <>{t('Training')} · </>}{t`Wave ${room.wave}`}</p>
       <ClassPicker flyClass={me.flyClass}/>
-      <DefenseSettings/>
+      <DefenseSettings towers={room.rules.towers} flyClass={me.flyClass}/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start', training: room.training })}>{t('Play again ')} ↻</button>

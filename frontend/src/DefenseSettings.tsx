@@ -1,11 +1,97 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
-import { comboLevels, comboIds, comboTowers, type Combo, type TowerLevel, type DefenseBalance, categories, elementals, elements, enemyElements, towerArt, towerKeys, useBalance, type Element, type WaveDefinition } from './defense';
+import {
+  catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, flies,
+  requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
+  type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
+} from './defense';
+import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 
-type Tab = Element | Combo | 'WAVES' | 'BOSSES';
-function towerTabs(balance: DefenseBalance): { element: Element | Combo; key: string; tiers: TowerLevel[] }[] {
+type Section = 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
+type TowerId = Element | Combo;
+type Selection = { category: Element; id: TowerId };
+const towerId = (tower: Tower) => comboId(tower) ?? tower.element;
+
+function TowerPicker({ towers, selection, select }: {
+  towers: Tower[]; selection: Selection; select: (selection: Selection) => void;
+}) {
+  const { category, id } = selection;
+  const options = catalog(towers, category);
+  const groups = [t('Basic tower'), t('Two elements'), t('Three elements'), t('Four elements')]
+    .map((label, index) => ({ label, items: options.filter(tower => requiredElements(tower).length === index + 1) }))
+    .filter(group => group.items.length);
+  return <>
+    <div className="td-class-filter" role="group" aria-label={t('Classes')}>
+      {Object.values(flies).map(({ element, name, skin }) =>
+        <button key={element} type="button" aria-pressed={category === element}
+          onClick={() => { if (element !== category) select({ category: element, id: element }); }}>
+          <FlyPortrait name={skin}/>
+          <span>{t(name)}<small style={{ color: '#' + elements[element].color.toString(16) }}>{t(elements[element].name)}</small></span>
+        </button>)}
+    </div>
+    <div className="td-tower-list" role="group" aria-label={t('Towers')}>
+      {groups.map(({ label, items }) => <div key={label}>
+        <strong>{label}</strong>
+        {items.map(tower => <button key={tower.id} type="button" aria-pressed={id === towerId(tower)}
+          onClick={() => select({ category, id: towerId(tower) })}>
+          <img src={towerArt(towerId(tower), 1)} alt=""/>{t(tower.label)}
+        </button>)}
+      </div>)}
+    </div>
+    <select className="td-tower-select" aria-label={t('Towers')} value={id}
+      onChange={event => select({ category, id: event.target.value as TowerId })}>
+      {groups.map(({ label, items }) => <optgroup key={label} label={label}>
+        {items.map(tower => <option key={tower.id} value={towerId(tower)}>{t(tower.label)}</option>)}
+      </optgroup>)}
+    </select>
+  </>;
+}
+
+function TowerLevels({ element, prefix, tiers }: { element: TowerId; prefix: string; tiers: TowerLevel[] }) {
+  // All tiers of one tower share the same fields.
+  const level = tiers[0];
+  const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
+  const field = (name: string, label: string, min = 0, max = 1000000, step = 1) =>
+    <div className="td-tier-row">
+      <span>{label}</span>
+      {tiers.map((tier: Record<string, number>, i) => <input key={i} type="number" name={`${prefix}.${i}.${name}`}
+        aria-label={`${label} · ${t`Level ${i + 1}`}`} required min={min} max={max} step={step} defaultValue={tier[name]}/>)}
+    </div>;
+  return <div className="td-stats">
+    <div className="td-tier-row td-tier-row-heading">
+      <span>{t('Stats')}</span>
+      {tiers.map((_, i) => <strong key={i}><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>)}
+    </div>
+    {field('damage', t('Hit damage'), 1)}
+    {field('attacksPerSecond', t('Attacks/s'), 0.1, 5, 0.1)}
+    {'critChance' in level && <>
+      {field('critChance', t('Crit chance (%)'), 0, 100)}
+      {field('critPercent', t('Critical damage (%)'), 100, 1000)}
+    </>}
+    {'skillDamage' in level && !['TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
+      field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
+        element === 'SYNTHESIZER' ? t('Water splash damage') :
+        element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
+        element === 'CYCLONE' ? t('Lightning damage') :
+        ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
+        0, element === 'THERMAL' ? 100 : 1000000)}
+    {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'))}
+    {field('range', t('Attack range'), 1, 5000)}
+    {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, 0, 5000)
+      : 'effectRadius' in level && !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',
+        element === 'FLAMETHROWER' ? t('Cone end half-width') :
+        ['HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], 0, 5000)}
+    {'auraRadius' in level && <>
+      {field('auraRadius', t('Aura radius'), 0, 5000)}
+      {field('bonusPercent', t('Resonance (%)'), 0, 1000)}
+    </>}
+    {field('cost', t('Gold cost'))}
+  </div>;
+}
+
+function towerTabs(balance: DefenseBalance): { element: TowerId; key: string; tiers: TowerLevel[] }[] {
   return [
     ...categories.map(element => ({ element, key: towerKeys[element], tiers: balance[towerKeys[element]] })),
     ...comboIds.map(element => ({ element, key: element, tiers: comboLevels(balance, element) })),
@@ -152,38 +238,53 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
   </>;
 }
 
-export function DefenseSettings() {
+export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClass: FlyClass }) {
   const allowed = useGame(s => s.canEditSettings);
   const dialog = useRef<HTMLDialogElement>(null);
+  const details = useRef<HTMLDivElement>(null);
   const { saved: snapshot, pending, failed } = useBalance();
   const saved = snapshot?.balance;
   const [submitted, setSubmitted] = useState(false);
-  const [active, setActive] = useState<Tab>('FIRE');
+  const [section, setSection] = useState<Section>('TOWERS');
+  const initial = flies[flyClass].element;
+  const [selection, select] = useState<Selection>({ category: initial, id: initial });
   if (!allowed) return null;
 
-  const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
+  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), WAVES: t('Waves') };
+  const selected = towers.find(tower => towerId(tower) === selection.id)!;
   function open() {
     setSubmitted(false);
+    setSection('TOWERS');
+    select({ category: initial, id: initial });
     useBalance.setState({ saved: null, pending: true, failed: false });
     send({ type: 'defenseSettings' });
     dialog.current?.showModal();
   }
+  function reveal(invalid: HTMLInputElement) {
+    setSection(invalid.closest<HTMLElement>('[data-section]')!.dataset.section as Section);
+    const id = invalid.closest<HTMLElement>('[data-element]')?.dataset.element as TowerId | undefined;
+    if (id) {
+      const tower = towers.find(item => towerId(item) === id)!;
+      const category = requiredElements(tower).includes(selection.category) ? selection.category : tower.element;
+      select({ category, id });
+    }
+    requestAnimationFrame(() => invalid.reportValidity());
+  }
   return <>
     <button className="secondary td-config" disabled={pending} onClick={open}>{t('Defense settings')}</button>
     <dialog className="panel td-editor" ref={dialog} aria-labelledby="td-settings-title">
-      <header><h2 id="td-settings-title">{t('Defense settings')}</h2>
+      <header>
+        <div><h2 id="td-settings-title">{t('Defense settings')}</h2>
+          <p>{t('Changes apply only to new matches in all rooms.')}</p>
+        </div>
         <button className="text-button" aria-label={t('Close')} onClick={() => dialog.current?.close()}>✕</button>
       </header>
-      <p>{t('Saved settings apply to new matches in all rooms. Current matches keep their settings.')}</p>
-      {saved && <form noValidate onChange={() => setSubmitted(false)} onSubmit={event => {
+      {saved && <form noValidate onChange={event => {
+        if (event.target.name) setSubmitted(false);
+      }} onSubmit={event => {
         event.preventDefault();
         const invalid = event.currentTarget.querySelector<HTMLInputElement>('input:invalid');
-        if (invalid) {
-          const element = invalid.closest<HTMLElement>('[data-element]')?.dataset.element;
-          if (element) setActive(element as Tab);
-          requestAnimationFrame(() => invalid.reportValidity());
-          return;
-        }
+        if (invalid) return reveal(invalid);
         const data = new FormData(event.currentTarget);
         const settings = structuredClone(saved);
         for (const key of ['enemyHp', 'enemyHpMultiplier', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
@@ -210,120 +311,98 @@ export function DefenseSettings() {
         send({ type: 'saveDefenseSettings', settings: { balance: settings, waves: readWaves(data) } });
       }}>
         <fieldset disabled={pending}>
-          <div className="td-tabs">
-            {categories.map(element => <button type="button" key={element} aria-pressed={active === element}
-              style={{ color: '#' + elements[element].color.toString(16) }} onClick={() => setActive(element)}>
-              <img src={towerArt(element, 1)} alt=""/>{t(elements[element].name)}
-            </button>)}
-            <button type="button" aria-pressed={active === 'BOSSES'} onClick={() => setActive('BOSSES')}>
-              {t('Elementals')}
-            </button>
-            <button type="button" aria-pressed={active === 'WAVES'} onClick={() => setActive('WAVES')}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                {[6, 12, 18].map(y => <path key={y} d={`M2 ${y}q2.5 -3 5 0t5 0t5 0t5 0`}/>)}
-              </svg>{t('Waves')}
-            </button>
+          <div className="td-sections" role="group" aria-label={t('Defense settings')}>
+            {(Object.keys(sections) as Section[]).map(key =>
+              <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}>
+                {sections[key]}
+              </button>)}
           </div>
-          {(['dual', 'triple'] as const).map(group =>
-            <div className={'td-tabs td-combo-tabs ' + group} key={group}>
-              {comboIds.filter(id => id in saved[group]).map(id =>
-                <button type="button" key={id} aria-pressed={active === id} onClick={() => setActive(id)}>
-                  <img src={towerArt(id, 1)} alt=""/>{t(comboTowers[id].name)}
-                </button>)}
-            </div>)}
-
-          <div className="td-tabs td-synth-tab">
-            <button type="button" aria-pressed={active === 'SYNTHESIZER'} onClick={() => setActive('SYNTHESIZER')}>
-              <img src={towerArt('SYNTHESIZER', 1)} alt=""/>{t(comboTowers.SYNTHESIZER.name)}
-            </button>
-          </div>
-          <div className="td-globals">
-            <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
-            <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
-            <label>{t('Interest interval (s)')}<input type="number" name="interestSeconds" required min={1} max={Math.floor(2147483647 / 60)} defaultValue={saved.interestSeconds}/></label>
-            <label hidden={active !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
-            <label hidden={active !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
-            <label hidden={active !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
-            <label hidden={active !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
-          </div>
-          <div className="td-globals" hidden={active !== 'ION'} data-element="ION">
-            <label>{t('Damage per death (%)')}<input type="number" name="ionBonusPercent" required min={1} max={1000} defaultValue={saved.tripleSkills.ionBonusPercent}/></label>
-            <label>{t('Max stacks')}<input type="number" name="ionMaxStacks" required min={1} max={10} defaultValue={saved.tripleSkills.ionMaxStacks}/></label>
-            <label>{t('Pulse interval (60 ticks/s)')}<input type="number" name="ionPulseTicks" required min={6} max={180} defaultValue={saved.tripleSkills.ionPulseTicks}/></label>
-          </div>
-          {towerTabs(saved).map(({ element, key, tiers }) => {
-            return <div key={element} hidden={active !== element} data-element={element} className="td-levels">
-              {tiers.map((level, i) => {
-                const field = (name: string, label: string, value: number, min = 0, max = 1000000, step = 1) =>
-                  <label>{label}<input type="number" name={`${key}.${i}.${name}`} required min={min} max={max} step={step} defaultValue={value}/></label>;
-                return <section key={i}>
-                  <strong><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>
-                  {field('damage', t('Hit damage'), level.damage, 1)}
-                  {field('attacksPerSecond', t('Attacks/s'), level.attacksPerSecond, 0.1, 5, 0.1)}
-                  {'critChance' in level && <>
-                    {field('critChance', t('Crit chance (%)'), level.critChance, 0, 100)}
-                    {field('critPercent', t('Critical damage (%)'), level.critPercent, 100, 1000)}
-                  </>}
-                  {'skillDamage' in level && !['TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
-                    field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
-                      element === 'SYNTHESIZER' ? t('Water splash damage') :
-                      element === 'GEYSER' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
-                      element === 'CYCLONE' ? t('Lightning damage') :
-                      ['STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
-                      level.skillDamage, 0, element === 'THERMAL' ? 100 : 1000000)}
-                  {('burnRadius' in level || 'burnDamage' in level && ['STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'), level.burnDamage)}
-                  {field('range', t('Attack range'), level.range, 1, 5000)}
-                  {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, level.burnRadius, 0, 5000)
-                    : 'effectRadius' in level && !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',
-                      element === 'FLAMETHROWER' ? t('Cone end half-width') :
-                      ['HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], level.effectRadius, 0, 5000)}
-                  {'auraRadius' in level && <>
-                    {field('auraRadius', t('Aura radius'), level.auraRadius, 0, 5000)}
-                    {field('bonusPercent', t('Resonance (%)'), level.bonusPercent, 0, 1000)}
-                  </>}
-                  {field('cost', t('Gold cost'), level.cost)}
+          <div className="td-editor-body">
+            <div data-section="GENERAL" hidden={section !== 'GENERAL'}>
+              <section className="td-general">
+                <h3>{t('Enemy health')}</h3>
+                <div className="td-globals">
+                  <label>{t('Initial enemy HP')}<input type="number" name="enemyHp" required min={1} max={1000000} defaultValue={saved.enemyHp}/></label>
+                  <label>{t('HP multiplier per wave')}<input type="number" name="enemyHpMultiplier" required min={1} max={10} step={0.001} defaultValue={saved.enemyHpMultiplier}/></label>
+                </div>
+              </section>
+              <section className="td-general">
+                <h3>{t('Economy')}</h3>
+                <label>{t('Interest interval (s)')}<input type="number" name="interestSeconds" required min={1} max={Math.floor(2147483647 / 60)} defaultValue={saved.interestSeconds}/></label>
+                <fieldset className="td-orb-costs">
+                  <legend>{t('Orb prices by purchase order (gold)')}</legend>
+                  <div className="td-globals">
+                    {saved.orbCosts.map((cost, index) => <label key={index}>
+                      {t`Purchase ${index + 1}`}
+                      <input type="number" name="orbCost" required min={0} max={1000000} defaultValue={cost}/>
+                    </label>)}
+                  </div>
+                </fieldset>
+              </section>
+            </div>
+            <div className="td-towers" data-section="TOWERS" hidden={section !== 'TOWERS'}>
+              <TowerPicker towers={towers} selection={selection} select={next => {
+                details.current?.scrollTo(0, 0);
+                select(next);
+              }}/>
+              <div ref={details} className="td-tower-details">
+                <h3>{t(selected.label)}</h3>
+                <div className="td-recipe">
+                  {requiredElements(selected).map(element => <span key={element} style={{ color: '#' + elements[element].color.toString(16) }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={elements[element].path}/></svg>
+                    {t(elements[element].name)}
+                  </span>)}
+                </div>
+                {towerTabs(saved).map(({ element, key, tiers }) =>
+                  <div key={element} hidden={selection.id !== element} data-element={element}>
+                    <TowerLevels element={element} prefix={key} tiers={tiers}/>
+                  </div>)}
+                <div className="td-globals">
+                  <label hidden={selection.id !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
+                  <label hidden={selection.id !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
+                  <label hidden={selection.id !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
+                  <label hidden={selection.id !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
+                </div>
+                <div className="td-globals" hidden={selection.id !== 'ION'} data-element="ION">
+                  <label>{t('Damage per death (%)')}<input type="number" name="ionBonusPercent" required min={1} max={1000} defaultValue={saved.tripleSkills.ionBonusPercent}/></label>
+                  <label>{t('Max stacks')}<input type="number" name="ionMaxStacks" required min={1} max={10} defaultValue={saved.tripleSkills.ionMaxStacks}/></label>
+                  <label>{t('Pulse interval (60 ticks/s)')}<input type="number" name="ionPulseTicks" required min={6} max={180} defaultValue={saved.tripleSkills.ionPulseTicks}/></label>
+                </div>
+              </div>
+            </div>
+            <div data-section="BOSSES" hidden={section !== 'BOSSES'}>
+              {categories.map(element => {
+                const boss = saved.elementals[element];
+                const field = (name: keyof typeof boss, label: string, min: number, max: number, step: number | 'any' = 1) =>
+                  <label>{label}<input type="number" name={`boss.${element}.${name}`} required min={min} max={max}
+                    step={step} defaultValue={boss[name]}/></label>;
+                return <section key={element} className="td-boss">
+                  <strong style={{ color: '#' + elements[element].color.toString(16) }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={elements[element].path}/></svg>
+                    {t(elementals[element].label)}</strong>
+                  {field('speed', t('Speed'), Number.MIN_VALUE, 5000, 'any')}
+                  {field('damage', t('Goal damage'), 1, 100)}
+                  {field('hpMultiplier', t('Wave HP multiplier'), Number.MIN_VALUE, 10000, 'any')}
+                  {element === 'PHYSICAL' && <label>{t('Armor · max HP per hit (%)')}
+                    <input type="number" name="armorPercent" required min={0.01} max={100} step="0.01"
+                      defaultValue={saved.armorPercent}/></label>}
                 </section>;
               })}
-            </div>;
-          })}
-          <fieldset hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-orb-costs">
-            <legend>{t('Orb prices by purchase order (gold)')}</legend>
-            <div className="td-globals">
-              {saved.orbCosts.map((cost, index) => <label key={index}>
-                {t`Purchase ${index + 1}`}
-                <input type="number" name="orbCost" required min={0} max={1000000} defaultValue={cost}/>
-              </label>)}
             </div>
-          </fieldset>
-          <div hidden={active !== 'BOSSES'} data-element="BOSSES" className="td-levels">
-            {categories.map(element => {
-              const boss = saved.elementals[element];
-              const field = (name: keyof typeof boss, label: string, min: number, max: number, step: number | 'any' = 1) =>
-                <label>{label}<input type="number" name={`boss.${element}.${name}`} required min={min} max={max}
-                  step={step} defaultValue={boss[name]}/></label>;
-              return <section key={element} className={element === 'PHYSICAL' ? 'td-combine' : undefined}>
-                <strong style={{ color: '#' + elements[element].color.toString(16) }}>{t(elementals[element].label)}</strong>
-                {field('speed', t('Speed'), Number.MIN_VALUE, 5000, 'any')}
-                {field('damage', t('Goal damage'), 1, 100)}
-                {field('hpMultiplier', t('Wave HP multiplier'), Number.MIN_VALUE, 10000, 'any')}
-                {element === 'PHYSICAL' && <label>{t('Armor · max HP per hit (%)')}
-                  <input type="number" name="armorPercent" required min={0.01} max={100} step="0.01"
-                    defaultValue={saved.armorPercent}/></label>}
-              </section>;
-            })}
-          </div>
-          <div hidden={active !== 'WAVES'} data-element="WAVES">
-            <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
+            <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
+              <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
+            </div>
           </div>
           <footer>
-            <span role="status">{submitted && !pending && !failed && t('Saved')}</span>
+            {failed ? <span role="alert">{t('Could not save defense settings.')}</span> :
+              <span role="status">{pending ? t('Please wait…') : submitted && t('Saved')}</span>}
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('Close')}</button>
             <button className="primary" type="submit">{t('Save')}</button>
           </footer>
         </fieldset>
       </form>}
-      {pending && <p role="status">{t('Please wait…')}</p>}
-      {failed && <p role="alert">{saved ? t('Could not save defense settings.') : t('Could not load defense settings.')}</p>}
+      {!saved && pending && <p role="status">{t('Please wait…')}</p>}
+      {!saved && failed && <p role="alert">{t('Could not load defense settings.')}</p>}
     </dialog>
   </>;
 }
