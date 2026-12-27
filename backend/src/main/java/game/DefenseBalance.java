@@ -12,7 +12,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
-                      double armorPercent, List<BasicLevel> neutral) {
+                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -29,7 +29,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         Element.ELECTRIC, new Elemental(110, 5, 12),
                         Element.FROST, new Elemental(70, 5, 12),
                         Element.WATER, new Elemental(90, 5, 12),
-                        Element.PHYSICAL, new Elemental(80, 5, 12)),
+                        Element.PHYSICAL, new Elemental(80, 5, 12),
+                        Element.NEUTRAL, new Elemental(80, 5, 12)),
                 Map.ofEntries(
                         Map.entry(Dual.THERMAL, List.of(
                                 new ComboLevel(150, 2, 360, 1000, 0, 2, 0),
@@ -68,7 +69,20 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         new GunLevel(294, 5, 360, 2500, 20, 225),
                         new GunLevel(2940, 5, 360, 8000, 25, 250)), 1, List.of(
                         new BasicLevel(24, 2, 360, 175), new BasicLevel(168, 2, 360, 700),
-                        new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)));
+                        new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)),
+                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15));
+    }
+
+    record MentorSkills(int hits, int resistancePercent, int capPercent, int resistanceSeconds,
+                        int pulseRadius, int disableSeconds, int cooldownSeconds, int jumpTiles, int revivePercent) {
+        MentorSkills {
+            if (hits < 1 || hits > 100 || resistancePercent < 1 || resistancePercent > 100
+                    || capPercent < 1 || capPercent > 100 || resistanceSeconds < 1 || resistanceSeconds > 60
+                    || pulseRadius < 1 || pulseRadius > 5000 || disableSeconds < 1 || disableSeconds > 60
+                    || cooldownSeconds < 1 || cooldownSeconds > 60 || jumpTiles < 1 || jumpTiles > 50
+                    || revivePercent < 1 || revivePercent > 100)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
     }
 
     record BasicLevel(int damage, double attacksPerSecond, int range, int cost) {
@@ -145,14 +159,14 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         if (orbCosts.size() != DefenseClass.values().length - 1 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
-        if (elementals.size() != DefenseClass.values().length - 1 || elementals.containsKey(Element.NONE)
-                || elementals.containsKey(Element.NEUTRAL)
+        if (elementals.size() != DefenseClass.values().length || elementals.containsKey(Element.NONE)
                 || !(armorPercent >= .01 && armorPercent <= 100)
                 || Math.round(armorPercent * 100) / 100.0 != armorPercent)
             throw new IllegalArgumentException("Invalid defense settings.");
         dual = copyTiers(dual, Dual.class);
         triple = copyTiers(triple, Triple.class);
         java.util.Objects.requireNonNull(tripleSkills);
+        java.util.Objects.requireNonNull(mentorSkills);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);

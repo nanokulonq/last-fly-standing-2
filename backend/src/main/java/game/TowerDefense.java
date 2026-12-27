@@ -122,6 +122,42 @@ final class TowerDefense {
 
     record Summon(int owner, Element element, double maxHp, @JsonIgnore double hitLimit) {}
 
+    private static final class GreedyMentor {
+        private final int[] resistance = new int[Element.values().length];
+        private final int[] until = new int[resistance.length];
+        private Element last;
+        private int streak, pulseReadyAt;
+        private Rewind jump;
+
+        double adapt(Element element, double damage, int tick, DefenseBalance.MentorSkills skills) {
+            if (element != last) streak = 0;
+            last = element;
+            if (!Element.STRONG_AGAINST.containsKey(element)) return damage;
+            int i = element.ordinal();
+            if (tick >= until[i] && resistance[i] > 0) {
+                resistance[i] = 0;
+                streak = 0;
+            }
+            // The threshold hit uses the previous resistance. Refresh even at the cap.
+            double taken = damage * (100 - resistance[i]) / 100;
+            if (++streak == skills.hits()) {
+                resistance[i] = Math.min(skills.capPercent(), resistance[i] + skills.resistancePercent());
+                streak = 0;
+            }
+            until[i] = tick + skills.resistanceSeconds() * 60;
+            return taken;
+        }
+
+        Map<Element, Integer> activeResistance(int tick) {
+            var active = new EnumMap<Element, Integer>(Element.class);
+            for (Element element : Element.STRONG_AGAINST.keySet()) {
+                int i = element.ordinal();
+                if (tick < until[i] && resistance[i] > 0) active.put(element, resistance[i]);
+            }
+            return active;
+        }
+    }
+
     static final class Creep {
         private static final int SHIELD_DURATION = 3 * 60, SHIELD_COOLDOWN = 10 * 60;
         private int shieldReadyAt, shieldUntil;
@@ -130,6 +166,7 @@ final class TowerDefense {
         final Enemy type;
         final EnemyType model;
         private final History history;
+        private final GreedyMentor mentor;
         int reviveAt;
         final int id, wave, routeIndex, child;
         final double bounty;
@@ -169,6 +206,7 @@ final class TowerDefense {
             model = summon == null ? EnemyType.valueOf(type.model()) : null;
             if (model == EnemyType.VLAD || boss(Element.FIRE)) shieldReadyAt = tick + SHIELD_COOLDOWN;
             history = model == EnemyType.ALEXANDER ? new History(tick) : null;
+            mentor = boss(Element.NEUTRAL) ? new GreedyMentor() : null;
             hp = maxHp();
             spawnedAt = tick;
         }
@@ -725,10 +763,9 @@ final class TowerDefense {
                 || !m.inventory[slot].name().equals(expected))
             throw new IllegalArgumentException("Cannot use or buy this orb.");
         Element element = m.inventory[slot];
-        Element boss = element == Element.NEUTRAL ? Element.FIRE : element;
-        var stats = content.balance().elementals().get(boss);
+        var stats = content.balance().elementals().get(element);
         double hp = stats.hpMultiplier() * currentWave.enemy().hp();
-        var type = new Enemy(boss.name(), boss.name(), boss, hp, stats.speed(), stats.damage(), 60);
+        var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
                 Math.hypot(path.getFirst().x() - m.x, path.getFirst().y() - m.y))).orElseThrow();
         Lane lane = lanes[m.team];
@@ -818,9 +855,27 @@ final class TowerDefense {
             }
         }
         if (bruno.laserCell >= 0) {
-            lane.towers[bruno.laserCell].disabledUntil = tick + 180;
+            Turret tower = lane.towers[bruno.laserCell];
+            tower.disabledUntil = Math.max(tower.disabledUntil, tick + 180);
             dirty = true;
         }
+    }
+
+    private void mentorPulse(int team, Lane lane, Creep c, DefenseBalance.MentorSkills skills) {
+        c.mentor.pulseReadyAt = tick + skills.cooldownSeconds() * 60;
+        int radius = skills.pulseRadius(), until = tick + skills.disableSeconds() * 60;
+        for (int i = 0; i < lane.towers.length; i++) {
+            Turret tower = lane.towers[i];
+            if (tower == null || tower.disabledUntil >= until) continue;
+            Cell cell = CELLS.get(i);
+            double dx = c.x - cell.x(), dy = c.y - cell.y();
+            if (dx * dx + dy * dy > radius * radius) continue;
+            tower.disabledUntil = until;
+            dirty = true;
+        }
+        if (shots.size() < TEAMS * CELLS.size())
+            shots.add(new Shot(team, -1, c.id, c.x, c.y, tick, 0, List.of(), null, null,
+                    false, radius, 0, null, Element.NEUTRAL, false));
     }
 
     private static boolean chilled(Lane lane, Cell cell) {
@@ -1127,7 +1182,20 @@ final class TowerDefense {
         Shell shell = c.shell;
         double x = c.x, y = c.y;
         boolean shatter = shell != null && element == Element.ELECTRIC && damage > 0 && !c.invulnerable(tick);
+        if (c.mentor != null && damage > 0) {
+            var skills = content.balance().mentorSkills();
+            damage = c.mentor.adapt(element, damage, tick, skills);
+            if (damage > 0 && tick >= c.mentor.pulseReadyAt) mentorPulse(team, lane, c, skills);
+        }
         boolean dead = c.applyDamage(damage, tick);
+        if (dead && c.mentor != null && c.mentor.jump == null) {
+            var skills = content.balance().mentorSkills();
+            c.mentor.jump = new Rewind(tick, x, y);
+            c.hp = c.maxHp() * skills.revivePercent() / 100;
+            c.travelTenths += skills.jumpTiles() * TILE * 10 / (Engine.DT * c.type.speed());
+            c.locate(tick);
+            dead = false;
+        }
         if (shell != null && (dead || shatter)) {
             c.shell = null;
             lane.shards.addLast(new Shatter(c, x, y, shell));
@@ -1271,6 +1339,7 @@ final class TowerDefense {
     record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Summon summon,
+                  @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Element, Integer> resistance,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer laserCell,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean small,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean atGoal,
@@ -1330,8 +1399,9 @@ final class TowerDefense {
             for (int slot = 0; slot < lanes[i].size; slot++) {
                 Creep c = lanes[i].enemies[slot];
                 if (c == null) continue;
-                Rewind rewind = c.history == null ? null : c.history.rewind;
+                Rewind rewind = c.mentor != null ? c.mentor.jump : c.history == null ? null : c.history.rewind;
                 enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp, c.summon,
+                        c.mentor == null ? null : c.mentor.activeResistance(tick),
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0, c.frozenUntil > tick, c.shell != null,

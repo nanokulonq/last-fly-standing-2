@@ -39,7 +39,7 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export const orbKeys = ['Z', 'X', 'C', 'V', 'N'];
-const bosses = {
+export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
     skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
   ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
@@ -50,9 +50,9 @@ const bosses = {
     skill: 'Every 10s, a wave doubles movement speed for 3s.' },
   PHYSICAL: { model: 'COMBINE', label: 'Gomselmash Combine', element: 'PHYSICAL',
     skill: 'Armor · Each projectile or effect deals at most {0}% of max HP per tick.' },
+  NEUTRAL: { model: 'MENTOR', label: 'Greedy Mentor', element: 'NEUTRAL' },
 } as const;
-export const elementals = { ...bosses, NEUTRAL: bosses.FIRE };
-export const bossElements = Object.keys(bosses) as (keyof typeof bosses)[];
+export const bossElements = Object.keys(elementals) as Element[];
 export type EnemyArt = EnemyType | typeof elementals[Element];
 export const comboTowers = {
   THERMAL: { name: 'Thermal Shock', others: ['FIRE'] },
@@ -122,7 +122,9 @@ export type DefenseBalance = {
   dual: Record<Dual, ComboLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   orbCosts: number[];
-  elementals: Record<keyof typeof bosses, { speed: number; damage: number; hpMultiplier: number }>;
+  elementals: Record<Element, { speed: number; damage: number; hpMultiplier: number }>;
+  mentorSkills: { hits: number; resistancePercent: number; capPercent: number; resistanceSeconds: number;
+    pulseRadius: number; disableSeconds: number; cooldownSeconds: number; jumpTiles: number; revivePercent: number };
   armorPercent: number;
   fire: (Tier & { burnDamage: number; burnRadius: number })[];
   water: SkillLevel[]; electric: SkillLevel[]; frost: SkillLevel[];
@@ -153,7 +155,7 @@ export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; marked?: boolean; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
-    summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number;
+    summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
     small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
@@ -207,7 +209,7 @@ export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
   zones: new Map<number, Zone>(),
   beams: [] as (DefenseFrame['shots'][number] & { started: number })[],
-  pulses: [] as (Point & { team: number; radius: number; until: number; healing: boolean })[],
+  pulses: [] as (Point & { team: number; radius: number; until: number; kind: 'heal' | 'disable' | 'flood' })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
 };
 
@@ -251,9 +253,10 @@ export function receiveFrame(frame: DefenseFrame) {
   }
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
-    const radius = shot.floodRadius ?? shot.healRadius;
+    const radius = shot.floodRadius ?? shot.healRadius ?? (shot.cell < 0 && shot.phase === 'NEUTRAL' ? shot.burst : undefined);
     if (radius !== undefined && world.pulses.length < room.areas.length * room.rules.cells.length)
-      world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS, healing: !!shot.healRadius });
+      world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS,
+        kind: shot.healRadius ? 'heal' : shot.floodRadius !== undefined ? 'flood' : 'disable' });
     if ((shot.cell >= 0 || shot.links?.length || shot.shardRadius) && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, started: now });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
