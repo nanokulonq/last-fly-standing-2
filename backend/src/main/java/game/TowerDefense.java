@@ -55,7 +55,7 @@ final class TowerDefense {
         int builtAt, phaseUntil, resonance, fireResonance;
         Element phase;
         int invested, disabledUntil;
-        int metal, volleys;
+        int metal, pendingPools;
         double metalValue;
         int streamStart, streamTick = -1, coolUntil;
         double direction = -Math.PI / 2;
@@ -911,7 +911,7 @@ final class TowerDefense {
             if (creep.burnUntil == tick) creep.nextBurn = 0;
         }
         resolveFloods(team, lane);
-        lane.fields.step(this, team, lane, content.balance().tripleSkills());
+        lane.fields.step(this, team, lane, content.balance());
 
         for (int i = 0; i < lane.towers.length; i++) {
             Turret turret = lane.towers[i];
@@ -937,14 +937,7 @@ final class TowerDefense {
                 resolveShards(team, lane);
                 continue;
             }
-            if (turret.type.dual() == Dual.MINT) {
-                if (ready && turret.volleys > 0 && occupied &&
-                        DefenseAlchemy.volley(this, team, lane, i, turret, content.balance().dual().get(Dual.MINT).get(turret.level - 1))) {
-                    turret.reload(tick);
-                    resolveShards(team, lane);
-                }
-                continue;
-            }
+            if (turret.type.dual() == Dual.MINT && turret.pendingPools == 0) continue;
             boolean stream = turret.type.dual() == Dual.FLAMETHROWER;
             if (!occupied || !ready && !(stream && turret.streamTick == tick - 1)) continue;
             int target = -1, locked = -1;
@@ -1072,6 +1065,15 @@ final class TowerDefense {
             case STATUE -> DefenseAlchemy.gild(creep, tick, turret.owner, tier, power);
             case ELECTROLYSIS -> links = DefenseResonance.chain(this, team, lane, creep, tier.effectRadius(),
                     damage * power, turret.owner, true);
+            case MINT -> {
+                turret.pendingPools--;
+                dirty = true;
+                var pool = lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick);
+                pool.until = tick + content.balance().mintPool().durationSeconds() * 60;
+                if (shots.size() < TEAMS * CELLS.size())
+                    shots.add(new Shot(team, cell, -1, x, y, tick, 0, List.of(), null, null));
+                return;
+            }
             case TIDE, STORM, STEAM, ACID -> lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick);
         }
         double total = power * (damage * element.multiplier(creep.type.element()) + maxHpDamage);
@@ -1430,7 +1432,7 @@ final class TowerDefense {
                         turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null,
                         turret.manualAim() ? turret.direction : null, turret.disabledUntil > tick ? turret.disabledUntil : 0,
                         turret.weakness, turret.phase, turret.phaseUntil, turret.resonance, turret.fireResonance,
-                        turret.volleys > 0 ? 10 : turret.metal));
+                        turret.pendingPools > 0 ? 10 : turret.metal));
             }
             areas.add(new Area(lane.hp, lane.kills, built));
         }

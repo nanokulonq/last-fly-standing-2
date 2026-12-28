@@ -7,7 +7,7 @@ const colors = { ACID: 0xa2ff36, CRUCIBLE: 0xffb019, ELECTROLYSIS: 0xc98bff, STA
   INSTABILITY: 0xffde41, CYCLONE: 0x6bfaff, GEYSER: 0xff673a, ION: 0x7d70ff,
   PLASMA: 0xff478f, STEAM: 0xffac65, STORM: 0x518fff };
 
-export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[number], tick: number, mix = 1) {
+export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[number], tick: number, mix = 1, mintPool?: { intervalSeconds: number; durationSeconds: number }) {
   const { radius: r, type, until, id, previous } = zone;
   const x = previous ? previous.x + (zone.x - previous.x) * mix : zone.x;
   const y = previous ? previous.y + (zone.y - previous.y) * mix : zone.y;
@@ -15,6 +15,20 @@ export function drawZone(g: Graphics, zone: NonNullable<DefenseFrame['zones']>[n
   const color = colors[type], fade = Math.max(0, Math.min(1, (until - tick) / 18));
   const phase = tick / 60 + id;
   g.circle(x, y, r).fill({ color, alpha: .19 * fade }).stroke({ color, width: 4, alpha: .76 * fade });
+  if (type === 'MINT') {
+    g.circle(x, y, r * .96).fill({ color: 0xee970b, alpha: .58 * fade });
+    g.circle(x, y, r * .83).fill({ color, alpha: .62 * fade });
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + id, d = r * (.38 + .18 * (i % 3));
+      const size = r * (.07 + .05 * Math.sin(phase * 5 + i * 4));
+      g.star(x + Math.cos(a)*d, y + Math.sin(a)*d, 4, size, size * .3)
+        .fill({ color: 0xfffbc3, alpha: fade });
+    }
+    const age = mintPool ? mintPool.durationSeconds + (tick - until) / 60 : tick / 60;
+    const ripple = (age / (mintPool?.intervalSeconds ?? .5)) % 1;
+    g.circle(x, y, r * ripple).stroke({ width: 4, color: 0xfff6af, alpha: (1 - ripple) * fade });
+    return;
+  }
   if (type === 'ACID' || type === 'CRUCIBLE') {
     const acid = type === 'ACID';
     g.circle(x, y, r * .88).fill({ color: acid ? 0x58dd18 : 0xff5b0d, alpha: .31 * fade });

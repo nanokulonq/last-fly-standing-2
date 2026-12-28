@@ -10,8 +10,8 @@ import static game.TowerDefense.*;
 
 /** Independent impact areas retain their firing stats after a sale or a target change. */
 final class DefenseFields {
-    // At most five attacks/s for three seconds plus ten half-second extensions.
-    private static final int SLOTS = 40;
+    // IDs are sparse. Reserve enough per cell for five casts/s throughout the longest pool.
+    private static final int SLOTS = 5 * DefenseBalance.MintPool.MAX_SECONDS;
     private final int[] cursor = new int[DefenseMap.CELLS.size()];
 
     record Zone(int team, int id, Combination type, double x, double y, int radius, int until,
@@ -41,7 +41,7 @@ final class DefenseFields {
             x = target.x;
             y = target.y;
             radius = tier.effectRadius();
-            damage = tier.skillDamage() * power;
+            damage = (type == Dual.MINT ? tier.damage() : tier.skillDamage()) * power;
             burn = tier.burnDamage() * power;
             route = target.route;
             segment = target.segment;
@@ -99,11 +99,13 @@ final class DefenseFields {
         }
     }
 
-    void place(int team, int cell, Combination type, Creep target, DefenseBalance.ComboLevel tier,
+    Field place(int team, int cell, Combination type, Creep target, DefenseBalance.ComboLevel tier,
                int owner, double power, int tick) {
         int id = cell * SLOTS + cursor[cell];
         cursor[cell] = (cursor[cell] + 1) % SLOTS;
-        active.put(id, new Field(team, id, type, target, tier, owner, power, tick));
+        Field field = new Field(team, id, type, target, tier, owner, power, tick);
+        active.put(id, field);
+        return field;
     }
 
     void death(Creep c, int tick, DefenseBalance.TripleSkills skills) {
@@ -116,8 +118,9 @@ final class DefenseFields {
         }
     }
 
-    void step(TowerDefense game, int team, Lane lane, DefenseBalance.TripleSkills skills) {
+    void step(TowerDefense game, int team, Lane lane, DefenseBalance balance) {
         if (active.isEmpty()) return;
+        var skills = balance.tripleSkills();
         int tick = game.tick;
         for (Field field : active.values()) if ((field.type == Dual.STEAM || field.type == Dual.TIDE) && tick < field.until
                 || field.type == Dual.ACID || field.type == Dual.CRUCIBLE)
@@ -162,9 +165,10 @@ final class DefenseFields {
             if (field.type == Triple.CYCLONE) cyclone(game, team, lane, field, skills.cycloneMaxRate());
             else if (field.type == Dual.STORM && age % 30 == 0) discharge(game, team, lane, field);
             else if ((field.type == Dual.STEAM || field.type == Dual.ACID) && age % 30 == 0 ||
+                    field.type == Dual.MINT && age % balance.mintPool().intervalTicks() == 0 ||
                     field.type == Triple.ION && age % skills.ionPulseTicks() == 0) {
                 // Capture damage once so a death benefits the next pulse, independent of slot order.
-                Element element = field.type == Triple.ION ? Element.WATER : field.type == Dual.ACID ? Element.NEUTRAL : Element.FIRE;
+                Element element = field.type instanceof Dual dual ? dual.damage : Triple.ION.damage;
                 double damage = field.damage * (1 + field.stacks * skills.ionBonusPercent() / 100.0);
                 for (int i = 0; i < lane.size; i++) {
                     Creep c = lane.enemies[i];

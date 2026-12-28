@@ -25,6 +25,7 @@ const room: DefenseRoom = {
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       neutral: [], physical: [], synthesizer: [],
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },
+      mintPool: { intervalSeconds: .5, durationSeconds: 10 },
       tripleSkills: { cycloneMaxRate: 6, ionBonusPercent: 25, ionMaxStacks: 6, ionPulseTicks: 30 },
       dual: { CRUCIBLE: [], STATUE: [], ELECTROLYSIS: [], ACID: [], MINT: [],
         FLAMETHROWER: [], CRYOCANNON: [], HYDROCANNON: [], RAILGUN: [], THERMAL: [], SUPERCONDUCTOR: [], TIDE: [], PLASMA: [], STORM: [], STEAM: [] },

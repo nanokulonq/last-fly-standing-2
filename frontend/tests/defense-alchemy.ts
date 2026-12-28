@@ -33,7 +33,7 @@ app.ticker.add(() => {
   g.clear();
   for (const [row, type] of towers.entries()) {
     const y = 110 + row * 162, origin = { x: 668, y }, end = { x: 965, y };
-    if (type === 'ACID' || type === 'CRUCIBLE')
+    if (type === 'ACID' || type === 'CRUCIBLE' || type === 'MINT')
       drawZone(g, { ...end, id: 1, type, team: 0, radius: 68, until: tick + 60 }, tick);
     if (type === 'NEUTRAL') alchemyStatus(g, end.x, y, .8, time, { marked: true });
     if (type === 'STATUE') {
@@ -42,7 +42,7 @@ app.ticker.add(() => {
     }
     if (type === 'MINT') {
       metalGauge(g, origin.x, y, Math.floor(time*5) % 11);
-      for (let i = 1; i <= 10; i++) alchemyShot(g, type, origin, { x: 1040, y: y + (i-5)*10 }, age, i, i%3 === 0);
+      alchemyShot(g, type, origin, end, age);
     } else if (type === 'ELECTROLYSIS') {
       let from = origin;
       for (let i = 0; i < 5; i++) {

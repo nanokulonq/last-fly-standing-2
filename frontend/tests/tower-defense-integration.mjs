@@ -60,7 +60,10 @@ async function checkTowerBalance() {
   assert.ok((await save(incomplete)).failed);
   assert.ok((await save({ ...draft, tripleSkills: { ...draft.tripleSkills, ionMaxStacks: 100 } })).failed);
   draft.neutral[0].damage = 37;
-  draft.dual.MINT[3].skillDamage = 212;
+  draft.dual.MINT[3].damage = 70200;
+  draft.mintPool = { intervalSeconds: .7, durationSeconds: 8 };
+  for (const patch of [{ intervalSeconds: 0 }, { intervalSeconds: .15 }, { intervalSeconds: 9 }, { durationSeconds: 0 }, { durationSeconds: 61 }])
+    assert.ok((await save({ ...draft, mintPool: { ...draft.mintPool, ...patch } })).failed);
   draft.dual.ACID[1].skillDamage = 422;
   assert.ok((await save({ ...draft, neutral: draft.neutral.slice(1) })).failed);
   draft.dual.THERMAL[0].range = 432;
@@ -161,6 +164,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.rules.towers.find(t => t.id === 'GEYSER').range, 467);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'SYNTHESIZER').range, 510);
     assert.deepEqual(admin.room.rules.balance.triple, draft.triple);
+    assert.deepEqual(admin.room.rules.balance.mintPool, draft.mintPool);
     assert.deepEqual(admin.room.rules.balance.tripleSkills, draft.tripleSkills);
     assert.equal(admin.room.rules.interestTicks, 720);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);

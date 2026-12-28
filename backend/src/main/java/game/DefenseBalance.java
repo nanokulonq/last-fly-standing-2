@@ -12,7 +12,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
-                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills) {
+                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -50,11 +50,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         Map.entry(Dual.STATUE, dualLevels(70, 2.5, 390, 175, 300, 0)),
                         Map.entry(Dual.ELECTROLYSIS, dualLevels(55, 1, 385, 220, 0, 0)),
                         Map.entry(Dual.ACID, dualLevels(90, .7, 400, 165, 55, 0)),
-                        Map.entry(Dual.MINT, List.of(
-                                new ComboLevel(140, 2, 440, 1000, 24, 50, 0),
-                                new ComboLevel(980, 2, 440, 3000, 24, 100, 0),
-                                new ComboLevel(6860, 2, 440, 9000, 24, 150, 0),
-                                new ComboLevel(68600, 2, 440, 27000, 24, 200, 0)))),
+                        Map.entry(Dual.MINT, dualLevels(140, 2, 440, 150, 0, 0))),
                 Map.of(Triple.INSTABILITY, tripleLevels(360, 2, 430, 225, 900, 120),
                         Triple.CYCLONE, tripleLevels(475, .8, 460, 210, 235, 0),
                         Triple.GEYSER, tripleLevels(650, 1.4, 420, 230, 1050, 0),
@@ -70,7 +66,20 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
                         new GunLevel(2940, 5, 360, 8000, 25, 250)), 1, List.of(
                         new BasicLevel(24, 2, 360, 175), new BasicLevel(168, 2, 360, 700),
                         new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)),
-                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15));
+                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10));
+    }
+
+    record MintPool(double intervalSeconds, int durationSeconds) {
+        static final int MAX_SECONDS = 60;
+
+        MintPool {
+            if (durationSeconds < 1 || durationSeconds > MAX_SECONDS
+                    || !(intervalSeconds >= .1 && intervalSeconds <= durationSeconds)
+                    || Math.round(intervalSeconds * 10) / 10.0 != intervalSeconds)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
+
+        int intervalTicks() { return (int) Math.round(intervalSeconds * 60); }
     }
 
     record MentorSkills(int hits, int resistancePercent, int capPercent, int resistanceSeconds,
@@ -167,12 +176,13 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
         triple = copyTiers(triple, Triple.class);
         java.util.Objects.requireNonNull(tripleSkills);
         java.util.Objects.requireNonNull(mentorSkills);
+        java.util.Objects.requireNonNull(mintPool);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);
         if (neutral.size() != 4 || physical.size() != 4 || synthesizer.size() != 4) throw new IllegalArgumentException("Invalid defense settings.");
         if (dual.get(Dual.THERMAL).stream().anyMatch(l -> l.skillDamage > 100)
-                || dual.get(Dual.MINT).stream().anyMatch(l -> l.skillDamage > 1000))
+                || dual.get(Dual.MINT).stream().anyMatch(l -> l.effectRadius < 1))
             throw new IllegalArgumentException("Invalid defense settings.");
         fire = List.copyOf(fire);
         water = List.copyOf(water);
@@ -192,7 +202,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
 
     int interestTicks() { return interestSeconds * 60; }
 
-    // Thermal Shock and Mint use percentages of max HP and bonus critical damage respectively.
+    // Thermal Shock uses skillDamage as a percentage of maximum HP.
     record ComboLevel(int damage, double attacksPerSecond, int range, int cost,
                      int effectRadius, int skillDamage, int burnDamage) {
         ComboLevel {

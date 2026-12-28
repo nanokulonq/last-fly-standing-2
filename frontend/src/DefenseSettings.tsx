@@ -90,26 +90,25 @@ function TowerLevels({ element, prefix, tiers }: { element: TowerId; prefix: str
       <span>{t('Stats')}</span>
       {tiers.map((_, i) => <strong key={i}><img src={towerArt(element, i + 1)} alt=""/>{t`Level ${i + 1}`}</strong>)}
     </div>
-    {field('damage', t('Hit damage'), 1)}
-    {field('attacksPerSecond', element === 'MINT' ? t('Max volleys/s') : t('Attacks/s'), 0.1, 5, 0.1)}
+    {field('damage', element === 'MINT' ? t('Damage per pulse') : t('Hit damage'), 1)}
+    {field('attacksPerSecond', element === 'MINT' ? t('Max pools/s') : t('Attacks/s'), 0.1, 5, 0.1)}
     {'critChance' in level && <>
       {field('critChance', t('Crit chance (%)'), 0, 100)}
       {field('critPercent', t('Critical damage (%)'), 100, 1000)}
     </>}
-    {'skillDamage' in level && !['CRUCIBLE', 'ELECTROLYSIS', 'TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
+    {'skillDamage' in level && !['MINT', 'CRUCIBLE', 'ELECTROLYSIS', 'TIDE', 'CRYOCANNON', 'RAILGUN', 'HYDROCANNON', 'FLAMETHROWER'].includes(element) &&
       field('skillDamage', element === 'THERMAL' ? t('Max HP (%)') :
         element === 'SYNTHESIZER' ? t('Water splash damage') :
-        element === 'MINT' ? t('Bonus crit damage (%)') :
         element === 'GEYSER' || element === 'STATUE' ? t('Shard damage') : element === 'INSTABILITY' ? t('Explosion damage') :
         element === 'CYCLONE' ? t('Lightning damage') :
         ['ACID', 'STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
-        0, element === 'THERMAL' ? 100 : element === 'MINT' ? 1000 : 1000000)}
+        0, element === 'THERMAL' ? 100 : 1000000)}
     {('burnRadius' in level || 'burnDamage' in level && ['CRUCIBLE', 'STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'))}
     {field('range', t('Attack range'), 1, 5000)}
     {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, 0, 5000)
       : 'effectRadius' in level && !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',
         element === 'FLAMETHROWER' ? t('Cone end half-width') :
-        ['MINT', 'HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], 0, 5000)}
+        ['HYDROCANNON', 'RAILGUN'].includes(element) ? t('Shot half-width') : 'skillDamage' in level ? t('Effect radius') : radiusLabels[element as keyof typeof radiusLabels], element === 'MINT' ? 1 : 0, 5000)}
     {'auraRadius' in level && <>
       {field('auraRadius', t('Aura radius'), 0, 5000)}
       {field('bonusPercent', t('Resonance (%)'), 0, 1000)}
@@ -318,6 +317,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings[key] = Number(data.get(key));
         for (const key of Object.keys(settings.tripleSkills) as (keyof DefenseBalance['tripleSkills'])[])
           settings.tripleSkills[key] = Number(data.get(key));
+        settings.mintPool.intervalSeconds = Number(data.get('mintInterval'));
+        settings.mintPool.durationSeconds = Number(data.get('mintDuration'));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         settings.armorPercent = Number(data.get('armorPercent'));
         for (const key of Object.keys(settings.mentorSkills) as (keyof DefenseBalance['mentorSkills'])[])
@@ -391,6 +392,15 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                   <label hidden={selection.id !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
                   <label hidden={selection.id !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
                   <label hidden={selection.id !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
+                </div>
+                <div className="td-globals" hidden={selection.id !== 'MINT'} data-element="MINT">
+                  <label>{t('Damage interval (s)')}<input type="number" name="mintInterval" required min={0.1} step={0.1}
+                    max={saved.mintPool.durationSeconds} defaultValue={saved.mintPool.intervalSeconds}/></label>
+                  <label>{t('Pool duration (s)')}<input type="number" name="mintDuration" required min={1} max={60}
+                    defaultValue={saved.mintPool.durationSeconds} onChange={event => {
+                      const interval = event.currentTarget.form!.elements.namedItem('mintInterval') as HTMLInputElement;
+                      interval.max = event.currentTarget.value;
+                    }}/></label>
                 </div>
                 <div className="td-globals" hidden={selection.id !== 'ION'} data-element="ION">
                   <label>{t('Damage per death (%)')}<input type="number" name="ionBonusPercent" required min={1} max={1000} defaultValue={saved.tripleSkills.ionBonusPercent}/></label>

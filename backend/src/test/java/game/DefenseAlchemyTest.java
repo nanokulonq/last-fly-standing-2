@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -45,7 +44,7 @@ class DefenseAlchemyTest {
 
     private Turret build(String id) {
         first.unlocked.addAll(EnumSet.allOf(Element.class));
-        game.build(1, 1, 0, CELL, id);
+        game.build(1, game.epoch, 0, CELL, id);
         return lane.towers[CELL];
     }
 
@@ -270,7 +269,7 @@ class DefenseAlchemyTest {
         assertEquals(0, game.frame(true).enemies().getFirst().corrosion());
     }
 
-    @Test void mintStoresDeathsAcrossUpgradeAndRollsOncePerPiercingCoin() {
+    @Test void mintKeepsChargesUntilNearestTargetAndPulsesThroughExpiry() {
         var mint = build("MINT");
         for (int i = 0; i < 10; i++) at(mint.type.range(), 2);
         for (int i = 0; i < 9; i++) game.hit(0, lane, i, ENEMY.hp(), Element.FIRE, 2);
@@ -282,15 +281,90 @@ class DefenseAlchemyTest {
         game.hit(0, lane, 9, ENEMY.hp(), Element.FIRE, 2);
         assertEquals(gold + 4, first.gold);
         assertEquals(TRAINING_GOLD + 20, second.gold);
-        for (int i = 1; i <= 4; i++) at(i * 50, 2);
-        game.random = new Random(12);
+        steps(2);
+        var outside = at(mint.type.range() + 1, 2);
+        steps(2);
+        assertEquals(10, game.snapshot("ABCDEF").areas().getFirst().towers().getFirst().metal());
+        assertTrue(game.frame(true).zones().isEmpty());
+        assertTrue(game.shots.isEmpty());
+
+        var edge = at(200, 2);
+        var nearest = at(50, 2);
+        var beyond = at(201, 2);
         steps(1);
-        assertEquals(10, game.shots.size());
-        long crits = game.shots.stream().filter(Shot::critical).count();
-        assertTrue(crits > 0 && crits < 10);
-        for (int i = 10; i < 13; i++) assertEquals(ENEMY.hp() - (10 + crits) * mint.type.damage(), lane.enemies[i].hp);
-        assertEquals(ENEMY.hp(), lane.enemies[13].hp);
-        assertEquals(0, mint.volleys);
+        assertEquals(1, game.shots.size());
+        assertEquals(0, mint.pendingPools);
+        var zone = game.frame(false).zones().getFirst();
+        assertEquals(Dual.MINT, zone.type());
+        assertEquals(nearest.x, zone.x());
+        assertEquals(nearest.y, zone.y());
+        assertEquals(game.tick + 600, zone.until());
+        assertTrue(game.frame(false).zones().isEmpty());
+        assertEquals(zone, game.frame(true).zones().getFirst());
+
+        int damage = mint.type.damage();
+        game.sell(1, 1, 0, CELL, 2);
+        steps(29);
+        assertEquals(ENEMY.hp(), nearest.hp);
+        steps(1);
+        assertEquals(ENEMY.hp() - damage, nearest.hp);
+        assertEquals(nearest.hp, edge.hp);
+        assertEquals(ENEMY.hp(), beyond.hp);
+        nearest.x += 300;
+        beyond.x -= 2;
+        steps(569);
+        assertEquals(ENEMY.hp() - 19 * damage, edge.hp);
+        steps(1);
+        assertEquals(ENEMY.hp() - 20 * damage, edge.hp);
+        assertEquals(ENEMY.hp() - 19 * damage, beyond.hp);
+        assertEquals(ENEMY.hp() - damage, nearest.hp);
+        assertEquals(ENEMY.hp(), outside.hp);
+        assertTrue(game.frame(true).zones().isEmpty());
+        steps(30);
+        assertEquals(ENEMY.hp() - 20 * damage, edge.hp);
+    }
+
+    @Test void migratedMintUsesSavedDamageAndCustomPoolTiming(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("15").load().migrate();
+        try (var c = DriverManager.getConnection(url); var s = c.prepareStatement("""
+                INSERT INTO defense_balance(id, settings) VALUES (1,
+                    json_set(json_remove(?, '$.mintPool'), '$.dual.MINT[0].damage', 123,
+                        '$.dual.MINT[0].effectRadius', 24, '$.dual.MINT[0].skillDamage', 50))
+                """)) {
+            s.setString(1, DefenseSettings.JSON.writeValueAsString(DefenseBalance.DEFAULT));
+            s.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var balance = db.defenseSettings().block().balance();
+            assertEquals(DefenseBalance.DEFAULT.mintPool(), balance.mintPool());
+            var tier = balance.dual().get(Dual.MINT).getFirst();
+            assertEquals(150, tier.effectRadius());
+            assertEquals(0, tier.skillDamage());
+            var pool = new DefenseBalance.MintPool(.3, 1);
+            var json = DefenseSettings.JSON.valueToTree(balance);
+            ((com.fasterxml.jackson.databind.node.ObjectNode) json).putPOJO("mintPool", pool);
+            var custom = DefenseSettings.JSON.treeToValue(json, DefenseBalance.class);
+            game.surrender(1);
+            game.start(1, content.withBalance(custom), true);
+            lane = game.lanes[0];
+            lane.enemies = new Creep[40];
+            var mint = build("MINT");
+            mint.pendingPools = 1;
+            var target = at(10, 7);
+            target.hp = 369;
+            int gold = first.gold;
+            steps(18);
+            assertEquals(369, target.hp);
+            steps(1);
+            assertEquals(246, target.hp);
+            steps(36);
+            assertEquals(gold + 7, first.gold);
+            steps(6);
+            assertTrue(game.frame(true).zones().isEmpty());
+        } finally { db.close(); }
     }
 
     @Test void overlappingMintsShareOneChargePerPlayerAndReleaseSoldCells() {
