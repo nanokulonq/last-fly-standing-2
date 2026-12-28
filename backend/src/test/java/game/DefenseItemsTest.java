@@ -259,5 +259,7 @@ class DefenseItemsTest {
         game.moveItem(1, 1, 0, 3, "ROD", "");
         var second = game.cast(1, 1, 0);
         assertEquals(0, game.hook(1, second.attempt(), -1, 0).gold());
+        game.surrender(1);
+        assertEquals(1, game.snapshot("ABCDEF").matchResults().getFirst().catches());
     }
 }

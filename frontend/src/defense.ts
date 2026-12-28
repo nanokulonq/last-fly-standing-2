@@ -190,6 +190,8 @@ export type DefenseRoom = {
   bossWave: boolean; wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   enemyTypes: Record<number, EnemyType>;
+  matchResults?: { id: number; name: string; team: number; damageDealt: number; goldEarned: number;
+    catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;

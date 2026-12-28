@@ -46,6 +46,25 @@ function ClassPicker({ flyClass }: { flyClass: FlyClass }) {
 
 type DefenseProps = { room: DefenseRoom; musicVolume: ReactNode };
 
+function DefenseResults({ results, localId }: { results: NonNullable<DefenseRoom['matchResults']>; localId: number }) {
+  return <div className="td-results" tabIndex={0} role="region" aria-label={t('Match statistics')}>
+    <table>
+      <thead><tr>
+        <th scope="col">{t('Player')}</th>
+        <th scope="col">{t('Damage')}</th>
+        <th scope="col">{t('Gold earned')}</th>
+        <th scope="col">{t('Fishing')}<small>{t('Caught / possible')}</small></th>
+      </tr></thead>
+      <tbody>{results.map(player => <tr key={player.id} className={player.id === localId ? 'td-local' : undefined}>
+        <th scope="row">{player.name}<small>{t`Team ${player.team + 1}`}{player.id === localId && <> · {t('You')}</>}</small></th>
+        <td>{formatAmount(player.damageDealt)}</td>
+        <td>{formatAmount(player.goldEarned)}</td>
+        <td>{player.catches} / {player.fishingChances}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { invite: ReactNode }) {
   const id = useGame(s => s.id);
   const host = id === room.host;
@@ -419,6 +438,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     }}/>}
     {ended && <div className="results-backdrop"><section className="panel td-end">
       <h2>{t('Defeat')}</h2><p>Tower Defense · {room.training && <>{t('Training')} · </>}{t`Wave ${room.wave}`}</p>
+      {room.matchResults && <DefenseResults results={room.matchResults} localId={id}/>}
       <ClassPicker flyClass={me.flyClass}/>
       <DefenseSettings towers={room.rules.towers} flyClass={me.flyClass}/>
       {host ? <div className="result-actions">

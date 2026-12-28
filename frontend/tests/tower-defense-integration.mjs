@@ -649,10 +649,15 @@ try {
   await guest.wait(c => !c.room.players[0].online);
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
+  const matchResults = spectator.room.matchResults;
+  assert.deepEqual(matchResults.map(p => p.id), [originalId, guest.id]);
+  assert.ok(matchResults.every(p => p.damageDealt > 0 && p.goldEarned > 0 && p.catches === 0 && p.fishingChances === 6));
   spectator.send({ type: 'class', class: 'AQUARIUS' });
   await guest.wait(c => c.room.players[1].flyClass === 'AQUARIUS');
+  assert.deepEqual(guest.room.matchResults, matchResults);
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
+  assert.ok(!('matchResults' in spectator.room));
   assert.equal(spectator.room.areas[0].kills, 0);
   assert.ok(spectator.room.players.every(p => p.gold === 500));
   assert.equal(spectator.room.frame.actors.length, 2);

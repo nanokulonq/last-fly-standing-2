@@ -349,6 +349,7 @@ class TowerDefenseTest {
         advance(DefenseBalance.DEFAULT.interestTicks());
         assertEquals(eliminated, game.members.get(3).gold);
         assertEquals(Engine.State.DEFEAT, game.state);
+        assertEquals(3, game.snapshot("ABCDEF").matchResults().size());
         game.reset(3, true);
         advance(OPENING_TICKS + travel + GOAL_HP / 2 * FIRST.attackTicks());
         assertEquals(Engine.State.DEFEAT, game.state);
@@ -545,6 +546,34 @@ class TowerDefenseTest {
         return a.castNanos() + (long) ((a.biteMs() + ms + delayMs) * 1e6);
     }
 
+    @Test void matchStatsCreditEffectiveHitsAndIncomeAndFreezeBeforeReleasingOfflineSeats() {
+        join(2);
+        game.reset(1, true);
+        game.join(3, "Watching");
+        build(1, 0, 0);
+        game.sell(1, game.epoch, 0, 0, 1);
+        advance(OPENING_TICKS);
+        var lane = game.lanes[0];
+        var target = lane.enemies[0];
+        double hp = target.hp;
+        game.step();
+        target.frozenUntil = game.tick + 1;
+        game.hit(0, lane, 0, 5.25, Element.WATER, 1);
+        game.leave(2);
+        game.secondaryHit(0, lane, 0, hp * 10, Element.ELECTRIC, 2);
+        assertTrue(game.snapshot("ABCDEF").matchResults().isEmpty());
+        game.surrender(1);
+        var rows = game.snapshot("ABCDEF").matchResults();
+        assertEquals(2, rows.size());
+        assertEquals(new TowerDefense.MatchStats(1, "Player 1", 0, 10.5, 0, 0, 3), rows.getFirst());
+        assertEquals(new TowerDefense.MatchStats(2, "Player 2", 0, hp - 10.5, target.bounty, 0, 3), rows.getLast());
+        game.leave(1);
+        game.join(4, "Late");
+        assertEquals(rows, game.snapshot("ABCDEF").matchResults());
+        game.reset(3, true);
+        assertTrue(game.snapshot("ABCDEF").matchResults().isEmpty());
+    }
+
     @Test void fishingChargesAccumulatePerWaveAndDoubleForSoloPlayers() {
         var quick = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(FIRST, 1, SPAWN_INTERVAL)));
         for (int i = 1; i <= 3; i++) quick.join(i, "Player " + i);
@@ -575,10 +604,16 @@ class TowerDefenseTest {
         assertEquals(9, quick.members.get(1).charges);
         assertEquals(18, quick.members.get(3).charges);
         quick.leave(2);
+        quick.lanes[1].hp = 0;
         for (int i = 0; i < waveTicks; i++) quick.step();
         assertEquals(9, quick.members.get(1).charges);
         assertEquals(9, quick.members.get(2).charges);
-        quick.surrender(1); quick.reset(1, true);
+        quick.surrender(1);
+        var rows = quick.snapshot("ABCDEF").matchResults();
+        assertEquals(18, rows.getFirst().fishingChances());
+        assertEquals(18, rows.get(1).fishingChances());
+        assertEquals(30, rows.getLast().fishingChances());
+        quick.reset(1, true);
         assertEquals(0, quick.members.get(1).charges);
         assertNull(quick.members.get(1).fishing);
     }
@@ -616,5 +651,15 @@ class TowerDefenseTest {
         assertEquals(gold + 20, game.members.get(1).gold);
         assertEquals(6 - 4, game.members.get(1).charges);
         assertEquals(24.2, DefenseFishing.reward(3), 1e-9);
+        advance(DefenseBalance.DEFAULT.interestTicks() - game.tick);
+        game.surrender(1);
+        var stats = game.snapshot("ABCDEF").matchResults().getFirst();
+        assertEquals(1, stats.catches());
+        assertEquals(6, stats.fishingChances());
+        assertEquals(20 + (gold + 20) * .02, stats.goldEarned(), 1e-9);
+        game.reset(1, true);
+        game.surrender(1);
+        assertEquals(new TowerDefense.MatchStats(1, "Player 1", 0, 0, 0, 0, 0),
+                game.snapshot("ABCDEF").matchResults().getFirst());
     }
 }

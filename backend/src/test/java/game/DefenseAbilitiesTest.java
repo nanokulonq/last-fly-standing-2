@@ -272,6 +272,8 @@ class DefenseAbilitiesTest {
         burn(v, 100);
         assertEquals(2, game.wave);
         assertEquals(72, v.hp);
+        game.surrender(1);
+        assertEquals(3, game.snapshot("ABCDEF").matchResults().getFirst().damageDealt());
     }
 
     @Test void yarikDrivesForThreeSecondsEveryTenSecondsFromHisOwnSpawn() {
