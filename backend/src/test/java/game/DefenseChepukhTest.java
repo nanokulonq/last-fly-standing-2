@@ -79,6 +79,7 @@ class DefenseChepukhTest {
         game.step();
         c.x = CELLS.get(cell).x() + dx;
         c.y = CELLS.get(cell).y() + dy;
+        c.frozenUntil = 0; // A previous Cryocannon hit can double the next shot's damage.
         c.stunUntil = game.tick + 1000;
         game.build(1, game.epoch, 0, cell, type);
         double before = c.hp;
