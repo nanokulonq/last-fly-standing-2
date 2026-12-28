@@ -250,9 +250,50 @@ async function checkTowerBalance() {
     await checkEngineer(editor, original);
     await checkAlchemy(editor, original);
     await checkGreedyMentor(editor, original);
+    await checkElementalSkills(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkElementalSkills(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100000;
+  // A slow Timur is still near the first enemies when his wave starts.
+  balance.elementals.WATER.speed = 20;
+  const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'NONE', speed: 40 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { epoch } = host.room;
+  // Idle towers far from both doors have only the swords to shoot at.
+  for (const cell of [200, 201]) host.send({ type: 'build', epoch, team: 0, cell, tower: 'ELECTRIC_BASIC' });
+  for (const element of ['FIRE', 'FROST', 'WATER']) {
+    host.send({ type: 'buyOrb', epoch, element });
+    host.send({ type: 'useOrb', epoch, element, slot: 0, x: 0, y: 0 });
+  }
+  const samples = c => c.messages.filter(m => m.type === 'defense');
+  const first = await host.wait(c => samples(c).find(m => m.surges?.length), 15000);
+  assert.equal(first.surges[0].radius, 200);
+  const portal = await host.wait(c => c.room.areas[0].portals?.[0], 15000);
+  assert.deepEqual([portal.radius, portal.until - portal.start], [200, 360]);
+  const viewer = await join(host);
+  assert.deepEqual(viewer.room.areas[0].portals, [portal]);
+  assert.ok(viewer.room.frame.surges?.length);
+  const swords = await viewer.wait(c => c.room.areas[0].swords, 15000);
+  assert.deepEqual(swords.map(s => s.cell), [200, 201]);
+  await viewer.wait(c => c.room.areas[0].swords?.some(s => s.hits < 10));
+  await viewer.wait(c => !c.room.areas[0].portals, 15000);
+  // The wave carries victims at 25 units per 50 ms frame, against 2 units on foot.
+  const frames = samples(host);
+  assert.ok(frames.some((m, i) => i && m.tick - frames[i - 1].tick === 3 && m.enemies.some(e => {
+    const prior = !e.summon && frames[i - 1].enemies.find(p => p.id === e.id);
+    return prior && Math.abs(Math.hypot(e.x - prior.x, e.y - prior.y) - 25) < .01;
+  })));
+  host.send({ type: 'surrender' });
 }
 
 async function checkGreedyMentor(editor, original) {

@@ -5,6 +5,7 @@ import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
 import { beamPulse, itemEffects, Steles } from './DefenseItemEffects';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
+import { drawPortals, drawSurges, drawSwords } from './DefenseElementals';
 import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
 import { beerPuddle, scream } from './DefenseRita';
@@ -478,6 +479,9 @@ export class DefenseView {
       }
       layer.resetShots();
       const visualTick = current.tick + mix * 3;
+      drawPortals(layer.fields, area.portals ?? [], visualTick);
+      drawSurges(layer.fields, team, current, previous, mix);
+      drawSwords(layer, g, area.swords ?? [], cells, visualTick);
       layer.beerCells.clear();
       for (let i = (area.beer?.length ?? 0) - 1; i >= 0; i--) {
         const b = area.beer![i];
@@ -723,7 +727,7 @@ export class DefenseView {
           layer.symbol(layer.art.glow, x, y, 3.2, fade * .4);
           continue;
         }
-        rig.tint = enemy.golden ? 0xffc92c : 0xffffff;
+        rig.tint = enemy.golden ? 0xffc92c : enemy.echo ? 0x86cfff : 0xffffff;
         alchemyStatus(g, x, y, size, phase, enemy);
         if (enemy.scared) layer.symbol(layer.art.effects.fear, x + 5 * Math.sin(time * 31 + enemy.id), y - 74 * size,
           .42 * Math.sqrt(size), 1, .12 * Math.sin(time * 23 + enemy.id));
