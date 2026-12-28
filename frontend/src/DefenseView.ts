@@ -390,7 +390,7 @@ export class DefenseView {
       layer.refresh(room, mine === team && area.hp > 0 ? selected : null, now);
       layer.fields.clear();
       if (area.hp) for (const zone of defenseWorld.zones.values()) {
-        if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3, mix);
+        if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3, mix, room.rules.balance.mintPool);
       }
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
@@ -504,7 +504,7 @@ export class DefenseView {
           continue;
         }
         if (mount.element === 'NEUTRAL' || mount.combo === 'MINT' || mount.combo === 'STATUE' || mount.combo === 'CRUCIBLE') {
-          alchemyShot(g, mount.type, cell, end, 1 - fade, beam.stage, beam.critical, beam.burst);
+          alchemyShot(g, mount.type, cell, end, 1 - fade, beam.burst);
           if (fade <= .3 && beam.target >= 0) hits.add(beam.target);
           continue;
         }

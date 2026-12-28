@@ -48,24 +48,11 @@ export function ionArc(g: Graphics, from: Point, to: Point, age: number) {
   g.star(to.x, to.y, 6, 28 * (1-age), 6).fill({ color: shine, alpha: 1-age });
 }
 
-export function alchemyShot(g: Graphics, type: string, from: Point, to: Point, age: number,
-                            stage = 0, critical = false, radius = 0) {
+export function alchemyShot(g: Graphics, type: string, from: Point, to: Point, age: number, radius = 0) {
   const dx = to.x - from.x, dy = to.y - from.y;
-  if (type === 'MINT') {
-    const t = Math.max(0, (age - stage * .036) / .64);
-    if (!t || t >= 1) return;
-    const spread = Math.sin(t * Math.PI) * (stage - 5.5) * 5;
-    const angle = Math.atan2(dy, dx);
-    const x = from.x + dx*t - Math.sin(angle)*spread, y = from.y + dy*t + Math.cos(angle)*spread;
-    g.moveTo(x, y).lineTo(x-dx*.09, y-dy*.09).stroke({ width: 6, color: critical ? 0xff6224 : gold, alpha: .64 });
-    if (critical) g.star(x, y, 7, 22, 10, t*6).fill(0xff8234);
-    g.ellipse(x, y, 4 + 8*Math.abs(Math.cos(t*13)), 14).fill(gold).stroke({ color: dark, width: 3 });
-    g.rect(x-2, y-8, 4, 16).fill(shine);
-    return;
-  }
   const t = Math.min(1, age / .72), alpha = Math.min(1, (1 - age) * 4);
   const x = from.x + dx*t, y = from.y + dy*t;
-  const tint = type === 'ACID' ? 0xb5ff20 : type === 'STATUE' ? 0x93faff : type === 'CRUCIBLE' ? 0xff7423 : 0xd1f343;
+  const tint = type === 'MINT' ? gold : type === 'ACID' ? 0xb5ff20 : type === 'STATUE' ? 0x93faff : type === 'CRUCIBLE' ? 0xff7423 : 0xd1f343;
   if (t === 1) {
     const r = (age - .72) / .28 * (radius || 55);
     for (let i = 0; i < 8; i++) {
@@ -74,7 +61,14 @@ export function alchemyShot(g: Graphics, type: string, from: Point, to: Point, a
     }
     return;
   }
-  if (type === 'NEUTRAL_BASIC') {
+  if (type === 'MINT') {
+    for (let i = 4; i >= 0; i--) {
+      const z = Math.max(0, t - i * .055);
+      const px = from.x + dx*z, py = from.y + dy*z - 66*Math.sin(z * Math.PI);
+      g.circle(px, py, 18 - 3*i).fill(gold).stroke({ width: 2, color: 0xc36a10 });
+      g.circle(px - 5, py - 5, 6 - i).fill(shine);
+    }
+  } else if (type === 'NEUTRAL_BASIC') {
     const h = y - 78 * Math.sin(t * Math.PI), a = tau * t;
     g.moveTo(x, h).lineTo(x+Math.sin(a)*26, h-Math.cos(a)*26).stroke({ width: 13, color: 0xd7fffb });
     g.circle(x+Math.sin(a)*26, h-Math.cos(a)*26, 8).fill(gold);

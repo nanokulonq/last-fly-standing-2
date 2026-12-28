@@ -19,7 +19,7 @@ function stoneInfo(tier: number) {
   return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${tier * 50}% of its bounty whoever kills it.`;
 }
 
-function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripleSkills'], factor = 1, tier = 1) {
+function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool }: DefenseBalance, factor = 1, tier = 1) {
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
@@ -27,7 +27,7 @@ function skillInfo(type: Combo, level: ComboLevel, skills: DefenseBalance['tripl
     case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you 50% extra and deals ${skill} shard damage.`;
     case 'ELECTROLYSIS': return t('Metal Ionization · Lightning chains to up to 5 targets. Each hit pays you 10% of the bounty, up to 50% per enemy. Kill rewards stay intact.');
     case 'ACID': return t`Corrosion · Acid deals ${skill} every 0.5s. Each second increases all incoming damage by 5%, up to 30%. Lasts 3s after leaving.`;
-    case 'MINT': return t`Coinage · Every 10 nearby deaths pay you 20% of their total bounty and trigger 10 coins. Each pierces 3 targets and has a 30% chance to deal +${level.skillDamage}% damage.`;
+    case 'MINT': return t`Golden pool · Every 10 nearby deaths pay you 20% of their total bounty. Waits for the nearest enemy in range, then creates a pool that deals ${formatAmount(level.damage * factor)} physical damage every ${formatAmount(mintPool.intervalSeconds)}s for ${mintPool.durationSeconds}s.`;
     case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
     case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
     case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
@@ -240,7 +240,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const previewId = preview && comboId(preview);
   const selectedId = selected && comboId(selected);
   const balance = room.rules.balance;
-  const describe = (id: Combo) => skillInfo(id, comboLevels(balance, id)[0], balance.tripleSkills);
+  const describe = (id: Combo) => skillInfo(id, comboLevels(balance, id)[0], balance);
   const { fire, burnSeconds, floodPercent, bouncePercent } = balance;
   const levels = tower && levelsFor(balance, tower);
   const current = building && levels?.[building.level - 1];
@@ -350,13 +350,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {t('Elemental Resonance')} · {t('Fire')} +{building.fireResonance}%
               </small>}
               {building.weakness && <small style={{ color: '#f2bcff' }}>{t`Nikon · Weakness ×${building.weakness.stacks}`}</small>}
-              {tower.dual === 'THERMAL' && current ? <small>
+              {combo === 'MINT' && current ? <small>
+                {t('Max pools/s')} {stat(current.attacksPerSecond, speed)}
+              </small> : tower.dual === 'THERMAL' && current ? <small>
                 {t('Frost')} {stat(current.damage * multiplier)} · {t('Fire')} {stat(current.damage * matchup('FIRE'), hotPower)} · {t`${stat(current.attacksPerSecond, speed)} attacks/s`}
               </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
               <small>{t('Attack range')} {(current ?? tower).range}</small>
               {combo === 'MINT' && <small>{t`Metal · ${building.metal ?? 0}/10`}</small>}
               {current && 'skillDamage' in current && combo && <>
-                <small>{skillInfo(combo, current, balance.tripleSkills, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
+                <small>{skillInfo(combo, current, balance, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
                 {'auraRadius' in current && <small>{t`Matching towers within ${current.auraRadius} gain +${current.bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}</small>}
                 {current.effectRadius > 0 && <small>{t('Effect radius')} {current.effectRadius}</small>}
               </>}
@@ -376,7 +378,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnRadius' in next
                 ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
-                <small>{t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
+                <small>{combo === 'MINT' ? t('Max pools/s') + ' ' + stat(next.attacksPerSecond, speed) : t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
                 {!combo && tower.element === 'NEUTRAL' && <small>{t('Philosopher’s Stone')} +{(building.level + 1) * 50}%</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
@@ -404,7 +406,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 onFocus={() => setHovered(id)} onBlur={() => setHovered(undefined)} aria-description={skill}>
                 <kbd>{purchaseKeys[i]}</kbd><img src={towerArt(id ?? category, 1)} alt=""/>
                 <span>{t(tower.label)}
-                  <small>{t`${tower.damage} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small>
+                  <small>{id === 'MINT' ? t`${tower.damage} damage every ${formatAmount(balance.mintPool.intervalSeconds)}s`
+                    : t`${tower.damage} damage · ${formatAmount(60 / tower.reloadTicks)} attacks/s`}</small>
                   {id && <small>{others.map(e => <span key={e} style={{ color: badgeColor(e) }}>
                     {me.unlocked.includes(e) ? '+ ' : '🔒 '}{branchName(e)} </span>)}</small>}
                 </span>

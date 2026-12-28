@@ -1,8 +1,5 @@
 package game;
 
-import java.util.Arrays;
-import java.util.List;
-
 import static game.DefenseContent.*;
 import static game.DefenseMap.*;
 import static game.TowerDefense.*;
@@ -142,52 +139,8 @@ final class DefenseAlchemy {
                 pay(game, t.owner, t.metalValue * .2);
                 t.metalValue = 0;
                 t.metal = 0;
-                t.volleys++;
+                t.pendingPools++;
             }
         }
-    }
-
-    // Aim all ten coins before applying damage. Each pierces the first three living targets on its ray.
-    static boolean volley(TowerDefense game, int team, Lane lane, int cell, Turret t, DefenseBalance.ComboLevel tier) {
-        Cell origin = CELLS.get(cell);
-        if (lane.piercing.length < lane.size) lane.piercing = new long[lane.enemies.length];
-        int count = 0;
-        for (int i = 0; i < lane.size; i++) {
-            Creep c = lane.enemies[i];
-            if (c == null || !c.targetable(game.tick)) continue;
-            double dx = c.x - origin.x(), dy = c.y - origin.y();
-            double d2 = dx * dx + dy * dy;
-            if (d2 <= tier.range() * tier.range())
-                lane.piercing[count++] = (Math.round(d2 * 1_000_000) << 16) | i;
-        }
-        if (count == 0) return false;
-        Arrays.sort(lane.piercing, 0, count);
-        double[] angles = new double[Math.min(10, count)];
-        for (int i = 0; i < angles.length; i++) {
-            Creep aim = lane.enemies[(int) lane.piercing[i] & 0xffff];
-            angles[i] = Math.atan2(aim.y - origin.y(), aim.x - origin.x());
-        }
-        t.volleys--;
-        game.dirty = true;
-        double damage = tier.damage() * t.damagePower();
-        for (int n = 0; n < 10; n++) {
-            double angle = angles[n % angles.length], ux = Math.cos(angle), uy = Math.sin(angle);
-            boolean critical = game.random.nextInt(100) < 30;
-            double amount = critical ? damage * (1 + tier.skillDamage() / 100.0) : damage;
-            int hits = 0;
-            for (int j = 0; j < count && hits < 3; j++) {
-                int slot = (int) lane.piercing[j] & 0xffff;
-                Creep c = lane.enemies[slot];
-                if (c == null || !c.targetable(game.tick)) continue;
-                double x = c.x - origin.x(), y = c.y - origin.y();
-                if (x * ux + y * uy < -1e-8 || Math.abs(x * uy - y * ux) > tier.effectRadius() + 1e-8) continue;
-                game.secondaryHit(team, lane, slot, amount, Element.PHYSICAL, t.owner);
-                hits++;
-            }
-            if (game.shots.size() < TEAMS * CELLS.size())
-                game.shots.add(new Shot(team, cell, -1, origin.x() + tier.range() * ux, origin.y() + tier.range() * uy,
-                        game.tick, 0, List.of(), null, null, false, 0, n + 1, null, null, critical));
-        }
-        return true;
     }
 }
