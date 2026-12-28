@@ -34,10 +34,6 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_PERCENT = 2;
 
-    static double killBounty(int number, int countPerDoor) {
-        return 60 * Math.pow(1.10, number - 1) / countPerDoor;
-    }
-
     enum Element {
         ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NEUTRAL, NONE;
 
@@ -119,7 +115,15 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
         int offspring() { return model.equals(EnemyType.ARTHUR.name()) ? 3 : 0; }
     }
-    record Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
+    record Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier) {
+        Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
+            this(enemy, countPerDoor, intervalTicks, 1);
+        }
+
+        double killBounty(int number, DefenseBalance balance) {
+            return balance.enemyGold() * Math.pow(1.10, number - 1) * goldMultiplier;
+        }
+
         int size() { return countPerDoor * ROUTES.size(); }
         int killCount() { return size() * (1 + enemy.offspring()); }
     }
@@ -136,11 +140,11 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         }
 
         Enemy enemy(Element element, int number, double speed) {
-            return enemy(element, number, speed, DefenseBalance.DEFAULT);
+            return enemy(element, number, speed, DefenseBalance.DEFAULT, 1);
         }
 
-        Enemy enemy(Element element, int number, double speed, DefenseBalance balance) {
-            double hp = balance.enemyHp() * Math.pow(balance.enemyHpMultiplier(), number - 1);
+        Enemy enemy(Element element, int number, double speed, DefenseBalance balance, double hpMultiplier) {
+            double hp = balance.enemyHp() * Math.pow(balance.enemyHpMultiplier(), number - 1) * hpMultiplier;
             if (this == TIMUR) hp *= 2;
             String label = switch (element) {
                 case NONE -> baseName;

@@ -95,7 +95,7 @@ public class GameServer implements WebSocketHandler {
             if (now - peer.window >= 1_000_000_000L) { peer.window = now; peer.messages = 0; }
             int bytes = message.getPayload().readableByteCount();
             boolean large = bytes > 4096;
-            if (++peer.messages > 150 || bytes > 32 * 1024 || (large && !auth.canEditDefense())) {
+            if (++peer.messages > 150 || bytes > 48 * 1024 || (large && !auth.canEditDefense())) {
                 peer.closed = true; peer.output.tryEmitComplete(); return;
             }
             String text = message.getPayloadAsText();

@@ -39,7 +39,10 @@ async function checkTowerBalance() {
   const original = (await balanceRequest(admin)).settings;
   const { balance: draft, waves } = structuredClone(original);
   assert.equal(waves.length, 9);
-  waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25 });
+  assert.equal(draft.enemyGold, 2);
+  assert.ok(waves.every(w => w.hpMultiplier === 1 && w.goldMultiplier === 1));
+  waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25,
+    hpMultiplier: 1.5, goldMultiplier: 0.75 });
   const save = balance => balanceRequest(admin, { balance, waves });
   draft.physical[0].range = 412;
   draft.dual.RAILGUN[3].damage = 310000;
@@ -100,6 +103,7 @@ async function checkTowerBalance() {
     assert.ok((await save(invalid)).failed);
   }
   draft.enemyHp = 310;
+  draft.enemyGold = 3.5;
   draft.enemyHpMultiplier = 1.275;
   draft.interestSeconds = 12;
   for (const interestSeconds of [0, -1, 1.5, 36000000])
@@ -121,6 +125,8 @@ async function checkTowerBalance() {
   // Stay below the non-admin frame limit to exercise the permission check itself.
   await rejected(host, { type: 'saveDefenseSettings', settings: {}, role: 'admin' });
   assert.ok((await save({ ...draft, enemyHp: 1.5 })).failed);
+  for (const enemyGold of [-1, 1000001, '2', null])
+    assert.ok((await save({ ...draft, enemyGold })).failed);
   for (const enemyHpMultiplier of [0.99, 1.1234, 10.001])
     assert.ok((await save({ ...draft, enemyHpMultiplier })).failed);
   for (const [type, rate] of [['water', 0], ['electric', 5.1], ['frost', 1.23], ['fire', undefined]]) {
@@ -134,6 +140,7 @@ async function checkTowerBalance() {
   for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
     { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' }, { element: 'NEUTRAL' },
     { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
+    { hpMultiplier: 0 }, { hpMultiplier: '2' }, { goldMultiplier: -1 }, { goldMultiplier: null },
   ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
     assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
   }
@@ -144,6 +151,7 @@ async function checkTowerBalance() {
   try {
     const full = { balance: draft, waves: Array(128).fill({
       ...waves[0], enemyType: 'ALEXANDER', element: 'ELECTRIC', speed: 101.23456789012345, spawnIntervalSeconds: 1 / 3,
+      hpMultiplier: 2 / 3, goldMultiplier: 4 / 3,
     }) };
     assert.deepEqual((await balanceRequest(admin, full)).settings, full);
     assert.deepEqual((await save(draft)).settings.waves, waves);
@@ -427,9 +435,10 @@ async function checkNikon(editor, original) {
 async function checkArthur(editor, original) {
   const balance = structuredClone(original.balance);
   balance.floodPercent = 100;
+  balance.enemyGold = 10;
   const tower = balance.water[0];
-  tower.damage = balance.enemyHp;
-  const waves = [{ ...original.waves[0], enemyType: 'ARTHUR', countPerDoor: 1 }];
+  tower.damage = balance.enemyHp * 2;
+  const waves = [{ ...original.waves[0], enemyType: 'ARTHUR', countPerDoor: 1, hpMultiplier: 2, goldMultiplier: 2 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
   const host = await open();
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
@@ -444,14 +453,15 @@ async function checkArthur(editor, original) {
   }
   const split = await host.wait(c => c.messages.find(m => m.type === 'defense' && m.enemies.length === 6));
   assert.deepEqual(split.enemies.map(e => e.route).sort(), [0, 0, 0, 1, 1, 1]);
-  assert.ok(split.enemies.every(e => e.small && e.hp === balance.enemyHp / 2));
-  assert.deepEqual(split.shots.map(s => s.bounty), [60, 60]);
+  assert.equal(host.room.enemy.hp, balance.enemyHp * 2);
+  assert.ok(split.enemies.every(e => e.small && e.hp === balance.enemyHp));
+  assert.deepEqual(split.shots.map(s => s.bounty), [20, 20]);
   // Both delayed floods clear the children without extra gold or floating amounts.
   await host.wait(c => c.room.areas[0].kills === 8 && c.messages.some(m =>
     m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(host.room.waveSize, 8);
   assert.ok(host.room.spawnAt > 0);
-  assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 120);
+  assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 40);
   assert.equal(host.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty).length, 2);
 }
 

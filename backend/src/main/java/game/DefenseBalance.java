@@ -7,7 +7,7 @@ import java.util.Map;
 import static game.DefenseContent.*;
 
 /** Installation-wide saved values. A match keeps one immutable snapshot. */
-record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds, int burnSeconds, List<Level> fire,
+record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, int interestSeconds, int burnSeconds, List<Level> fire,
                       List<SkillLevel> water, List<SkillLevel> electric, List<SkillLevel> frost,
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
@@ -16,7 +16,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
-        return new DefenseBalance(75, enemyHpMultiplier, 15, 3, List.of(
+        return new DefenseBalance(75, enemyHpMultiplier, 2, 15, 3, List.of(
                 new Level(10, 3, 360, 180, 175, 3.2),
                 new Level(70, 21, 360, 180, 700, 3.2),
                 new Level(490, 150, 360, 180, 2500, 3.2),
@@ -158,6 +158,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, int interestSeconds
 
     DefenseBalance {
         if (enemyHp < 1 || enemyHp > 1_000_000 || burnSeconds < 1 || burnSeconds > 60 || fire.size() != 4
+                || !(enemyGold >= 0 && enemyGold <= 1_000_000)
                 || interestSeconds < 1 || interestSeconds > Integer.MAX_VALUE / 60
                 || !(enemyHpMultiplier >= 1 && enemyHpMultiplier <= 10)
                 || Math.round(enemyHpMultiplier * 1000) / 1000.0 != enemyHpMultiplier

@@ -135,9 +135,12 @@ function readWaves(data: FormData) {
   const counts = data.getAll('countPerDoor');
   const speeds = data.getAll('speed');
   const intervals = data.getAll('spawnIntervalSeconds');
+  const hp = data.getAll('hpMultiplier');
+  const gold = data.getAll('goldMultiplier');
   return data.getAll('enemyType').map((enemyType, i): WaveDefinition => ({
     enemyType: enemyType as WaveDefinition['enemyType'], element: elements[i] as WaveDefinition['element'],
     countPerDoor: Number(counts[i]), speed: Number(speeds[i]), spawnIntervalSeconds: Number(intervals[i]),
+    hpMultiplier: Number(hp[i]), goldMultiplier: Number(gold[i]),
   }));
 }
 
@@ -215,7 +218,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
     }, options);
     setDrag({ from, to });
   }
-  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)')];
+  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)'), t('HP ×'), t('Gold ×')];
   return <>
     <div className="td-wave-toolbar">
       <span>{drag && drag.to >= 0 ? `${drag.from + 1} → ${drag.to + 1}` : `${t('Waves')} · ${rows.length} / ${maxWaves}`}</span>
@@ -253,6 +256,8 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
         <label><span>{headings[2]}</span><input aria-label={headings[2]} type="number" name="countPerDoor" required min={1} max={256} defaultValue={wave.countPerDoor}/></label>
         <label><span>{headings[3]}</span><input aria-label={headings[3]} type="number" name="speed" required min={Number.MIN_VALUE} step="any" defaultValue={wave.speed}/></label>
         <label><span>{headings[4]}</span><input aria-label={headings[4]} type="number" name="spawnIntervalSeconds" required min={1 / 60} step="any" defaultValue={wave.spawnIntervalSeconds}/></label>
+        <label><span>{headings[5]}</span><input aria-label={t('Enemy HP multiplier')} type="number" name="hpMultiplier" required min={Number.MIN_VALUE} max={10000} step="any" defaultValue={wave.hpMultiplier}/></label>
+        <label><span>{headings[6]}</span><input aria-label={t('Kill gold multiplier')} type="number" name="goldMultiplier" required min={0} max={10000} step="any" defaultValue={wave.goldMultiplier}/></label>
         <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
           onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -313,7 +318,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
         if (invalid) return reveal(invalid);
         const data = new FormData(event.currentTarget);
         const settings = structuredClone(saved);
-        for (const key of ['enemyHp', 'enemyHpMultiplier', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
+        for (const key of ['enemyHp', 'enemyHpMultiplier', 'enemyGold', 'interestSeconds', 'burnSeconds', 'floodPercent', 'bouncePercent'] as const)
           settings[key] = Number(data.get(key));
         for (const key of Object.keys(settings.tripleSkills) as (keyof DefenseBalance['tripleSkills'])[])
           settings.tripleSkills[key] = Number(data.get(key));
@@ -358,7 +363,10 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
               </section>
               <section className="td-general">
                 <h3>{t('Economy')}</h3>
-                <label>{t('Interest interval (s)')}<input type="number" name="interestSeconds" required min={1} max={Math.floor(2147483647 / 60)} defaultValue={saved.interestSeconds}/></label>
+                <div className="td-globals">
+                  <label>{t('Base gold per kill')}<input type="number" name="enemyGold" required min={0} max={1000000} step="any" defaultValue={saved.enemyGold}/></label>
+                  <label>{t('Interest interval (s)')}<input type="number" name="interestSeconds" required min={1} max={Math.floor(2147483647 / 60)} defaultValue={saved.interestSeconds}/></label>
+                </div>
                 <fieldset className="td-orb-costs">
                   <legend>{t('Orb prices by purchase order (gold)')}</legend>
                   <div className="td-globals">
