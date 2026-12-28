@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="180 244 78 92" width="78" height="92">
+<g stroke="#483923" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<g id="legFar">
+<path d="M206 251Q232 249 236 270L232 305Q229 316 215 315L194 312Q185 308 190 295L192 271Q190 256 206 251Z" fill="#77963e"/>
+<path d="M197 300Q209 307 231 301Q242 305 249 315Q253 325 238 330L196 329Q186 325 188 316Z" fill="#91aa48"/>
+<path d="M237 318l6 3M225 320l3 5" fill="none" stroke="#617c39" stroke-width="2.5"/>
+</g>
+</g>
+</svg>

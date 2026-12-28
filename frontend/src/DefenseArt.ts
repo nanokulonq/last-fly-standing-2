@@ -35,7 +35,7 @@ async function parts<T extends string>(prefix: string, names: T[]) {
 
 export const loadDefenseArt = sharedLoad(async () => {
   const [floor, skins, mentor, timur, kirill, shirt, vlad, bruno, dima, andrey, yarik, car, goth, arthur, nikon,
-    vadim, rita, towers, fire, water, frost, lightning, flood, burn, slow, stun, arm, abilities, fishing, items, effects, bottle] = await Promise.all([
+    vadim, rita, chepukh, towers, fire, water, frost, lightning, flood, burn, slow, stun, arm, abilities, fishing, items, effects, bottle] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
       const pair = await flyPair(flies[id].skin);
@@ -57,6 +57,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     parts('td/nikon/', ['wing', 'legback', 'legfront', 'armback', 'torso', 'head', 'head-blink', 'armfront']),
     parts('td/vadim/', ['leg', 'upper', 'lower', 'torso', 'head']),
     parts('td/rita/', ['legleft', 'legright', 'torso', 'wingl', 'wingr', 'details', 'headwalk']),
+    parts('td/chepukh/', ['legfar', 'legnear', 'armfar', 'torso', 'armnear', 'head']),
     Promise.all([...categories, ...comboIds].map(async element => [element, await Promise.all(
       [1, 2, 3, 4].map(level => Assets.load<Texture>(towerArt(element, level))))] as const)),
     Assets.load<Texture>('/assets/td/fire-shot.svg'),
@@ -79,7 +80,7 @@ export const loadDefenseArt = sharedLoad(async () => {
     shots: { FIRE: fire, WATER: water, FROST: frost, ELECTRIC: lightning }, flood, burn, slow, stun,
     timur: walkerParts(timur, 100, 180, 51, 134),
     kirill: walkerParts(kirill, 124, 184, 62, 137, shirt), arm, abilities, fishing, items, effects,
-    vlad, bruno, dima, bottle, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), car, goth, arthur, nikon, vadim, rita,
+    vlad, bruno, dima, bottle, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), car, goth, arthur, nikon, vadim, rita, chepukh,
   };
 });
 export type DefenseArt = Awaited<ReturnType<typeof loadDefenseArt>>;

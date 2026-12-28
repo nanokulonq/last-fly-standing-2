@@ -96,7 +96,7 @@ class DefenseTripleTest {
         game.sell(1, 1, 0, CELL, 1);
         steps(5);
         var lane = game.lanes[0];
-        game.secondaryHit(0, lane, 0, 100, Element.WATER, 1);
+        game.secondaryHit(0, lane, 0, 100, Element.WATER, 1, 0, 0);
         assertTrue(game.frame(true).enemies().getFirst().obsidian());
         c[2].shell = c[0].shell;
         c[2].hp = 100;
@@ -129,9 +129,9 @@ class DefenseTripleTest {
         var zone = game.frame(false).zones().getFirst();
         steps(10);
         var lane = game.lanes[0];
-        game.secondaryHit(0, lane, 1, HP, Element.FIRE, 1);
+        game.secondaryHit(0, lane, 1, HP, Element.FIRE, 1, 0, 0);
         assertTrue(game.frame(false).zones().isEmpty());
-        game.secondaryHit(0, lane, 0, HP, Element.FIRE, 1);
+        game.secondaryHit(0, lane, 0, HP, Element.FIRE, 1, 0, 0);
         var extended = game.frame(false).zones().getFirst();
         assertEquals(1, extended.stacks());
         assertEquals(zone.until() + 30, extended.until());
