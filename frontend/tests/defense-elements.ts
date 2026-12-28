@@ -5,7 +5,7 @@ import { DefenseWalk } from '../src/defenseWalk.mjs';
 import { Fly } from '../src/Fly';
 import { elements, flies, type FlyClass } from '../src/defense';
 
-const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH', 'ARTHUR', 'NIKON', 'VADIM_UA', 'RITA', 'NIKON_CHEPUKH'] as const;
+const models = ['TIMUR', 'MENTOR', 'ALEXANDER', 'KIRILL', 'VLAD', 'DIMA', 'ANDREY', 'YARIK', 'GOTH', 'ARTHUR', 'NIKON', 'VADIM_UA', 'RITA', 'NIKON_CHEPUKH', 'ILYA'] as const;
 const app = new Application();
 await app.init({ width: 1110, height: 150 + models.length * 137, antialias: true, background: '#192321' });
 document.body.appendChild(app.canvas);
@@ -39,6 +39,6 @@ app.ticker.add(clock => {
     const direction = document.querySelector<HTMLInputElement>('#left')!.checked ? -1 : 1;
     walk.move(walk.x + direction * clock.deltaMS * .1, 0);
   }
-  for (const enemy of enemies) enemy.update(time, walk, false, 100, attacking, flash);
+  for (const enemy of enemies) enemy.update(time, walk, false, 100, attacking, flash, { knives: 3 });
 });
 document.querySelector('#status')!.textContent = 'The Engineer and Alchemist columns show enemies without an element. Other columns show the four elements.';

@@ -99,6 +99,7 @@ final class DefenseResonance {
             x = c.x;
             y = c.y;
             links.add(new Link(c.id, x, y));
+            if (c.parry()) break;
             if (extract) DefenseAlchemy.extract(game, c, turret.owner, turret.level);
             else c.stun(game.tick);
             game.secondaryHit(team, lane, target, damage, Element.ELECTRIC, turret.owner, fromX, fromY);

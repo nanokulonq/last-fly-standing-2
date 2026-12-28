@@ -9,10 +9,11 @@ import { YaroslavCar } from './Yaroslav';
 import { quadcopter, vadimWalk } from './DefenseVadim';
 import { ritaWalk } from './DefenseRita';
 import { chepukhWalk } from './DefenseChepukh';
+import { ilyaWalk } from './DefenseIlya';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
-  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil' | 'screamUntil'>;
+  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil' | 'screamUntil' | 'knives'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -185,6 +186,7 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
     case 'VADIM_UA': return vadimWalk(root, art.vadim);
     case 'RITA': return ritaWalk(root, art.rita);
     case 'NIKON_CHEPUKH': return chepukhWalk(root, art.chepukh);
+    case 'ILYA': return ilyaWalk(root, art.ilya);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
