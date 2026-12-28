@@ -46,7 +46,7 @@ final class DefenseEngineer {
         int tick = game.tick;
         if (t.streamTick != tick - 1) t.streamStart = tick;
         t.streamTick = tick;
-        t.direction = angle;
+        t.streamDirection = angle;
         var tier = balance.dual().get(type).get(level);
         int heat = tick - t.streamStart;
         if (heat == HEAT_TICKS) t.coolUntil = tick + COOL_TICKS;
@@ -70,7 +70,7 @@ final class DefenseEngineer {
         Cell origin = CELLS.get(cell);
         int tick = game.tick, range = tier.range();
         boolean rail = t.type.dual() == Dual.RAILGUN;
-        double ux = Math.cos(t.direction), uy = Math.sin(t.direction);
+        double ux = Math.cos(t.streamDirection), uy = Math.sin(t.streamDirection);
         double damage = t.type.damage() * t.damagePower();
         if (rail && lane.piercing.length < lane.size) lane.piercing = new long[lane.enemies.length];
         int count = 0;

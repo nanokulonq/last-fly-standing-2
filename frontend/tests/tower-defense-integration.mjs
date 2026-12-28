@@ -237,6 +237,7 @@ async function checkTowerBalance() {
     assert.deepEqual(host.room.rules.balance, original.balance);
     await checkArthur(editor, original);
     await checkVadim(editor, original);
+    await checkRita(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
     await checkEngineer(editor, original);
@@ -437,6 +438,36 @@ async function checkVadim(editor, original) {
   assert.equal(host.room.areas[0].hp, host.room.rules.goalHp - 2);
   assert.equal(host.room.areas[0].kills, 0);
   assert.equal(host.room.waveSize, 2);
+  await host.close();
+  await spectator.close();
+}
+
+async function checkRita(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100;
+  balance.floodPercent = 0;
+  Object.assign(balance.water[0], { damage: 5, range: 800, attacksPerSecond: 1 });
+  const waves = [{ ...original.waves[0], enemyType: 'RITA', element: 'NONE', countPerDoor: 1, speed: 40 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { cells, paths } = host.room.rules;
+  const door = paths[0][0];
+  const cell = cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < 300);
+  host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  const flights = await host.wait(c => c.room.areas[0].beer, 20000);
+  assert.deepEqual(flights.map(b => b.cell), [cell, cell]);
+  const { impact, until } = flights[0];
+  const cry = host.room.frame.enemies[0].screamUntil;
+  assert.ok(cry > until);
+  await host.wait(c => c.messages.some(m => m.type === 'defense' && m.tick > impact));
+  const spectator = await join(host);
+  assert.deepEqual(spectator.room.areas[0].beer, [flights[1]]);
+  assert.equal(spectator.room.frame.enemies[0].screamUntil, cry);
   await host.close();
   await spectator.close();
 }

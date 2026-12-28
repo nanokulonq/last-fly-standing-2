@@ -7,10 +7,11 @@ import { AlexanderRig } from './MentorFinale';
 import { WalkerFigure } from './KirillDuo';
 import { YaroslavCar } from './Yaroslav';
 import { quadcopter, vadimWalk } from './DefenseVadim';
+import { ritaWalk } from './DefenseRita';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
-  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil'>;
+  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil' | 'screamUntil'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -181,6 +182,7 @@ function dimaDrink(root: Container, actor: WalkerFigure, texture: Texture, step:
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
     case 'VADIM_UA': return vadimWalk(root, art.vadim);
+    case 'RITA': return ritaWalk(root, art.rita);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
