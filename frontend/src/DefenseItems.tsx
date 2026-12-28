@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { elements, elementals, formatAmount, isOrb, itemArt, itemKeys, passive, useDefense,
+import { useRef, useState, type CSSProperties } from 'react';
+import { elements, elementals, formatAmount, isOrb, itemArt, itemKeys, passive, rewards, useDefense,
   type DefenseBalance, type DefenseRoom, type Item, type ItemAim, type Reward } from './defense';
 import { t } from './i18n.mjs';
 import { send } from './store';
@@ -18,6 +18,15 @@ export function itemName(item: Item) {
     case 'ORDER': return t('Teahouse order');
     case 'INJECTION': return t('TRT injection');
     case 'DEPOSITS': return t('Deposit freeze');
+    case 'LOGIC': return t('Boolean logic');
+    case 'KEYCLOAK': return t('Gaycloak');
+    case 'STELE': return t('Stele “Lord, help us survive this deadly love”');
+    case 'ROADMAP': return t('1C roadmap');
+    case 'EXCHANGE': return t('IMOEX exchange');
+    case 'PLATING': return t('Smart plating');
+    case 'CIGAR': return t('Mentor’s cigar');
+    case 'WRENCH': return t('Vlad’s wrench');
+    case 'GEYSERBEAM': return t('Geyserbeam');
     default: return t`${t(elements[item].name)} orb`;
   }
 }
@@ -33,12 +42,22 @@ export function itemDescription(item: Item, s: Settings) {
     case 'ORDER': return t('Upgrade one of your towers by one level for free. Cannot target a max-level tower.');
     case 'INJECTION': return t`Multiply damage and attack speed of your tower by ${s.injectionMultiplier} for ${s.injectionDuration}s. Excludes the Mint. Cooldown ${s.injectionCooldown}s.`;
     case 'DEPOSITS': return t`Pause interest payments. Towers and upgrades cost ${s.discount}% less.`;
+    case 'LOGIC': return t`For ${s.logicDuration}s, each shot of your tower deals ×${s.logicMultiplier} damage with a ${s.logicChance}% chance and none otherwise. Cooldown ${s.logicCooldown}s.`;
+    case 'KEYCLOAK': return t`Lock the shared doors. They take no damage for ${s.keycloakDuration}s. Cooldown ${s.keycloakCooldown}s.`;
+    case 'STELE': return t`Block an empty stretch of road. Enemies must destroy the stele to pass. ${s.steleHp} HP. Cooldown ${s.steleCooldown}s.`;
+    case 'ROADMAP': return t`Applies when dragged into an active slot and occupies it for the whole match. Cuts the shared doors to ${s.roadmapHp} HP and multiplies your kill gold by ${s.roadmapMultiplier}.`;
+    case 'EXCHANGE': return t('Spin the reel and swap this item for a random unclaimed reward in your backpack.');
+    case 'PLATING': return t`Restore ${s.platingHp} HP to the shared doors every ${s.platingInterval}s.`;
+    case 'CIGAR': return t`Fill your map with smoke. All enemies on it are slowed by ${s.cigarSlow}% for ${s.cigarDuration}s. Cooldown ${s.cigarCooldown}s.`;
+    case 'WRENCH': return t`Move your tower to a free cell with all its upgrades. Cooldown ${s.wrenchCooldown}s.`;
+    case 'GEYSERBEAM': return t`Scare enemies within ${s.geyserbeamRadius}. They run back for ${s.geyserbeamDuration}s. Cooldown ${s.geyserbeamCooldown}s.`;
     default: return t`Summon ${t(elementals[item].label)} at the entrance closest to your cursor. Defeat the boss to unlock this element.`;
   }
 }
 
 export function itemKind(item: Item) {
-  return passive(item) ? t('Passive item') : isOrb(item) || item === 'ORDER' || item === 'HANDS'
+  if (item === 'ROADMAP') return t('Special item');
+  return passive(item) ? t('Passive item') : isOrb(item) || item === 'ORDER' || item === 'HANDS' || item === 'EXCHANGE'
     ? t('Single use') : t('Active item');
 }
 
@@ -49,34 +68,39 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
   const [hover, setHover] = useState(-1);
   const tick = useDefense(s => s.tick);
   const hovered = me.inventory[hover];
-  function slotButton(item: Item | null, i: number) {
+  const spinning = me.spin && tick < me.spin.until ? me.spin.item : null;
+  function slotButton(stored: Item | null, i: number) {
+    // Keep the prize secret and in place until the reel stops.
+    const secret = stored !== null && stored === spinning;
+    const item = secret ? null : stored;
+    const fixed = secret || item === 'ROADMAP' && i < 3;
     const key = itemKeys[i];
     const locked = item && me.locked?.includes(item);
     const cooldown = item ? Math.ceil(((me.cooldowns?.[item] ?? 0) - tick) / 60) : 0;
     const label = item ? itemName(item) : t('Empty slot');
     return <button key={i} aria-label={(key || t('Backpack') + ' ' + (i - 2)) + ' · ' + label}
-      aria-pressed={aim?.slot === i} data-over={over === i} data-locked={!!locked} draggable={!!item}
+      aria-pressed={aim?.slot === i} data-over={over === i} data-locked={!!locked} draggable={!!item && !fixed}
       onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)} onFocus={() => setHover(i)} onBlur={() => setHover(-1)}
       onDragStart={e => {
-        if (!item) return;
+        if (!item || fixed) return;
         cancel();
         drag.current = { slot: i, item };
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', item);
         setHover(-1);
       }}
-      onDragOver={e => { if (drag.current) { e.preventDefault(); setOver(i); } }}
+      onDragOver={e => { if (drag.current && !fixed) { e.preventDefault(); setOver(i); } }}
       onDragLeave={() => setOver(-1)}
       onDragEnd={() => { drag.current = null; setOver(-1); }}
       onDrop={e => {
         e.preventDefault();
         const source = drag.current;
-        if (source && source.slot !== i)
+        if (source && source.slot !== i && !fixed)
           send({ type: 'moveItem', epoch: room.epoch, ...source, to: i, other: item ?? '' });
         setOver(-1);
       }}
       onClick={() => { if (key) activate(i); }}>
-      {item ? <img draggable={false} src={itemArt(item)} alt=""/> : <span/>}
+      {item ? <img draggable={false} src={itemArt(item)} alt=""/> : secret ? <i>?</i> : <span/>}
       {key && <kbd>{key}</kbd>}
       {key && (locked || cooldown > 0) && <b>{locked ? '⌛' : cooldown}</b>}
     </button>;
@@ -88,10 +112,11 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
       <div role="group" aria-label={t('Backpack')}>{me.inventory.slice(3).map((item, i) => slotButton(item, i + 3))}</div>
       <small>{t('Backpack')}</small>
     </div>
-    {hovered && !drag.current && <div role="tooltip" className="td-item-tip">
+    {hovered && hovered !== spinning && !drag.current && <div role="tooltip" className="td-item-tip">
       <strong>{itemName(hovered)} · {itemKind(hovered)}</strong>
       {itemDescription(hovered, room.rules.balance.items)}
-      {hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
+      {hovered === 'ROADMAP' ? hover >= 3 && <em>{t('Drag to Z, X or C to apply. This cannot be undone.')}</em>
+        : hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
         : me.locked?.includes(hovered) && <em>{t('Available next wave')}</em>}
     </div>}
   </div>;
@@ -100,18 +125,31 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
 export function RewardPicker({ room, me }: Pick<Props, 'room' | 'me'>) {
   const [hidden, setHidden] = useState(false);
   const full = !me.inventory.includes(null);
+  const packed = !me.inventory.slice(3).includes(null);
   return <section className="td-rewards" data-folded={hidden}>
     <button className="td-reward-title" onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
       {t('Choose a reward')} {hidden ? '▾' : '▴'}
     </button>
     {!hidden && <>
       {full && <p>{t('Free a slot to claim your reward.')}</p>}
-      <div>{me.offer?.map(item => <button key={item} disabled={full}
+      <div>{me.offer?.map(item => <button key={item} disabled={full || item === 'ROADMAP' && packed}
         onClick={() => send({ type: 'chooseItem', item, epoch: room.epoch })}>
         <img src={itemArt(item)} alt=""/><span>{itemKind(item)}</span><strong>{itemName(item)}</strong>
         <small>{itemDescription(item, room.rules.balance.items)}</small>
       </button>)}</div>
     </>}
+  </section>;
+}
+
+/** The server has already drawn the prize. The strip only reveals it. */
+export function ExchangeReel({ spin }: { spin: NonNullable<Player['spin']> }) {
+  const others = rewards.filter(item => item !== spin.item && item !== 'EXCHANGE');
+  const strip = [...Array.from({ length: 24 }, (_, i) => others[(i * 7 + spin.start) % others.length]), spin.item];
+  return <section className="td-reel panel" role="status" aria-label={itemName('EXCHANGE')}
+    style={{ '--spin': `${(spin.until - spin.start) / 60}s`, '--cells': strip.length - 1 } as CSSProperties}>
+    <strong>IMOEX</strong>
+    <svg viewBox="0 0 300 40" aria-hidden="true"><path d="M0 30 25 22 45 33 70 12 95 25 120 8 150 28 175 15 200 32 230 10 260 20 300 4"/></svg>
+    <div><ul>{strip.map((item, i) => <li key={i}><img src={itemArt(item)} alt=""/></li>)}</ul></div>
   </section>;
 }
 
@@ -147,6 +185,18 @@ export function ItemSettings({ saved }: { saved: Settings }) {
       field('torpedoSpeed', t('Flight speed'), 10000, 100), field('torpedoDamage', t('Damage (% max HP)'), 100))}
     {group('INJECTION', field('injectionCooldown', t('Cooldown (s)'), 600), field('injectionDuration', t('Duration (s)'), 600),
       field('injectionMultiplier', t('Damage and attack speed ×'), 12))}
+    {group('LOGIC', field('logicCooldown', t('Cooldown (s)'), 600), field('logicDuration', t('Duration (s)'), 600),
+      field('logicMultiplier', t('Damage ×'), 100), field('logicChance', t('Chance of a boosted shot (%)'), 100, 0))}
+    {group('KEYCLOAK', field('keycloakCooldown', t('Cooldown (s)'), 600), field('keycloakDuration', t('Duration (s)'), 600))}
+    {group('STELE', field('steleCooldown', t('Cooldown (s)'), 600), field('steleHp', t('Stele HP'), 10000))}
+    {group('GEYSERBEAM', field('geyserbeamCooldown', t('Cooldown (s)'), 600), field('geyserbeamDuration', t('Duration (s)'), 60),
+      field('geyserbeamRadius', t('Effect radius'), 5000))}
+    {group('CIGAR', field('cigarCooldown', t('Cooldown (s)'), 600), field('cigarDuration', t('Duration (s)'), 600),
+      field('cigarSlow', t('Slow (%)'), 100, 0))}
+    {group('WRENCH', field('wrenchCooldown', t('Cooldown (s)'), 600))}
+    {group('EXCHANGE', field('exchangeDuration', t('Reel duration (s)'), 10))}
+    {group('PLATING', field('platingInterval', t('Repair interval (s)'), 600), field('platingHp', t('HP restored'), 100))}
+    {group('ROADMAP', field('roadmapHp', t('Doors HP left'), 100), field('roadmapMultiplier', t('Kill gold ×'), 10))}
     {group('COIN', field('coinMultiplier', t('Interest ×'), 10))}
     {group('MEDAL', field('medalSeconds', t('Reduction per tower (s)'), 60, .1, .1),
       field('medalCap', t('Maximum reduction (s)'), 60, .1, .1))}

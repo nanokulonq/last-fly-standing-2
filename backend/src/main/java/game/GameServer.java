@@ -314,7 +314,7 @@ public class GameServer implements WebSocketHandler {
             case "useItem" -> {
                 game.useItem(p.defenseId, integer(m, "epoch"), integer(m, "slot"), m.path("item").asText(),
                         integer(m, "team"), m.has("cell") ? integer(m, "cell") : -1,
-                        m.has("level") ? integer(m, "level") : -1,
+                        m.has("level") ? integer(m, "level") : -1, m.has("to") ? integer(m, "to") : -1,
                         coordinate(m, "x"), coordinate(m, "y"));
                 return;
             }

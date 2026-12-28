@@ -69,16 +69,17 @@ class DefenseItemsTest {
     @Test void rewardsShrinkWithoutRepeatingEvenAfterConsumptionAndWaitForSpace() {
         var items = player.items;
         var seen = EnumSet.noneOf(DefenseItems.Reward.class);
-        for (int i = 0; i < 10; i++) items.cleared(game.random);
-        for (int i = 0; i < 9; i++) {
-            assertEquals(Math.min(3, 9 - i), items.offer.size());
+        int total = DefenseItems.Reward.values().length;
+        for (int i = 0; i <= total; i++) items.cleared(game.random);
+        for (int i = 0; i < total; i++) {
+            assertEquals(Math.min(3, total - i), items.offer.size());
             assertEquals(items.offer.size(), EnumSet.copyOf(items.offer).size());
             for (var option : items.offer) assertFalse(seen.contains(option));
             var selected = items.offer.getFirst();
             game.chooseItem(1, 1, selected.name());
             seen.add(selected);
-            if (selected == HANDS || selected == ORDER)
-                items.slots[java.util.Arrays.asList(items.slots).indexOf(selected)] = null;
+            // Consume every choice, so storage never limits this check.
+            items.slots[java.util.Arrays.asList(items.slots).indexOf(selected)] = null;
         }
         assertTrue(items.offer.isEmpty());
         items.cleared(game.random);
@@ -261,5 +262,281 @@ class DefenseItemsTest {
         assertEquals(0, game.hook(1, second.attempt(), -1, 0).gold());
         game.surrender(1);
         assertEquals(1, game.snapshot("ABCDEF").matchResults().getFirst().catches());
+    }
+
+    private void equip(DefenseItems.Reward... rewards) {
+        for (int i = 0; i < rewards.length; i++) player.items.slots[i] = rewards[i];
+    }
+
+    private void place(double x, double y) { game.useItem(1, 1, 0, "STELE", 0, -1, -1, x, y); }
+
+    private static Random always(int value) {
+        return new Random() {
+            @Override public int nextInt(int bound) { return Math.min(value, bound - 1); }
+        };
+    }
+
+    @Test void booleanLogicSettlesEachShotAtZeroOrFourTimesDamage() {
+        equip(LOGIC);
+        player.unlocked.add(Element.FIRE);
+        steps(OPENING_TICKS + 1);
+        var c = lane.enemies[0];
+        int cell = 0;
+        while (Math.hypot(CELLS.get(cell).x() - c.x, CELLS.get(cell).y() - c.y) > 300) cell++;
+        game.build(1, 1, 0, cell, "FIRE_BASIC");
+        game.build(2, 1, 0, cell == 0 ? 1 : 0, "ELECTRIC_BASIC");
+        lane.towers[cell == 0 ? 1 : 0].disabledUntil = 100000;
+        int other = cell == 0 ? 1 : 0;
+        assertThrows(IllegalArgumentException.class, () -> cast(0, "LOGIC", 0, other, 1));
+        cast(0, "LOGIC", 0, cell, 1);
+        int used = game.tick;
+        game.random = always(99);
+        game.step();
+        assertEquals(10000, c.hp);
+        assertEquals(0, game.shots.getLast().logic());
+        game.random = always(0);
+        while (c.hp == 10000) game.step();
+        assertEquals(10000 - 4 * 10, c.hp, 1e-6);
+        assertEquals(4, game.shots.getLast().logic());
+        while (game.tick < used + 900) game.step();
+        assertEquals(1, lane.towers[cell].damagePower());
+        int target = cell;
+        assertThrows(IllegalArgumentException.class, () -> cast(0, "LOGIC", 0, target, 1));
+        steps(300);
+        cast(0, "LOGIC", 0, cell, 1);
+    }
+
+    @Test void keycloakBlocksExitDamageForFourSeconds() {
+        equip(KEYCLOAK);
+        steps(OPENING_TICKS + 1);
+        for (int i = 0; i < 2; i++) lane.enemies[i].travelTenths = 1e9;
+        cast(0, "KEYCLOAK", 0, -1, -1);
+        steps(240);
+        assertEquals(GOAL_HP, lane.hp);
+        steps(60);
+        assertEquals(GOAL_HP - 2, lane.hp);
+        assertThrows(IllegalArgumentException.class, () -> cast(0, "KEYCLOAK", 0, -1, -1));
+    }
+
+    @Test void steleHoldsItsRouteUntilDestroyed() {
+        equip(STELE);
+        var route = ROUTES.getFirst();
+        double x = route.getFirst().x(), y = route.getFirst().y();
+        assertThrows(IllegalArgumentException.class, () -> place(CELLS.getFirst().x(), CELLS.getFirst().y() - 5000));
+        assertThrows(IllegalArgumentException.class, () -> place(x, y));
+        assertThrows(IllegalArgumentException.class, () -> place(WIDTH / 2.0, TOP));
+        steps(OPENING_TICKS + 1);
+        var c = lane.enemies[0];
+        c.travelTenths = 3000;
+        game.step();
+        assertThrows(IllegalArgumentException.class, () -> place(c.x, c.y));
+        place(x + 60, y + 500);
+        assertEquals(x, lane.walls.getFirst().x, 1e-6);
+        assertTrue(Double.isNaN(lane.walls.getFirst().at[1]));
+        while (c.wall == null) game.step();
+        assertEquals(430, c.distance(), 1e-6);
+        double held = c.y;
+        steps(59);
+        assertEquals(10, lane.walls.getFirst().hp);
+        game.step();
+        assertEquals(9, lane.walls.getFirst().hp);
+        assertTrue(game.frame(true).enemies().getFirst().atGoal());
+        assertEquals(9, game.snapshot("ABCDEF").areas().getFirst().walls().getFirst().hp());
+        assertNull(lane.enemies[1].wall);
+        c.scare(game.tick, 60);
+        steps(60);
+        assertEquals(held - 60, c.y, 1e-6);
+        while (!lane.walls.isEmpty()) game.step();
+        steps(120);
+        assertTrue(c.y > held);
+        assertEquals(GOAL_HP, lane.hp);
+    }
+
+    @Test void centralSteleBlocksBothRoutesAndNeedsSpace() {
+        equip(STELE);
+        place(WIDTH / 2.0, HEIGHT / 2.0);
+        var wall = lane.walls.getFirst();
+        assertEquals(wall.at[0], wall.at[1], 5);
+        assertEquals(WIDTH / 2.0, wall.x, 3);
+        player.items.cooldowns.clear();
+        assertThrows(IllegalArgumentException.class, () -> place(WIDTH / 2.0, HEIGHT / 2.0 + 200));
+        place(WIDTH / 2.0, HEIGHT / 2.0 + 260);
+        assertEquals(2, lane.walls.size());
+    }
+
+    @Test void roadmapEntersTheBackpackThenAppliesForeverAndDoublesOnlyOwnKills() {
+        equip(COIN);
+        player.items.offer = java.util.List.of(ROADMAP);
+        game.chooseItem(1, 1, "ROADMAP");
+        assertEquals(ROADMAP, player.items.slots[3]);
+        assertEquals(GOAL_HP, lane.hp);
+        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 3, "ROADMAP", 0, -1, -1, 0, 0));
+        game.moveItem(1, 1, 3, 4, "ROADMAP", "");
+        assertEquals(GOAL_HP, lane.hp);
+        game.moveItem(1, 1, 4, 0, "ROADMAP", "COIN");
+        assertEquals(5, lane.hp);
+        assertEquals(COIN, player.items.slots[4]);
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 0, 5, "ROADMAP", ""));
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 4, 0, "COIN", "ROADMAP"));
+        steps(OPENING_TICKS + 1);
+        double earned = player.goldEarned;
+        assertEquals(4, game.hit(0, lane, 0, 1e9, Element.PHYSICAL, 1));
+        assertEquals(earned + 4, player.goldEarned, 1e-9);
+        assertEquals(2, game.hit(0, lane, 1, 1e9, Element.PHYSICAL, 2));
+        lane.hp = 3;
+        game.members.get(2).items.slots[3] = ROADMAP;
+        game.moveItem(2, 1, 3, 0, "ROADMAP", "");
+        assertEquals(3, lane.hp);
+    }
+
+    @Test void exchangeReplacesItselfWithAnUnclaimedRewardInTheBackpack() {
+        equip(COIN, EXCHANGE);
+        player.items.cleared(game.random);
+        for (int i = 0; i < 40; i++) {
+            player.items.slots[1] = EXCHANGE;
+            java.util.Arrays.fill(player.items.slots, 3, 12, null);
+            var before = player.items.offer;
+            try {
+                cast(1, "EXCHANGE", 0, -1, -1);
+            } catch (IllegalArgumentException exhausted) {
+                assertEquals(17, i);
+                assertEquals(EXCHANGE, player.items.slots[1]);
+                return;
+            }
+            var prize = player.items.slots[3];
+            assertNull(player.items.slots[1]);
+            assertNotEquals(EXCHANGE, prize);
+            assertEquals(prize, player.items.spin.item());
+            assertEquals(game.tick + 180, player.items.spin.until());
+            assertFalse(player.items.offer.contains(prize));
+            if (!before.contains(prize)) assertEquals(before, player.items.offer);
+        }
+        fail();
+    }
+
+    @Test void exchangeUsesItsOwnSlotWhenTheBackpackIsFullAndNeverForcesTheRoadmap() {
+        for (int seed = 0; seed < 60; seed++) {
+            var items = new DefenseItems.Inventory();
+            java.util.Arrays.fill(items.slots, COIN);
+            items.slots[2] = EXCHANGE;
+            items.exchange(2, 0, 60, new Random(seed));
+            assertNotNull(items.slots[2]);
+            assertNotEquals(ROADMAP, items.slots[2]);
+        }
+    }
+
+    @Test void platingRepairsOnlyWhileEquippedUpToFullHealth() {
+        equip(PLATING);
+        lane.hp = 98;
+        steps(599);
+        assertEquals(98, lane.hp);
+        game.step();
+        assertEquals(99, lane.hp);
+        game.moveItem(1, 1, 0, 3, "PLATING", "");
+        for (var c : lane.enemies) if (c != null) c.stunUntil = 100000;
+        steps(600);
+        assertEquals(99, lane.hp);
+        equip(PLATING);
+        player.items.slots[3] = null;
+        player.items.locked.clear();
+        lane.hp = GOAL_HP;
+        steps(600);
+        assertEquals(GOAL_HP, lane.hp);
+    }
+
+    @Test void cigarSlowsTheWholeOwnMapForTenSeconds() {
+        equip(CIGAR);
+        steps(OPENING_TICKS + 1);
+        var c = lane.enemies[0];
+        var foreign = game.lanes[1].enemies[0];
+        cast(0, "CIGAR", 0, -1, -1);
+        double before = c.distance(), other = foreign.distance();
+        steps(600);
+        assertEquals(before + 420, c.distance(), 1e-6);
+        assertEquals(other + 600, foreign.distance(), 1e-6);
+        game.step();
+        assertEquals(before + 421, c.distance(), 1e-6);
+    }
+
+    @Test void wrenchMovesTheSameTowerWithItsUpgradesAndChecksPlacement() {
+        equip(WRENCH);
+        player.unlocked.addAll(EnumSet.allOf(Element.class));
+        game.build(1, 1, 0, 0, "MINT");
+        game.upgrade(1, 1, 0, 0, 1);
+        game.build(2, 1, 0, 1, "ELECTRIC_BASIC");
+        var mint = lane.towers[0];
+        mint.metal = 7;
+        int gold = player.gold;
+        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 0, "WRENCH", 0, 0, 2, 1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 0, "WRENCH", 0, 1, 1, 5, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> cast(0, "WRENCH", 0, 0, 2));
+        game.useItem(1, 1, 0, "WRENCH", 0, 0, 2, 5, 0, 0);
+        assertNull(lane.towers[0]);
+        assertSame(mint, lane.towers[5]);
+        assertEquals(2, mint.level);
+        assertEquals(7, mint.metal);
+        assertTrue(lane.mints.get(5) && !lane.mints.get(0));
+        assertEquals(gold, player.gold);
+        player.items.cooldowns.clear();
+        int far = CELLS.size() - 1;
+        game.build(1, 1, 0, 2, "THERMAL");
+        game.build(1, 1, 0, far, "THERMAL");
+        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 0, "WRENCH", 0, far, 1, 3, 0, 0));
+        assertNotNull(lane.towers[far]);
+        assertTrue(player.items.cooldowns.isEmpty());
+        // Its own old cell never blocks a short move.
+        game.useItem(1, 1, 0, "WRENCH", 0, far, 1, far - 1, 0, 0);
+        assertNotNull(lane.towers[far - 1]);
+    }
+
+    @Test void geyserbeamTurnsCoveredEnemiesBackAndRespectsImmunity() {
+        equip(GEYSERBEAM);
+        steps(OPENING_TICKS + 1 + 400);
+        var c = lane.enemies[0];
+        double before = c.distance(), other = lane.enemies[1].distance();
+        game.useItem(1, 1, 0, "GEYSERBEAM", 0, -1, -1, c.x, c.y);
+        game.step();
+        assertTrue(game.frame(true).enemies().getFirst().scared());
+        steps(300);
+        assertEquals(before + 1 - 300, c.distance(), 1e-6);
+        assertEquals(other + 301, lane.enemies[1].distance(), 1e-6);
+        game.step();
+        assertEquals(before + 2 - 300, c.distance(), 1e-6);
+        c.scare(game.tick, 300);
+        steps(300);
+        assertEquals(0, c.distance());
+        // Fear interrupts an attack on the exit.
+        c.travelTenths = 1e9;
+        steps(2);
+        assertTrue(c.attackAt > 0);
+        c.scare(game.tick, 60);
+        steps(60);
+        assertEquals(0, c.attackAt);
+        assertEquals(GOAL_HP, lane.hp);
+        c.applyDamage(c.hp * .6, game.tick, null);
+        assertTrue(c.controlImmune(game.tick));
+        double boosted = c.distance();
+        c.scare(game.tick, 60);
+        game.step();
+        assertTrue(c.distance() > boosted);
+    }
+
+    @Test void olderSavesReceiveNewItemDefaults(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        var file = directory.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(settings, '$.items', json('{"honeyCooldown":30,
+                    "honeyDuration":10,"honeyRadius":123,"honeySpeed":1400,"honeySlow":60,"honeyVulnerability":25,
+                    "coinMultiplier":2,"medalSeconds":0.5,"medalCap":5.0,"rodChance":50,"torpedoCooldown":30,
+                    "torpedoRadius":320,"torpedoSpeed":1200,"torpedoDamage":15,"injectionCooldown":45,
+                    "injectionDuration":15,"injectionMultiplier":4,"discount":15}'))""");
+        }
+        var database = new AuthDatabase(file);
+        var items = database.initialDefenseSettings.balance().items();
+        database.close();
+        assertEquals(123, items.honeyRadius());
+        assertEquals(4, items.logicMultiplier());
+        assertEquals(360, items.geyserbeamRadius());
     }
 }
