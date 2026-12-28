@@ -241,6 +241,7 @@ async function checkTowerBalance() {
     await checkArthur(editor, original);
     await checkVadim(editor, original);
     await checkRita(editor, original);
+    await checkZhabych(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
     await checkEngineer(editor, original);
@@ -475,6 +476,36 @@ async function checkRita(editor, original) {
   await spectator.close();
 }
 
+async function checkZhabych(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 10000;
+  Object.assign(balance.water[0], { damage: 1, range: 800, attacksPerSecond: 3 });
+  const waves = [{ ...original.waves[0], enemyType: 'NSVI_ZHABYCH', element: 'NONE', countPerDoor: 1, speed: 10 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  for (const cell of [2, 3])
+    host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  const beamAt = await host.wait(c => c.room.areas[0].towers[0]?.beamAt, 32000);
+  const spectator = await join(host);
+  const towers = c => c.room.areas[0].towers;
+  assert.deepEqual(towers(spectator).map(t => t.beamAt), [beamAt, beamAt]);
+  const ghosts = spectator.room.frame.enemies.filter(e => e.ghostUntil);
+  assert.equal(ghosts.length, 2);
+  assert.ok(ghosts.every(e => e.invulnerable && e.ghostUntil === beamAt - 120));
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' &&
+    m.shots.some(s => s.cell >= 0 && s.target === ghosts[0].id)));
+  await spectator.wait(c => towers(c)[0].disabledUntil);
+  assert.deepEqual(towers(spectator).map(t => t.disabledUntil), [beamAt + 360, beamAt + 360]);
+  assert.ok(!spectator.room.frame.enemies.some(e => e.ghostUntil));
+  await host.close();
+  await spectator.close();
+}
+
 async function checkNikon(editor, original) {
   const balance = structuredClone(original.balance);
   balance.floodPercent = 0;
@@ -692,7 +723,7 @@ try {
   assert.deepEqual(matchResults.map(p => p.id), [originalId, guest.id]);
   assert.ok(matchResults.every(p => p.damageDealt > 0 && p.goldEarned > 0 && p.catches === 0 && p.fishingChances === 6));
   spectator.send({ type: 'class', class: 'AQUARIUS' });
-  await guest.wait(c => c.room.players[1].flyClass === 'AQUARIUS');
+  await guest.wait(c => c.room.state === 'DEFEAT' && c.room.players.find(p => p.id === spectator.id)?.flyClass === 'AQUARIUS');
   assert.deepEqual(guest.room.matchResults, matchResults);
   guest.send({ type: 'start' });
   await spectator.wait(c => c.room.epoch > epoch);
