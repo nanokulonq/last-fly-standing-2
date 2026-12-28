@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="225" viewBox="210 0 220 225">
+<defs>
+ <linearGradient id="skin" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#ffd3aa"/><stop offset="1" stop-color="#eaa176"/></linearGradient>
+ <linearGradient id="hair" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ead09a"/><stop offset="1" stop-color="#b88e56"/></linearGradient>
+</defs>
+<g id="head" stroke="#302728" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+ <!-- Oversized head, fair skin, blond messy hair and relaxed expression -->
+ <path d="M245 110Q229 94 222 114Q218 138 245 151M395 110Q411 94 418 114Q422 138 395 151" fill="#e9a47c"/>
+ <path d="M240 101Q240 51 272 36Q320 9 368 36Q400 51 400 101L394 153Q386 188 360 203Q320 225 280 203Q254 188 246 153Z" fill="url(#skin)"/>
+ <path d="M252 142Q256 176 276 185M388 142Q384 176 364 185" stroke="#d69272" stroke-width="3" fill="none"/>
+ <path d="M240 115Q225 95 235 74Q220 66 242 45Q236 31 266 25Q270 7 298 16Q313 1 338 15Q357 3 370 23Q397 20 406 42Q425 54 412 70Q422 92 400 115L393 92Q377 85 373 65Q347 53 332 75Q316 66 322 51Q296 79 269 68Q259 91 247 93Z" fill="url(#hair)" stroke="#654934"/>
+ <path d="M252 59Q265 33 292 34M275 52Q295 27 322 32M321 51Q338 28 357 36M373 50Q397 52 401 73" fill="none" stroke="#f9e2b4" stroke-width="6"/>
+ <path d="M262 116Q279 106 293 115M347 115Q361 106 378 116" stroke="#9e704e" stroke-width="6" fill="none"/>
+ <path d="M263 130Q278 139 293 130M347 130Q362 139 377 130" stroke="#543a37" stroke-width="4.5" fill="none"/>
+ <path d="M318 133L312 152Q320 157 328 152" stroke="#b9785e" stroke-width="3.5" fill="none"/>
+ <path d="M306 175Q320 181 334 175" stroke="#92594f" stroke-width="4.5" fill="none"/>
+ <ellipse cx="268" cy="155" rx="12" ry="5" fill="#ed967f" stroke="none" opacity=".65"/>
+ <ellipse cx="372" cy="155" rx="12" ry="5" fill="#ed967f" stroke="none" opacity=".65"/>
+</g>
+</svg>

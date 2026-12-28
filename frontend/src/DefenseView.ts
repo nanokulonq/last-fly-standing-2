@@ -9,6 +9,7 @@ import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
 import { beerPuddle, scream } from './DefenseRita';
 import { Knives } from './DefenseIlya';
+import { flightTilt, goldenBeam } from './DefenseZhabych';
 import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
@@ -28,8 +29,10 @@ function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number)
   let target: Enemy | undefined, nearest = Infinity;
   for (const enemy of enemies.values()) {
     if (enemy.hp <= 0 || enemy.unit === 'EGG') continue;
+    if (target?.ghostUntil && !enemy.ghostUntil) continue;
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
-    if (distance > range || distance >= nearest) continue;
+    const priority = enemy.ghostUntil && !target?.ghostUntil;
+    if (distance > range || (!priority && distance >= nearest)) continue;
     target = enemy;
     nearest = distance;
   }
@@ -296,17 +299,18 @@ export class AreaView extends Container {
     }
   }
 
-  animateTowers(now: number, dt: number) {
+  animateTowers(now: number, dt: number, hasGhost: boolean) {
     for (const mount of this.mounts.values()) {
       const { base, head, range, born, fired } = mount;
       const age = born === 0 ? 1 : Math.min(1, (now - born) / 320);
       const rise = 1 - (1 - age) ** 3 + .11 * Math.sin(age * Math.PI);
       if (age < 1) this.overlay.circle(base.x, base.y, 30 + 40 * age)
         .stroke({ width: 4, color: colors[this.team], alpha: 1 - age });
-      if (mount.direction !== undefined) head.rotation = mount.direction;
+      if (mount.direction !== undefined && !hasGhost) head.rotation = mount.direction;
       else if (now - fired >= BEAM_MS) {
         const enemy = nearestTarget(base, this.enemies, range);
-        if (enemy) head.rotation = turn(head.rotation, Math.atan2(enemy.y - base.y, enemy.x - base.x), dt);
+        if (mount.direction !== undefined && !enemy?.ghostUntil) head.rotation = mount.direction;
+        else if (enemy) head.rotation = turn(head.rotation, Math.atan2(enemy.y - base.y, enemy.x - base.x), dt);
       }
       base.scale.set(rise);
       head.scale.set(rise * (1 - .2 * Math.max(0, 1 - (now - fired) / BEAM_MS)), rise);
@@ -381,8 +385,10 @@ export class DefenseView {
       layer.prior.clear();
       if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
       let spawning = room.spawnAt > 0;
+      let hasGhost = false;
       for (const enemy of current.enemies) if (enemy.team === team) {
         enemies.set(enemy.id, enemy);
+        if (enemy.ghostUntil) hasGhost = true;
         const path = paths[enemy.route], door = path[0];
         if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
         // Shots and rigs share the same interpolated position between server samples.
@@ -396,6 +402,11 @@ export class DefenseView {
         walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
         if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
+        if (room.enemyTypes[enemy.wave]?.model === 'NSVI_ZHABYCH' && prior) {
+          const dx = enemy.x - prior.x, dy = enemy.y - prior.y;
+          const lean = dx / (Math.hypot(dx, dy) || 1) * flightTilt;
+          walk.rotation += (lean - walk.rotation) * (1 - Math.exp(-5 * dt));
+        }
       }
       layer.resetCrowd(room.spawnAt ? 0 : room.wave);
       const flash = layer.ward.update(time, area.hp, spawning);
@@ -630,7 +641,7 @@ export class DefenseView {
           }
         }
       }
-      layer.animateTowers(now, dt);
+      layer.animateTowers(now, dt, hasGhost);
       for (const jet of current.jets ?? []) {
         if (jet.team !== team) continue;
         const mount = layer.mounts.get(jet.cell);
@@ -640,14 +651,14 @@ export class DefenseView {
         drawJet(g, cells[jet.cell], jet, tier.range, tier.effectRadius, mount.combo === 'FLAMETHROWER', time);
       }
       for (const tower of area.towers) {
-        const { weakness, disabledUntil, phase, phaseUntil, resonance, fireResonance } = tower;
+        const { weakness, disabledUntil, beamAt, phase, phaseUntil, resonance, fireResonance } = tower;
         if (tower.type === 'MINT') metalGauge(g, cells[tower.cell].x, cells[tower.cell].y, tower.metal ?? 0);
         if (tower.injectionUntil && tower.injectionUntil > current.tick) {
           const p = cells[tower.cell];
           g.circle(p.x, p.y, 54).stroke({ color: 0x7affbb, width: 5 + Math.sin(time * 8) * 2 });
           this.label('×' + room.rules.balance.items.injectionMultiplier, ox + p.x, oy + p.y + 48, 0x7affbb);
         }
-        if (!weakness && !disabledUntil && !phase && !resonance && !fireResonance) continue;
+        if (!weakness && !disabledUntil && !beamAt && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
         if (phase && phaseUntil)
           phaseRing(g, x, y, elements[phase].color, (phaseUntil - current.tick - mix * 3) / 300);
@@ -667,6 +678,7 @@ export class DefenseView {
             .stroke({ color: 0xd895ff, width: 6 });
           this.label(`↓${weakness.stacks}`, ox + x, oy + y - 38, 0xf2bcff);
         }
+        if (beamAt) goldenBeam(g, x, y, beamAt - visualTick);
       }
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;
@@ -675,15 +687,15 @@ export class DefenseView {
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        const large = boss || wave.model === 'RITA' || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = boss || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
           vadimEgg(g, x, y, phase);
           continue;
         }
-        if (boss) layer.bossAbility(enemy, x, y, phase, cells, current.tick + mix * 3);
-        else layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, current.tick + mix * 3, phase);
+        if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
+        else if (!enemy.ghostUntil) layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, visualTick, phase);
         if (enemy.hp <= 0) continue;
         const rig = layer.enemyRig(poolKey(enemy), wave);
         rig.visible = true;
@@ -701,8 +713,16 @@ export class DefenseView {
           shown = { ...enemy, knives: knives.visible(time) };
         }
         rig.update(phase, walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
-          enemy.atGoal || (x === goal.x && y === goal.y), flash, shown, current.tick + mix * 3);
+          !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : shown, visualTick);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
+        rig.alpha = 1;
+        if (enemy.ghostUntil) {
+          const fade = Math.max(0, Math.min(1, (enemy.ghostUntil - visualTick) / 18));
+          rig.tint = 0x85eaff;
+          rig.alpha = (.56 + .09 * Math.sin(phase * 9)) * fade;
+          layer.symbol(layer.art.glow, x, y, 3.2, fade * .4);
+          continue;
+        }
         rig.tint = enemy.golden ? 0xffc92c : 0xffffff;
         alchemyStatus(g, x, y, size, phase, enemy);
         if (enemy.scared) layer.symbol(layer.art.effects.fear, x + 5 * Math.sin(time * 31 + enemy.id), y - 74 * size,
