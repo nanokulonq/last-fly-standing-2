@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[DefenseRitaTest](../backend/src/test/java/game/DefenseRitaTest.java) covers cooldowns, tower selection, sale, overlap, expiry, random targeting, misses, manual aim, damage credit, Boolean logic, smoke and fear during the one-time speed and protection window. The isolated TD socket suite checks wave editing and a spectator joining during the boost and puddle. In a temporary Rita wave check the boss-sized walk in both directions, the bottle arc, foam, missed shots and two seconds of sound waves followed by the remaining gold guard.
+
 For [TD match statistics](tower-defense.md#match-statistics), simulation tests cover damage attribution, overkill, shields, earnings, rod rescues, skipped and capped charges, elimination, offline seats and reset. The TD socket suite checks frozen results from a spectator across a class change and replay. In a browser check both languages, narrow screens, full rooms, local row highlighting and surrender before the first wave.
 
 Check the [TD lobby guide](tower-defense.md#presentation-and-controls) as host and guest in both languages and at narrow width. Compare the unfiltered tower list to the room catalog, check a branch filter against its build menu and inspect every enemy, elemental, reward and orb for artwork and skill text. Check keyboard scrolling, Escape, reopening on Basics and starting training with the guest guide open.

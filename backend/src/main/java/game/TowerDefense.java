@@ -85,7 +85,9 @@ final class TowerDefense {
         int logicUntil, logic = 1, movedAt;
         double metalValue;
         int streamStart, streamTick = -1, coolUntil;
-        double direction = -Math.PI / 2;
+        double direction = -Math.PI / 2, streamDirection;
+        Creep beerTarget;
+        boolean missedStream;
         double readyAt;
         int readyTick = -1;
         final BitSet fireHits = new BitSet();
@@ -204,7 +206,7 @@ final class TowerDefense {
         double hp;
         int attackAt, segment;
         int stunUntil, slowUntil, iceTicks, frozenUntil;
-        private int bottleUntil, fearUntil;
+        private int bottleUntil, screamUntil, fearUntil;
         Stele wall;
         int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
@@ -362,7 +364,8 @@ final class TowerDefense {
             if (tick > bottleUntil) {
                 double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
                 speed = Math.min(speed, 10 - .5 * gilding);
-                step = speed * honeySpeed * (unit != null || driving(tick) ? 2 : 1);
+                double multiplier = unit != null || driving(tick) ? 2 : tick <= screamUntil ? 1.5 : 1;
+                step = speed * honeySpeed * multiplier;
             }
             Stele blocked = null;
             if (fleeing) flee(step, walls);
@@ -439,6 +442,7 @@ final class TowerDefense {
             if (invulnerable(tick)) return false;
             if (tick < frozenUntil) damage *= 2;
             if (tick < acidUntil) damage *= 1 + .05 * corrosion;
+            if (tick < screamUntil) damage *= .5;
             // Each projectile or effect resolves once per victim, after all damage bonuses.
             if (boss(Element.PHYSICAL)) damage = Math.min(damage, summon.hitLimit);
             if (attacker != null) attacker.damageDealt += Math.min(hp, damage);
@@ -448,6 +452,8 @@ final class TowerDefense {
                 if (hp < summon.maxHp * 1e-12) hp = 0;
                 return hp <= 0;
             }
+            if (model == EnemyType.RITA && screamUntil == 0 && damage > 0 && hp > 0 && hp <= maxHp() * .5)
+                screamUntil = tick + 15 * 60;
             if (model == EnemyType.DIMA && bottleUntil == 0 && damage > 0 && hp > 0 && hp < maxHp() * .5) {
                 clearEffects();
                 bottleUntil = tick + 3 * 60;
@@ -496,6 +502,7 @@ final class TowerDefense {
         int waveSize;
         final Map<Integer, Integer> bossKillsLeft = new HashMap<>();
         final List<Cast> casts = new ArrayList<>();
+        final DefenseBeer beer = new DefenseBeer();
         final List<Creep> bosses = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
         final List<Creep> launches = new ArrayList<>();
@@ -536,6 +543,7 @@ final class TowerDefense {
             for (Turret turret : towers) if (turret != null) turret.weakness = null;
             bosses.clear();
             casts.clear();
+            beer.clear();
             bossKillsLeft.clear();
             Arrays.fill(enemies, null);
             floods.clear();
@@ -1169,18 +1177,23 @@ final class TowerDefense {
         checkWave();
     }
 
-    private void laser(Lane lane, Creep bruno) {
+    private static int nearestTower(Lane lane, Creep source) {
         double nearest = Double.POSITIVE_INFINITY;
-        bruno.laserCell = -1;
+        int target = -1;
         for (int i = 0; i < lane.towers.length; i++) {
             if (lane.towers[i] == null) continue;
             Cell cell = CELLS.get(i);
-            double distance = Math.hypot(cell.x() - bruno.x, cell.y() - bruno.y);
+            double distance = Math.hypot(cell.x() - source.x, cell.y() - source.y);
             if (distance < nearest) {
                 nearest = distance;
-                bruno.laserCell = i;
+                target = i;
             }
         }
+        return target;
+    }
+
+    private void laser(Lane lane, Creep bruno) {
+        bruno.laserCell = nearestTower(lane, bruno);
         if (bruno.laserCell >= 0) {
             Turret tower = lane.towers[bruno.laserCell];
             tower.disabledUntil = Math.max(tower.disabledUntil, tick + 180);
@@ -1215,6 +1228,38 @@ final class TowerDefense {
         return false;
     }
 
+    private int selectTarget(Lane lane, Cell cell, Turret turret, boolean drunk, boolean ready) {
+        int target = -1, count = 0;
+        double nearest = Double.POSITIVE_INFINITY;
+        Creep lock = drunk ? turret.beerTarget : turret.locked;
+        for (int slot = 0; slot < lane.size; slot++) {
+            Creep creep = lane.enemies[slot];
+            if (creep == null || !creep.targetable(tick)) continue;
+            double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
+            double distance = dx * dx + dy * dy;
+            if (distance > turret.type.range() * turret.type.range()) continue;
+            if (drunk && ready) {
+                // Reservoir sampling gives every eligible enemy equal odds without a per-shot list.
+                if (++count == 1 || random.nextInt(count) == 0) target = slot;
+            } else if (creep == lock) {
+                return slot;
+            } else if (distance < nearest) {
+                target = slot;
+                nearest = distance;
+            }
+        }
+        return target;
+    }
+
+    private void miss(int team, int cell, Turret turret, Creep aim) {
+        if (shots.size() >= TEAMS * CELLS.size()) return;
+        Cell origin = CELLS.get(cell);
+        double angle = aim == null ? turret.direction : Math.atan2(aim.y - origin.y(), aim.x - origin.x());
+        double distance = aim == null ? turret.type.range() : Math.hypot(aim.x - origin.x(), aim.y - origin.y());
+        shots.add(new Shot(team, cell, -2, origin.x() + distance * Math.cos(angle + .35),
+                origin.y() + distance * Math.sin(angle + .35), tick, 0, List.of(), null, null));
+    }
+
     private void fight(int team, Lane lane) {
         boolean occupied = false;
         for (int slot = 0; slot < lane.size; slot++) {
@@ -1225,6 +1270,13 @@ final class TowerDefense {
             if (tick <= lane.smokeUntil && tick > creep.bottleUntil)
                 creep.honeySpeed *= 1 - content.balance().items().cigarSlow() / 100.0;
             creep.advance(tick, lane.walls);
+            if (creep.model == EnemyType.RITA && (tick - creep.spawnedAt) % 600 == 0) {
+                int cell = nearestTower(lane, creep);
+                if (cell >= 0) {
+                    lane.beer.launch(creep, cell, tick);
+                    dirty = true;
+                }
+            }
             if (creep.model == EnemyType.VADIM_UA && creep.unit == null) {
                 int age = tick - creep.spawnedAt;
                 if (age % (3 * 60) == 0) lane.launch(creep, tick, VadimUnit.DRONE);
@@ -1234,6 +1286,7 @@ final class TowerDefense {
                 laser(lane, creep);
             if (creep.targetable(tick)) occupied = true;
         }
+        lane.beer.step(tick);
         // Defer compaction until every existing enemy has moved exactly once.
         if (!lane.launches.isEmpty()) {
             lane.makeRoom(lane.launches.size());
@@ -1304,6 +1357,7 @@ final class TowerDefense {
         }
         if (turret.disabledUntil > tick || turret.coolUntil > tick) return;
         boolean ready = turret.readyAt <= tick;
+        boolean drunk = lane.beer.covers(i, tick);
         if (turret.manualAim()) {
             if (!ready && turret.type.dual() == Dual.RAILGUN) return;
             var tier = content.balance().dual().get(turret.type.dual()).get(turret.level - 1);
@@ -1311,6 +1365,17 @@ final class TowerDefense {
                 turret.reload(tick);
                 rollLogic(turret);
             }
+            if (!drunk) {
+                turret.streamDirection = turret.direction;
+                turret.missedStream = false;
+            } else if (ready) {
+                int slot = selectTarget(lane, cell, turret, true, true);
+                Creep aim = slot < 0 ? null : lane.enemies[slot];
+                turret.streamDirection = aim == null ? turret.direction : Math.atan2(aim.y - cell.y(), aim.x - cell.x());
+                turret.missedStream = random.nextBoolean();
+                if (turret.missedStream) miss(team, i, turret, aim);
+            }
+            if (turret.missedStream) return;
             DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready);
             resolveShards(team, lane);
             return;
@@ -1318,28 +1383,25 @@ final class TowerDefense {
         if (turret.type.dual() == Dual.MINT && turret.pendingPools == 0) return;
         boolean stream = turret.type.dual() == Dual.FLAMETHROWER;
         if (!occupied || !ready && !(stream && turret.streamTick == tick - 1)) return;
-        int target = -1, locked = -1;
-        double nearest = Double.POSITIVE_INFINITY;
-        for (int slot = 0; slot < lane.size; slot++) {
-            Creep creep = lane.enemies[slot];
-            if (creep == null || !creep.targetable(tick)) continue;
-            double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
-            double distance = dx * dx + dy * dy;
-            if (distance > turret.type.range() * turret.type.range()) continue;
-            if (creep == turret.locked) locked = slot;
-            if (distance < nearest) {
-                target = slot;
-                nearest = distance;
-            }
-        }
-        if (locked >= 0) target = locked;
-        turret.locked = null;
+        int target = selectTarget(lane, cell, turret, drunk, ready);
+        if (!drunk) turret.locked = null;
+        turret.beerTarget = null;
         if (target < 0) return;
         Creep creep = lane.enemies[target];
-        if (turret.targeting == Targeting.FIRST) turret.locked = creep;
+        if (drunk && stream) turret.beerTarget = creep;
+        if (!drunk && turret.targeting == Targeting.FIRST) turret.locked = creep;
         if (ready) {
             turret.reload(tick);
             rollLogic(turret);
+            if (drunk && random.nextBoolean()) {
+                if (turret.type.dual() == Dual.MINT) {
+                    turret.pendingPools--;
+                    dirty = true;
+                }
+                if (stream) DefenseEngineer.attack(this, team, lane, i, target, turret, content.balance(), false);
+                miss(team, i, turret, creep);
+                return;
+            }
         }
         // Secondary kills can weaken the firing tower. Use one damage value for the whole shot.
         if (stream || turret.type.dual() == Dual.CRYOCANNON
@@ -1756,6 +1818,7 @@ final class TowerDefense {
     record Area(int hp, int kills, int waveSize, List<Building> towers,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean doubleNext,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Cast> casts,
+                @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseBeer.Bottle> beer,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int lockUntil,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int smokeUntil,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Wall> walls) {}
@@ -1781,6 +1844,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int bottleUntil,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int screamUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean scared,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
@@ -1835,7 +1899,7 @@ final class TowerDefense {
             for (int cell = 0; cell < lanes[i].towers.length; cell++) {
                 Turret t = lanes[i].towers[cell];
                 if (t != null && (t.streamTick == tick || t.coolUntil > tick))
-                    jets.add(new Jet(i, cell, t.direction, t.streamTick - t.streamStart, Math.max(0, t.coolUntil - tick)));
+                    jets.add(new Jet(i, cell, t.streamDirection, t.streamTick - t.streamStart, Math.max(0, t.coolUntil - tick)));
             }
             for (int slot = 0; slot < lanes[i].size; slot++) {
                 Creep c = lanes[i].enemies[slot];
@@ -1848,7 +1912,8 @@ final class TowerDefense {
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
-                        c.controlImmune(tick) ? c.bottleUntil : 0, tick < c.fearUntil,
+                        c.controlImmune(tick) ? c.bottleUntil : 0,
+                        tick < c.screamUntil ? c.screamUntil : 0, tick < c.fearUntil,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }
@@ -1876,6 +1941,7 @@ final class TowerDefense {
                         turret.logicUntil, turret.movedAt != 0 && tick - turret.movedAt < 60 ? turret.movedAt : 0));
             }
             areas.add(new Area(lane.hp, lane.kills, lane.waveSize, built, lane.doubleNext, List.copyOf(lane.casts),
+                    lane.beer.snapshot(),
                     lane.lockUntil > tick ? lane.lockUntil : 0, lane.smokeUntil > tick ? lane.smokeUntil : 0,
                     lane.walls.stream().map(w -> new Wall(w.id, w.x, w.y, w.hp, w.maxHp)).toList()));
         }

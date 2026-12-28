@@ -7,6 +7,7 @@ import { beamPulse, itemEffects, Steles } from './DefenseItemEffects';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
+import { beerPuddle, scream } from './DefenseRita';
 import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
@@ -100,6 +101,7 @@ export class AreaView extends Container {
   readonly healthBars = new Graphics();
   readonly bosses = new Container();
   readonly hits = new Set<number>();
+  readonly beerCells = new Set<number>();
   readonly prior = new Map<number, Enemy>();
   readonly walks = new Map<number, DefenseWalk>();
   readonly enemies = new Map<number, Enemy>();
@@ -265,6 +267,7 @@ export class AreaView extends Container {
   ability(enemy: Enemy, type: NonNullable<DefenseRoom['enemy']>, x: number, y: number, tick: number, time: number) {
     const art = this.art.abilities;
     if (enemy.invulnerable) this.symbol(art.guard, x, y - 5, .82 + .035 * Math.sin(time * 9), .94);
+    if (enemy.screamUntil && enemy.screamUntil > tick) scream(this.overlay, x, y, enemy.screamUntil - tick);
     if (type.model === 'TIMUR') {
       const beat = Math.max(0, Math.sin(time * 5)) ** 6;
       this.symbol(art.vitality, x + 36, y + 32, .43 + .09 * beat, 1, -.14);
@@ -461,6 +464,21 @@ export class DefenseView {
       }
       layer.resetShots();
       const visualTick = current.tick + mix * 3;
+      layer.beerCells.clear();
+      for (let i = (area.beer?.length ?? 0) - 1; i >= 0; i--) {
+        const b = area.beer![i];
+        if (visualTick >= b.until) continue;
+        const to = cells[b.cell];
+        if (visualTick < b.impact) {
+          const f = Math.max(0, (visualTick - b.start) / (b.impact - b.start));
+          layer.symbol(layer.art.bottle, b.fromX + (to.x - b.fromX) * f,
+            b.fromY + (to.y - b.fromY) * f - 240 * Math.sin(Math.PI * f), .55, 1, f * Math.PI * 3);
+        } else if (!layer.beerCells.has(b.cell)) {
+          // Several flights may land on the same plot between room snapshots.
+          layer.beerCells.add(b.cell);
+          beerPuddle(layer.fields, to, b.radius, visualTick - b.impact, b.until - visualTick);
+        }
+      }
       for (const cast of area.casts ?? []) {
         if (visualTick >= cast.until) continue;
         const { x, y, radius, impact, start, fromX, fromY } = cast;
@@ -544,6 +562,13 @@ export class DefenseView {
         }
         const fade = 1 - elapsed / duration;
         const end = impact(layer, beam, beam.tick);
+        if (beam.target === -2) {
+          const x = cell.x + (end.x - cell.x) * (1 - fade), y = cell.y + (end.y - cell.y) * (1 - fade);
+          g.moveTo(cell.x, cell.y).lineTo(x, y).stroke({ color: 0xffbd3c, width: 6, alpha: fade });
+          g.moveTo(x - 14, y - 14).lineTo(x + 14, y + 14).moveTo(x - 14, y + 14).lineTo(x + 14, y - 14)
+            .stroke({ color: 0xfff1b1, width: 8 });
+          continue;
+        }
         if (mount.combo === 'ELECTROLYSIS') {
           ionArc(g, cell, end, 1 - fade);
           hits.add(beam.target);
@@ -647,7 +672,7 @@ export class DefenseView {
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        const large = boss || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = boss || wave.model === 'RITA' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
