@@ -87,7 +87,7 @@ class DefenseDualTest {
     @Test void eachTierAlternatesAffinityButTheSixthHitAlwaysUsesUnmodifiedMaxHp() {
         for (int level = 1; level <= 4; level++) {
             var frost = new DefenseContent(TOWERS, n -> new Wave(
-                    new Enemy("DIMA", "Test", Element.FROST, HP, 1, 1, 60), 1, 1));
+                    new Enemy("ANDREY", "Test", Element.FROST, HP, 1, 1, 60), 1, 1));
             if (level == 1) game.join(1, "Host");
             else game.surrender(1);
             game.start(1, frost, true);

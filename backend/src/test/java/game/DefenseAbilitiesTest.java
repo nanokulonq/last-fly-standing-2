@@ -31,6 +31,66 @@ class DefenseAbilitiesTest {
         game.step();
     }
 
+    @Test void dimaCleansesOnceOnlyBelowHalfHealthEvenWhenBurnTriggersIt() {
+        var d = spawn(DIMA, 60);
+        burn(d, d.maxHp() / 2);
+        assertEquals(0, game.frame(true).enemies().getFirst().bottleUntil());
+        d.stun(game.tick);
+        d.slow(game.tick, 180);
+        d.frozenUntil = game.tick + 180;
+        d.acidUntil = game.tick + 180;
+        d.corrosion = 2;
+        d.shell = new TowerDefense.Shell(100, 5, 1, Element.FIRE);
+        DefenseAlchemy.mark(d, game.tick, 1, 1);
+        DefenseAlchemy.extract(game, d, 1);
+        game.burn(d, 1, 1, Element.FIRE);
+        advance(60);
+        var sample = game.snapshot("ABCDEF").frame().enemies().getFirst();
+        assertEquals(d.maxHp() / 2 - 2.2, sample.hp(), 1e-8);
+        assertEquals(game.tick + 180, sample.bottleUntil());
+        assertFalse(sample.stunned() || sample.slowed() || sample.frozen() || sample.burning());
+        assertFalse(sample.obsidian() || sample.marked());
+        assertEquals(0, sample.corrosion());
+        assertEquals(1, d.credit.extracted);
+        game.burn(d, 1, 1, Element.FIRE);
+        assertTrue(game.frame(true).enemies().getFirst().burning());
+        advance(60);
+        assertEquals(sample.hp() - 1, d.hp, 1e-8);
+        advance(120);
+        d.hp = d.maxHp();
+        burn(d, d.maxHp() * .6);
+        assertEquals(0, game.frame(true).enemies().getFirst().bottleUntil());
+        var other = lane.enemies[1];
+        assertTrue(other.applyDamage(other.hp, game.tick));
+        assertFalse(other.controlImmune(game.tick));
+    }
+
+    @Test void dimaIgnoresControlForExactlyThreeSecondsWithoutBankingSlows() {
+        var d = spawn(DIMA, 10);
+        var tiers = DefenseBalance.DEFAULT.dual();
+        lane.casts.add(new DefenseItems.Cast(DefenseItems.Reward.HONEY, 1, d.x, d.y, d.x, d.y,
+                200, game.tick, game.tick, game.tick + 300));
+        burn(d, 40);
+        double start = d.travelTenths;
+        lane.fields.place(0, 0, Dual.TIDE, d, tiers.get(Dual.TIDE).getFirst(), 1, 1, game.tick);
+        for (int i = 0; i < 180; i++) {
+            assertFalse(d.stun(game.tick, 90));
+            d.slow(game.tick, 180);
+            DefenseAlchemy.gild(d, game.tick, 1, tiers.get(Dual.STATUE).getFirst(), 1);
+            var sample = game.frame(true).enemies().getFirst();
+            assertFalse(sample.slowed() || sample.stunned());
+            assertEquals(0, sample.gilding());
+            game.step();
+        }
+        assertEquals(start + 180 * 15, d.travelTenths);
+        assertEquals(0, game.frame(true).enemies().getFirst().bottleUntil());
+        assertEquals(0, d.slowUntil);
+        game.step();
+        assertTrue(game.frame(true).enemies().getFirst().slowed());
+        assertEquals(start + 180 * 15 + 10 * d.honeySpeed, d.travelTenths, 1e-8);
+        assertTrue(d.stun(game.tick, 90));
+    }
+
     @Test void arthurSplitsOnceWithFreshEffectsAndHalfMaximumHpOnTheSameRoute() {
         var a = spawn(ARTHUR, 120);
         advance(15);

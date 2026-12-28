@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DefenseAlchemyTest {
     private static final int CELL = CELLS.indexOf(new Cell(809, 395));
-    private static final Enemy ENEMY = new Enemy("DIMA", "Test", Element.NONE, 100000, 1, 1, 60);
+    private static final Enemy ENEMY = new Enemy("ANDREY", "Test", Element.NONE, 100000, 1, 1, 60);
     private final DefenseContent content = new DefenseContent(TOWERS, n -> new Wave(ENEMY, 10, 60));
     private final TowerDefense game = new TowerDefense(content);
     private Lane lane;

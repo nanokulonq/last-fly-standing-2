@@ -9,7 +9,8 @@ import { YaroslavCar } from './Yaroslav';
 import { quadcopter, vadimWalk } from './DefenseVadim';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
-type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving'>;
+type Effects = Pick<DefenseRoom['frame']['enemies'][number],
+  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -145,6 +146,38 @@ function combine(root: Container, art: DefenseArt) {
   };
 }
 
+function dimaDrink(root: Container, actor: WalkerFigure, texture: Texture, step: ReturnType<typeof gait>) {
+  const streaks = root.addChildAt(new Graphics(), 0);
+  streaks.poly([-204, -45, -60, -55, -60, -35]).poly([-244, 4, -40, -7, -40, 15])
+    .poly([-174, 53, -56, 44, -56, 62]).fill(0xffe270);
+  const arm = actor.arms[1];
+  // Follow the rear arm, but draw the neck of the bottle in front of the face.
+  const grip = actor.upper.addChild(new Container());
+  grip.position.copyFrom(arm.position);
+  const bottle = grip.addChild(new Sprite(texture));
+  bottle.anchor.set(.5, .76);
+  bottle.position.set(-3, 72);
+  bottle.width = 57;
+  bottle.height = 114;
+  return (distance: number, moving: boolean, time: number, effects: Effects, tick: number) => {
+    step(distance, moving);
+    const remaining = (effects.bottleUntil ?? 0) - tick;
+    streaks.visible = remaining > 0;
+    const age = 180 - remaining;
+    grip.visible = age >= 0 && age < 60;
+    if (!streaks.visible) return;
+    streaks.x = 18 * Math.sin(time * 23);
+    streaks.alpha = Math.min(.95, remaining / 20);
+    if (!grip.visible) return;
+    const lift = Math.min(1, age / 14, (60 - age) / 16);
+    arm.rotation += (-2.55 - arm.rotation) * lift;
+    grip.rotation = arm.rotation;
+    actor.head.rotation -= .18 * lift;
+    bottle.rotation = .64 * lift;
+    bottle.alpha = Math.min(1, lift * 3);
+  };
+}
+
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
     case 'VADIM_UA': return vadimWalk(root, art.vadim);
@@ -170,7 +203,8 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
       const actor = new WalkerFigure(model === 'DIMA' ? art.dima : art.andrey);
       root.addChild(actor.figure);
       root.scale.set(.4);
-      return gait(root, actor.legs, 68, .36, 12, actor.arms, actor.head);
+      const step = gait(root, actor.legs, 68, .36, 12, actor.arms, actor.head);
+      return model === 'DIMA' ? dimaDrink(root, actor, art.bottle, step) : step;
     }
     case 'ARTHUR': {
       const a = art.arthur;
@@ -279,7 +313,7 @@ function motes(element: Element) {
 
 export class DefenseEnemy extends Container {
   private readonly body = new Container();
-  private readonly pose: (distance: number, moving: boolean, time: number, effects: Effects) => void;
+  private readonly pose: (distance: number, moving: boolean, time: number, effects: Effects, tick: number) => void;
   private readonly walking: boolean;
   private readonly aura?: Sprite;
   private readonly particles?: Graphics;
@@ -318,7 +352,7 @@ export class DefenseEnemy extends Container {
   }
 
   update(time: number, walk: DefenseWalk, hit: boolean, arrival: number, attacking: boolean, flash: number,
-         effects: Effects = {}) {
+         effects: Effects = {}, tick = 0) {
     const { burning = false, slowed = false, stunned = false } = effects;
     this.frost.visible = slowed;
     this.stars.visible = stunned;
@@ -331,7 +365,7 @@ export class DefenseEnemy extends Container {
     this.body.y = 0;
     if (this.walking) this.body.scale.x = this.body.scale.y * walk.facing;
     else this.body.rotation = walk.rotation;
-    this.pose(walk.distance, !attacking && !stunned && !effects.frozen, time, effects);
+    this.pose(walk.distance, !attacking && !stunned && !effects.frozen, time, effects, tick);
     this.body.tint = hit ? 0xff958b : 0xffffff;
     if (attacking && !stunned && !effects.frozen) this.body.y -= 9 * flash;
     this.scale.set(Math.min(1, .6 + arrival / 90) * (hit ? .94 : 1));
