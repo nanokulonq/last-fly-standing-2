@@ -1,6 +1,6 @@
 // Run an isolated real JAR against the test-only OIDC provider, never Telegram.
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { copyFile, mkdir } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,9 @@ const port = reservation.address().port;
 await new Promise(resolve => reservation.close(resolve));
 const base = `http://127.0.0.1:${port}`;
 const home = path.join(root, '.tools', `auth-fixture-${Date.now()}`); await mkdir(home, { recursive: true });
+// The server imports waves relative to its working directory; keep suites independent of the live rotation.
+await mkdir(path.join(home, 'content/td'), { recursive: true });
+await copyFile(path.join(root, 'frontend/tests/fixtures/td-waves.json'), path.join(home, 'content/td/waves.json'));
 const provider = await startProvider(base, { setRole(id, role) {
   // Fixture-only SQL mirrors manual role assignment; production has no role mutation endpoint.
   const db = new DatabaseSync(path.join(home, 'data/game.sqlite'));
@@ -21,7 +24,7 @@ const provider = await startProvider(base, { setRole(id, role) {
 } });
 const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
 const app = spawn(java, ['-jar', path.join(root, 'backend/build/libs/backend.jar')], {
-  cwd: root, stdio: 'inherit', env: { ...process.env, PORT: String(port), GAME_PUBLIC_URL: base,
+  cwd: home, stdio: 'inherit', env: { ...process.env, PORT: String(port), GAME_PUBLIC_URL: base,
     GAME_PROJECT_ROOT: home, TELEGRAM_CLIENT_ID: 'fixture-client', TELEGRAM_CLIENT_SECRET: 'fixture-secret',
     GAME_TELEGRAM_ISSUER: provider.issuer,
   },

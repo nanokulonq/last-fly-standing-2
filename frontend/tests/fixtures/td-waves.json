@@ -1,0 +1,5 @@
+[
+  { "countPerDoor": 30, "enemyType": "andrey", "element": "none", "speed": 120, "spawnIntervalSeconds": 1.5 },
+  { "countPerDoor": 30, "enemyType": "mentor", "element": "electric", "speed": 120, "spawnIntervalSeconds": 1.5 },
+  { "countPerDoor": 30, "enemyType": "alexander", "boss": true, "element": "frost", "speed": 120, "spawnIntervalSeconds": 1.5 }
+]

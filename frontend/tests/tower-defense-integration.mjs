@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { Client } from './client.mjs';
 import { DefenseCamera } from '../src/defenseCamera.mjs';
 import { DefenseMovement } from '../src/defenseMovement.mjs';
 
+// The auth fixture imports this rotation instead of the designer-edited content/td/waves.json.
+const fixtureWaves = JSON.parse(await readFile(new URL('./fixtures/td-waves.json', import.meta.url), 'utf8'));
 const clients = [];
 async function open(role = 'user') {
   const c = await new Client({ role }).open();
@@ -38,7 +41,7 @@ async function checkTowerBalance() {
   assert.equal(admin.messages.find(m => m.type === 'welcome').canEditSettings, true);
   const original = (await balanceRequest(admin)).settings;
   const { balance: draft, waves } = structuredClone(original);
-  assert.equal(waves.length, 9);
+  assert.deepEqual(waves.map(w => w.enemyType), fixtureWaves.map(w => w.enemyType.toUpperCase()));
   assert.equal(draft.enemyGold, 2);
   assert.ok(waves.every(w => w.hpMultiplier === 1 && w.goldMultiplier === 1));
   waves.push({ boss: false, enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25,
