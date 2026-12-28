@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+For [TD match statistics](tower-defense.md#match-statistics), simulation tests cover damage attribution, overkill, shields, earnings, rod rescues, skipped and capped charges, elimination, offline seats and reset. The TD socket suite checks frozen results from a spectator across a class change and replay. In a browser check both languages, narrow screens, full rooms, local row highlighting and surrender before the first wave.
+
 Check the [TD lobby guide](tower-defense.md#presentation-and-controls) as host and guest in both languages and at narrow width. Compare the unfiltered tower list to the room catalog, check a branch filter against its build menu and inspect every enemy, elemental, reward and orb for artwork and skill text. Check keyboard scrolling, Escape, reopening on Basics and starting training with the guest guide open.
 
 For [Dima](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/src/test/java/game/DefenseAbilitiesTest.java) covers the strict HP threshold, lethal hits, burn, cleansing, healing, overlapping slows and the exact immunity window. [DefenseEngineerTest](../backend/src/test/java/game/DefenseEngineerTest.java) checks freeze attempts on the triggering and following shots. In training, watch a Dima wave under electric fire. Check the bottle lift, speed lines, continuing damage and disappearance of the stun indicator.
