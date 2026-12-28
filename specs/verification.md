@@ -14,7 +14,7 @@ For [Dima](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/
 
 [DefenseChepukhTest](../backend/src/test/java/game/DefenseChepukhTest.java) checks sector borders on every heading, the exit, fear, towers on each side, burning and area damage origins. In the [element scene](../frontend/tests/defense-elements.html) check his gait in both directions: planted feet stay on the shadow, arms oppose the legs and no gap opens at the hips.
 
-[DefenseIlyaTest](../backend/src/test/java/game/DefenseIlyaTest.java) checks blocking for every discrete tower, bounces, storms, the Railgun and damage that ignores knives. In the element scene check his gait in both directions. In a temporary wave of one Ilya, check the boss scale and that each blocked shot removes one knife.
+[DefenseIlyaTest](../backend/src/test/java/game/DefenseIlyaTest.java) checks blocking for every discrete tower, bounces, storms, the Railgun and damage that ignores knives. In the element scene check his gait in both directions. In a temporary wave of one Ilya, check that he matches ordinary enemies in size and that each blocked shot removes one knife.
 
 [DefenseVadimTest](../backend/src/test/java/game/DefenseVadimTest.java) checks cooldowns, straight flight, one-shot impact, chain interception, lane capacity and hatching across wave changes. The isolated TD socket suite checks the editor, late spectator egg state and hatch identity. In a temporary Vadim UA wave, check the large four-arm gait on both routes, rotating propellers, the exit explosion and the smaller walker's health bar after hatching.
 

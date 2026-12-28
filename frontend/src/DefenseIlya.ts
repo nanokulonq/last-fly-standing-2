@@ -1,11 +1,12 @@
 import { Container, Sprite, type Graphics, type Texture } from 'pixi.js';
 import type { DefenseArt } from './DefenseArt';
 
-const KNIVES = 3, SCALE = .32, BOSS = 2.25;
+const KNIVES = 3, SCALE = .32, KNIFE = .34;
 // Limb lengths and the sole of either shoe relative to its ankle, in source units.
 const THIGH = 43, SHIN = 45, SOLE = 18, HEEL = -14, TOE = 34;
-// The planted foot travels from +REACH to -REACH. The cycle matches map distance at boss scale.
-const REACH = 32, CYCLE = 4 * REACH * SCALE * BOSS, STANCE = 84;
+// The planted foot travels from +REACH to -REACH. The cycle is longer than two steps to keep
+// the cadence of the other walkers at ordinary size.
+const REACH = 32, CYCLE = 62, STANCE = 84;
 // A knife stays in orbit until the projectile arrives, then spins away.
 const IMPACT = .16, FALL = .45;
 
@@ -42,12 +43,12 @@ export class Knives {
       const age = time - this.lost[i] - IMPACT;
       if (age < 0 || age > FALL) continue;
       const f = age / FALL, from = orbit(phase - age, i), side = Math.sign(from.x) || 1;
-      const kx = x + from.x * BOSS, ky = y + from.y * BOSS;
-      knife(kx + side * 95 * f, ky - 90 * f + 170 * f * f, .75, 1 - f * f, from.angle + side * f * 11);
+      const kx = x + from.x, ky = y + from.y;
+      knife(kx + side * 48 * f, ky - 45 * f + 85 * f * f, KNIFE, 1 - f * f, from.angle + side * f * 11);
       if (f > .5) continue;
       const spark = f * 2;
-      g.star(kx, ky, 6, 34 * (1 - spark), 11 * (1 - spark)).fill({ color: 0xfff3b0, alpha: 1 - spark });
-      g.circle(kx, ky, 18 + 42 * spark).stroke({ color: 0xffffff, width: 5, alpha: 1 - spark });
+      g.star(kx, ky, 6, 18 * (1 - spark), 6 * (1 - spark)).fill({ color: 0xfff3b0, alpha: 1 - spark });
+      g.circle(kx, ky, 9 + 21 * spark).stroke({ color: 0xffffff, width: 3, alpha: 1 - spark });
     }
   }
 }
@@ -59,7 +60,7 @@ export function ilyaWalk(root: Container, art: DefenseArt['ilya']) {
   const blades = Array.from({ length: KNIVES }, () => {
     const blade = new Sprite(art.knife);
     blade.anchor.set(.5);
-    blade.scale.set(.34);
+    blade.scale.set(KNIFE);
     return blade;
   });
   const behind = root.addChild(new Container());
@@ -159,7 +160,7 @@ export function ilyaWalk(root: Container, art: DefenseArt['ilya']) {
       const at = orbit(time, i), parent = at.front ? before : behind;
       if (blade.parent !== parent) parent.addChild(blade);
       blade.position.set(at.x * facing, at.y);
-      blade.scale.x = .34 * facing;
+      blade.scale.x = KNIFE * facing;
       blade.rotation = at.angle * facing;
     });
   };

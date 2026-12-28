@@ -675,7 +675,7 @@ export class DefenseView {
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        const large = boss || wave.model === 'RITA' || wave.model === 'ILYA' || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = boss || wave.model === 'RITA' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
