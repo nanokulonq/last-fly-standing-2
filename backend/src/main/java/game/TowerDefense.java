@@ -575,6 +575,8 @@ final class TowerDefense {
         Arrays.setAll(lanes, i -> new Lane());
     }
 
+    DefenseBalance.AlchemyGold alchemyGold() { return content.balance().alchemyGold(); }
+
     void join(int id, String name) {
         join(id, name, id);
     }
@@ -1285,11 +1287,11 @@ final class TowerDefense {
             }
             case CRUCIBLE -> {
                 burst = tier.effectRadius();
-                DefenseAlchemy.igniteArea(this, lane, creep, tier, turret.owner, power);
+                DefenseAlchemy.igniteArea(this, lane, creep, tier, turret, power);
             }
-            case STATUE -> DefenseAlchemy.gild(creep, tick, turret.owner, tier, power);
+            case STATUE -> DefenseAlchemy.gild(creep, tick, turret.owner, tier, power, turret.level);
             case ELECTROLYSIS -> links = DefenseResonance.chain(this, team, lane, creep, tier.effectRadius(),
-                    damage * power, turret.owner, true);
+                    damage * power, turret);
             case MINT -> {
                 turret.pendingPools--;
                 dirty = true;

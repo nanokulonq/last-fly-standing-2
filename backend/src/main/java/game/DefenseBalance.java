@@ -12,7 +12,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
-                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool, DefenseItems.Settings items) {
+                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool,
+                      AlchemyGold alchemyGold, DefenseItems.Settings items) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -66,7 +67,26 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                         new GunLevel(2940, 5, 360, 8000, 25, 250)), 1, List.of(
                         new BasicLevel(24, 2, 360, 175), new BasicLevel(168, 2, 360, 700),
                         new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)),
-                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10), DefenseItems.Settings.DEFAULT);
+                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10),
+                new AlchemyGold(List.of(50, 100, 150, 200), List.of(5, 5, 5, 5), List.of(50, 50, 50, 50),
+                        List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT);
+    }
+
+    record AlchemyGold(List<Integer> neutral, List<Integer> crucible, List<Integer> statue,
+                       List<Integer> electrolysis, List<Integer> mint) {
+        AlchemyGold {
+            neutral = percentages(neutral);
+            crucible = percentages(crucible);
+            statue = percentages(statue);
+            electrolysis = percentages(electrolysis);
+            mint = percentages(mint);
+        }
+
+        private static List<Integer> percentages(List<Integer> levels) {
+            if (levels.size() != 4 || levels.stream().anyMatch(value -> value < 0 || value > 1000))
+                throw new IllegalArgumentException("Invalid defense settings.");
+            return List.copyOf(levels);
+        }
     }
 
     record MintPool(double intervalSeconds, int durationSeconds) {
@@ -178,6 +198,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
         java.util.Objects.requireNonNull(tripleSkills);
         java.util.Objects.requireNonNull(mentorSkills);
         java.util.Objects.requireNonNull(mintPool);
+        java.util.Objects.requireNonNull(alchemyGold);
         java.util.Objects.requireNonNull(items);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);

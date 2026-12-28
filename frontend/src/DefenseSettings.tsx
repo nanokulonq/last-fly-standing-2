@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
   bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
-  requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
+  goldRates, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
   type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
 import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 import { ItemSettings } from './DefenseItems';
+import { goldLabel } from './DefenseSkills';
 
 type Section = 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
 
@@ -76,15 +77,15 @@ function TowerPicker({ towers, selection, select }: {
   </>;
 }
 
-function TowerLevels({ element, prefix, tiers }: { element: TowerId; prefix: string; tiers: TowerLevel[] }) {
+function TowerLevels({ element, prefix, tiers, gold }: { element: TowerId; prefix: string; tiers: TowerLevel[]; gold?: number[] }) {
   // All tiers of one tower share the same fields.
   const level = tiers[0];
   const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
-  const field = (name: string, label: string, min = 0, max = 1000000, step = 1) =>
+  const field = (name: string, label: string, min = 0, max = 1000000, step = 1, values?: number[]) =>
     <div className="td-tier-row">
       <span>{label}</span>
       {tiers.map((tier: Record<string, number>, i) => <input key={i} type="number" name={`${prefix}.${i}.${name}`}
-        aria-label={`${label} · ${t`Level ${i + 1}`}`} required min={min} max={max} step={step} defaultValue={tier[name]}/>)}
+        aria-label={`${label} · ${t`Level ${i + 1}`}`} required min={min} max={max} step={step} defaultValue={values?.[i] ?? tier[name]}/>)}
     </div>;
   return <div className="td-stats">
     <div className="td-tier-row td-tier-row-heading">
@@ -114,6 +115,7 @@ function TowerLevels({ element, prefix, tiers }: { element: TowerId; prefix: str
       {field('auraRadius', t('Aura radius'), 0, 5000)}
       {field('bonusPercent', t('Resonance (%)'), 0, 1000)}
     </>}
+    {gold && field('goldPercent', goldLabel(element) + ' (%)', 0, 1000, 1, gold)}
     {field('cost', t('Gold cost'))}
   </div>;
 }
@@ -332,8 +334,10 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           for (const field of Object.keys(boss) as (keyof typeof boss)[])
             boss[field] = Number(data.get(`boss.${element}.${field}`));
         }
-        for (const { key, tiers } of towerTabs(settings)) {
+        for (const { element, key, tiers } of towerTabs(settings)) {
+          const gold = goldRates(settings, element);
           tiers.forEach((level, i) => {
+            if (gold) gold[i] = Number(data.get(`${key}.${i}.goldPercent`));
             for (const field of Object.keys(level)) {
               const input = data.get(`${key}.${i}.${field}`);
               if (input !== null) Object.assign(level, { [field]: Number(input) });
@@ -392,7 +396,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                 </div>
                 {towerTabs(saved).map(({ element, key, tiers }) =>
                   <div key={element} hidden={selection.id !== element} data-element={element}>
-                    <TowerLevels element={element} prefix={key} tiers={tiers}/>
+                    <TowerLevels element={element} prefix={key} tiers={tiers} gold={goldRates(saved, element)}/>
                   </div>)}
                 <div className="td-globals">
                   <label hidden={selection.id !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>

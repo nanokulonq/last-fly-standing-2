@@ -129,6 +129,7 @@ export type DefenseBalance = {
     medalCap: number; rodChance: number; torpedoCooldown: number; torpedoRadius: number; torpedoSpeed: number;
     torpedoDamage: number; injectionCooldown: number; injectionDuration: number; injectionMultiplier: number; discount: number };
   neutral: Tier[];
+  alchemyGold: Record<'neutral' | 'crucible' | 'statue' | 'electrolysis' | 'mint', number[]>;
   physical: (Tier & { critChance: number; critPercent: number })[];
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
   triple: Record<Triple, ComboLevel[]>;
@@ -147,6 +148,10 @@ export type DefenseBalance = {
 export type GunLevel = DefenseBalance['physical'][number];
 export type TowerLevel = Tier | GunLevel | DefenseBalance['synthesizer'][number] | DefenseBalance['fire'][number] | SkillLevel | ComboLevel;
 export const towerKeys = { FIRE: 'fire', WATER: 'water', ELECTRIC: 'electric', FROST: 'frost', PHYSICAL: 'physical', NEUTRAL: 'neutral' } as const;
+export function goldRates(balance: DefenseBalance, tower: Element | Combo): number[] | undefined {
+  const key = tower.toLowerCase();
+  if (key in balance.alchemyGold) return balance.alchemyGold[key as keyof DefenseBalance['alchemyGold']];
+}
 export const towerArt = (id: Element | Combo, level: number) => '/assets/td/' + id.toLowerCase() + '-' + level + '.svg';
 export const comboLevels = (balance: DefenseBalance, combo: Combo) =>
   combo === 'SYNTHESIZER' ? balance.synthesizer :

@@ -42,7 +42,7 @@ class DefenseAbilitiesTest {
         d.corrosion = 2;
         d.shell = new TowerDefense.Shell(100, 5, 1, Element.FIRE);
         DefenseAlchemy.mark(d, game.tick, 1, 1);
-        DefenseAlchemy.extract(game, d, 1);
+        DefenseAlchemy.extract(game, d, 1, 1);
         game.burn(d, 1, 1, Element.FIRE);
         advance(60);
         var sample = game.snapshot("ABCDEF").frame().enemies().getFirst();
@@ -76,7 +76,7 @@ class DefenseAbilitiesTest {
         for (int i = 0; i < 180; i++) {
             assertFalse(d.stun(game.tick, 90));
             d.slow(game.tick, 180);
-            DefenseAlchemy.gild(d, game.tick, 1, tiers.get(Dual.STATUE).getFirst(), 1);
+            DefenseAlchemy.gild(d, game.tick, 1, tiers.get(Dual.STATUE).getFirst(), 1, 1);
             var sample = game.frame(true).enemies().getFirst();
             assertFalse(sample.slowed() || sample.stunned());
             assertEquals(0, sample.gilding());

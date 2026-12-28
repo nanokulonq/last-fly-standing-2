@@ -25,7 +25,7 @@ final class DefenseFields {
         final Combination type;
         final List<DefenseMap.Knot> route;
         double x, y, distance;
-        int segment, until, stacks, progress;
+        int segment, until, stacks, progress, crucibleLevel;
         boolean changed = true;
 
         Field(int team, int id, Combination type, Creep target, DefenseBalance.ComboLevel tier,
@@ -75,7 +75,9 @@ final class DefenseFields {
     void molten(int team, Creep c, DefenseAlchemy.Credit credit, int tick) {
         int id = cursor.length * SLOTS + poolCursor;
         poolCursor = (poolCursor + 1) % (Lane.CAPACITY * TEAM_SIZE);
-        molten.add(new Field(team, id, Dual.CRUCIBLE, c, credit.tier, credit.owner, credit.power, tick));
+        Field pool = new Field(team, id, Dual.CRUCIBLE, c, credit.tier, credit.owner, credit.power, tick);
+        pool.crucibleLevel = credit.crucibleLevel;
+        molten.add(pool);
     }
 
     void flushMolten() {
@@ -138,7 +140,7 @@ final class DefenseFields {
                 } else if (field.type == Dual.ACID) {
                     if (!acid && field.contains(c)) acid = true;
                 } else if (field.type == Dual.CRUCIBLE) {
-                    if (field.contains(c)) DefenseAlchemy.ignite(game, c, field.tier, field.owner, field.power);
+                    if (field.contains(c)) DefenseAlchemy.ignite(game, c, field.tier, field.owner, field.power, field.crucibleLevel);
                 } else if ((steam == null || field.burn > steam.burn) && field.contains(c)) {
                     steam = field;
                 }

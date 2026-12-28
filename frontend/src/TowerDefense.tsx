@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, passive, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
-import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
+import { categories, elements, elementals, itemKeys, passive, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
 import { Inventory, RewardPicker, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
@@ -225,6 +225,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const levels = tower && levelsFor(balance, tower);
   const current = building && levels?.[building.level - 1];
   const next = building && levels?.[building.level];
+  const gold = tower && goldRates(balance, combo ?? tower.element);
   const blockedUpgrade = tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
@@ -344,7 +345,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               </>}
               {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo(current) : 'burnDamage' in current
                 ? t`${stat(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
-                : !('effectRadius' in current) ? stoneInfo(building.level)
+                : !('effectRadius' in current) ? stoneInfo(balance.alchemyGold.neutral[building.level - 1])
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
                 : t`Thunderstrike · 30% damage to neighbors · 0.5s stun · ${current.effectRadius} radius`}</small>}
@@ -360,7 +361,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
                 <small>{combo === 'MINT' ? t('Max pools/s') + ' ' + stat(next.attacksPerSecond, speed) : t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
-                {!combo && tower.element === 'NEUTRAL' && <small>{t('Philosopher’s Stone')} +{(building.level + 1) * 50}%</small>}
+                {gold && <small>{goldLabel(combo ?? tower.element)} · {gold[building.level]}%</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(price(next.cost))} gold`}</b>

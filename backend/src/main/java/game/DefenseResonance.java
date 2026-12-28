@@ -46,7 +46,7 @@ final class DefenseResonance {
         double damage = tier.damage() * power;
         List<Link> links = List.of();
         if (phase == Element.ELECTRIC) {
-            links = chain(game, team, lane, center, radius, damage, turret.owner, false);
+            links = chain(game, team, lane, center, radius, damage, turret);
         } else {
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
@@ -71,8 +71,9 @@ final class DefenseResonance {
 
     // Only the first victim needs to be in tower range. Each jump starts at the last impact.
     static List<Link> chain(TowerDefense game, int team, Lane lane, Creep center,
-                                    int radius, double damage, int owner, boolean extract) {
-        if (extract) DefenseAlchemy.extract(game, center, owner);
+                            int radius, double damage, Turret turret) {
+        boolean extract = turret.type.dual() == Dual.ELECTROLYSIS;
+        if (extract) DefenseAlchemy.extract(game, center, turret.owner, turret.level);
         else center.stun(game.tick);
         List<Link> links = new ArrayList<>(4);
         double x = center.x, y = center.y;
@@ -95,9 +96,9 @@ final class DefenseResonance {
             x = c.x;
             y = c.y;
             links.add(new Link(c.id, x, y));
-            if (extract) DefenseAlchemy.extract(game, c, owner);
+            if (extract) DefenseAlchemy.extract(game, c, turret.owner, turret.level);
             else c.stun(game.tick);
-            game.secondaryHit(team, lane, target, damage, Element.ELECTRIC, owner);
+            game.secondaryHit(team, lane, target, damage, Element.ELECTRIC, turret.owner);
         }
         return links;
     }

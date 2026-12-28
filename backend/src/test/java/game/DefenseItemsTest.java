@@ -173,7 +173,7 @@ class DefenseItemsTest {
         for (int i = 2; i < 4; i++) {
             assertEquals(i - 2, other.enemies[i].routeIndex);
             DefenseAlchemy.mark(other.enemies[i], game.tick, 3, 4);
-            DefenseAlchemy.extract(game, other.enemies[i], 3);
+            DefenseAlchemy.extract(game, other.enemies[i], 3, 1);
             kill(1, i);
         }
         assertEquals(gold, defender.gold);

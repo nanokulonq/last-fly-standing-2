@@ -65,6 +65,10 @@ async function checkTowerBalance() {
   assert.ok((await save(incomplete)).failed);
   assert.ok((await save({ ...draft, tripleSkills: { ...draft.tripleSkills, ionMaxStacks: 100 } })).failed);
   draft.neutral[0].damage = 37;
+  for (const mint of [[10, 20, 30], [-1, 2, 3, 4], [1, 2, 3.5, 4], [1, 2, 3, 1001]])
+    assert.ok((await save({ ...draft, alchemyGold: { ...draft.alchemyGold, mint } })).failed);
+  draft.alchemyGold = { neutral: [0, 100, 175, 300], crucible: [1, 2, 3, 4], statue: [20, 30, 40, 50],
+    electrolysis: [7, 9, 11, 13], mint: [15, 20, 25, 30] };
   draft.dual.MINT[3].damage = 70200;
   draft.mintPool = { intervalSeconds: .7, durationSeconds: 8 };
   for (const patch of [{ intervalSeconds: 0 }, { intervalSeconds: .15 }, { intervalSeconds: 9 }, { durationSeconds: 0 }, { durationSeconds: 61 }])
