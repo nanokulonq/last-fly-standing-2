@@ -92,6 +92,7 @@ final class AuthDatabase {
                            json_type(settings,'$.elementals.NEUTRAL') IS NULL OR
                            json_type(settings,'$.mentorSkills') IS NULL OR
                            json_type(settings,'$.mintPool') IS NULL OR
+                           json_type(settings,'$.alchemyGold') IS NULL OR
                            json_type(settings,'$.items') IS NULL OR
                            json_type(settings,'$.armorPercent') IS NULL OR
                            json_type(settings,'$.interestSeconds') IS NULL OR

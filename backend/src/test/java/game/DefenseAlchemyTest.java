@@ -52,6 +52,92 @@ class DefenseAlchemyTest {
         for (int i = 0; i < count; i++) game.step();
     }
 
+    private void customGold() throws Exception {
+        var rates = new DefenseBalance.AlchemyGold(List.of(0, 120, 180, 230), List.of(3, 8, 12, 16),
+                List.of(30, 45, 70, 95), List.of(1, 2, 4, 7), List.of(10, 25, 30, 35));
+        var json = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) json).set("alchemyGold", DefenseSettings.JSON.valueToTree(rates));
+        game.surrender(1);
+        game.start(1, content.withBalance(DefenseSettings.JSON.treeToValue(json, DefenseBalance.class)), true);
+        lane = game.lanes[0];
+        lane.enemies = new Creep[40];
+    }
+
+    @Test void customMarkAndStatueKeepTheirTriggerLevelsAfterSale() throws Exception {
+        customGold();
+        var c = at(30, 2.5);
+        build("NEUTRAL_BASIC");
+        game.upgrade(1, game.epoch, 0, CELL, 1);
+        steps(1);
+        game.sell(1, game.epoch, 0, CELL, 2);
+        build("STATUE");
+        game.upgrade(1, game.epoch, 0, CELL, 1);
+        game.upgrade(1, game.epoch, 0, CELL, 2);
+        steps(97);
+        game.sell(1, game.epoch, 0, CELL, 3);
+        game.hit(0, lane, 0, c.hp, Element.FIRE, 2);
+        assertEquals(2.5 * (1.2 + .7), first.goldEarned, 1e-9);
+        assertEquals(2.5, second.goldEarned);
+    }
+
+    @Test void crucibleUpgradeKeepsEarnedSecondsAndPassesRateToMoltenPool() throws Exception {
+        customGold();
+        var c = at(30, 100);
+        build("CRUCIBLE");
+        steps(60);
+        game.upgrade(1, game.epoch, 0, CELL, 1);
+        steps(61);
+        game.sell(1, game.epoch, 0, CELL, 2);
+        game.hit(0, lane, 0, c.hp, Element.FIRE, 2);
+        assertEquals(3 + 8, first.goldEarned);
+        lane.fields.flushMolten();
+        var next = at(50, 100);
+        steps(61);
+        game.hit(0, lane, lane.size - 1, next.hp, Element.FIRE, 2);
+        assertEquals(3 + 8 + 8, first.goldEarned);
+    }
+
+    @Test void electrolysisAppliesEachHitRateToTheWholeChainWithinFiveHits() throws Exception {
+        customGold();
+        game.spawnAt = 600;
+        at(10, 100).hp = 200000;
+        at(30, 100).hp = 200000;
+        build("ELECTROLYSIS");
+        steps(1);
+        for (int level = 1; level < 4; level++) game.upgrade(1, game.epoch, 0, CELL, level);
+        steps(300);
+        assertEquals(2 * (1 + 4 * 7), first.goldEarned);
+    }
+
+    @Test void mintUsesTheLevelAtTheTenthCharge() throws Exception {
+        customGold();
+        build("MINT");
+        for (int i = 0; i < 10; i++) {
+            if (i == 9) game.upgrade(1, game.epoch, 0, CELL, 1);
+            at(0, 3);
+            game.hit(0, lane, i, ENEMY.hp(), Element.FIRE, 2);
+        }
+        assertEquals(7.5, first.goldEarned);
+    }
+
+    @Test void legacyGoldDefaultsPreserveSavedTierEdits(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.alchemyGold'),
+                        '$.neutral[2].cost', 456, '$.dual.MINT[3].damage', 987)
+                    """);
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var balance = db.defenseSettings().block().balance();
+            assertEquals(DefenseBalance.DEFAULT.alchemyGold(), balance.alchemyGold());
+            assertEquals(456, balance.neutral().get(2).cost());
+            assertEquals(987, balance.dual().get(Dual.MINT).get(3).damage());
+        } finally { db.close(); }
+    }
+
     @Test void greedyMentorJumpsOnceBeforeUnlockingOnlyAlchemyForSummoner() {
         assertEquals(EnumSet.of(Element.NEUTRAL), first.unlocked);
         for (var orb : List.of("FIRE", "WATER", "NEUTRAL", "FROST", "PHYSICAL")) game.buyOrb(2, 1, orb);
@@ -171,7 +257,7 @@ class DefenseAlchemyTest {
         assertTrue(game.frame(true).enemies().getFirst().marked());
         game.sell(1, 1, 0, CELL, 1);
         var tier = DefenseBalance.DEFAULT.dual().get(Dual.CRUCIBLE).getFirst();
-        DefenseAlchemy.ignite(game, c, tier, 1, 1);
+        DefenseAlchemy.ignite(game, c, tier, 1, 1, 1);
         steps(120);
         DefenseAlchemy.mark(c, game.tick, 1, 3);
         DefenseAlchemy.mark(c, game.tick, 1, 1);
@@ -240,8 +326,8 @@ class DefenseAlchemyTest {
         assertEquals(gold + 50, first.gold);
         assertEquals(ENEMY.hp(), lane.enemies[5].hp);
         for (int i = 0; i < 10; i++) {
-            DefenseAlchemy.extract(game, lane.enemies[0], 1);
-            DefenseAlchemy.extract(game, lane.enemies[0], 2);
+            DefenseAlchemy.extract(game, lane.enemies[0], 1, 1);
+            DefenseAlchemy.extract(game, lane.enemies[0], 2, 1);
         }
         game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 2);
         assertEquals(gold + 90, first.gold);
@@ -387,10 +473,10 @@ class DefenseAlchemyTest {
         var tier = DefenseBalance.DEFAULT.dual().get(Dual.CRUCIBLE).getFirst();
         for (int tick : List.of(1, 100, 400, 580, 760)) {
             game.tick = tick;
-            DefenseAlchemy.ignite(game, c, tier, 1, 1);
+            DefenseAlchemy.ignite(game, c, tier, 1, 1, 1);
         }
         game.tick = 810;
-        DefenseAlchemy.ignite(game, c, tier, 2, .5);
+        DefenseAlchemy.ignite(game, c, tier, 2, .5, 1);
         assertEquals(1, c.burnOwner);
         game.tick = 1010;
         game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 1);

@@ -7,19 +7,32 @@ export function gunInfo(level: GunLevel) {
   return t`Single target · ${level.critChance}% chance to deal ${level.critPercent}% damage.`;
 }
 
-export function stoneInfo(tier: number) {
-  return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${tier * 50}% of its bounty whoever kills it.`;
+export function goldLabel(tower: Element | Combo) {
+  if (tower === 'CRUCIBLE') return t('Gold per second of burning');
+  if (tower === 'ELECTROLYSIS') return t('Gold per hit');
+  if (tower === 'MINT') return t('Gold per 10 deaths');
+  return t('Gold on death');
 }
 
-export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool }: DefenseBalance, factor = 1, tier = 1) {
+export function stoneInfo(percent: number) {
+  return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${percent}% of its bounty whoever kills it.`;
+}
+
+export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool, alchemyGold }: DefenseBalance, factor = 1, tier = 1) {
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
-    case 'CRUCIBLE': return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds 5% bounty for you, up to 50%. Death leaves a burning pool.`;
-    case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you 50% extra and deals ${skill} shard damage.`;
-    case 'ELECTROLYSIS': return t('Metal Ionization · Lightning chains to up to 5 targets. Each hit pays you 10% of the bounty, up to 50% per enemy. Kill rewards stay intact.');
+    case 'CRUCIBLE': {
+      const rate = alchemyGold.crucible[tier - 1];
+      return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds ${rate}% of the bounty for you, up to ${rate * 10}%. Death leaves a burning pool.`;
+    }
+    case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you ${alchemyGold.statue[tier - 1]}% extra and deals ${skill} shard damage.`;
+    case 'ELECTROLYSIS': {
+      const rate = alchemyGold.electrolysis[tier - 1];
+      return t`Metal Ionization · Lightning chains to up to 5 targets. Each hit pays you ${rate}% of the bounty, up to ${rate * 5}% per enemy. Kill rewards stay intact.`;
+    }
     case 'ACID': return t`Corrosion · Acid deals ${skill} every 0.5s. Each second increases all incoming damage by 5%, up to 30%. Lasts 3s after leaving.`;
-    case 'MINT': return t`Golden pool · Every 10 nearby deaths pay you 20% of their total bounty. Waits for the nearest enemy in range, then creates a pool that deals ${formatAmount(level.damage * factor)} physical damage every ${formatAmount(mintPool.intervalSeconds)}s for ${mintPool.durationSeconds}s.`;
+    case 'MINT': return t`Golden pool · Every 10 nearby deaths pay you ${alchemyGold.mint[tier - 1]}% of their total bounty. Waits for the nearest enemy in range, then creates a pool that deals ${formatAmount(level.damage * factor)} physical damage every ${formatAmount(mintPool.intervalSeconds)}s for ${mintPool.durationSeconds}s.`;
     case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
     case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
     case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
@@ -49,7 +62,7 @@ export function basicInfo(element: Element, balance: DefenseBalance) {
     case 'WATER': return t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`;
     case 'ELECTRIC': return t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.');
     case 'FROST': return t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`;
-    case 'NEUTRAL': return stoneInfo(1);
+    case 'NEUTRAL': return stoneInfo(balance.alchemyGold.neutral[0]);
     case 'PHYSICAL': return gunInfo(balance.physical[0]);
   }
 }
