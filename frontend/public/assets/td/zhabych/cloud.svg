@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="570" height="200" viewBox="45 390 570 200">
+<defs>
+ <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff9e8"/><stop offset="1" stop-color="#b9c9de"/></linearGradient>
+</defs>
+<g id="cloud-platform" stroke="#756f81" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M75 503C44 485 53 449 86 441C92 416 124 408 146 426C167 394 212 398 233 422C263 391 304 400 320 423C348 397 392 398 410 426C440 400 478 413 491 435C524 421 552 441 554 458C591 458 606 485 590 505C608 522 590 544 559 548C527 570 484 563 452 554C414 576 370 574 329 562C287 577 243 572 211 558C169 571 129 565 107 550C77 551 56 535 65 516Z" fill="url(#cloud)"/>
+ <path d="M81 483Q105 466 133 488M174 517Q194 486 235 502M286 532Q321 509 356 526M403 500Q436 481 467 505M503 527Q532 508 555 518" fill="none" stroke="#a2afc6" stroke-width="4"/>
+ <path d="M105 452Q124 437 141 452M254 438Q278 423 298 437M444 441Q459 431 473 443M535 458Q547 462 549 470" fill="none" stroke="#fffdf4" stroke-width="7"/>
+</g>
+</svg>

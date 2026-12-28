@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="125" viewBox="300 350 60 125">
+<g id="body" stroke="#2b2329" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><g id="belt-tail">
+ <path d="M316 365Q302 376 319 386Q328 387 337 379Q349 361 329 360Z" fill="#e1ba7d" stroke="#574332" stroke-width="4"/>
+ <path d="M326 384Q340 410 327 446L314 462L329 466Q355 422 339 382Z" fill="#c6a06b" stroke="#574332" stroke-width="4"/>
+ <path d="M335 396L329 402M339 411L332 418M336 428L326 435M329 443L320 452" fill="none" stroke="#f1d29a" stroke-width="3"/>
+ </g></g>
+</svg>

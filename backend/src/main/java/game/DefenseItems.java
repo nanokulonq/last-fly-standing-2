@@ -203,7 +203,7 @@ final class DefenseItems {
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 // NaN never compares, so other routes stay out of the check.
-                if (c != null && c.unit != VadimUnit.DRONE && Math.abs(c.distance() - stele.at[c.routeIndex]) < CLEARANCE)
+                if (c != null && c.ghostUntil == 0 && c.unit != VadimUnit.DRONE && Math.abs(c.distance() - stele.at[c.routeIndex]) < CLEARANCE)
                     throw invalid();
             }
             lane.nextWall++;
