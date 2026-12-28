@@ -61,7 +61,6 @@
 .td-tower-details .td-globals label { max-width: 300px; }
 .td-general, .td-boss { display: grid; gap: 14px; padding: 18px; background: #222c22; border: 1px solid #394536; border-radius: 12px; }
 .td-general + .td-general, .td-boss + .td-boss { margin-top: 10px; }
-.td-general > label { max-width: calc(50% - 6px); }
 .td-orb-costs legend { color: #ffda78; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
 .td-boss { grid-template-columns: 1.45fr repeat(3, minmax(0, 1fr)); align-items: end; padding: 12px 16px; }
 .td-boss strong { align-self: center; font-size: 15px; gap: 10px; }
@@ -73,7 +72,7 @@
 .td-wave-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 .td-wave-toolbar button { min-height: 36px; padding: 6px 12px; color: var(--lime); }
 .td-wave-list { overflow: auto; overscroll-behavior: contain; scrollbar-color: #58674d transparent; }
-.td-wave-head, .td-wave-row { display: grid; grid-template-columns: 50px 1.5fr 1.6fr 1fr 1fr 1.1fr 34px; gap: 8px; align-items: center; padding: 6px; }
+.td-wave-head, .td-wave-row { display: grid; grid-template-columns: 50px 1.65fr 1.75fr 1fr 1fr 1.15fr 1fr 1fr 34px; gap: 8px; align-items: center; padding: 6px; }
 .td-wave-head span:first-child { text-align: center; }
 .td-wave-head { position: sticky; top: 0; z-index: 1; background: var(--panel); font-size: 13px; color: #c1ceb8; }
 .td-wave-row { border-top: 1px solid #354230; }
@@ -132,24 +131,26 @@
   .td-tier-row-heading img { width: 30px; height: 30px; }
   .td-tier-row input { font-size: clamp(12px, 3.6vw, 15px); }
   .td-general, .td-boss { padding: 12px; gap: 10px; }
-  .td-general > label { max-width: none; }
   .td-globals, .td-boss { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-mentor-skill { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-boss strong, .td-boss > label:nth-child(5), .td-tower-details .td-globals label { grid-column: 1 / -1; grid-template-columns: 1fr; max-width: none; }
   .td-boss label:nth-child(4):last-child { grid-column: 1 / -1; }
   .td-editor footer { gap: 8px; font-size: 13px; }
   .td-editor footer button { padding: 8px 12px; }
+  .td-options img { width: 28px; }
+}
+@media (max-width: 900px) {
   .td-wave-head { display: none; }
   .td-wave-row { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; padding: 10px 4px; }
   .td-wave-row .td-wave-handle { grid-column: 1; grid-row: 1 / 3; align-self: center; flex-direction: column; height: 64px; }
   .td-wave-row label { grid-column: span 2; font-size: 12px; }
+  .td-wave-row label:has(input[name$="Multiplier"]) { grid-column: span 3; }
   .td-wave-row label span { display: block; }
   .td-wave-row label:has(select) span { display: none; }
   .td-wave-row label:has(select) { grid-column: 2 / 6; }
   .td-wave-row button:last-child { grid-column: 6; grid-row: 1 / 3; align-self: center; }
   .td-wave-row :is(input, select) { padding: 4px; }
   .td-wave-toolbar { font-size: 13px; }
-  .td-options img { width: 28px; }
 }
 @media (max-height: 560px) {
   .td-editor form { min-height: 380px; }

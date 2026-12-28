@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -81,29 +82,58 @@ class DefenseWavesTest {
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
         advance(game, OPENING_TICKS + 1);
-        assertEquals(158, game.members.get(1).gold);
+        assertEquals(152, game.members.get(1).gold);
         assertEquals(14, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.spawnAt);
         advance(game, 6 * 15);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        for (var member : game.members.values()) assertEquals(210, member.gold);
+        for (var member : game.members.values()) assertEquals(164, member.gold);
         assertEquals("KIRILL", game.snapshot("ABCDEF").enemy().model());
         advance(game, BREAK_TICKS + 1);
         assertEquals(2, game.snapshot("ABCDEF").waveSize());
         assertEquals(0, game.lanes[0].kills);
         advance(game, 3 * 60 + 1);
-        for (var member : game.members.values()) assertEquals(276, member.gold);
+        for (var member : game.members.values()) assertEquals(166, member.gold);
         var third = game.snapshot("ABCDEF").enemy();
         assertEquals("TIMUR", third.model());
         assertEquals(150 * Math.pow(1.214, 2), third.hp());
         advance(game, BREAK_TICKS + 6 * 15 + 1);
-        for (var member : game.members.values()) assertEquals(354, member.gold); // 276 × 1.02 + 72.6
+        for (var member : game.members.values()) assertEquals(186, member.gold); // 166.2 × 1.02 + 7 × 2.42
         assertEquals(4, game.wave + 1);
         assertTrue(game.frame(true).enemies().isEmpty());
     }
 
+    @Test void waveMultipliersScaleBothDoorsAndTheAlchemistShareOfTheFinalBounty() throws IOException {
+        var waves = load("""
+                [{"countPerDoor":3,"enemyType":"andrey","element":"none","speed":120,"spawnIntervalSeconds":1,
+                  "hpMultiplier":2,"goldMultiplier":2}]
+                """);
+        ObjectNode balance = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        balance.put("enemyGold", 10);
+        var content = waves.withBalance(DefenseSettings.JSON.treeToValue(balance, DefenseBalance.class));
+        var game = new TowerDefense(content);
+        game.join(1, "Killer");
+        game.join(2, "Alchemist");
+        game.chooseClass(2, "ALCHEMIST");
+        game.reset(1, true);
+        assertEquals(150, game.snapshot("ABCDEF").enemy().hp());
+        advance(game, OPENING_TICKS + 1);
+        var lane = game.lanes[0];
+        for (int i = 0; i < 2; i++) {
+            var creep = lane.enemies[i];
+            assertEquals(150, creep.hp);
+            DefenseAlchemy.mark(creep, game.tick, 2, 1);
+            assertEquals(20, game.hit(0, lane, i, 150, Element.PHYSICAL, 1));
+            assertEquals(START_GOLD + (i + 1) * 20, game.members.get(1).gold);
+            assertEquals(START_GOLD + (i + 1) * 10, game.members.get(2).gold);
+        }
+        var repeated = content.wave().apply(2);
+        assertEquals(150 * 1.214, repeated.enemy().hp());
+        assertEquals(22, repeated.killBounty(2, content.balance()), 1e-10);
+    }
+
     @Test void timeoutKeepsOldEnemiesFightingWithTheirOwnIdentityEffectsAndBounty() throws IOException {
-        var content = load("[" + FIRST + "," + SECOND + "]");
+        var content = load("[" + FIRST.replace("}", ",\"goldMultiplier\":1.25}") + "," + SECOND + "]");
         var game = new TowerDefense(content);
         game.join(1, "Host");
         game.reset(1, true);
@@ -152,7 +182,7 @@ class DefenseWavesTest {
         assertNull(lane.enemies[1]);
         assertEquals(0, lane.kills);
         assertEquals(1, game.shots.getLast().target());
-        assertEquals(60.0 / 7, game.shots.getLast().bounty());
+        assertEquals(2.5, game.shots.getLast().bounty());
         game.surrender(1);
         game.reset(1, true);
         assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
@@ -230,17 +260,17 @@ class DefenseWavesTest {
         game.build(2, game.epoch, 0, 1, tower.id());
         advance(game, OPENING_TICKS + 1);
         assertEquals(150, game.members.get(1).gold);
-        assertEquals(210, game.members.get(2).gold);
+        assertEquals(152, game.members.get(2).gold);
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
         assertEquals(0, game.frame(false).shots().getFirst().bounty());
-        assertEquals(60, game.frame(false).shots().getLast().bounty());
+        assertEquals(2, game.frame(false).shots().getLast().bounty());
         assertEquals(1, game.snapshot("ABCDEF").areas().getFirst().kills());
         game.leave(2);
         game.step();
         assertTrue(game.frame(true).enemies().isEmpty());
         assertEquals(150, game.members.get(1).gold);
-        assertEquals(270, game.members.get(2).gold);
-        assertEquals(60, game.frame(false).shots().getLast().bounty());
+        assertEquals(154, game.members.get(2).gold);
+        assertEquals(2, game.frame(false).shots().getLast().bounty());
         assertEquals(2, game.snapshot("ABCDEF").areas().getFirst().kills());
     }
 
@@ -250,6 +280,8 @@ class DefenseWavesTest {
                 FIRST.replace("timur", "missing"), FIRST.replace("frost", "ice"), FIRST.replace("91.5", "0"),
                 FIRST.replace("0.25", "0.001"), FIRST.replace("91.5", "\"91.5\""),
                 FIRST.replace("}", ",\"hp\":10}"), FIRST.replace("}", ",\"gold\":100}"),
+                FIRST.replace("}", ",\"hpMultiplier\":0}"), FIRST.replace("}", ",\"goldMultiplier\":-1}"),
+                FIRST.replace("}", ",\"hpMultiplier\":null}"), FIRST.replace("}", ",\"goldMultiplier\":\"2\"}"),
                 FIRST.replace("}", ",\"speed\":100}"))) {
             String json = invalid.startsWith("{") ? "[" + FIRST + "," + invalid + "]" : invalid;
             var failure = assertThrows(IllegalStateException.class, () -> load(json), json);

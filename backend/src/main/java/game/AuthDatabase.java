@@ -95,6 +95,7 @@ final class AuthDatabase {
                            json_type(settings,'$.armorPercent') IS NULL OR
                            json_type(settings,'$.interestSeconds') IS NULL OR
                            json_type(settings,'$.enemyHpMultiplier') IS NULL OR
+                           json_type(settings,'$.enemyGold') IS NULL OR
                            (json_type(settings,'$.water') IS NULL AND json_type(settings,'$.electric') IS NULL
                             AND json_type(settings,'$.frost') IS NULL))
                     """)) {

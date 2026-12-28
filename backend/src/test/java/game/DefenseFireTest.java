@@ -99,9 +99,9 @@ class DefenseFireTest {
         int before = game.members.get(1).gold;
         steps(game, 61);
         assertEquals(2, game.lanes[0].kills);
-        assertEquals(before + 30, game.members.get(1).gold);
+        assertEquals(before + 2, game.members.get(1).gold);
         assertEquals(-1, game.shots.getLast().cell());
-        assertEquals(30, game.shots.getLast().bounty());
+        assertEquals(2, game.shots.getLast().bounty());
     }
 
     @Test void upgradesPreserveCooldownAndChargeEachTierOnceAndSaleIncludesAllInvestments() {
@@ -140,7 +140,7 @@ class DefenseFireTest {
         var db = new AuthDatabase(file);
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
         var defaults = DefenseBalance.DEFAULT;
-        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1);
+        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1, 1.5, 2);
         var game = new TowerDefense(db.initialDefenseSettings.content());
         game.join(1, "Player");
         game.chooseClass(1, "PYROMANCER");
@@ -148,7 +148,7 @@ class DefenseFireTest {
         fire.set(0, new DefenseBalance.Level(10, 3, 360, 180, 175, 2.4));
         var bosses = new java.util.EnumMap<>(defaults.elementals());
         bosses.put(Element.FIRE, new DefenseBalance.Elemental(110, 8, 2.5));
-        var balance = new DefenseBalance(132, 1.275, 4, 5, fire, defaults.water(),
+        var balance = new DefenseBalance(132, 1.275, 10, 4, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), List.of(75, 0, 330, 400, 500), bosses,
                 defaults.dual(), defaults.triple(), defaults.tripleSkills(), defaults.synthesizer(), defaults.physical(),
                 2.5, defaults.neutral(), defaults.mentorSkills(), defaults.mintPool());
@@ -159,7 +159,7 @@ class DefenseFireTest {
             assertThrows(AuthFailure.class, () -> db.saveDefenseSettings(local, settings).block());
             assertEquals(DefenseBalance.DEFAULT, db.defenseSettings().block().balance());
             var initial = new DefenseSettings(defaults, List.of(
-                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1), timurWave));
+                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1, 1, 1), timurWave));
             db.saveDefenseSettings(admin, initial).block();
             game.start(1, db.defenseSettings().block().content());
             db.saveDefenseSettings(admin, settings).block();
@@ -176,7 +176,7 @@ class DefenseFireTest {
             game.start(1, reopened.defenseSettings().block().content());
             assertEquals("TIMUR", game.snapshot("ABCDEF").enemy().model());
             assertEquals(2, game.snapshot("ABCDEF").waveSize());
-            assertEquals(264, game.snapshot("ABCDEF").enemy().hp());
+            assertEquals(396, game.snapshot("ABCDEF").enemy().hp());
             assertEquals(1.275, game.snapshot("ABCDEF").rules().balance().enemyHpMultiplier());
             assertEquals(240, game.snapshot("ABCDEF").rules().interestTicks());
             steps(game, 239);

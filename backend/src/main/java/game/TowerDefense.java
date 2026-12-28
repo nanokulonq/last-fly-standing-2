@@ -816,7 +816,7 @@ final class TowerDefense {
         }
         if (tick == spawnAt) {
             wave++;
-            bounty = killBounty(wave, currentWave.countPerDoor());
+            bounty = currentWave.killBounty(wave, content.balance());
             waveSize = currentWave.killCount();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
             for (Member m : members.values()) if (active(m)) {

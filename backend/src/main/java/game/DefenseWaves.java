@@ -1,5 +1,6 @@
 package game;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -16,7 +17,21 @@ final class DefenseWaves {
     // Bound per-area enemy slots, targeting work and frame size independently of rotation length.
     static final int MAX_PER_DOOR = 256;
 
-    record Definition(int countPerDoor, EnemyType enemyType, Element element, double speed, double spawnIntervalSeconds) {
+    @JsonDeserialize(builder = Definition.Builder.class)
+    record Definition(int countPerDoor, EnemyType enemyType, Element element, double speed, double spawnIntervalSeconds,
+                      double hpMultiplier, double goldMultiplier) {
+        // Old files and SQLite rotations can omit either multiplier. Explicit nulls remain invalid.
+        static final class Builder {
+            public int countPerDoor;
+            public EnemyType enemyType;
+            public Element element;
+            public double speed, spawnIntervalSeconds, hpMultiplier = 1, goldMultiplier = 1;
+
+            public Definition build() {
+                return new Definition(countPerDoor, enemyType, element, speed, spawnIntervalSeconds, hpMultiplier, goldMultiplier);
+            }
+        }
+
         Definition {
             if (countPerDoor < 1 || countPerDoor > MAX_PER_DOOR)
                 throw new IllegalArgumentException("countPerDoor must be between 1 and " + MAX_PER_DOOR);
@@ -24,13 +39,15 @@ final class DefenseWaves {
                 throw new IllegalArgumentException("enemyType and element are required");
             if (!Double.isFinite(speed) || speed <= 0)
                 throw new IllegalArgumentException("speed must be finite and positive");
+            if (!(hpMultiplier > 0 && hpMultiplier <= 10000 && goldMultiplier >= 0 && goldMultiplier <= 10000))
+                throw new IllegalArgumentException("Invalid wave HP or gold multiplier");
             if (!(spawnIntervalSeconds >= Engine.DT && spawnIntervalSeconds / Engine.DT <= Integer.MAX_VALUE / countPerDoor))
                 throw new IllegalArgumentException("spawnIntervalSeconds must allow at least one tick and fit the wave clock");
         }
 
         Wave wave(int number, DefenseBalance balance) {
-            return new Wave(enemyType.enemy(element, number, speed, balance), countPerDoor,
-                    (int) Math.round(spawnIntervalSeconds / Engine.DT));
+            return new Wave(enemyType.enemy(element, number, speed, balance, hpMultiplier), countPerDoor,
+                    (int) Math.round(spawnIntervalSeconds / Engine.DT), goldMultiplier);
         }
     }
 

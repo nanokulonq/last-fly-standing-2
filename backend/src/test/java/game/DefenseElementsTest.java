@@ -94,7 +94,7 @@ class DefenseElementsTest {
         assertEquals(482.5, enemies[4].hp);
         assertEquals(500, enemies[6].hp);
         assertEquals(2, game.lanes[0].kills);
-        assertEquals(gold + 15, game.members.get(1).gold);
+        assertEquals(gold + 2, game.members.get(1).gold);
         var pulse = game.shots.get(1);
         assertEquals(hit.tick() + 30, pulse.tick());
         assertEquals(hit.y(), pulse.y());
@@ -156,7 +156,7 @@ class DefenseElementsTest {
         assertNull(enemies[2]);
         assertEquals(395, enemies[4].hp);
         assertEquals(2, game.lanes[0].kills);
-        assertEquals(30, game.members.get(1).gold);
+        assertEquals(4, game.members.get(1).gold);
     }
 
     @Test void frostBouncesTwiceAndRefreshDoesNotStackOrSnapBack() {
@@ -297,6 +297,25 @@ class DefenseElementsTest {
             assertEquals(137, balance.elementals().get(Element.FIRE).speed());
             assertEquals(21, balance.interestSeconds());
         } finally { db.close(); }
+    }
+
+    @Test void olderBalanceGetsKillGoldAndWaveMultipliersWithoutResettingPrices(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.enemyGold'), '$.fire[0].cost', 123),
+                        waves=json_remove(waves, '$[0].hpMultiplier', '$[0].goldMultiplier')
+                    """);
+        }
+        var reopened = new AuthDatabase(file);
+        try {
+            var settings = reopened.defenseSettings().block();
+            assertEquals(2, settings.balance().enemyGold());
+            assertEquals(123, settings.balance().fire().getFirst().cost());
+            assertEquals(1, settings.waves().getFirst().hpMultiplier());
+            assertEquals(1, settings.waves().getFirst().goldMultiplier());
+        } finally { reopened.close(); }
     }
 
     @Test void olderBalanceGetsInterestIntervalWithoutResettingPrices(@TempDir Path temp) throws Exception {

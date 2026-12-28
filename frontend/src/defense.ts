@@ -121,7 +121,7 @@ export type DefenseBalance = {
   mintPool: { intervalSeconds: number; durationSeconds: number };
   tripleSkills: { cycloneMaxRate: number; ionBonusPercent: number; ionMaxStacks: number; ionPulseTicks: number };
   dual: Record<Dual, ComboLevel[]>;
-  enemyHp: number; enemyHpMultiplier: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
+  enemyHp: number; enemyHpMultiplier: number; enemyGold: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
   orbCosts: number[];
   elementals: Record<Element, { speed: number; damage: number; hpMultiplier: number }>;
   mentorSkills: { hits: number; resistancePercent: number; capPercent: number; resistanceSeconds: number;
@@ -143,7 +143,7 @@ export function levelsFor(balance: DefenseBalance, tower: Tower): TowerLevel[] {
 }
 export type WaveDefinition = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
-  countPerDoor: number; speed: number; spawnIntervalSeconds: number;
+  countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
 };
 type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
 export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(

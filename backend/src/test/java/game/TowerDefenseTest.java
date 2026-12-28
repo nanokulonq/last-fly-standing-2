@@ -143,7 +143,7 @@ class TowerDefenseTest {
         for (int i = 0; i < OPENING_TICKS + BREAK_TICKS + 2; i++) custom.step();
         var snapshot = custom.snapshot("ABCDEF");
         assertEquals(extra, snapshot.rules().towers().getLast());
-        assertEquals(120, snapshot.players().getFirst().gold()); // Two kills before the first interest payment.
+        assertEquals(4, snapshot.players().getFirst().gold()); // Two kills before the first interest payment.
         assertEquals(2, snapshot.frame().enemies().size());
         assertEquals(boss, snapshot.enemy());
         for (var target : snapshot.frame().enemies()) assertEquals(150, target.hp());

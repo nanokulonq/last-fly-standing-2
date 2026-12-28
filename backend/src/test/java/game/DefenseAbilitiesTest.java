@@ -37,8 +37,8 @@ class DefenseAbilitiesTest {
         a.hp = 1;
         a.slowUntil = game.tick + 100;
         burn(a, 200);
-        assertEquals(520, game.members.get(1).gold);
-        assertEquals(20, game.shots.getLast().bounty());
+        assertEquals(502, game.members.get(1).gold);
+        assertEquals(2, game.shots.getLast().bounty());
         var frame = game.frame(true);
         assertEquals(4, frame.enemies().size());
         var children = frame.enemies().stream().filter(TowerDefense.Target::small).toList();
@@ -59,7 +59,7 @@ class DefenseAbilitiesTest {
         }
         assertEquals(1, game.frame(true).enemies().size());
         assertEquals(4, lane.kills);
-        assertEquals(520, game.members.get(1).gold);
+        assertEquals(502, game.members.get(1).gold);
         advance(60 - (game.tick - OPENING_TICKS));
         assertEquals(0, game.frame(true).enemies().get(1).route());
         assertEquals(1, game.frame(true).enemies().get(2).route());
@@ -152,7 +152,7 @@ class DefenseAbilitiesTest {
         assertEquals(grave.y() + 1, k.y, 1e-8);
         assertNull(lane.enemies[0]);
         assertEquals(1, lane.kills);
-        assertEquals(20, game.shots.stream().mapToDouble(TowerDefense.Shot::bounty).sum());
+        assertEquals(2, game.shots.stream().mapToDouble(TowerDefense.Shot::bounty).sum());
     }
 
     @Test void graveAtExitDoesNotAttackAndRevivalStartsANewAttackInterval() {
@@ -322,7 +322,7 @@ class DefenseAbilitiesTest {
         burn(a, 100);
         assertNull(lane.enemies[0]);
         assertEquals(0, lane.kills); // The shared wave has already timed out.
-        assertEquals(20, game.shots.getLast().bounty());
+        assertEquals(2, game.shots.getLast().bounty());
     }
 
     @Test void lowHealthAtCooldownExpiryRewindsAlexanderAwayFromGoalBeforeAnAttack() {
