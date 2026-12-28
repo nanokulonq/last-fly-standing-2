@@ -206,6 +206,7 @@ final class DefenseFields {
         if (game.shots.size() < TEAMS * DefenseMap.CELLS.size())
             game.shots.add(new Shot(team, -1, -1, c.x + 30, c.y - 150, game.tick, 0,
                     List.of(new Link(c.id, c.x, c.y)), null, null));
+        if (c.parry()) return;
         game.secondaryHit(team, lane, target, field.damage, Element.FROST, field.owner, field.x, field.y);
     }
 
@@ -237,6 +238,7 @@ final class DefenseFields {
             x = c.x;
             y = c.y;
             links.add(new Link(c.id, x, y));
+            if (c.parry()) break;
             c.stun(game.tick, 18);
             game.secondaryHit(team, lane, target, field.damage, Element.WATER, field.owner, fromX, fromY);
         }

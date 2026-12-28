@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-68 -147 149 171" width="149" height="171">
+<defs><linearGradient id="skin" x1="0" y1="0" x2="1" y2=".8" gradientUnits="objectBoundingBox"><stop stop-color="#f5bb93"/><stop offset=".62" stop-color="#e8a77d"/><stop offset="1" stop-color="#cc855d"/></linearGradient><linearGradient id="hair" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#44332c"/><stop offset="1" stop-color="#211f22"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round" stroke="#29232a" stroke-width="3.4">
+<!-- Head silhouette: close-cropped hair, longer jaw, prominent nose and lightly shaded stubble. -->
+<path d="M-53 -70Q-61 -113 -29 -132Q-1 -147 32 -130Q56 -116 58 -83L54 -64L61 -55Q71 -63 75 -49Q79 -36 66 -21L54 -18Q49 3 23 14Q6 21 -10 15Q-34 7 -45 -19L-49 -36Q-61 -33 -63 -47Q-65 -61 -54 -66Z" fill="url(#skin)"/>
+<path d="M-51 -61Q-58 -92 -45 -111L-49 -113L-40 -119L-41 -126L-26 -125L-25 -135L-13 -130L-6 -141L3 -135L15 -140L19 -134L29 -137L33 -130L43 -131L45 -124Q61 -115 60 -91L55 -64L48 -78L45 -99Q36 -111 22 -112Q1 -107 -22 -112Q-43 -108 -43 -85L-45 -65Z" fill="url(#hair)"/>
+<path d="M-47 -81L-44 -99Q-42 -113 -30 -115L-22 -110Q-35 -102 -37 -82L-39 -64L-45 -67Z" fill="#59463d" stroke="none"/>
+<path d="M-26 -123L-13 -128M-7 -126L9 -131M18 -126L30 -129M34 -120L44 -113" fill="none" stroke="#6b4c3e" stroke-width="2.4"/>
+<path d="M-55 -54Q-61 -49 -53 -41M63 -48Q73 -53 68 -38L61 -32" fill="none" stroke="#b7785c" stroke-width="2.6"/>
+<path d="M-36 -76Q-23 -86 -9 -78M11 -79Q28 -86 44 -76" fill="none" stroke="#49332c" stroke-width="5.1"/>
+<path d="M-37 -65Q-23 -75 -9 -65Q-21 -53 -36 -60Z" fill="#fff5eb" stroke-width="2.5"/>
+<path d="M12 -65Q28 -75 43 -65Q31 -53 13 -59Z" fill="#fff5eb" stroke-width="2.5"/>
+<ellipse cx="-18" cy="-64" rx="5.5" ry="6.4" fill="#55443d" stroke="none"/><ellipse cx="32" cy="-64" rx="5.5" ry="6.4" fill="#55443d" stroke="none"/>
+<circle cx="-17" cy="-66" r="1.7" fill="white" stroke="none"/><circle cx="33" cy="-66" r="1.7" fill="white" stroke="none"/>
+<path d="M-34 -54Q-23 -51 -13 -54M17 -54Q29 -51 40 -54" fill="none" stroke="#c18569" stroke-width="2"/>
+<path d="M5 -69Q9 -56 21 -44Q22 -39 13 -37L3 -40" fill="#f0ad84" stroke="#a15e4a" stroke-width="2.6"/>
+<path d="M-41 -30Q-31 -5 -12 8Q3 19 24 11Q43 1 48 -20Q37 -7 22 -6Q9 -14 -3 -12Q-15 -8 -25 -19Z" fill="#936b59" opacity=".26" stroke="none"/>
+<path d="M-17 -25Q-4 -31 8 -27Q20 -25 28 -28" fill="none" stroke="#9c5f4b" stroke-width="4" opacity=".45"/>
+<path d="M-17 -20Q0 -17 13 -20L28 -24" fill="none" stroke="#773e37" stroke-width="2.8"/>
+<path d="M-4 -13Q7 -10 19 -15" fill="none" stroke="#ce8069" stroke-width="2.3"/>
+<path d="M-20 1L-18 3M-12 6L-11 8M-2 9L-1 11M9 10L10 12M20 6L21 8M30 0L31 2M39 -9L40 -7" stroke="#977564" stroke-width="1.5" opacity=".8"/>
+<path d="M-27 -95Q-12 -101 6 -97" fill="none" stroke="#f9c9a6" stroke-width="3" opacity=".7"/>
+</g>
+</svg>

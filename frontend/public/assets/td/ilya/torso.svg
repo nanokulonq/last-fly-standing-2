@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="108 153 122 144" width="122" height="144">
+<defs><linearGradient id="skin" x1="0" y1="0" x2="1" y2=".8" gradientUnits="objectBoundingBox"><stop stop-color="#f5bb93"/><stop offset=".62" stop-color="#e8a77d"/><stop offset="1" stop-color="#cc855d"/></linearGradient><linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#373741"/><stop offset="1" stop-color="#191a23"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round" stroke="#29232a" stroke-width="3.4">
+<path d="M153 175L152 157L190 157L192 177L205 185L177 210L138 187Z" fill="url(#skin)"/>
+<path d="M149 177Q157 194 176 195Q190 192 196 177L214 184Q228 192 224 220L216 247L212 283Q190 298 151 291L135 286L135 241L119 224Q110 207 124 191Z" fill="url(#shirt)"/>
+<path d="M145 178Q153 199 176 201Q193 199 200 179" fill="none" stroke="#11121a" stroke-width="5"/>
+<path d="M137 242L144 254M204 265L194 275M148 280Q176 286 195 280" fill="none" stroke="#53535e" stroke-width="2.4" opacity=".61"/>
+<path d="M151 209Q173 215 198 208" fill="none" stroke="#4c4d58" stroke-width="2" opacity=".5"/>
+</g>
+</svg>

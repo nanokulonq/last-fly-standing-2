@@ -208,6 +208,7 @@ final class TowerDefense {
         int stunUntil, slowUntil, iceTicks, frozenUntil;
         private int bottleUntil, screamUntil, fearUntil;
         private boolean retreating;
+        private int knives;
         Stele wall;
         int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
@@ -243,6 +244,7 @@ final class TowerDefense {
             this.type = type;
             model = summon == null ? EnemyType.valueOf(type.model()) : null;
             if (model == EnemyType.VLAD || boss(Element.FIRE)) shieldReadyAt = tick + SHIELD_COOLDOWN;
+            if (model == EnemyType.ILYA) knives = 3;
             history = model == EnemyType.ALEXANDER ? new History(tick) : null;
             mentor = boss(Element.NEUTRAL) ? new GreedyMentor() : null;
             hp = maxHp();
@@ -448,6 +450,13 @@ final class TowerDefense {
             // A source at his own position has no direction and counts as frontal.
             if (along >= across) return 1;
             return -along >= across ? .25 : .65;
+        }
+
+        /** Spends one of Ilya's knives to stop a projectile or lightning strike before any of its effects. */
+        boolean parry() {
+            if (knives == 0) return false;
+            knives--;
+            return true;
         }
 
         boolean applyDamage(double damage, int tick) {
@@ -1420,6 +1429,11 @@ final class TowerDefense {
                 return;
             }
         }
+        // Streams and Mint pools are continuous damage, so knives only stop the remaining towers.
+        if (!stream && turret.type.dual() != Dual.MINT && creep.parry()) {
+            blocked(team, i, turret, creep);
+            return;
+        }
         // Secondary kills can weaken the firing tower. Use one damage value for the whole shot.
         if (stream || turret.type.dual() == Dual.CRYOCANNON
                 || turret.type.basic() && turret.type.element() == Element.PHYSICAL) {
@@ -1446,6 +1460,14 @@ final class TowerDefense {
         resolveShards(team, lane);
         if (shots.size() < TEAMS * CELLS.size())
             shots.add(new Shot(team, i, creep.id, x, y, tick, paid, links, null, null));
+    }
+
+    private void blocked(int team, int cell, Turret turret, Creep creep) {
+        boolean hot = turret.type.dual() == Dual.THERMAL && turret.hot;
+        if (turret.type.dual() == Dual.THERMAL) turret.hot = !turret.hot;
+        if (shots.size() < TEAMS * CELLS.size())
+            shots.add(new Shot(team, cell, creep.id, creep.x, creep.y, tick, 0, List.of(), null, null,
+                    hot, 0, 0, null, turret.type.synthesizer() ? turret.phase : null, false));
     }
 
     private void strikeGoal(int team, Lane lane) {
@@ -1641,6 +1663,7 @@ final class TowerDefense {
             if (slot < 0) continue;
             Creep c = lane.enemies[slot];
             links.add(new Link(c.id, c.x, c.y));
+            if (c.parry()) continue;
             if (stun) c.stun(tick);
             else c.slow(tick, 180);
             secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner, center.x, center.y);
@@ -1874,6 +1897,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int bottleUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int screamUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean scared,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int knives,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
@@ -1941,7 +1965,7 @@ final class TowerDefense {
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
-                        tick < c.screamUntil ? c.screamUntil : 0, tick < c.fearUntil,
+                        tick < c.screamUntil ? c.screamUntil : 0, tick < c.fearUntil, c.knives,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }

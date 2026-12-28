@@ -102,13 +102,18 @@ final class DefenseEngineer {
             return;
         }
         Arrays.sort(lane.piercing, 0, count);
+        double reach = range;
         for (int i = 0; i < count; i++) {
             int slot = (int) (lane.piercing[i] & 0xffff);
+            if (lane.enemies[slot].parry()) {
+                reach = (lane.piercing[i] >> 16) / 1e6;
+                break;
+            }
             double hit = damage * (1 + .3 * Math.min(i, 10));
             game.secondaryHit(team, lane, slot, hit, Element.PHYSICAL, t.owner, origin.x(), origin.y());
         }
         if (game.shots.size() < TEAMS * CELLS.size())
-            game.shots.add(new Shot(team, cell, -1, origin.x() + range * ux, origin.y() + range * uy,
+            game.shots.add(new Shot(team, cell, -1, origin.x() + reach * ux, origin.y() + reach * uy,
                     game.tick, 0, List.of(), null, null));
     }
 }
