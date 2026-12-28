@@ -54,13 +54,16 @@ export type ItemCast = Point & { item: 'HONEY' | 'TORPEDO' | 'GEYSERBEAM'; owner
   radius: number; start: number; impact: number; until: number };
 export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
-    skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
+    skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.',
+    extra: 'Every 10s, plants two giant swords beside random towers without one. A sword stops shots toward its side and breaks after 10 shots from any towers. Puddles do not harm it.' },
   ELECTRIC: { model: 'BRUNO', label: 'Bruno', element: 'ELECTRIC',
     skill: 'Every 10s, eye lasers disable the nearest tower for 3s.' },
   FROST: { model: 'ALEXANDER', label: 'Frostbitten Alexander', element: 'FROST',
-    skill: 'Halves tower attack speed within 480 units.' },
+    skill: 'Halves tower attack speed within 480 units.',
+    extra: 'Every 8s, opens a time portal on the road ahead for 6s. Ordinary enemies killed within 200 units of its center return as copies with 40% HP when it closes. Copies give no gold.' },
   WATER: { model: 'TIMUR', label: 'Timur the Water Carrier', element: 'WATER',
-    skill: 'Every 10s, a wave doubles movement speed for 3s.' },
+    skill: 'Every 10s, a wave doubles movement speed for 3s.',
+    extra: 'Every 7s, sends a huge wave along the route for 3s. It carries ordinary enemies toward the exit at a speed of 500. They can still be damaged.' },
   PHYSICAL: { model: 'COMBINE', label: 'Gomselmash Combine', element: 'PHYSICAL',
     skill: 'Armor · Each projectile or effect deals at most {0}% of max HP per tick.' },
   NEUTRAL: { model: 'MENTOR', label: 'Greedy Mentor', element: 'NEUTRAL' },
@@ -189,12 +192,13 @@ type Zone = Point & { type: Combo; stacks?: number; previous?: Point; team: numb
 export type DefenseFrame = {
   jets?: { team: number; cell: number; direction: number; heat: number; cooling: number }[];
   zones?: Zone[];
+  surges?: (Point & { team: number; id: number; direction: number; radius: number; until: number })[];
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; marked?: boolean; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
-    driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; rewind?: Point & { tick: number } })[];
+    driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
@@ -217,6 +221,8 @@ export type DefenseRoom = {
     spin?: { item: Reward; start: number; until: number } }[];
   areas: { hp: number; kills: number; waveSize: number; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
+    swords?: (Point & { cell: number; hits: number; start: number })[];
+    portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
     walls?: (Point & { id: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];

@@ -81,6 +81,7 @@ export function ElementalInfo({ element, balance }: { element: Element; balance:
       <small>{t`AI Transformation · On damage, disables towers within ${skills.pulseRadius} units for ${skills.disableSeconds}s. Cooldown ${skills.cooldownSeconds}s.`}</small>
       <small>{t`Future Mentees · On the first lethal hit, jumps ${skills.jumpTiles} tiles ahead with ${skills.revivePercent}% HP.`}</small>
     </> : <small>{t(boss.skill, formatAmount(balance.armorPercent))}</small>}
+    {'extra' in boss && <small>{t(boss.extra)}</small>}
     <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
   </>;
 }

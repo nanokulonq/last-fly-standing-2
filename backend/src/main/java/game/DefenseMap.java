@@ -44,6 +44,18 @@ final class DefenseMap {
         return best;
     }
 
+    /** A point on a route with the heading in radians. */
+    record Bearing(double x, double y, double direction) {}
+
+    /** Distances beyond the exit stop there. */
+    static Bearing along(List<Knot> route, double distance) {
+        int i = 1;
+        while (i < route.size() - 1 && route.get(i).distance < distance) i++;
+        Knot a = route.get(i - 1), b = route.get(i);
+        double t = Math.clamp((distance - a.distance) / (b.distance - a.distance), 0, 1);
+        return new Bearing(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, Math.atan2(b.y - a.y, b.x - a.x));
+    }
+
     private static List<Cell> buildCells() {
         // Each dot covers two columns and two rows. Only the plot pattern is symmetric.
         String[] half = {"..-...", "..-...", "---...", "-.....", "-.---.",
