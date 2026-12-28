@@ -10,6 +10,7 @@ import { quadcopter, vadimWalk } from './DefenseVadim';
 import { ritaWalk } from './DefenseRita';
 import { chepukhWalk } from './DefenseChepukh';
 import { ilyaWalk } from './DefenseIlya';
+import { zhabychFlight } from './DefenseZhabych';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
@@ -187,6 +188,7 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
     case 'RITA': return ritaWalk(root, art.rita);
     case 'NIKON_CHEPUKH': return chepukhWalk(root, art.chepukh);
     case 'ILYA': return ilyaWalk(root, art.ilya);
+    case 'NSVI_ZHABYCH': return zhabychFlight(root, art.zhabych);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
@@ -343,7 +345,7 @@ export class DefenseEnemy extends Container {
     }
     this.addChild(this.body);
     this.pose = drone ? quadcopter(this.body) : character(this.body, enemy.model, art);
-    this.walking = !vehicle && enemy.model !== 'ALEXANDER';
+    this.walking = !vehicle && enemy.model !== 'ALEXANDER' && enemy.model !== 'NSVI_ZHABYCH';
     if (!vehicle && enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
     this.flames = this.addChild(new Sprite(art.burn));
     this.flames.anchor.set(.5, 1);

@@ -80,6 +80,8 @@ final class TowerDefense {
         int builtAt, phaseUntil, resonance, fireResonance;
         Element phase;
         int invested, disabledUntil, injectionUntil, injection = 1;
+        int beamAt;
+        Set<Integer> markedBy;
         int metal, pendingPools;
         // The current shot's damage factor. Stays 1 without Boolean logic.
         int logicUntil, logic = 1, movedAt;
@@ -200,7 +202,7 @@ final class TowerDefense {
         VadimUnit unit;
         private final History history;
         private final GreedyMentor mentor;
-        int reviveAt;
+        int reviveAt, ghostUntil;
         final int id, wave, routeIndex, child;
         final double bounty;
         double hp;
@@ -253,7 +255,7 @@ final class TowerDefense {
             spawnedAt = tick;
         }
 
-        // Keep the original wave definition for snapshots. Only the drone replaces the road.
+        // Keep the original wave definition for snapshots, even for airborne units.
         private Creep(Creep parent, int tick, int id, VadimUnit unit) {
             this(parent.type, tick, unit == VadimUnit.DRONE ? parent.flightPath() : parent.route,
                     id, parent.wave, 0, 0, null, parent.routeIndex);
@@ -271,6 +273,12 @@ final class TowerDefense {
         private List<Knot> flightPath() {
             Knot goal = route.getLast();
             return List.of(new Knot(x, y, 0), new Knot(goal.x(), goal.y(), Math.hypot(goal.x() - x, goal.y() - y)));
+        }
+
+        private Creep ghost(int tick, int id) {
+            Creep copy = new Creep(type, tick, flightPath(), id, wave, 0, 0, null, routeIndex);
+            copy.ghostUntil = tick + 3 * 60;
+            return copy;
         }
 
         double maxHp() {
@@ -300,10 +308,11 @@ final class TowerDefense {
             return copy;
         }
 
-        /** A wave enemy or Arthur's child, but neither a summoned boss nor a creation of Vadim. */
-        boolean ordinary() { return summon == null && unit == null; }
+        /** A wave enemy or Arthur's child, but not a summoned boss, Vadim's creation or Zhabych's ghost. */
+        boolean ordinary() { return summon == null && unit == null && ghostUntil == 0; }
 
         boolean targetable(int tick) {
+            if (ghostUntil != 0) return tick < ghostUntil;
             return unit != VadimUnit.EGG && spawnedAt < tick && (reviveAt == 0 || reviveAt < tick);
         }
 
@@ -323,7 +332,7 @@ final class TowerDefense {
             return true;
         }
 
-        boolean controlImmune(int tick) { return tick < bottleUntil; }
+        boolean controlImmune(int tick) { return ghostUntil != 0 || tick < bottleUntil; }
 
         void scare(int tick, int duration) {
             if (!controlImmune(tick)) fearUntil = tick + duration;
@@ -351,7 +360,7 @@ final class TowerDefense {
         }
 
         boolean invulnerable(int tick) {
-            return tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
+            return ghostUntil != 0 || tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
         }
 
         boolean driving(int tick) {
@@ -540,6 +549,7 @@ final class TowerDefense {
         // Includes slots reserved for the children of living Arthurs.
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
+        final BitSet ghostSlots = new BitSet();
         boolean doubleNext, doubled;
         int lockUntil, smokeUntil, nextWall;
         final List<Stele> walls = new ArrayList<>();
@@ -583,9 +593,14 @@ final class TowerDefense {
 
         void eliminate() {
             hp = size = occupiedSlots = 0;
+            ghostSlots.clear();
             lockUntil = smokeUntil = 0;
             walls.clear();
-            for (Turret turret : towers) if (turret != null) turret.weakness = null;
+            for (Turret turret : towers) if (turret != null) {
+                turret.weakness = null;
+                turret.beamAt = 0;
+                turret.markedBy = null;
+            }
             bosses.clear();
             casts.clear();
             beer.clear();
@@ -1253,6 +1268,45 @@ final class TowerDefense {
         }
     }
 
+    private static final int BEAM_LOCK = 6 * 60;
+
+    private void markTowers(Lane lane, int caster) {
+        Turret first = null, second = null;
+        for (Turret tower : lane.towers) {
+            if (tower == null || tower.markedBy != null && tower.markedBy.contains(caster)) continue;
+            if (first == null || tower.invested > first.invested) {
+                second = first;
+                first = tower;
+            } else if (second == null || tower.invested > second.invested) second = tower;
+        }
+        // An overlapping cast skips each busy target without redirecting to a cheaper tower.
+        markTower(first, caster);
+        markTower(second, caster);
+    }
+
+    private void markTower(Turret tower, int caster) {
+        if (tower == null || tower.beamAt != 0 && tick < tower.beamAt + BEAM_LOCK) return;
+        if (tower.markedBy == null) tower.markedBy = new HashSet<>();
+        tower.markedBy.add(caster);
+        tower.beamAt = tick + 5 * 60;
+        dirty = true;
+    }
+
+    private static int nearestGhost(Lane lane, Cell cell, int range) {
+        int target = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int slot = lane.ghostSlots.nextSetBit(0); slot >= 0; slot = lane.ghostSlots.nextSetBit(slot + 1)) {
+            Creep creep = lane.enemies[slot];
+            double dx = cell.x() - creep.x, dy = cell.y() - creep.y;
+            double distance = dx * dx + dy * dy;
+            if (distance <= range * range && distance < nearest) {
+                target = slot;
+                nearest = distance;
+            }
+        }
+        return target;
+    }
+
     private void mentorPulse(int team, Lane lane, Creep c, DefenseBalance.MentorSkills skills) {
         c.mentor.pulseReadyAt = tick + skills.cooldownSeconds() * 60;
         int radius = skills.pulseRadius(), until = tick + skills.disableSeconds() * 60;
@@ -1324,6 +1378,18 @@ final class TowerDefense {
         for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
+            if (creep.ghostUntil != 0) {
+                if (tick >= creep.ghostUntil) {
+                    lane.enemies[slot] = null;
+                    lane.occupiedSlots--;
+                } else {
+                    Knot from = creep.route.getFirst(), goal = creep.route.getLast();
+                    double progress = (double) (tick - creep.spawnedAt) / (creep.ghostUntil - creep.spawnedAt);
+                    creep.x = from.x() + (goal.x() - from.x()) * progress;
+                    creep.y = from.y() + (goal.y() - from.y()) * progress;
+                }
+                continue;
+            }
             creep.honeySpeed = lane.casts.isEmpty() || tick <= creep.bottleUntil ? 1 :
                     honeyFactor(lane, creep, tick, 1 - content.balance().items().honeySlow() / 100.0);
             if (tick <= lane.smokeUntil && tick > creep.bottleUntil)
@@ -1331,6 +1397,14 @@ final class TowerDefense {
             creep.carried = creep.attackAt == 0 && lane.elementals.carries(creep, tick);
             creep.advance(tick, lane.walls);
             if (creep.summon != null) dirty |= lane.elementals.cast(creep, lane, tick, random);
+            if (creep.model == EnemyType.NSVI_ZHABYCH) {
+                int age = tick - creep.spawnedAt;
+                if (age % (20 * 60) == 0) markTowers(lane, creep.id);
+                if (age % (10 * 60) == 0 && lane.occupiedSlots < Lane.CAPACITY) {
+                    lane.occupiedSlots++;
+                    lane.launches.add(creep.ghost(tick, lane.nextId++));
+                }
+            }
             if (creep.model == EnemyType.RITA && (tick - creep.spawnedAt) % 600 == 0) {
                 int cell = nearestTower(lane, creep);
                 if (cell >= 0) {
@@ -1360,9 +1434,16 @@ final class TowerDefense {
             DefenseItems.impacts(this, team, lane, content.balance().items());
         }
         // Death pulses must see the current positions of later spawns too.
+        // Index invulnerable targets once after launch compaction. Slots stay fixed through tower fire.
+        lane.ghostSlots.clear();
         for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null) continue;
+            if (creep.ghostUntil != 0) {
+                lane.ghostSlots.set(slot);
+                occupied = true;
+                continue;
+            }
             if (creep.nextBurn == tick) {
                 creep.nextBurn += 60;
                 double paid = hit(team, lane, slot, creep.burnDamage, creep.burnElement, creep.burnOwner);
@@ -1378,6 +1459,13 @@ final class TowerDefense {
             Turret turret = lane.towers[i];
             if (turret == null) continue;
             int first = shots.size();
+            if (turret.beamAt == tick) {
+                turret.disabledUntil = Math.max(turret.disabledUntil, tick + BEAM_LOCK);
+                dirty = true;
+            } else if (turret.beamAt != 0 && tick == turret.beamAt + BEAM_LOCK) {
+                turret.beamAt = 0;
+                dirty = true;
+            }
             fire(team, lane, i, turret, occupied);
             if (turret.logicUntil == 0) continue;
             for (int j = first; j < shots.size(); j++)
@@ -1420,14 +1508,20 @@ final class TowerDefense {
         if (turret.disabledUntil > tick || turret.coolUntil > tick) return;
         boolean ready = turret.readyAt <= tick;
         boolean drunk = lane.beer.covers(i, tick);
+        if (!ready && turret.type.dual() != Dual.HYDROCANNON
+                && !(turret.type.dual() == Dual.FLAMETHROWER && turret.streamTick == tick - 1)) return;
+        int ghost = lane.ghostSlots.isEmpty() ? -1 : nearestGhost(lane, cell, turret.type.range());
         if (turret.manualAim()) {
-            if (!ready && turret.type.dual() == Dual.RAILGUN) return;
             var tier = content.balance().dual().get(turret.type.dual()).get(turret.level - 1);
             if (ready) {
                 turret.reload(tick);
                 rollLogic(turret);
             }
-            if (!drunk) {
+            if (ghost >= 0) {
+                Creep aim = lane.enemies[ghost];
+                turret.streamDirection = Math.atan2(aim.y - cell.y(), aim.x - cell.x());
+                turret.missedStream = false;
+            } else if (!drunk) {
                 turret.streamDirection = turret.direction;
                 turret.missedStream = false;
             } else if (ready) {
@@ -1450,9 +1544,9 @@ final class TowerDefense {
         }
         if (turret.type.dual() == Dual.MINT && turret.pendingPools == 0) return;
         boolean stream = turret.type.dual() == Dual.FLAMETHROWER;
-        if (!occupied && !lane.elementals.hasSwords() || !ready && !(stream && turret.streamTick == tick - 1)) return;
-        int target = selectTarget(lane, cell, turret, drunk, ready);
-        if (!drunk) turret.locked = null;
+        if (!occupied && !lane.elementals.hasSwords()) return;
+        int target = ghost >= 0 ? ghost : selectTarget(lane, cell, turret, drunk, ready);
+        if (!drunk && ghost < 0) turret.locked = null;
         turret.beerTarget = null;
         if (target < 0) {
             var idle = ready && turret.type.dual() != Dual.MINT ? lane.elementals.target(i, turret.type.range()) : null;
@@ -1468,11 +1562,11 @@ final class TowerDefense {
         var sword = lane.elementals.guarding(i, creep.x - cell.x(), creep.y - cell.y());
         if (sword != null && (!ready || turret.type.dual() == Dual.MINT)) return;
         if (drunk && stream) turret.beerTarget = creep;
-        if (!drunk && turret.targeting == Targeting.FIRST) turret.locked = creep;
+        if (!drunk && ghost < 0 && turret.targeting == Targeting.FIRST) turret.locked = creep;
         if (ready) {
             turret.reload(tick);
             rollLogic(turret);
-            if (drunk && random.nextBoolean()) {
+            if (drunk && ghost < 0 && random.nextBoolean()) {
                 if (turret.type.dual() == Dual.MINT) {
                     turret.pendingPools--;
                     dirty = true;
@@ -1847,6 +1941,10 @@ final class TowerDefense {
                 turret.weaken(tick);
             }
         }
+        if (creep.model == EnemyType.NSVI_ZHABYCH) {
+            for (Turret turret : lane.towers)
+                if (turret != null && turret.markedBy != null) turret.markedBy.remove(creep.id);
+        }
         if (creep.model == EnemyType.MENTOR) {
             for (Creep ally : lane.enemies) {
                 if (ally == null || !ally.targetable(tick)) continue;
@@ -1921,6 +2019,7 @@ final class TowerDefense {
                     @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Double direction,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int disabledUntil,
+                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) int beamAt,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Weakness weakness,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Element phase,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int phaseUntil,
@@ -1962,6 +2061,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int bottleUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int screamUntil,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int ghostUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean scared,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int knives,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean echo,
@@ -2035,7 +2135,7 @@ final class TowerDefense {
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
-                        tick < c.screamUntil ? c.screamUntil : 0, tick < c.fearUntil, c.knives, c.echo,
+                        tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.echo,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }
@@ -2058,7 +2158,7 @@ final class TowerDefense {
                 if (turret != null) built.add(new Building(i, turret.type.id(), turret.level, turret.owner,
                         turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null,
                         turret.manualAim() ? turret.direction : null, turret.disabledUntil > tick ? turret.disabledUntil : 0,
-                        turret.weakness, turret.phase, turret.phaseUntil, turret.resonance, turret.fireResonance,
+                        turret.beamAt, turret.weakness, turret.phase, turret.phaseUntil, turret.resonance, turret.fireResonance,
                         turret.pendingPools > 0 ? 10 : turret.metal, turret.injectionUntil,
                         turret.logicUntil, turret.movedAt != 0 && tick - turret.movedAt < 60 ? turret.movedAt : 0));
             }

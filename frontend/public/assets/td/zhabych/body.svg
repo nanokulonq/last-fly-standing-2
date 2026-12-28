@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="355" viewBox="10 150 620 355">
+<defs>
+ <linearGradient id="robe" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#4f454c"/><stop offset="1" stop-color="#28252e"/></linearGradient>
+ <linearGradient id="skin" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#ffd3aa"/><stop offset="1" stop-color="#eaa176"/></linearGradient>
+</defs>
+<g id="body" stroke="#2b2329" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+ <!-- Folded robes, symmetrical silhouette, layered legs -->
+ <path d="M247 330Q190 316 147 355Q104 389 126 444Q144 481 211 484L310 463L422 484Q499 485 516 443Q537 393 494 357Q456 320 391 330Z" fill="url(#robe)"/>
+ <path d="M158 381Q200 350 241 373L355 454Q370 467 344 481Q313 493 275 483L166 448Q136 435 142 410Z" fill="#51454d"/>
+ <path d="M481 379Q440 350 399 373L285 454Q267 467 294 481Q325 493 363 483L474 448Q504 434 498 410Z" fill="#4a414b"/>
+ <path d="M183 393Q222 400 271 442M460 393Q419 400 369 442M166 436Q192 456 230 460M473 436Q448 456 410 460" fill="none" stroke="#86717a" stroke-width="4" opacity=".8"/>
+ <!-- White socks peeking through -->
+ <path d="M231 464Q254 440 280 450L335 474Q336 490 313 495L240 489Q222 482 231 464Z" fill="#eee7df"/>
+ <path d="M408 464Q386 440 360 450L305 474Q304 490 325 495L400 489Q419 482 408 464Z" fill="#e0dad9"/>
+ <path d="M252 462L248 483M264 464L260 485M386 462L391 483M374 464L379 485" stroke="#b9aeb5" stroke-width="3" fill="none"/>
+ <!-- Body -->
+ <path d="M264 208Q223 210 198 238L176 318Q202 357 252 369Q321 383 387 369Q438 357 464 318L442 238Q417 210 376 208Z" fill="url(#robe)"/>
+ <!-- Arms / wide sleeves -->
+ <g id="left-sleeve">
+ <path d="M212 224Q174 226 153 261L115 315L88 319L96 373Q126 393 163 375L216 334Q223 302 231 268Z" fill="#443b45"/>
+ <path d="M197 258Q176 295 167 314L128 344M109 327Q132 336 140 359" stroke="#76636d" stroke-width="4" fill="none"/>
+ </g>
+ <g id="right-sleeve">
+ <path d="M428 224Q466 226 487 261L525 315L552 319L544 373Q514 393 477 375L424 334Q417 302 409 268Z" fill="#443b45"/>
+ <path d="M443 258Q464 295 473 314L512 344M531 327Q508 336 500 359" stroke="#76636d" stroke-width="4" fill="none"/>
+ </g>
+ <!-- Hands: simplified meditative mudra, thumb and index form a loop -->
+ <g id="left-hand">
+ <path d="M115 340Q96 324 82 314Q72 300 67 289Q62 279 54 284Q48 288 55 306L62 319Q45 313 35 301Q30 295 24 299Q17 305 31 324Q45 343 73 351L102 359Z" fill="url(#skin)"/>
+ <path d="M74 329Q59 313 68 300L82 285Q91 279 96 287Q99 292 92 299L83 309Q94 312 103 321L116 340L102 352" fill="url(#skin)"/>
+ <path d="M68 335Q81 340 90 333M44 316Q51 325 60 329" stroke="#bd765c" stroke-width="3" fill="none"/>
+ </g>
+ <g id="right-hand" transform="translate(640 0) scale(-1 1)">
+ <path d="M115 340Q96 324 82 314Q72 300 67 289Q62 279 54 284Q48 288 55 306L62 319Q45 313 35 301Q30 295 24 299Q17 305 31 324Q45 343 73 351L102 359Z" fill="url(#skin)"/>
+ <path d="M74 329Q59 313 68 300L82 285Q91 279 96 287Q99 292 92 299L83 309Q94 312 103 321L116 340L102 352" fill="url(#skin)"/>
+ <path d="M68 335Q81 340 90 333M44 316Q51 325 60 329" stroke="#bd765c" stroke-width="3" fill="none"/>
+ </g>
+ <!-- Neck and kimono lapels -->
+ <path d="M288 160L284 211L320 249L356 211L352 160Z" fill="url(#skin)"/>
+ <path d="M264 207L320 251L357 211L377 224L297 357L269 342L300 279L244 225Z" fill="#27242c"/>
+ <path d="M263 218L300 253M365 224L286 344" stroke="#7d6873" stroke-width="4" fill="none"/>
+ <!-- Rope belt -->
+ <path d="M221 356Q320 377 419 356L426 370Q320 391 214 370Z" fill="#bd9864" stroke="#4d3a31" stroke-width="5"/>
+ <path d="M230 359L242 374M253 363L265 378M278 368L291 383M304 369L316 384M332 369L344 383M360 366L372 380M389 362L401 376" fill="none" stroke="#e4c78d" stroke-width="4"/>
+
+</g>
+</svg>
