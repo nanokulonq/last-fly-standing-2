@@ -230,6 +230,7 @@ async function checkTowerBalance() {
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
     await checkArthur(editor, original);
+    await checkVadim(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
     await checkEngineer(editor, original);
@@ -405,6 +406,33 @@ async function checkTriples(editor, original) {
   await spectator.wait(c => tower(c, 'SYNTHESIZER').phase === 'ELECTRIC');
   assert.equal(tower(spectator, 'CYCLONE').resonance, undefined);
   assert.equal(tower(spectator, 'SYNTHESIZER').phaseUntil, until + 300);
+}
+
+async function checkVadim(editor, original) {
+  const waves = [{ ...original.waves[0], enemyType: 'VADIM_UA', countPerDoor: 1, speed: 120, hpMultiplier: 3 }];
+  assert.deepEqual((await balanceRequest(editor, { ...original, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const first = unit => host.wait(c => c.messages.find(m =>
+    m.type === 'defense' && m.enemies.some(e => e.unit === unit)));
+  const launch = await first('DRONE');
+  const drones = launch.enemies.filter(e => e.unit === 'DRONE');
+  assert.deepEqual(drones.map(e => e.route), [0, 1]);
+  assert.ok(drones.every(e => e.hp === host.room.enemy.hp * .01));
+  const eggs = (await first('EGG')).enemies.filter(e => e.unit === 'EGG');
+  const spectator = await join(host);
+  assert.deepEqual(spectator.room.frame.enemies.filter(e => e.unit === 'EGG'), eggs);
+  const minis = (await first('MINI')).enemies.filter(e => e.unit === 'MINI');
+  assert.deepEqual(minis.map(e => e.id), eggs.map(e => e.id));
+  assert.ok(minis.every(e => e.hp === host.room.enemy.hp * .1));
+  assert.equal(host.room.areas[0].hp, host.room.rules.goalHp - 2);
+  assert.equal(host.room.areas[0].kills, 0);
+  assert.equal(host.room.waveSize, 2);
+  await host.close();
+  await spectator.close();
 }
 
 async function checkNikon(editor, original) {

@@ -128,6 +128,7 @@ const maxWaves = 128;
 const models: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
   DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
+  VADIM_UA: 'Vadim UA',
 };
 
 function readWaves(data: FormData) {

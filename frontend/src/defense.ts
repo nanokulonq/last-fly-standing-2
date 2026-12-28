@@ -157,11 +157,11 @@ export type DefenseFrame = {
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; marked?: boolean; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
-    small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
+    unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
-type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON';
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA';
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
@@ -210,7 +210,7 @@ export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
   zones: new Map<number, Zone>(),
   beams: [] as (DefenseFrame['shots'][number] & { started: number })[],
-  pulses: [] as (Point & { team: number; radius: number; until: number; kind: 'heal' | 'disable' | 'flood' })[],
+  pulses: [] as (Point & { team: number; radius: number; until: number; kind: 'heal' | 'disable' | 'flood' | 'explosion' })[],
   bounties: [] as (Point & { team: number; label: string; until: number })[],
 };
 
@@ -254,10 +254,10 @@ export function receiveFrame(frame: DefenseFrame) {
   }
   for (const shot of frame.shots) {
     if (shot.tick <= world.joinedAt) continue;
-    const radius = shot.floodRadius ?? shot.healRadius ?? (shot.cell < 0 && shot.phase === 'NEUTRAL' ? shot.burst : undefined);
+    const radius = shot.floodRadius ?? shot.healRadius ?? (shot.cell < 0 ? shot.burst : undefined);
     if (radius !== undefined && world.pulses.length < room.areas.length * room.rules.cells.length)
       world.pulses.push({ x: shot.x, y: shot.y, team: shot.team, radius, until: now + FLOOD_MS,
-        kind: shot.healRadius ? 'heal' : shot.floodRadius !== undefined ? 'flood' : 'disable' });
+        kind: shot.healRadius ? 'heal' : shot.floodRadius !== undefined ? 'flood' : shot.phase === 'FIRE' ? 'explosion' : 'disable' });
     if ((shot.cell >= 0 || shot.links?.length || shot.shardRadius) && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, started: now });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {

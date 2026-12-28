@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="185" viewBox="-62 -30 80 185">
+<defs>
+ <linearGradient id="redDark" x2=".6" y2="1"><stop stop-color="#dd493c"/><stop offset="1" stop-color="#922a39"/></linearGradient>
+ <linearGradient id="glove" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#806454"/><stop offset=".53" stop-color="#5a4039"/><stop offset="1" stop-color="#382b30"/></linearGradient>
+</defs>
+ <g id="lowerArm" stroke="#432932" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M4 -16 Q-18 -26 -35 -6 Q-48 12 -52 47 L-25 56 Q-9 37 10 5Z" fill="url(#redDark)"/>
+ <path d="M-56 39 Q-57 32 -47 31 L-25 38 Q-15 41 -18 50 L-23 62 Q-27 68 -35 65 L-51 60 Q-59 57 -56 39Z" fill="#ed604d"/>
+ <path d="M-50 57 Q-50 76 -44 95 Q-43 103 -39 108 Q-33 113 -22 108 Q-16 101 -20 91 L-25 58Z" fill="url(#glove)"/>
+ <path d="M-41 98 Q-53 109 -49 126 Q-44 143 -25 150 Q-18 152 -16 146 Q-15 141 -29 133 Q-18 139 -10 137 Q-4 135 -7 129 Q-9 126 -21 122 Q-9 125 -5 119 Q-3 114 -12 112 L-25 109 Q-10 103 -15 97 Q-20 92 -31 99 Q-36 96 -41 98Z" fill="url(#glove)"/>
+ <path d="M-42 70 L-37 90 M-41 119 Q-39 130 -32 134" stroke="#a78268" stroke-width="3" fill="none"/>
+ </g>
+</svg>
