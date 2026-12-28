@@ -45,7 +45,10 @@ async function checkTowerBalance() {
     hpMultiplier: 1.5, goldMultiplier: 0.75 });
   const save = balance => balanceRequest(admin, { balance, waves });
   assert.ok((await save({ ...draft, items: { ...draft.items, honeyRadius: 0 } })).failed);
+  for (const bad of [{ logicChance: 101 }, { steleHp: 0 }, { roadmapHp: 101 }, { cigarSlow: 30.5 }, { wrenchCooldown: null }])
+    assert.ok((await save({ ...draft, items: { ...draft.items, ...bad } })).failed);
   draft.items.torpedoSpeed = 900;
+  Object.assign(draft.items, { logicMultiplier: 6, steleHp: 25, geyserbeamRadius: 500 });
   draft.physical[0].range = 412;
   draft.dual.RAILGUN[3].damage = 310000;
   const invalidGun = structuredClone(draft);
@@ -529,7 +532,8 @@ async function checkArthur(editor, original) {
   const { epoch } = host.room;
   const { offer } = host.room.players[0];
   assert.equal(new Set(offer).size, 3);
-  const item = offer[0];
+  // The roadmap is the one reward that skips the active slots.
+  const item = offer.find(option => option !== 'ROADMAP');
   await rejected(host, { type: 'chooseItem', epoch, item: 'FIRE' });
   host.send({ type: 'chooseItem', epoch, item });
   await host.wait(c => c.room.players[0].inventory[0] === item);

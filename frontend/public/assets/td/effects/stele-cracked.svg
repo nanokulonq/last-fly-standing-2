@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="230" viewBox="0 0 250 230" stroke="#101715" stroke-linejoin="round" stroke-linecap="round" stroke-width="6">
+  <ellipse cx="125" cy="197" rx="118" ry="26" fill="#0b120f" stroke="none" opacity=".45"/>
+  <path fill="#8d9188" d="M8 171l12-14h210l12 14v26H8z"/><path fill="#b3b6aa" d="M8 171h234v26H8z"/>
+  <path d="M60 172v24m65-24v24m65-24v24" stroke-width="4"/>
+  <path fill="#7e837a" d="M62 163L74 33Q120 7 178 5l20 158z"/>
+  <path fill="#cfd0c3" d="M50 163L62 34q49-26 101-29l20 158z"/>
+  <path d="M72 42q38-20 76-26" fill="none" stroke="#f5f5ea" stroke-width="5"/>
+  <path fill="#e2574f" d="M117 65q-25-17-14-32 10-8 15 4 9-12 17-4 9 16-18 32z" stroke-width="5"/>
+  <g fill="#3f463f" stroke="none" font-family="Arial" font-weight="900" text-anchor="middle">
+    <text x="116" y="87" font-size="17">ГОСПОДИ</text><text x="116" y="104" font-size="14">ПОМОГИ НАМ</text>
+    <text x="116" y="120" font-size="14">ВЫЖИТЬ СРЕДИ</text><text x="117" y="136" font-size="14">ЭТОЙ СМЕРТНОЙ</text><text x="117" y="153" font-size="16">ЛЮБВИ</text>
+  </g>
+  <path d="M151 7l-15 26 17 19-21 31 15 22-13 20 11 38M58 78l22 13-8 22 18 15M30 172l14 11-6 13M204 172l-13 12 9 12" fill="none" stroke-width="5"/>
+  <path fill="#7e837a" d="M163 5l-22 1 13 17 12 5zM50 163l3-30 14 12 5 18z"/>
+</svg>

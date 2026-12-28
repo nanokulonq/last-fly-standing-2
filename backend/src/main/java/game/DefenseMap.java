@@ -27,6 +27,23 @@ final class DefenseMap {
     static final List<List<Knot>> ROUTES = PATHS.stream().map(DefenseMap::roundTurns).toList();
     static final List<Cell> CELLS = buildCells();
 
+    /** Closest point on a route with its distance from the entrance and its gap to the sampled point. */
+    record Spot(double x, double y, double distance, double gap) {}
+
+    static Spot project(List<Knot> route, double x, double y) {
+        Spot best = null;
+        for (int i = 1; i < route.size(); i++) {
+            Knot a = route.get(i - 1), b = route.get(i);
+            double dx = b.x - a.x, dy = b.y - a.y, length = b.distance - a.distance;
+            if (length <= 0) continue;
+            double along = Math.clamp(((x - a.x) * dx + (y - a.y) * dy) / length, 0, length);
+            double px = a.x + dx * along / length, py = a.y + dy * along / length;
+            double gap = Math.hypot(px - x, py - y);
+            if (best == null || gap < best.gap) best = new Spot(px, py, a.distance + along, gap);
+        }
+        return best;
+    }
+
     private static List<Cell> buildCells() {
         // Each dot covers two columns and two rows. Only the plot pattern is symmetric.
         String[] half = {"..-...", "..-...", "---...", "-.....", "-.---.",

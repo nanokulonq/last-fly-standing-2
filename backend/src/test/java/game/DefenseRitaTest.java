@@ -95,8 +95,10 @@ class DefenseRitaTest {
 
     @Test void missConsumesReloadAndSkipsDamageAndSkills() {
         var tower = inBeer("WATER_BASIC", true);
+        tower.logicUntil = game.tick + 60;
         game.step();
         assertEquals(-2, game.shots.getLast().target());
+        assertEquals(DefenseBalance.DEFAULT.items().logicMultiplier(), game.shots.getLast().logic());
         assertEquals(game.tick + tower.type.reloadTicks(), tower.readyAt);
         assertEquals(1000, lane.enemies[1].hp);
         assertTrue(lane.floods.isEmpty());
@@ -112,6 +114,20 @@ class DefenseRitaTest {
         assertTrue(lane.enemies[1].hp < 1000);
         advance(299);
         assertEquals(tower.direction, game.frame(true).jets().getFirst().direction());
+    }
+
+    @Test void screamSpeedCombinesWithSmokeAndFear() {
+        var rita = lane.enemies[0];
+        advance(60);
+        double before = rita.distance();
+        rita.applyDamage(600, game.tick);
+        rita.scare(game.tick, 30);
+        lane.smokeUntil = game.tick + 30;
+        advance(30);
+        double factor = 1 - DefenseBalance.DEFAULT.items().cigarSlow() / 100.0;
+        assertEquals(before - .75 * factor, rita.distance(), 1e-8);
+        advance(30);
+        assertEquals(before - .75 * factor + .75, rita.distance(), 1e-8);
     }
 
     @Test void screamStartsAtExactlyHalfAndProtectsAgainstLaterHitsOnly() {

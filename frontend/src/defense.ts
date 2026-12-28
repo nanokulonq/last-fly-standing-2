@@ -39,15 +39,18 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export const itemKeys = ['Z', 'X', 'C'];
-export const rewards = ['HONEY', 'TORPEDO', 'INJECTION', 'ORDER', 'HANDS', 'COIN', 'MEDAL', 'ROD', 'DEPOSITS'] as const;
+export const rewards = ['HONEY', 'TORPEDO', 'INJECTION', 'ORDER', 'HANDS', 'COIN', 'MEDAL', 'ROD', 'DEPOSITS',
+  'LOGIC', 'KEYCLOAK', 'STELE', 'GEYSERBEAM', 'CIGAR', 'WRENCH', 'EXCHANGE', 'PLATING', 'ROADMAP'] as const;
 export type Reward = typeof rewards[number];
 export type Item = Element | Reward;
-export type ItemAim = { slot: number; item: Item };
+/** The wrench picks its tower first, then a free cell. */
+export type ItemAim = { slot: number; item: Item; from?: { cell: number; level: number } };
 export const isOrb = (item: Item): item is Element => item in elementals;
 export const itemArt = (item: Item) => '/assets/td/items/' + item.toLowerCase() + '.svg';
-export const passive = (item: Item) => ['COIN', 'MEDAL', 'ROD', 'DEPOSITS'].includes(item);
+export const passive = (item: Item) => ['COIN', 'MEDAL', 'ROD', 'DEPOSITS', 'PLATING', 'ROADMAP'].includes(item);
+export const untargeted = (item: Item) => ['KEYCLOAK', 'CIGAR', 'EXCHANGE'].includes(item);
 export const towerPrice = (price: number, discount: number) => Math.round(price * (100 - discount) / 100);
-export type ItemCast = Point & { item: 'HONEY' | 'TORPEDO'; owner: number; fromX: number; fromY: number;
+export type ItemCast = Point & { item: 'HONEY' | 'TORPEDO' | 'GEYSERBEAM'; owner: number; fromX: number; fromY: number;
   radius: number; start: number; impact: number; until: number };
 export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
@@ -109,11 +112,14 @@ export function missingElement(tower: Tower, unlocked: Element[]) {
   return requiredElements(tower).find(e => !unlocked.includes(e));
 }
 
-export function overlapsThermal(room: DefenseRoom, team: number, cell: number, range: number) {
+/** A tower being moved ignores its own old cell. */
+export type Placement = Tower & { from?: number };
+
+export function overlapsThermal(room: DefenseRoom, team: number, cell: number, range: number, from?: number) {
   const { cells, balance } = room.rules;
   const p = cells[cell];
   return room.areas[team].towers.some(b => {
-    if (b.cell === cell || b.type !== 'THERMAL') return false;
+    if (b.cell === cell || b.cell === from || b.type !== 'THERMAL') return false;
     const q = cells[b.cell];
     return Math.hypot(p.x - q.x, p.y - q.y) <= range + balance.dual.THERMAL[b.level - 1].range;
   });
@@ -127,7 +133,12 @@ export type DefenseBalance = {
   items: { honeyCooldown: number; honeyDuration: number; honeyRadius: number; honeySpeed: number;
     honeySlow: number; honeyVulnerability: number; coinMultiplier: number; medalSeconds: number;
     medalCap: number; rodChance: number; torpedoCooldown: number; torpedoRadius: number; torpedoSpeed: number;
-    torpedoDamage: number; injectionCooldown: number; injectionDuration: number; injectionMultiplier: number; discount: number };
+    torpedoDamage: number; injectionCooldown: number; injectionDuration: number; injectionMultiplier: number; discount: number;
+    logicCooldown: number; logicDuration: number; logicMultiplier: number; logicChance: number;
+    keycloakCooldown: number; keycloakDuration: number; steleCooldown: number; steleHp: number;
+    roadmapHp: number; roadmapMultiplier: number; exchangeDuration: number; platingInterval: number; platingHp: number;
+    cigarCooldown: number; cigarDuration: number; cigarSlow: number; wrenchCooldown: number;
+    geyserbeamCooldown: number; geyserbeamDuration: number; geyserbeamRadius: number };
   neutral: Tier[];
   alchemyGold: Record<'neutral' | 'crucible' | 'statue' | 'electrolysis' | 'mint', number[]>;
   physical: (Tier & { critChance: number; critPercent: number })[];
@@ -183,8 +194,8 @@ export type DefenseFrame = {
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; marked?: boolean; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
-    driving?: boolean; bottleUntil?: number; screamUntil?: number; rewind?: Point & { tick: number } })[];
-  shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
+    driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; rewind?: Point & { tick: number } })[];
+  shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
 type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA';
@@ -202,12 +213,13 @@ export type DefenseRoom = {
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
-    locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[] }[];
-  areas: { hp: number; kills: number; waveSize: number; doubleNext?: boolean; casts?: ItemCast[];
+    locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
+    spin?: { item: Reward; start: number; until: number } }[];
+  areas: { hp: number; kills: number; waveSize: number; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
-    towers: { cell: number; type: string; level: number; owner: number; refund: number;
+    walls?: (Point & { id: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
-    injectionUntil?: number; disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
+    injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
@@ -243,7 +255,7 @@ export const defenseWorld = {
   zones: new Map<number, Zone>(),
   beams: [] as (DefenseFrame['shots'][number] & { started: number })[],
   pulses: [] as (Point & { team: number; radius: number; until: number; kind: 'heal' | 'disable' | 'flood' | 'explosion' })[],
-  bounties: [] as (Point & { team: number; label: string; until: number })[],
+  bounties: [] as (Point & { team: number; label: string; color?: number; until: number })[],
 };
 
 export function receiveDefense(room: DefenseRoom | null) {
@@ -292,6 +304,9 @@ export function receiveFrame(frame: DefenseFrame) {
         kind: shot.healRadius ? 'heal' : shot.floodRadius !== undefined ? 'flood' : shot.phase === 'FIRE' ? 'explosion' : 'disable' });
     if ((shot.cell >= 0 || shot.links?.length || shot.shardRadius) && world.beams.length < room.areas.length * room.rules.cells.length)
       world.beams.push({ ...shot, started: now });
+    if (shot.logic !== undefined && world.bounties.length < room.areas.length * room.waveSize)
+      world.bounties.push({ x: shot.x, y: shot.y - 45, team: shot.team, label: '×' + shot.logic,
+        color: shot.logic ? 0x6dffb0 : 0xff7b7b, until: now + BOUNTY_MS });
     if (shot.bounty && world.bounties.length < room.areas.length * room.waveSize) {
       world.bounties.push({ x: shot.x, y: shot.y, team: shot.team, label: '+' + formatAmount(shot.bounty), until: now + BOUNTY_MS });
     }

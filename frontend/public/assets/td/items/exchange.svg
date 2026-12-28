@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke="#101715" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <rect x="9" y="14" width="98" height="88" rx="12" fill="#c5362f"/>
+  <rect x="18" y="35" width="80" height="50" rx="6" fill="#102a26"/>
+  <path d="M23 73l14-11 10 8 14-22 12 12 18-20" fill="none" stroke="#6dff9c" stroke-width="6"/>
+  <text x="58" y="30" font-family="Arial" font-weight="900" font-size="17" text-anchor="middle" fill="#fff3d0" stroke="none">IMOEX</text>
+  <path d="M107 60h9V32" fill="none" stroke-width="8"/><circle cx="116" cy="26" r="9" fill="#ffd257"/>
+  <path fill="#8c241f" d="M22 102h72l8 14H14z"/>
+  <circle cx="40" cy="94" r="5" fill="#ffd257" stroke-width="3"/><circle cx="58" cy="94" r="5" fill="#ffd257" stroke-width="3"/><circle cx="76" cy="94" r="5" fill="#ffd257" stroke-width="3"/>
+</svg>

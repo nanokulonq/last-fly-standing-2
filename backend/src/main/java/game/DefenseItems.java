@@ -9,15 +9,25 @@ import static game.TowerDefense.*;
 final class DefenseItems {
     static final int EQUIPPED = 3;
     sealed interface Item permits DefenseContent.Element, Reward { String name(); }
-    enum Reward implements Item { HONEY, COIN, MEDAL, ROD, TORPEDO, HANDS, ORDER, INJECTION, DEPOSITS }
+    enum Reward implements Item {
+        HONEY, COIN, MEDAL, ROD, TORPEDO, HANDS, ORDER, INJECTION, DEPOSITS,
+        LOGIC, KEYCLOAK, STELE, ROADMAP, EXCHANGE, PLATING, CIGAR, WRENCH, GEYSERBEAM
+    }
 
     record Settings(int honeyCooldown, int honeyDuration, int honeyRadius, int honeySpeed,
                     int honeySlow, int honeyVulnerability, int coinMultiplier,
                     double medalSeconds, double medalCap, int rodChance,
                     int torpedoCooldown, int torpedoRadius, int torpedoSpeed, int torpedoDamage,
-                    int injectionCooldown, int injectionDuration, int injectionMultiplier, int discount) {
+                    int injectionCooldown, int injectionDuration, int injectionMultiplier, int discount,
+                    int logicCooldown, int logicDuration, int logicMultiplier, int logicChance,
+                    int keycloakCooldown, int keycloakDuration, int steleCooldown, int steleHp,
+                    int roadmapHp, int roadmapMultiplier, int exchangeDuration,
+                    int platingInterval, int platingHp,
+                    int cigarCooldown, int cigarDuration, int cigarSlow, int wrenchCooldown,
+                    int geyserbeamCooldown, int geyserbeamDuration, int geyserbeamRadius) {
         static final Settings DEFAULT = new Settings(30, 10, 360, 1400, 60, 25, 2, .5, 5, 50,
-                30, 320, 1200, 15, 45, 15, 4, 15);
+                30, 320, 1200, 15, 45, 15, 4, 15,
+                20, 15, 4, 50, 20, 4, 90, 10, 5, 2, 3, 10, 1, 40, 10, 30, 15, 50, 5, 360);
 
         Settings {
             if (!between(honeyCooldown, 1, 600) || !between(honeyDuration, 1, 60)
@@ -28,7 +38,18 @@ final class DefenseItems {
                     || !between(torpedoRadius, 1, 5000) || !between(torpedoSpeed, 100, 10000)
                     || !between(torpedoDamage, 1, 100) || !between(injectionCooldown, 1, 600)
                     || !between(injectionDuration, 1, 600) || !between(injectionMultiplier, 1, 12)
-                    || !between(discount, 0, 100))
+                    || !between(discount, 0, 100)
+                    || !between(logicCooldown, 1, 600) || !between(logicDuration, 1, 600)
+                    || !between(logicMultiplier, 1, 100) || !between(logicChance, 0, 100)
+                    || !between(keycloakCooldown, 1, 600) || !between(keycloakDuration, 1, 600)
+                    || !between(steleCooldown, 1, 600) || !between(steleHp, 1, 10000)
+                    || !between(roadmapHp, 1, DefenseContent.GOAL_HP) || !between(roadmapMultiplier, 1, 10)
+                    || !between(exchangeDuration, 1, 10)
+                    || !between(platingInterval, 1, 600) || !between(platingHp, 1, DefenseContent.GOAL_HP)
+                    || !between(cigarCooldown, 1, 600) || !between(cigarDuration, 1, 600)
+                    || !between(cigarSlow, 0, 100) || !between(wrenchCooldown, 1, 600)
+                    || !between(geyserbeamCooldown, 1, 600) || !between(geyserbeamDuration, 1, 60)
+                    || !between(geyserbeamRadius, 1, 5000))
                 throw new IllegalArgumentException("Invalid defense settings.");
         }
 
@@ -40,6 +61,9 @@ final class DefenseItems {
 
     static IllegalArgumentException invalid() { return new IllegalArgumentException("Cannot use this item."); }
 
+    /** The drawn item is already stored. The deadline only times the reel on the client. */
+    record Spin(Reward item, int start, int until) {}
+
     static final class Inventory {
         final Item[] slots = new Item[EQUIPPED + 9];
         final Set<Item> locked = new HashSet<>();
@@ -47,6 +71,8 @@ final class DefenseItems {
         private final EnumSet<Reward> available = EnumSet.allOf(Reward.class);
         private int pending;
         List<Reward> offer = List.of();
+        Spin spin;
+        int platingTicks;
 
         boolean equipped(Reward reward) {
             for (int i = 0; i < EQUIPPED; i++) if (slots[i] == reward) return !locked.contains(reward);
@@ -59,15 +85,40 @@ final class DefenseItems {
             return slots[slot];
         }
 
-        void move(int from, int to, String expected, String other) {
+        /** Returns true when the move puts the roadmap to work. It can never leave its equipped slot. */
+        boolean move(int from, int to, String expected, String other) {
             if (from < 0 || from >= slots.length || to < 0 || to >= slots.length || from == to
                     || slots[from] == null || !slots[from].name().equals(expected)
-                    || !(slots[to] == null ? "" : slots[to].name()).equals(other)) throw invalid();
-            locked.add(slots[from]);
-            if (slots[to] != null) locked.add(slots[to]);
+                    || !(slots[to] == null ? "" : slots[to].name()).equals(other)
+                    || from < EQUIPPED && slots[from] == Reward.ROADMAP
+                    || to < EQUIPPED && slots[to] == Reward.ROADMAP) throw invalid();
+            if (slots[from] != Reward.ROADMAP) locked.add(slots[from]);
+            if (slots[to] != null && slots[to] != Reward.ROADMAP) locked.add(slots[to]);
             Item swap = slots[to];
             slots[to] = slots[from];
             slots[from] = swap;
+            return to < EQUIPPED && slots[to] == Reward.ROADMAP || from < EQUIPPED && slots[from] == Reward.ROADMAP;
+        }
+
+        private int free(int start) {
+            for (int i = start; i < slots.length; i++) if (slots[i] == null) return i;
+            return -1;
+        }
+
+        void exchange(int slot, int tick, int duration, RandomGenerator random) {
+            // Without backpack space the prize takes the exchange's place, where the roadmap would apply unasked.
+            boolean room = free(EQUIPPED) >= 0;
+            var options = new ArrayList<>(available);
+            options.remove(Reward.EXCHANGE);
+            if (!room) options.remove(Reward.ROADMAP);
+            if (options.isEmpty()) throw invalid();
+            Reward item = options.get(random.nextInt(options.size()));
+            slots[slot] = null;
+            slots[free(room ? EQUIPPED : 0)] = item;
+            available.remove(item);
+            pending = Math.min(pending, available.size());
+            if (offer.contains(item)) roll(random);
+            spin = new Spin(item, tick, tick + duration);
         }
 
         void cleared(RandomGenerator random) {
@@ -77,7 +128,7 @@ final class DefenseItems {
 
         void choose(String name, RandomGenerator random) {
             Reward item = offer.stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow(DefenseItems::invalid);
-            int slot = Arrays.asList(slots).indexOf(null);
+            int slot = free(item == Reward.ROADMAP ? EQUIPPED : 0);
             if (slot < 0) throw invalid();
             slots[slot] = item;
             available.remove(item);
@@ -112,6 +163,62 @@ final class DefenseItems {
         m.items.cooldowns.put(item, tick + (honey ? s.honeyCooldown : s.torpedoCooldown) * 60);
     }
 
+    /** An intact wall across every route within reach. Distances are measured from each entrance. */
+    static final class Stele {
+        static final int REACH = 120, STANDOFF = 70, CLEARANCE = 90;
+        final int id, maxHp;
+        final double x, y;
+        final double[] at = new double[DefenseMap.ROUTES.size()];
+        int hp;
+
+        private Stele(int id, double x, double y, int hp) {
+            this.id = id;
+            this.hp = maxHp = hp;
+            var nearest = DefenseMap.ROUTES.stream().map(route -> DefenseMap.project(route, x, y))
+                    .min(Comparator.comparingDouble(DefenseMap.Spot::gap)).orElseThrow();
+            if (nearest.gap() > REACH) throw invalid();
+            double sumX = 0, sumY = 0;
+            int count = 0;
+            for (int i = 0; i < at.length; i++) {
+                var route = DefenseMap.ROUTES.get(i);
+                var spot = DefenseMap.project(route, nearest.x(), nearest.y());
+                at[i] = Double.NaN;
+                if (spot.gap() > REACH) continue;
+                if (spot.distance() < REACH || spot.distance() > route.getLast().distance() - DefenseMap.TILE) throw invalid();
+                at[i] = spot.distance();
+                sumX += spot.x();
+                sumY += spot.y();
+                count++;
+            }
+            this.x = sumX / count;
+            this.y = sumY / count;
+        }
+
+        // Spacing also bounds the number of walls on the road.
+        static Stele place(Lane lane, double x, double y, int hp) {
+            if (!(x >= 0 && x <= DefenseMap.WIDTH && y >= 0 && y <= DefenseMap.HEIGHT)) throw invalid();
+            var stele = new Stele(lane.nextWall, x, y, hp);
+            for (Stele other : lane.walls)
+                if (Math.hypot(other.x - stele.x, other.y - stele.y) < DefenseMap.TILE) throw invalid();
+            for (int i = 0; i < lane.size; i++) {
+                Creep c = lane.enemies[i];
+                // NaN never compares, so other routes stay out of the check.
+                if (c != null && c.unit != VadimUnit.DRONE && Math.abs(c.distance() - stele.at[c.routeIndex]) < CLEARANCE)
+                    throw invalid();
+            }
+            lane.nextWall++;
+            lane.walls.add(stele);
+            return stele;
+        }
+    }
+
+    record Wall(int id, double x, double y, int hp, int maxHp) {}
+
+    static void beam(Lane lane, Member m, double x, double y, int tick, Settings s) {
+        if (!(x >= 0 && x <= DefenseMap.WIDTH && y >= 0 && y <= DefenseMap.HEIGHT)) throw invalid();
+        lane.casts.add(new Cast(Reward.GEYSERBEAM, m.id, m.x, m.y, x, y, s.geyserbeamRadius, tick, tick + 1, tick + 46));
+    }
+
     static double honeyFactor(Lane lane, Creep c, int tick, double multiplier) {
         double factor = 1;
         for (Cast cast : lane.casts)
@@ -122,7 +229,14 @@ final class DefenseItems {
 
     static void impacts(TowerDefense game, int team, Lane lane, Settings s) {
         for (Cast cast : lane.casts) {
-            if (cast.item != Reward.TORPEDO || cast.impact != game.tick) continue;
+            if (cast.item == Reward.HONEY || cast.impact != game.tick) continue;
+            if (cast.item == Reward.GEYSERBEAM) {
+                for (int i = 0; i < lane.size; i++) {
+                    Creep c = lane.enemies[i];
+                    if (c != null && c.targetable(game.tick) && cast.covers(c)) c.scare(game.tick, s.geyserbeamDuration * 60);
+                }
+                continue;
+            }
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 if (c != null && c.targetable(game.tick) && cast.covers(c))
