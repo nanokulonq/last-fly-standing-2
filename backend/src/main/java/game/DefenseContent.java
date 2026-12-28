@@ -131,7 +131,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     enum EnemyType {
         TIMUR("Timur"), MENTOR("Mentor"), ALEXANDER("Alexander"), KIRILL("Kirill"),
         VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"),
-        ARTHUR("Arthur"), NIKON("Nikon");
+        ARTHUR("Arthur"), NIKON("Nikon"), VADIM_UA("Vadim UA");
 
         private final String baseName;
 

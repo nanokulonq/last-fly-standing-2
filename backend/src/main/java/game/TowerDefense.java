@@ -158,6 +158,8 @@ final class TowerDefense {
         }
     }
 
+    enum VadimUnit { DRONE, EGG, MINI }
+
     static final class Creep {
         private static final int SHIELD_DURATION = 3 * 60, SHIELD_COOLDOWN = 10 * 60;
         private int shieldReadyAt, shieldUntil;
@@ -165,6 +167,7 @@ final class TowerDefense {
         int laserCell = -1;
         final Enemy type;
         final EnemyType model;
+        VadimUnit unit;
         private final History history;
         private final GreedyMentor mentor;
         int reviveAt;
@@ -189,17 +192,18 @@ final class TowerDefense {
         double x, y;
 
         Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty) {
-            this(type, tick, route, id, wave, bounty, 0, null);
+            this(type, tick, route, id, wave, bounty, 0, null, ROUTES.indexOf(route));
         }
 
-        private Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty, int child, Summon summon) {
+        private Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty, int child,
+                      Summon summon, int routeIndex) {
             this.summon = summon;
             this.id = id;
             this.child = child;
             this.wave = wave;
             this.bounty = bounty;
             this.route = route;
-            routeIndex = ROUTES.indexOf(route);
+            this.routeIndex = routeIndex;
             x = route.getFirst().x();
             y = route.getFirst().y();
             this.type = type;
@@ -211,10 +215,33 @@ final class TowerDefense {
             spawnedAt = tick;
         }
 
-        double maxHp() { return child == 0 ? type.hp() : type.hp() * .5; }
+        // Keep the original wave definition for snapshots. Only the drone replaces the road.
+        private Creep(Creep parent, int tick, int id, VadimUnit unit) {
+            this(parent.type, tick, unit == VadimUnit.DRONE ? parent.flightPath() : parent.route,
+                    id, parent.wave, 0, 0, null, parent.routeIndex);
+            this.unit = unit;
+            x = parent.x;
+            y = parent.y;
+            if (unit == VadimUnit.EGG) {
+                travelTenths = parent.travelTenths;
+                segment = parent.segment;
+            }
+            hp = maxHp();
+        }
+
+        private List<Knot> flightPath() {
+            Knot goal = route.getLast();
+            return List.of(new Knot(x, y, 0), new Knot(goal.x(), goal.y(), Math.hypot(goal.x() - x, goal.y() - y)));
+        }
+
+        double maxHp() {
+            if (unit == VadimUnit.DRONE) return type.hp() * .01;
+            if (unit != null) return type.hp() * .1;
+            return child == 0 ? type.hp() : type.hp() * .5;
+        }
 
         Creep offspring(int tick, int id, int index) {
-            Creep copy = new Creep(type, tick, route, id, wave, 0, index, null);
+            Creep copy = new Creep(type, tick, route, id, wave, 0, index, null, routeIndex);
             copy.travelTenths = travelTenths;
             copy.segment = segment;
             copy.locate(tick);
@@ -222,7 +249,7 @@ final class TowerDefense {
         }
 
         boolean targetable(int tick) {
-            return spawnedAt < tick && (reviveAt == 0 || reviveAt < tick);
+            return unit != VadimUnit.EGG && spawnedAt < tick && (reviveAt == 0 || reviveAt < tick);
         }
 
         boolean thermalHit(int tick, Element hit) {
@@ -264,6 +291,13 @@ final class TowerDefense {
         }
 
         void advance(int tick) {
+            if (unit == VadimUnit.EGG) {
+                if (tick - spawnedAt == 3 * 60) {
+                    unit = VadimUnit.MINI;
+                    locate(tick);
+                }
+                return;
+            }
             if (reviveAt > tick) return;
             if (reviveAt == tick && reviveAt != 0) {
                 hp = type.hp();
@@ -274,7 +308,7 @@ final class TowerDefense {
             if (attackAt != 0 || tick <= stunUntil || tick <= frozenUntil) return;
             double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
             speed = Math.min(speed, 10 - .5 * gilding);
-            travelTenths += speed * (driving(tick) ? 2 : 1);
+            travelTenths += speed * (unit != null || driving(tick) ? 2 : 1);
             locate(tick);
         }
 
@@ -291,7 +325,7 @@ final class TowerDefense {
             if (distance >= route.getLast().distance()) {
                 x = route.getLast().x();
                 y = route.getLast().y();
-                if (attackAt == 0) attackAt = tick + type.attackTicks();
+                if (attackAt == 0) attackAt = unit == VadimUnit.DRONE ? tick : tick + type.attackTicks();
             } else {
                 attackAt = 0;
                 while (route.get(segment + 1).distance() < distance) segment++;
@@ -354,6 +388,7 @@ final class TowerDefense {
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
         final List<Creep> bosses = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
+        final List<Creep> launches = new ArrayList<>();
         Creep[] enemies = new Creep[0];
         long[] piercing = new long[0];
         final Turret[] towers = new Turret[CELLS.size()];
@@ -375,6 +410,7 @@ final class TowerDefense {
             shards.clear();
             fields.clear();
             splits.clear();
+            launches.clear();
         }
 
         void beginWave(int tick, int waveSize) {
@@ -409,13 +445,26 @@ final class TowerDefense {
             size = dest;
         }
 
+        private void makeRoom(int count) {
+            if (size + count <= enemies.length) return;
+            compact(true);
+            if (size + count > enemies.length)
+                enemies = Arrays.copyOf(enemies, Math.min(CAPACITY + bosses.size(), Math.max(size + count, 2 * enemies.length)));
+        }
+
+        void launch(Creep parent, int tick, VadimUnit unit) {
+            if (occupiedSlots >= CAPACITY) return;
+            occupiedSlots++;
+            launches.add(new Creep(parent, tick, nextId++, unit));
+        }
+
         void release(int tick, int wave, Wave definition, double bounty) {
             if (tick < nextPairAt || spawned >= definition.size()) return;
             // Reserve enough slots for every possible split, even through later waves.
             int slots = ROUTES.size() * Math.max(1, definition.enemy().offspring());
             if (occupiedSlots + slots > CAPACITY) return;
             occupiedSlots += slots;
-            if (size + ROUTES.size() > enemies.length) compact(true);
+            makeRoom(ROUTES.size());
             for (var route : ROUTES) {
                 enemies[size++] = new Creep(definition.enemy(), tick, route, nextId++, wave, bounty);
                 spawned++;
@@ -427,7 +476,7 @@ final class TowerDefense {
         void splitAfterCombat(int tick) {
             for (Creep parent : splits) {
                 int count = parent.type.offspring();
-                if (size + count > enemies.length) compact(true);
+                makeRoom(count);
                 for (int i = 1; i <= count; i++) enemies[size++] = parent.offspring(tick, nextId++, i);
             }
             splits.clear();
@@ -770,7 +819,7 @@ final class TowerDefense {
                 Math.hypot(path.getFirst().x() - m.x, path.getFirst().y() - m.y))).orElseThrow();
         Lane lane = lanes[m.team];
         var summon = new Summon(id, element, hp, hp * content.balance().armorPercent() / 100);
-        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, summon));
+        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, summon, ROUTES.indexOf(route)));
         m.inventory[slot] = null;
         m.summoned.add(element);
         dirty = true;
@@ -894,9 +943,20 @@ final class TowerDefense {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
             creep.advance(tick);
+            if (creep.model == EnemyType.VADIM_UA && creep.unit == null) {
+                int age = tick - creep.spawnedAt;
+                if (age % (3 * 60) == 0) lane.launch(creep, tick, VadimUnit.DRONE);
+                if (age % (5 * 60) == 0) lane.launch(creep, tick, VadimUnit.EGG);
+            }
             if (creep.boss(Element.ELECTRIC) && (tick - creep.spawnedAt) % 600 == 0)
                 laser(lane, creep);
             if (creep.targetable(tick)) occupied = true;
+        }
+        // Defer compaction until every existing enemy has moved exactly once.
+        if (!lane.launches.isEmpty()) {
+            lane.makeRoom(lane.launches.size());
+            for (Creep unit : lane.launches) lane.enemies[lane.size++] = unit;
+            lane.launches.clear();
         }
         // Death pulses must see the current positions of later spawns too.
         for (int slot = 0; slot < lane.size; slot++) {
@@ -987,7 +1047,19 @@ final class TowerDefense {
                 shots.add(new Shot(team, i, creep.id, x, y, tick, paid, links, null, null));
         }
 
-        for (Creep creep : lane.enemies) {
+        for (int slot = 0; slot < lane.size; slot++) {
+            Creep creep = lane.enemies[slot];
+            if (creep != null && creep.unit == VadimUnit.DRONE) {
+                if (creep.attackAt == 0 && creep.route.getLast().distance() > 0) continue;
+                lane.enemies[slot] = null;
+                lane.occupiedSlots--;
+                if (shots.size() < TEAMS * CELLS.size())
+                    shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, 0, List.of(), null, null,
+                            false, 110, 0, null, Element.FIRE, false));
+                dirty = true;
+                if (--lane.hp <= 0) { lane.eliminate(); break; }
+                continue;
+            }
             if (creep == null || !creep.targetable(tick)) continue;
             if (creep.history != null) {
                 // Low HP can persist until the cooldown expires without another hit.
@@ -1285,6 +1357,7 @@ final class TowerDefense {
         }
         if (creep.child == 0 && creep.type.offspring() > 0) lane.splits.add(creep);
         else lane.occupiedSlots--;
+        if (creep.unit != null) return 0;
         if (spawnAt == 0 && creep.wave == wave) lane.kills++;
         dirty = true;
         Member owner = members.get(ownerId);
@@ -1343,6 +1416,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_NULL) Summon summon,
                   @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Element, Integer> resistance,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer laserCell,
+                  @JsonInclude(JsonInclude.Include.NON_NULL) VadimUnit unit,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean small,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean atGoal,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
@@ -1405,7 +1479,7 @@ final class TowerDefense {
                 enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp, c.summon,
                         c.mentor == null ? null : c.mentor.activeResistance(tick),
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
-                        c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
+                        c.unit, c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),

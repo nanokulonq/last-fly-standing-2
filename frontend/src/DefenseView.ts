@@ -5,6 +5,7 @@ import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
+import { vadimEgg } from './DefenseVadim';
 import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
 import { t } from './i18n.mjs';
@@ -17,12 +18,13 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
 const BOSS_SIZE = 2.25;
-const poolKey = (enemy: Enemy) => enemy.summon?.element ?? enemy.wave;
+// Drones need a separate rig but share their positive wave's element and lifetime.
+const poolKey = (enemy: Enemy) => enemy.summon?.element ?? (enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave);
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
   for (const enemy of enemies.values()) {
-    if (enemy.hp <= 0) continue;
+    if (enemy.hp <= 0 || enemy.unit === 'EGG') continue;
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
     if (distance > range || distance >= nearest) continue;
     target = enemy;
@@ -157,7 +159,7 @@ class AreaView extends Container {
   enemyRig(wave: number | Element, type: EnemyArt) {
     const pool = this.pools.get(wave)!;
     const parent = typeof wave === 'number' ? this.crowd : this.bosses;
-    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type));
+    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, typeof wave === 'number' && wave < 0));
   }
 
   refresh(room: DefenseRoom, highlighted: Tower | null, now: number) {
@@ -456,7 +458,11 @@ export class DefenseView {
       for (const wave of pulses) if (wave.team === team && wave.until > now) {
         const fade = (wave.until - now) / FLOOD_MS;
         const radius = wave.radius * (1 - .85 * fade ** 3);
-        if (wave.kind === 'disable') {
+        if (wave.kind === 'explosion') {
+          g.circle(wave.x, wave.y, radius).fill({ color: 0xff6a26, alpha: .55 * fade })
+            .stroke({ color: 0xffcb54, width: 10, alpha: fade });
+          g.star(wave.x, wave.y, 9, radius * 1.3, radius * .48).fill({ color: 0xfff0a3, alpha: fade });
+        } else if (wave.kind === 'disable') {
           g.circle(wave.x, wave.y, radius).fill({ color: elements.NEUTRAL.color, alpha: .22 * fade })
             .stroke({ color: elements.NEUTRAL.color, width: 12, alpha: fade });
           g.circle(wave.x, wave.y, radius * .85).stroke({ color: 0xf6ffdd, width: 4, alpha: fade });
@@ -589,17 +595,23 @@ export class DefenseView {
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        if (!boss && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
+        const large = boss || (wave.model === 'VADIM_UA' && !enemy.unit);
+        if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
+        if (enemy.unit === 'EGG') {
+          vadimEgg(g, x, y, phase);
+          continue;
+        }
         if (boss) layer.bossAbility(enemy, x, y, phase, cells, current.tick + mix * 3);
         else layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, current.tick + mix * 3, phase);
         if (enemy.hp <= 0) continue;
         const rig = layer.enemyRig(poolKey(enemy), wave);
         rig.visible = true;
         rig.position.set(x, y);
-        const size = boss ? BOSS_SIZE : enemy.small ? .55 : 1;
-        const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * (enemy.small ? .5 : 1);
-        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), boss ? 90 : Math.hypot(x - door.x, y - door.y),
+        const size = large ? BOSS_SIZE : enemy.small ? .55 : 1;
+        const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
+        const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * fraction;
+        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
           enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         rig.tint = enemy.golden ? 0xffc92c : 0xffffff;

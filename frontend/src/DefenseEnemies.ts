@@ -6,6 +6,7 @@ import { MentorRig } from './Mentor';
 import { AlexanderRig } from './MentorFinale';
 import { WalkerFigure } from './KirillDuo';
 import { YaroslavCar } from './Yaroslav';
+import { quadcopter, vadimWalk } from './DefenseVadim';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number], 'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving'>;
@@ -146,6 +147,7 @@ function combine(root: Container, art: DefenseArt) {
 
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
+    case 'VADIM_UA': return vadimWalk(root, art.vadim);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
@@ -285,7 +287,7 @@ export class DefenseEnemy extends Container {
   private readonly frost: Sprite;
   private readonly stars: Sprite;
 
-  constructor(art: DefenseArt, enemy: EnemyArt) {
+  constructor(art: DefenseArt, enemy: EnemyArt, drone = false) {
     super();
     const vehicle = enemy.model === 'COMBINE';
     const shadow = this.addChild(new Graphics());
@@ -299,7 +301,8 @@ export class DefenseEnemy extends Container {
       this.aura.width = 148; this.aura.height = 177;
       this.aura.blendMode = 'add';
     }
-    this.pose = character(this.addChild(this.body), enemy.model, art);
+    this.addChild(this.body);
+    this.pose = drone ? quadcopter(this.body) : character(this.body, enemy.model, art);
     this.walking = !vehicle && enemy.model !== 'ALEXANDER';
     if (!vehicle && enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
     this.flames = this.addChild(new Sprite(art.burn));
