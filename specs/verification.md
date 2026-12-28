@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+For [Dima](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/src/test/java/game/DefenseAbilitiesTest.java) covers the strict HP threshold, lethal hits, burn, cleansing, healing, overlapping slows and the exact immunity window. [DefenseEngineerTest](../backend/src/test/java/game/DefenseEngineerTest.java) checks freeze attempts on the triggering and following shots. In training, watch a Dima wave under electric fire. Check the bottle lift, speed lines, continuing damage and disappearance of the stun indicator.
+
 [DefenseVadimTest](../backend/src/test/java/game/DefenseVadimTest.java) checks cooldowns, straight flight, one-shot impact, chain interception, lane capacity and hatching across wave changes. The isolated TD socket suite checks the editor, late spectator egg state and hatch identity. In a temporary Vadim UA wave, check the large four-arm gait on both routes, rotating propellers, the exit explosion and the smaller walker's health bar after hatching.
 
 For the [TD balance editor](tower-defense.md#saved-balance), use an isolated admin fixture in RU and EN. Check that the selected lobby class opens its basic tower. Edit the Flamethrower through Engineer and verify the same draft through Pyromancer. Leave an invalid Synthesizer bonus, switch to Engineer and try saving from General. Verify the editor reveals the invalid field. Correct it and save changes across all four sections, reopen and check persistence. Repeat navigation at narrow width using the grouped selector and check that each input aligns with its level.

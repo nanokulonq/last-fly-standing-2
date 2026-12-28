@@ -170,7 +170,8 @@ export type DefenseFrame = {
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; obsidian?: boolean; marked?: boolean; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
-    unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean; driving?: boolean; rewind?: Point & { tick: number } })[];
+    unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
+    driving?: boolean; bottleUntil?: number; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };

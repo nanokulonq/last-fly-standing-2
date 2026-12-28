@@ -195,6 +195,7 @@ final class TowerDefense {
         double hp;
         int attackAt, segment;
         int stunUntil, slowUntil, iceTicks, frozenUntil;
+        private int bottleUntil;
         int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
         int cascade;
@@ -290,10 +291,16 @@ final class TowerDefense {
             return true;
         }
 
+        boolean controlImmune(int tick) { return tick < bottleUntil; }
+
+        void slow(int tick, int duration) {
+            if (!controlImmune(tick)) slowUntil = Math.max(slowUntil, tick + duration);
+        }
+
         void stun(int tick) { stun(tick, STUN_TICKS); }
 
         boolean stun(int tick, int duration) {
-            if (stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
+            if (controlImmune(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
             stunUntil = tick + duration;
             return true;
         }
@@ -328,9 +335,14 @@ final class TowerDefense {
             }
             if (model == EnemyType.GOTH) hp = Math.min(type.hp(), hp + type.hp() * .07 * Engine.DT);
             if (attackAt != 0 || tick <= stunUntil || tick <= frozenUntil) return;
-            double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
-            speed = Math.min(speed, 10 - .5 * gilding);
-            travelTenths += speed * honeySpeed * (unit != null || driving(tick) ? 2 : 1);
+            // Damage follows movement, so the last boosted step is on the expiry tick.
+            if (tick <= bottleUntil) {
+                travelTenths += 15;
+            } else {
+                double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
+                speed = Math.min(speed, 10 - .5 * gilding);
+                travelTenths += speed * honeySpeed * (unit != null || driving(tick) ? 2 : 1);
+            }
             locate(tick);
         }
 
@@ -376,6 +388,10 @@ final class TowerDefense {
                 return hp <= 0;
             }
             hp -= damage;
+            if (model == EnemyType.DIMA && bottleUntil == 0 && damage > 0 && hp > 0 && hp < maxHp() * .5) {
+                clearEffects();
+                bottleUntil = tick + 3 * 60;
+            }
             // A hit in the last second of cooldown schedules the shield for the first ready tick.
             // Otherwise a ready shield starts immediately after the triggering hit.
             if (shieldReadyAt != 0 && damage > 0 && hp > 0 && shieldReadyAt - tick <= 60) {
@@ -387,15 +403,21 @@ final class TowerDefense {
             if (model != EnemyType.KIRILL || reviveAt != 0) return true;
             hp = 0;
             reviveAt = tick + 3 * 60;
+            pushReady = 0;
+            clearEffects();
+            return false;
+        }
+
+        private void clearEffects() {
             jetTick = -1;
+            honeySpeed = 1;
             gilding = statueUntil = corrosion = acidTicks = acidUntil = 0;
             for (var entry = credit; entry != null; entry = entry.next) entry.clearTransient();
-            pushReady = frozenUntil = stunUntil = slowUntil = nextBurn = burnUntil = iceTicks = 0;
+            frozenUntil = stunUntil = slowUntil = nextBurn = burnUntil = iceTicks = 0;
             thermalUntil = shifts = charge = plasma = cascade = 0;
             shell = null;
             temperature = null;
             steam = null;
-            return false;
         }
     }
 
@@ -1038,7 +1060,7 @@ final class TowerDefense {
         for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
-            creep.honeySpeed = lane.casts.isEmpty() ? 1 :
+            creep.honeySpeed = lane.casts.isEmpty() || tick <= creep.bottleUntil ? 1 :
                     honeyFactor(lane, creep, tick, 1 - content.balance().items().honeySlow() / 100.0);
             creep.advance(tick);
             if (creep.model == EnemyType.VADIM_UA && creep.unit == null) {
@@ -1201,7 +1223,7 @@ final class TowerDefense {
                 if (creep.slowUntil <= tick) creep.cascade = 0;
                 if (creep.cascade == 2 && creep.nextBurn == 0) creep.cascade = 1;
                 stage = ++creep.cascade;
-                if (stage == 1) creep.slowUntil = tick + 180;
+                if (stage == 1) creep.slow(tick, 180);
                 else if (stage == 2) burn(creep, tier.burnDamage() * power, turret.owner, element);
                 else {
                     creep.cascade = 0;
@@ -1223,7 +1245,7 @@ final class TowerDefense {
                 }
             }
             case SUPERCONDUCTOR -> {
-                creep.slowUntil = tick + 180;
+                creep.slow(tick, 180);
                 if (++creep.charge == 4) {
                     creep.charge = 0;
                     creep.stun(tick, 90);
@@ -1296,7 +1318,7 @@ final class TowerDefense {
                 boolean stun = turret.type.element() == Element.ELECTRIC;
                 int radius = (stun ? balance.electric() : balance.frost()).get(index).effectRadius();
                 if (stun) creep.stun(tick);
-                else creep.slowUntil = tick + 180;
+                else creep.slow(tick, 180);
                 return strikeNeighbors(team, lane, creep, radius, turret, stun, baseDamage);
             }
         }
@@ -1348,7 +1370,7 @@ final class TowerDefense {
             Creep c = lane.enemies[slot];
             links.add(new Link(c.id, c.x, c.y));
             if (stun) c.stun(tick);
-            else c.slowUntil = tick + 180;
+            else c.slow(tick, 180);
             secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner);
         }
         return links;
@@ -1560,6 +1582,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int reviveAt,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int bottleUntil,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
@@ -1612,6 +1635,7 @@ final class TowerDefense {
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
+                        c.controlImmune(tick) ? c.bottleUntil : 0,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }

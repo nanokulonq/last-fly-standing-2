@@ -153,7 +153,7 @@ final class DefenseFields {
                     c.corrosion = Math.min(6, c.corrosion + 1);
                 }
             } else c.acidTicks = 0;
-            if (!ice) c.iceTicks = 0;
+            if (!ice || c.controlImmune(tick)) c.iceTicks = 0;
             else if (++c.iceTicks == 101) c.stun(tick, 45);
             if (c.steam != null && steam == null) game.burn(c, c.steam.burn, c.steam.owner, Element.FIRE);
             c.steam = steam;
@@ -188,7 +188,7 @@ final class DefenseFields {
         for (int i = 0; i < lane.size; i++) {
             Creep c = lane.enemies[i];
             if (c == null || !c.targetable(game.tick) || !field.contains(c)) continue;
-            c.slowUntil = Math.max(c.slowUntil, game.tick + 2);
+            c.slow(game.tick, 2);
             count++;
             double dx = c.x - field.x, dy = c.y - field.y;
             double distance = dx * dx + dy * dy;

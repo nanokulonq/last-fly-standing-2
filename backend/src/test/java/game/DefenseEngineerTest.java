@@ -163,6 +163,23 @@ class DefenseEngineerTest {
         assertEquals(game.tick, t.streamStart);
     }
 
+    @Test void cryocannonCannotFreezeDimaOnTheTriggeringShotOrDuringTheBoost() {
+        var tower = build("CRYOCANNON");
+        game.random = new Random() {
+            @Override public int nextInt(int bound) { return 0; }
+        };
+        var d = at(100, 0);
+        d.hp = HP / 2;
+        game.step();
+        assertTrue(d.controlImmune(game.tick));
+        assertEquals(0, d.frozenUntil);
+        assertEquals(0, d.slowUntil);
+        DefenseEngineer.attack(game, 0, lane, CELL, 0, tower, content.balance(), true);
+        assertEquals(HP / 2 - 2 * tower.type.damage(), d.hp);
+        assertEquals(0, d.frozenUntil);
+        assertEquals(0, d.slowUntil);
+    }
+
     @Test void brittleDoublesAllSubsequentDamageWithIndependentImmunity() {
         var t = build("CRYOCANNON");
         game.random = new Random() {

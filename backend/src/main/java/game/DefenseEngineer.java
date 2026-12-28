@@ -30,9 +30,9 @@ final class DefenseEngineer {
         }
         if (type == Dual.CRYOCANNON) {
             double x = aim.x, y = aim.y;
-            aim.slowUntil = game.tick + 180;
+            aim.slow(game.tick, 180);
             double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower(), Element.PHYSICAL, t.owner);
-            if (aim.hp > 0 && (aim.frozenUntil == 0 || game.tick >= aim.frozenUntil + 120)
+            if (aim.hp > 0 && !aim.controlImmune(game.tick) && (aim.frozenUntil == 0 || game.tick >= aim.frozenUntil + 120)
                     && game.random.nextInt(100) < FREEZE_CHANCE[level])
                 aim.frozenUntil = game.tick + 180;
             if (game.shots.size() < TEAMS * CELLS.size())

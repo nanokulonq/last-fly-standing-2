@@ -54,7 +54,7 @@ final class DefenseResonance {
                 double dx = c.x - x, dy = c.y - y;
                 if (dx * dx + dy * dy > radius * radius) continue;
                 switch (phase) {
-                    case FROST -> c.slowUntil = game.tick + 180;
+                    case FROST -> c.slow(game.tick, 180);
                     case FIRE -> game.burn(c, tier.burnDamage() * power, turret.owner, phase);
                     case WATER -> {
                         if (c == center) damage += tier.skillDamage() * power;

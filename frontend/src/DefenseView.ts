@@ -654,7 +654,7 @@ export class DefenseView {
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
         const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * fraction;
         rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
-          enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy);
+          enemy.atGoal || (x === goal.x && y === goal.y), flash, enemy, current.tick + mix * 3);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         rig.tint = enemy.golden ? 0xffc92c : 0xffffff;
         alchemyStatus(g, x, y, size, phase, enemy);
