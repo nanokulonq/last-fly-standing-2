@@ -22,7 +22,7 @@ export function itemName(item: Item) {
   }
 }
 
-function description(item: Item, s: Settings) {
+export function itemDescription(item: Item, s: Settings) {
   switch (item) {
     case 'HONEY': return t`For ${s.honeyDuration}s, slow enemies by ${s.honeySlow}% and increase damage taken by ${s.honeyVulnerability}%. Radius ${s.honeyRadius}. Cooldown ${s.honeyCooldown}s.`;
     case 'COIN': return t`Multiply interest payments by ${s.coinMultiplier}.`;
@@ -37,7 +37,7 @@ function description(item: Item, s: Settings) {
   }
 }
 
-function kind(item: Item) {
+export function itemKind(item: Item) {
   return passive(item) ? t('Passive item') : isOrb(item) || item === 'ORDER' || item === 'HANDS'
     ? t('Single use') : t('Active item');
 }
@@ -89,8 +89,8 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
       <small>{t('Backpack')}</small>
     </div>
     {hovered && !drag.current && <div role="tooltip" className="td-item-tip">
-      <strong>{itemName(hovered)} · {kind(hovered)}</strong>
-      {description(hovered, room.rules.balance.items)}
+      <strong>{itemName(hovered)} · {itemKind(hovered)}</strong>
+      {itemDescription(hovered, room.rules.balance.items)}
       {hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
         : me.locked?.includes(hovered) && <em>{t('Available next wave')}</em>}
     </div>}
@@ -108,8 +108,8 @@ export function RewardPicker({ room, me }: Pick<Props, 'room' | 'me'>) {
       {full && <p>{t('Free a slot to claim your reward.')}</p>}
       <div>{me.offer?.map(item => <button key={item} disabled={full}
         onClick={() => send({ type: 'chooseItem', item, epoch: room.epoch })}>
-        <img src={itemArt(item)} alt=""/><span>{kind(item)}</span><strong>{itemName(item)}</strong>
-        <small>{description(item, room.rules.balance.items)}</small>
+        <img src={itemArt(item)} alt=""/><span>{itemKind(item)}</span><strong>{itemName(item)}</strong>
+        <small>{itemDescription(item, room.rules.balance.items)}</small>
       </button>)}</div>
     </>}
   </section>;

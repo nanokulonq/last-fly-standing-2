@@ -39,7 +39,8 @@ export const flies = {
 } as const;
 export type FlyClass = keyof typeof flies;
 export const itemKeys = ['Z', 'X', 'C'];
-export type Reward = 'HONEY' | 'COIN' | 'MEDAL' | 'ROD' | 'TORPEDO' | 'HANDS' | 'ORDER' | 'INJECTION' | 'DEPOSITS';
+export const rewards = ['HONEY', 'TORPEDO', 'INJECTION', 'ORDER', 'HANDS', 'COIN', 'MEDAL', 'ROD', 'DEPOSITS'] as const;
+export type Reward = typeof rewards[number];
 export type Item = Element | Reward;
 export type ItemAim = { slot: number; item: Item };
 export const isOrb = (item: Item): item is Element => item in elementals;
@@ -154,6 +155,12 @@ export function levelsFor(balance: DefenseBalance, tower: Tower): TowerLevel[] {
   const combo = comboId(tower);
   return combo ? comboLevels(balance, combo) : balance[towerKeys[tower.element]];
 }
+export const enemyModels: Record<WaveDefinition['enemyType'], string> = {
+  ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
+  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
+  VADIM_UA: 'Vadim UA',
+};
+
 export type WaveDefinition = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
   boss: boolean; countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
