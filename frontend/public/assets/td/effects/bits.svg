@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none" stroke="#101715" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
+  <circle cx="80" cy="80" r="62" stroke="#6dffb0" stroke-width="3" stroke-dasharray="10 14" opacity=".7"/>
+  <g transform="translate(142.0 80.0) rotate(90)"><circle r="13" fill="#391a20"/><ellipse rx="4" ry="7" stroke="#ff7b7b" stroke-width="4"/></g>
+  <g transform="translate(123.8 123.8) rotate(135)"><circle r="13" fill="#0d2c24"/><path d="M-3-5l5-3V8" stroke="#6dffb0" stroke-width="4"/></g>
+  <g transform="translate(80.0 142.0) rotate(180)"><circle r="13" fill="#391a20"/><ellipse rx="4" ry="7" stroke="#ff7b7b" stroke-width="4"/></g>
+  <g transform="translate(36.2 123.8) rotate(225)"><circle r="13" fill="#0d2c24"/><path d="M-3-5l5-3V8" stroke="#6dffb0" stroke-width="4"/></g>
+  <g transform="translate(18.0 80.0) rotate(270)"><circle r="13" fill="#391a20"/><ellipse rx="4" ry="7" stroke="#ff7b7b" stroke-width="4"/></g>
+  <g transform="translate(36.2 36.2) rotate(315)"><circle r="13" fill="#0d2c24"/><path d="M-3-5l5-3V8" stroke="#6dffb0" stroke-width="4"/></g>
+  <g transform="translate(80.0 18.0) rotate(360)"><circle r="13" fill="#391a20"/><ellipse rx="4" ry="7" stroke="#ff7b7b" stroke-width="4"/></g>
+  <g transform="translate(123.8 36.2) rotate(405)"><circle r="13" fill="#0d2c24"/><path d="M-3-5l5-3V8" stroke="#6dffb0" stroke-width="4"/></g>
+</svg>

@@ -2,11 +2,12 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isOrb, towerPrice, levelsFor, type ItemAim, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
+import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isOrb, defenseWorld, towerPrice, levelsFor, type ItemAim, useDefense, type Choice, type DefenseRoom, type Placement, type Point } from './defense';
+import { roadSpot } from './defenseRoad.mjs';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; aim: ItemAim | null; choice: Choice; focus: number; action: (key: 'Q' | 'E' | 'T') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
+type Controls = { blocked: boolean; aim: ItemAim | null; choice: Choice; focus: number; action: (key: 'Q' | 'E' | 'T') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void; setAim: (aim: ItemAim) => void };
 
 function cellAt(room: DefenseRoom, { x, y }: Point) {
   return room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
@@ -24,6 +25,19 @@ function freeCell(room: DefenseRoom, team: number, point: Point) {
   return room.areas[team]?.towers.some(b => b.cell === cell) ? -1 : cell;
 }
 
+// Keep one object per selection, so the view redraws free cells only when it changes.
+let moving: { key: string; tower: Placement } | null = null;
+function placement(room: DefenseRoom, team: number, from: NonNullable<ItemAim['from']>) {
+  const building = room.areas[team].towers.find(b => b.cell === from.cell && b.level === from.level);
+  if (!building) return null;
+  const key = [room.epoch, building.type, from.cell, from.level].join();
+  if (moving?.key !== key) {
+    const tower = room.rules.towers.find(t => t.id === building.type)!;
+    moving = { key, tower: { ...tower, range: levelsFor(room.rules.balance, tower)[from.level - 1].range, from: from.cell } };
+  }
+  return moving.tower;
+}
+
 function itemTarget(room: DefenseRoom, id: number, team: number, aim: ItemAim, point: Point) {
   const { width, height, paths, balance, cells } = room.rules;
   const { x, y } = point;
@@ -34,13 +48,26 @@ function itemTarget(room: DefenseRoom, id: number, team: number, aim: ItemAim, p
     const door = paths[1] && distance(paths[1][0]) < distance(paths[0][0]) ? paths[1][0] : paths[0][0];
     return { point, valid, center: door, radius: 116, cell: -1, level: 0 };
   }
-  if (item === 'HONEY' || item === 'TORPEDO') {
-    const radius = item === 'HONEY' ? balance.items.honeyRadius : balance.items.torpedoRadius;
+  if (item === 'STELE') {
+    const spot = roadSpot(paths, point);
+    const crowded = spot && (room.areas[team].walls?.some(w => Math.hypot(w.x - spot.x, w.y - spot.y) < 245)
+      || defenseWorld.current?.enemies.some(e => e.team === team && e.unit !== 'DRONE'
+        && spot.points.some((p: Point) => Math.hypot(e.x - p.x, e.y - p.y) < 100)));
+    return { point, valid: valid && !!spot?.valid && !crowded, center: spot ?? point, radius: 70, cell: -1, level: 0 };
+  }
+  if (item === 'HONEY' || item === 'TORPEDO' || item === 'GEYSERBEAM') {
+    const radius = balance.items[item === 'HONEY' ? 'honeyRadius' : item === 'TORPEDO' ? 'torpedoRadius' : 'geyserbeamRadius'];
     return { point, valid, center: point, radius, cell: -1, level: 0 };
   }
   const cell = cellAt(room, point);
+  if (aim.from) {
+    const moved = placement(room, team, aim.from);
+    valid = !!moved && cell >= 0 && freeCell(room, team, point) >= 0
+      && !(moved.dual === 'THERMAL' && overlapsThermal(room, team, cell, moved.range, moved.from));
+    return { point, valid, center: cells[cell] ?? point, radius: PAD * .65, cell, level: 0 };
+  }
   const target = room.areas[team].towers.find(b => b.cell === cell);
-  valid = !!target && target.owner === id && (item === 'ORDER' ? target.level < 4 : target.type !== 'MINT');
+  valid = !!target && target.owner === id && (item === 'ORDER' ? target.level < 4 : item !== 'INJECTION' || target.type !== 'MINT');
   if (valid && target?.type === 'THERMAL' && item === 'ORDER') {
     const tower = room.rules.towers.find(t => t.id === target.type)!;
     valid = !overlapsThermal(room, team, cell, levelsFor(balance, tower)[target.level].range);
@@ -134,10 +161,16 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       if (event.button !== 0 || controls.aim.item === 'HANDS') return;
       const { slot, item } = controls.aim;
       const point = camera.local(team, pointer);
-      const { valid, cell, level } = itemTarget(room, id, team, controls.aim, point);
+      const { valid, cell, level, center } = itemTarget(room, id, team, controls.aim, point);
       if (!valid) return;
-      const base = { epoch: room.epoch, slot, ...point };
-      send(isOrb(item) ? { type: 'useOrb', ...base, element: item } : { type: 'useItem', ...base, item, team, cell, level });
+      if (item === 'WRENCH' && !controls.aim.from) {
+        controls.setAim({ slot, item, from: { cell, level } });
+        return;
+      }
+      const base = { epoch: room.epoch, slot, x: point.x, y: point.y };
+      if (item === 'STELE') { base.x = center.x; base.y = center.y; }
+      send(isOrb(item) ? { type: 'useOrb', ...base, element: item } : { type: 'useItem', ...base, item, team, cell, level,
+        ...controls.aim.from && { ...controls.aim.from, to: cell } });
       select(null);
       return;
     }
@@ -206,7 +239,8 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       const { left, top, scale } = camera;
       view.root.scale.set(scale);
       view.root.position.set(-left * scale, -top * scale);
-      const selected = playable(room) && typeof controls.choice === 'object' ? controls.choice : null;
+      const selected = !playable(room) ? null : controls.aim?.from ? placement(room, team, controls.aim.from)
+        : typeof controls.choice === 'object' ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       const button = playable(room) && pointer && captured === null && wallButton(room, camera.local(team, pointer));
       const target = controls.aim && pointer && playable(room) && controls.aim.item !== 'HANDS'

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, passive, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, itemKeys, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
-import { Inventory, RewardPicker, ArenaPicker, itemName } from './DefenseItems';
+import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { loadDefenseArt } from './DefenseArt';
@@ -212,6 +212,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
+  const spinning = useDefense(s => !!me.spin && s.tick < me.spin.until);
   const cleared = room.spawnAt > 0 && area?.kills === area?.waveSize;
   const canvas = useRef<HTMLDivElement>(null);
   const building = area?.towers.find(b => b.cell === choice);
@@ -259,10 +260,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     if (!item || slot >= 3 || passive(item) || !active || ended || confirm || fishing || shop || !connected
         || me.locked?.includes(item) || (me.cooldowns?.[item] ?? 0) > useDefense.getState().tick) return;
     setChoice(null);
+    if (untargeted(item)) {
+      setAim(null);
+      send({ type: 'useItem', epoch: room.epoch, slot, item, team: me.team });
+      return;
+    }
     setAim({ item, slot });
   }
   const controls = useRef({ blocked: false, choice, aim, focus: -1, action, useSlot: activate,
-    fish: () => setFishing(true), shop: () => setShop(true) });
+    setAim, fish: () => setFishing(true), shop: () => setShop(true) });
   controls.current.useSlot = activate;
   controls.current.aim = aim;
   useEffect(() => {
@@ -330,6 +336,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {t('Elemental Resonance')} · {t('Fire')} +{building.fireResonance}%
               </small>}
               {building.injectionUntil && <small style={{ color: '#81ffc4' }}>{itemName('INJECTION')} ×{balance.items.injectionMultiplier}</small>}
+              {building.logicUntil && <small style={{ color: '#6dffb0' }}>{itemName('LOGIC')} ×0 / ×{balance.items.logicMultiplier}</small>}
               {building.weakness && <small style={{ color: '#f2bcff' }}>{t`Nikon · Weakness ×${building.weakness.stacks}`}</small>}
               {combo === 'MINT' && current ? <small>
                 {t('Max pools/s')} {stat(current.attacksPerSecond, speed)}
@@ -426,12 +433,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               </svg>}<Emblem element={e}/><span>{branchName(e)}</span>
           </button>)}
         </div>}
-        <small>{aim ? itemName(aim.item) + ' · ' + t('LMB to use · RMB to cancel') : aiming ? t('Right-click to aim · Esc to deselect') : building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
+        <small>{aim ? itemName(aim.item) + ' · ' + (aim.from ? t('Choose a free cell · RMB to cancel') : aim.item === 'WRENCH' ? t('Choose your tower · RMB to cancel')
+          : t('LMB to use · RMB to cancel')) : aiming ? t('Right-click to aim · Esc to deselect') : building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
     </div></>}
     {active && !ended && !confirm && !shop && !fishing && (aim?.item === 'HANDS'
       ? <ArenaPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
-      : me.offer?.length && !aim && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
+      : me.offer?.length && !aim && !spinning && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
+    {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
     {fishing && active && !ended && <FishingGame room={room} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {

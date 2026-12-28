@@ -1,8 +1,9 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Point, type Tower } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
+import { beamPulse, itemEffects, Steles } from './DefenseItemEffects';
 import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } from './DefenseEffects';
 import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
@@ -90,7 +91,7 @@ function lightning(sprite: Sprite, from: Point, to: Point, fade: number, scale: 
   sprite.alpha = Math.min(1, fade * 3) * (pulse ? 1 : .78);
 }
 
-class AreaView extends Container {
+export class AreaView extends Container {
   readonly ward: Ward;
   readonly pads = new Graphics();
   readonly fields = new Graphics();
@@ -106,12 +107,13 @@ class AreaView extends Container {
   readonly overlay = new Graphics();
   readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
   readonly structures = new Container();
+  readonly steles: Steles;
   readonly shots = new Container();
   readonly fishing: Sprite;
   readonly shop: Graphics;
   private usedShots = 0;
   private buildings?: DefenseRoom['areas'][number]['towers'];
-  highlighted: Tower | null = null;
+  highlighted: Placement | null = null;
 
   constructor(readonly art: DefenseArt, room: DefenseRoom, readonly team: number) {
     super();
@@ -132,7 +134,8 @@ class AreaView extends Container {
       root.visible = false;
       this.previews.set(element, { root, base });
     }
-    this.addChild(this.crowd, this.healthBars, this.bosses, this.shots, this.overlay);
+    this.steles = new Steles(art);
+    this.addChild(this.steles, this.crowd, this.healthBars, this.bosses, this.shots, this.overlay);
     this.refresh(room, null, 0);
   }
 
@@ -162,7 +165,7 @@ class AreaView extends Container {
     return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, typeof wave === 'number' && wave < 0));
   }
 
-  refresh(room: DefenseRoom, highlighted: Tower | null, now: number) {
+  refresh(room: DefenseRoom, highlighted: Placement | null, now: number) {
     const { cells, towers, paths } = room.rules;
     const buildings = room.areas[this.team].towers;
     if (this.buildings === buildings && highlighted === this.highlighted) return;
@@ -196,7 +199,7 @@ class AreaView extends Container {
       this.mounts.delete(cell);
     }
     if (highlighted) cells.forEach((cell, i) => {
-      if (highlighted.dual === 'THERMAL' && overlapsThermal(room, this.team, i, highlighted.range)) return;
+      if (highlighted.dual === 'THERMAL' && overlapsThermal(room, this.team, i, highlighted.range, highlighted.from)) return;
       if (!this.mounts.has(i)) pad(this.pads, cell, colors[this.team]);
     });
   }
@@ -352,7 +355,7 @@ export class DefenseView {
   }
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
-       selected: Tower | null, hover: number, dt: number, inspected: number,
+       selected: Placement | null, hover: number, dt: number, inspected: number,
        target?: { point: Point; center: Point; valid: boolean; radius: number } | null) {
     const { current, previous, received, beams, pulses, bounties } = defenseWorld;
     if (!current) return;
@@ -392,6 +395,7 @@ export class DefenseView {
       const flash = layer.ward.update(time, area.hp, spawning);
       layer.refresh(room, mine === team && area.hp > 0 ? selected : null, now);
       layer.fields.clear();
+      layer.steles.update(area.walls, now);
       if (area.hp) for (const zone of defenseWorld.zones.values()) {
         if (zone.team === team) drawZone(layer.fields, zone, current.tick + mix * 3, mix, room.rules.balance.mintPool);
       }
@@ -426,7 +430,7 @@ export class DefenseView {
 
       if (layer.highlighted && selected && hover >= 0) {
         const { x, y } = cells[hover];
-        const blocked = selected.dual === 'THERMAL' && overlapsThermal(room, team, hover, selected.range);
+        const blocked = selected.dual === 'THERMAL' && overlapsThermal(room, team, hover, selected.range, selected.from);
         const color = blocked ? 0xff4343 : elements[selected.element].color;
         const preview = layer.previews.get(comboId(selected) ?? selected.element)!.root;
         g.circle(x, y, selected.range).fill({ color, alpha: .09 }).stroke({ color, alpha: .7, width: 3 });
@@ -460,6 +464,10 @@ export class DefenseView {
       for (const cast of area.casts ?? []) {
         if (visualTick >= cast.until) continue;
         const { x, y, radius, impact, start, fromX, fromY } = cast;
+        if (cast.item === 'GEYSERBEAM') {
+          beamPulse(layer, g, cast, visualTick);
+          continue;
+        }
         const honey = cast.item === 'HONEY';
         if (visualTick < impact) {
           const f = Math.max(0, (visualTick - start) / (impact - start));
@@ -485,6 +493,8 @@ export class DefenseView {
             .stroke({ color: 0xffeb9f, width: 22, alpha: 1 - f });
         }
       }
+      itemEffects(layer, g, room, visualTick, time,
+        (value, x, y, color) => this.label(value, ox + x, oy + y, color));
       if (mine === team && target) {
         const { center, point, radius, valid } = target;
         const color = valid ? 0xbfff77 : 0xff6565;
@@ -658,6 +668,8 @@ export class DefenseView {
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         rig.tint = enemy.golden ? 0xffc92c : 0xffffff;
         alchemyStatus(g, x, y, size, phase, enemy);
+        if (enemy.scared) layer.symbol(layer.art.effects.fear, x + 5 * Math.sin(time * 31 + enemy.id), y - 74 * size,
+          .42 * Math.sqrt(size), 1, .12 * Math.sin(time * 23 + enemy.id));
         if (enemy.frozen) frozenShell(g, x, y, size);
         if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;
@@ -706,7 +718,7 @@ export class DefenseView {
       const scale = this.root.scale.x;
       const x = layer.x + payout.x, y = layer.y + payout.y - (18 + 46 * (1 - (1 - age) ** 2)) / scale;
       if (x < left - 80 || x > left + w + 80 || y < top - 80 || y > top + h + 80) continue;
-      const text = this.label(payout.label, x, y, 0xffdf48);
+      const text = this.label(payout.label, x, y, payout.color ?? 0xffdf48);
       text.scale.set((.83 + .18 * Math.sin(Math.min(1, age * 4) * Math.PI)) / scale);
       text.alpha = Math.min(1, (1 - age) * 3);
     }

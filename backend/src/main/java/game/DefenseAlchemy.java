@@ -82,7 +82,7 @@ final class DefenseAlchemy {
     }
 
     static void ignite(TowerDefense game, Creep c, DefenseBalance.ComboLevel tier, int owner, double power, int level) {
-        if (tier.burnDamage() == 0) return;
+        if (tier.burnDamage() == 0 || power == 0) return;
         game.burn(c, tier.burnDamage() * power, owner, Element.FIRE);
         Credit e = credit(c, owner);
         // The shared strongest burn decides lethal damage. Gold has its own clock for each caster.
