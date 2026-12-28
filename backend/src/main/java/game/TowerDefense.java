@@ -7,6 +7,8 @@ import java.util.random.RandomGenerator;
 
 import static game.DefenseContent.*;
 import static game.DefenseMap.*;
+import static game.DefenseItems.*;
+import static game.DefenseItems.Reward.*;
 
 /** A room's simulation, owned exclusively by the fixed-step game loop. */
 final class TowerDefense {
@@ -17,7 +19,9 @@ final class TowerDefense {
         boolean online = true;
         int team = -1, gold, sequence, charges, orbPurchases;
         DefenseFishing.Attempt fishing;
-        final Element[] inventory = new Element[DefenseClass.values().length - 1];
+        Inventory items = new Inventory();
+        int maxTowers, interestStart;
+        DefenseItems.Settings settings = DefenseItems.Settings.DEFAULT;
         final EnumSet<Element> unlocked = EnumSet.noneOf(Element.class);
         final EnumSet<Element> summoned = EnumSet.noneOf(Element.class);
         private double fractionalGold;
@@ -26,7 +30,21 @@ final class TowerDefense {
 
         Member(int id, String name, long userId) { this.id = id; this.name = name; this.userId = userId; }
 
-        double interest() { return (gold + fractionalGold) * INTEREST_PERCENT / 100; }
+        int interestPercent() {
+            if (items.equipped(DEPOSITS)) return 0;
+            return INTEREST_PERCENT * (items.equipped(COIN) ? settings.coinMultiplier() : 1);
+        }
+
+        double interest() { return (gold + fractionalGold) * interestPercent() / 100; }
+
+        int interval(int base) {
+            if (!items.equipped(MEDAL)) return base;
+            double seconds = Math.min(settings.medalCap(), maxTowers * settings.medalSeconds());
+            return Math.max(60, base - (int) Math.round(seconds * 60));
+        }
+
+        int discount() { return items.equipped(DEPOSITS) ? settings.discount() : 0; }
+        int price(int cost) { return (cost * (100 - discount()) + 50) / 100; }
 
         void earn(double amount) {
             // Carry sub-gold rewards across kills and waves, tolerating roundoff at integer boundaries.
@@ -54,12 +72,13 @@ final class TowerDefense {
         final int owner;
         int builtAt, phaseUntil, resonance, fireResonance;
         Element phase;
-        int invested, disabledUntil;
+        int invested, disabledUntil, injectionUntil, injection = 1;
         int metal, pendingPools;
         double metalValue;
         int streamStart, streamTick = -1, coolUntil;
         double direction = -Math.PI / 2;
         double readyAt;
+        int readyTick = -1;
         final BitSet fireHits = new BitSet();
         boolean hot;
         int level = 1;
@@ -69,14 +88,14 @@ final class TowerDefense {
 
         void reload(int tick) {
             // Carry the fractional deadline across continuous shots, never bank missed shots while idle.
-            readyAt = (tick - readyAt < 1 ? readyAt : tick) + type.reloadTicks();
+            readyAt = (readyTick == tick ? readyAt : tick) + type.reloadTicks();
         }
 
         double power() { return weakness == null ? 1 : weakness.factor(); }
 
         double damagePower() {
             int bonus = type.dual() == Dual.THERMAL && hot ? fireResonance : resonance;
-            return power() * (1 + bonus / 100.0);
+            return injection * power() * (1 + bonus / 100.0);
         }
 
         void weaken(int tick) {
@@ -182,7 +201,8 @@ final class TowerDefense {
         Shell shell;
         Element temperature, burnElement;
         DefenseFields.Field steam;
-        double travelTenths;
+        double travelTenths, honeySpeed = 1;
+        boolean extra;
         DefenseAlchemy.Credit credit;
         int gilding, statueUntil, corrosion, acidTicks, acidUntil;
         int burnUntil, nextBurn, burnOwner;
@@ -220,6 +240,7 @@ final class TowerDefense {
             this(parent.type, tick, unit == VadimUnit.DRONE ? parent.flightPath() : parent.route,
                     id, parent.wave, 0, 0, null, parent.routeIndex);
             this.unit = unit;
+            extra = parent.extra;
             x = parent.x;
             y = parent.y;
             if (unit == VadimUnit.EGG) {
@@ -242,6 +263,7 @@ final class TowerDefense {
 
         Creep offspring(int tick, int id, int index) {
             Creep copy = new Creep(type, tick, route, id, wave, 0, index, null, routeIndex);
+            copy.extra = extra;
             copy.travelTenths = travelTenths;
             copy.segment = segment;
             copy.locate(tick);
@@ -308,7 +330,7 @@ final class TowerDefense {
             if (attackAt != 0 || tick <= stunUntil || tick <= frozenUntil) return;
             double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
             speed = Math.min(speed, 10 - .5 * gilding);
-            travelTenths += speed * (unit != null || driving(tick) ? 2 : 1);
+            travelTenths += speed * honeySpeed * (unit != null || driving(tick) ? 2 : 1);
             locate(tick);
         }
 
@@ -386,6 +408,10 @@ final class TowerDefense {
         // Includes slots reserved for the children of living Arthurs.
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
+        boolean doubleNext, doubled;
+        int waveSize;
+        final Map<Integer, Integer> bossKillsLeft = new HashMap<>();
+        final List<Cast> casts = new ArrayList<>();
         final List<Creep> bosses = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
         final List<Creep> launches = new ArrayList<>();
@@ -405,6 +431,8 @@ final class TowerDefense {
             hp = size = occupiedSlots = 0;
             for (Turret turret : towers) if (turret != null) turret.weakness = null;
             bosses.clear();
+            casts.clear();
+            bossKillsLeft.clear();
             Arrays.fill(enemies, null);
             floods.clear();
             shards.clear();
@@ -413,7 +441,11 @@ final class TowerDefense {
             launches.clear();
         }
 
-        void beginWave(int tick, int waveSize) {
+        void beginWave(int tick, int number, Wave wave) {
+            doubled = doubleNext;
+            doubleNext = false;
+            waveSize = wave.killCount() * (doubled ? 2 : 1);
+            if (wave.boss()) bossKillsLeft.put(number, waveSize);
             kills = spawned = 0;
             nextPairAt = tick;
             for (Turret turret : towers) if (turret != null) turret.fireHits.clear();
@@ -461,13 +493,19 @@ final class TowerDefense {
         void release(int tick, int wave, Wave definition, double bounty) {
             if (tick < nextPairAt || spawned >= definition.size()) return;
             // Reserve enough slots for every possible split, even through later waves.
-            int slots = ROUTES.size() * Math.max(1, definition.enemy().offspring());
+            int count = ROUTES.size() * (doubled ? 2 : 1);
+            int slots = count * Math.max(1, definition.enemy().offspring());
             if (occupiedSlots + slots > CAPACITY) return;
             occupiedSlots += slots;
-            makeRoom(ROUTES.size());
+            makeRoom(count);
             for (var route : ROUTES) {
                 enemies[size++] = new Creep(definition.enemy(), tick, route, nextId++, wave, bounty);
                 spawned++;
+            }
+            if (doubled) for (var route : ROUTES) {
+                var extra = new Creep(definition.enemy(), tick, route, nextId++, wave, 0);
+                extra.extra = true;
+                enemies[size++] = extra;
             }
             nextPairAt = tick + definition.intervalTicks();
         }
@@ -620,7 +658,10 @@ final class TowerDefense {
             m.fractionalGold = 0;
             m.sequence = m.charges = m.orbPurchases = 0;
             m.fishing = null;
-            Arrays.fill(m.inventory, null);
+            m.items = new Inventory();
+            m.settings = content.balance().items();
+            m.interestStart = m.maxTowers = 0;
+            lanes[m.team].waveSize = waveSize;
             m.summoned.clear();
             m.unlocked.clear();
             m.unlocked.add(m.flyClass.element);
@@ -679,9 +720,11 @@ final class TowerDefense {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown tower."));
         requireElements(m, tower);
         checkSpacing(lanes[team], cell, tower);
-        if (m.gold < tower.cost()) throw new IllegalArgumentException("Not enough gold.");
-        m.gold -= tower.cost();
+        int price = m.price(tower.cost());
+        if (m.gold < price) throw new IllegalArgumentException("Not enough gold.");
+        m.gold -= price;
         Turret turret = new Turret(tower, id);
+        turret.invested = price;
         turret.builtAt = tick;
         lanes[team].towers[cell] = turret;
         if (tower.dual() == Dual.MINT) lanes[team].mints.set(cell);
@@ -754,6 +797,7 @@ final class TowerDefense {
     void sell(int id, int epoch, int team, int cell, int level) {
         Turret turret = ownedTower(id, epoch, team, cell, level);
         members.get(id).earn(turret.refund());
+        if (level == 4) members.get(id).maxTowers--;
         lanes[team].towers[cell] = null;
         lanes[team].mints.clear(cell);
         if (turret.type.synthesizer()) DefenseResonance.refresh(lanes[team], content.balance(), tick);
@@ -761,6 +805,10 @@ final class TowerDefense {
     }
 
     void upgrade(int id, int epoch, int team, int cell, int level) {
+        upgrade(id, epoch, team, cell, level, false);
+    }
+
+    private void upgrade(int id, int epoch, int team, int cell, int level, boolean free) {
         Turret turret = ownedTower(id, epoch, team, cell, level);
         Member m = members.get(id);
         if ((!turret.type.basic() && turret.type.dual() == null && turret.type.triple() == null && !turret.type.synthesizer()) || level >= 4)
@@ -768,24 +816,24 @@ final class TowerDefense {
         Tower next = content.balance().tier(turret.type, level);
         if (!next.basic()) requireElements(m, next);
         checkSpacing(lanes[team], cell, next);
-        if (m.gold < next.cost()) throw new IllegalArgumentException("Not enough gold.");
-        m.gold -= next.cost();
+        int price = free ? 0 : m.price(next.cost());
+        if (m.gold < price) throw new IllegalArgumentException("Not enough gold.");
+        m.gold -= price;
         turret.type = next;
-        turret.invested += next.cost();
-        turret.level++;
+        turret.invested += price;
+        if (++turret.level == 4) m.maxTowers++;
         if (next.synthesizer()) DefenseResonance.refresh(lanes[team], content.balance(), tick);
         dirty = true;
     }
 
-    private Member orbUser(int id, int epoch) {
+    private Member itemUser(int id, int epoch) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m))
-            throw new IllegalArgumentException("Cannot use or buy this orb.");
+        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m)) throw invalid();
         return m;
     }
 
     void buyOrb(int id, int epoch, String name) {
-        Member m = orbUser(id, epoch);
+        Member m = itemUser(id, epoch);
         Element element;
         try {
             element = Element.valueOf(name);
@@ -793,7 +841,7 @@ final class TowerDefense {
             throw new IllegalArgumentException("Cannot use or buy this orb.");
         }
         var costs = content.balance().orbCosts();
-        var slots = Arrays.asList(m.inventory);
+        var slots = Arrays.asList(m.items.slots);
         int slot = slots.indexOf(null);
         if (element == Element.NONE || m.unlocked.contains(element) || m.summoned.contains(element)
                 || slots.contains(element) || slot < 0 || m.orbPurchases >= costs.size())
@@ -802,26 +850,70 @@ final class TowerDefense {
         if (m.gold < cost) throw new IllegalArgumentException("Not enough gold.");
         m.gold -= cost;
         m.orbPurchases++;
-        m.inventory[slot] = element;
+        m.items.slots[slot] = element;
         dirty = true;
     }
 
     void useOrb(int id, int epoch, int slot, String expected) {
-        Member m = orbUser(id, epoch);
-        if (slot < 0 || slot >= m.inventory.length || m.inventory[slot] == null
-                || !m.inventory[slot].name().equals(expected))
-            throw new IllegalArgumentException("Cannot use or buy this orb.");
-        Element element = m.inventory[slot];
+        Member m = itemUser(id, epoch);
+        useOrb(id, epoch, slot, expected, m.x, m.y);
+    }
+
+    void useOrb(int id, int epoch, int slot, String expected, double x, double y) {
+        Member m = itemUser(id, epoch);
+        if (!(m.items.ready(slot, expected, tick) instanceof Element element)
+                || !(x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT)) throw invalid();
         var stats = content.balance().elementals().get(element);
         double hp = stats.hpMultiplier() * currentWave.enemy().hp();
         var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
-                Math.hypot(path.getFirst().x() - m.x, path.getFirst().y() - m.y))).orElseThrow();
+                Math.hypot(path.getFirst().x() - x, path.getFirst().y() - y))).orElseThrow();
         Lane lane = lanes[m.team];
         var summon = new Summon(id, element, hp, hp * content.balance().armorPercent() / 100);
         lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, summon, ROUTES.indexOf(route)));
-        m.inventory[slot] = null;
+        m.items.slots[slot] = null;
         m.summoned.add(element);
+        dirty = true;
+    }
+
+    void moveItem(int id, int epoch, int slot, int to, String item, String other) {
+        itemUser(id, epoch).items.move(slot, to, item, other);
+        dirty = true;
+    }
+
+    void chooseItem(int id, int epoch, String item) {
+        itemUser(id, epoch).items.choose(item, random);
+        dirty = true;
+    }
+
+    void useItem(int id, int epoch, int slot, String item, int team, int cell, int level, double x, double y) {
+        Member m = itemUser(id, epoch);
+        if (!(m.items.ready(slot, item, tick) instanceof Reward reward)) throw invalid();
+        var s = m.settings;
+        switch (reward) {
+            case HONEY, TORPEDO -> {
+                if (team != m.team) throw invalid();
+                DefenseItems.launch(lanes[team], m, reward, x, y, tick, s);
+            }
+            case HANDS -> {
+                if (team < 0 || team >= TEAMS || team == m.team || lanes[team].hp <= 0 || lanes[team].doubleNext)
+                    throw invalid();
+                lanes[team].doubleNext = true;
+                m.items.slots[slot] = null;
+            }
+            case ORDER -> {
+                upgrade(id, epoch, team, cell, level, true);
+                m.items.slots[slot] = null;
+            }
+            case INJECTION -> {
+                Turret tower = ownedTower(id, epoch, team, cell, level);
+                if (tower.type.dual() == Dual.MINT) throw invalid();
+                tower.injectionUntil = tick + s.injectionDuration() * 60;
+                tower.injection = s.injectionMultiplier();
+                m.items.cooldowns.put(reward, tick + s.injectionCooldown() * 60);
+            }
+            default -> throw invalid();
+        }
         dirty = true;
     }
 
@@ -837,14 +929,15 @@ final class TowerDefense {
         return new DefenseFishing.Offer(m.fishing);
     }
 
-    /** Resolves the pending attempt once. A miss, timeout, stale epoch or late report earns nothing. */
+    /** Resolve each attempt once, including the rod's independent consolation roll. */
     DefenseFishing.Result hook(int id, int attempt, double elapsedMs, long nanos) {
         Member m = members.get(id);
         DefenseFishing.Attempt pending = m == null ? null : m.fishing;
         if (pending == null || pending.id() != attempt) throw new IllegalArgumentException("No fish on the line.");
         m.fishing = null;
         double gold = 0;
-        if (state == Engine.State.PLAYING && epoch == pending.epoch() && active(m) && pending.hit(elapsedMs, nanos)) {
+        if (state == Engine.State.PLAYING && epoch == pending.epoch() && active(m)
+                && (pending.hit(elapsedMs, nanos) || m.items.equipped(ROD) && random.nextInt(100) < m.settings.rodChance())) {
             gold = DefenseFishing.reward(pending.wave());
             m.earn(gold);
             dirty = true;
@@ -855,19 +948,22 @@ final class TowerDefense {
     void step() {
         if (state != Engine.State.PLAYING) return;
         tick++;
-        boolean payInterest = tick % content.balance().interestTicks() == 0;
+        boolean starting = tick == spawnAt;
         for (Member m : members.values()) if (active(m)) {
             advanceMember(m);
-            if (payInterest) {
+            if (starting) m.items.locked.clear();
+            if (m.items.equipped(DEPOSITS)) m.interestStart++;
+            else if (tick - m.interestStart >= m.interval(content.balance().interestTicks())) {
+                m.interestStart = tick;
                 m.earn(m.interest());
                 dirty = true;
             }
         }
-        if (tick == spawnAt) {
+        if (starting) {
             wave++;
             bounty = currentWave.killBounty(wave, content.balance());
             waveSize = currentWave.killCount();
-            for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, waveSize);
+            for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, wave, currentWave);
             for (Member m : members.values()) if (active(m)) {
                 int shares = goldShares(m.team);
                 m.charges = Math.min(DefenseFishing.MAX_CHARGES * shares,
@@ -942,6 +1038,8 @@ final class TowerDefense {
         for (int slot = 0; slot < lane.size; slot++) {
             Creep creep = lane.enemies[slot];
             if (creep == null || creep.spawnedAt == tick) continue;
+            creep.honeySpeed = lane.casts.isEmpty() ? 1 :
+                    honeyFactor(lane, creep, tick, 1 - content.balance().items().honeySlow() / 100.0);
             creep.advance(tick);
             if (creep.model == EnemyType.VADIM_UA && creep.unit == null) {
                 int age = tick - creep.spawnedAt;
@@ -957,6 +1055,10 @@ final class TowerDefense {
             lane.makeRoom(lane.launches.size());
             for (Creep unit : lane.launches) lane.enemies[lane.size++] = unit;
             lane.launches.clear();
+        }
+        if (!lane.casts.isEmpty()) {
+            lane.casts.removeIf(cast -> cast.until() <= tick);
+            DefenseItems.impacts(this, team, lane, content.balance().items());
         }
         // Death pulses must see the current positions of later spawns too.
         for (int slot = 0; slot < lane.size; slot++) {
@@ -978,10 +1080,17 @@ final class TowerDefense {
             if (turret == null) continue;
             Cell cell = CELLS.get(i);
             if (turret.readyAt > tick - 1) {
-                double rate = turret.reloadPower(tick) * (chilled(lane, cell) ? .5 : 1);
+                double rate = turret.injection * turret.reloadPower(tick) * (chilled(lane, cell) ? .5 : 1);
                 turret.readyAt += 1 - rate;
                 // Repeated fractional delays can land just above an exact firing tick.
                 if (Math.abs(turret.readyAt - tick) < 1e-7) turret.readyAt = tick;
+                // Boosted reloads may overshoot by several base ticks. Carry that progress only on this tick.
+                if (turret.readyAt <= tick) turret.readyTick = tick;
+            }
+            if (turret.injectionUntil != 0 && turret.injectionUntil <= tick) {
+                turret.injectionUntil = 0;
+                turret.injection = 1;
+                dirty = true;
             }
             if (turret.weakness != null && turret.weakness.until() <= tick) {
                 turret.weakness = null;
@@ -1261,6 +1370,8 @@ final class TowerDefense {
             damage = c.mentor.adapt(element, damage, tick, skills);
             if (damage > 0 && tick >= c.mentor.pulseReadyAt) mentorPulse(team, lane, c, skills);
         }
+        if (!lane.casts.isEmpty())
+            damage *= honeyFactor(lane, c, tick, 1 + content.balance().items().honeyVulnerability() / 100.0);
         boolean dead = c.applyDamage(damage, tick);
         if (dead && c.mentor != null && c.mentor.jump == null) {
             var skills = content.balance().mentorSkills();
@@ -1359,6 +1470,14 @@ final class TowerDefense {
         else lane.occupiedSlots--;
         if (creep.unit != null) return 0;
         if (spawnAt == 0 && creep.wave == wave) lane.kills++;
+        Integer remaining = lane.bossKillsLeft.get(creep.wave);
+        if (remaining != null) {
+            if (remaining > 1) lane.bossKillsLeft.put(creep.wave, remaining - 1);
+            else {
+                lane.bossKillsLeft.remove(creep.wave);
+                for (Member player : members.values()) if (player.team == team) player.items.cleared(random);
+            }
+        }
         dirty = true;
         Member owner = members.get(ownerId);
         if (owner == null || creep.bounty == 0) return 0;
@@ -1372,12 +1491,15 @@ final class TowerDefense {
     }
 
     private void checkWave() {
-        boolean alive = false, cleared = false, allSpawned = true;
+        boolean alive = false, cleared = false, allSpawned = true, pendingSpecial = false;
         for (Lane lane : lanes) {
             if (lane.hp <= 0) continue;
             alive = true;
-            if (lane.spawned < currentWave.size()) allSpawned = false;
-            if (lane.kills == waveSize) cleared = true;
+            if (lane.spawned < currentWave.size()) {
+                allSpawned = false;
+                pendingSpecial |= currentWave.boss() || lane.doubled;
+            }
+            if (lane.kills == lane.waveSize) cleared = true;
         }
         if (!alive) {
             defeat();
@@ -1388,7 +1510,7 @@ final class TowerDefense {
             waveEndsAt = tick + AFTER_LAST_SPAWN_TICKS;
             dirty = true;
         }
-        if (cleared || (waveEndsAt != 0 && tick >= waveEndsAt)) {
+        if (cleared && !pendingSpecial || (waveEndsAt != 0 && tick >= waveEndsAt)) {
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
             spawnAt = tick + BREAK_TICKS;
@@ -1398,7 +1520,11 @@ final class TowerDefense {
 
     // Only structural changes require the roster, economy and built cells.
     record Player(int id, String name, boolean online, int team, int gold, double interest, DefenseClass flyClass, int charges,
-                  int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Element> inventory) {}
+                  int orbPurchases, Set<Element> unlocked, Set<Element> summoned, List<Item> inventory,
+                  int interestStart, int interestTicks, int interestPercent, int discount,
+                  @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<Item> locked,
+                  @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Reward, Integer> cooldowns,
+                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Reward> offer) {}
     record Building(int cell, String type, int level, int owner, double refund,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Targeting targeting,
                     @JsonInclude(JsonInclude.Include.NON_NULL) Double direction,
@@ -1408,8 +1534,11 @@ final class TowerDefense {
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int phaseUntil,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int resonance,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int fireResonance,
-                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) int metal) {}
-    record Area(int hp, int kills, List<Building> towers) {}
+                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) int metal,
+                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) int injectionUntil) {}
+    record Area(int hp, int kills, int waveSize, List<Building> towers,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean doubleNext,
+                @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Cast> casts) {}
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
@@ -1454,7 +1583,7 @@ final class TowerDefense {
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseFields.Zone> zones,
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Jet> jets) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
-                    int wave, int waveSize, int spawnAt, int waveEndsAt, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
+                    int wave, int waveSize, int spawnAt, int waveEndsAt, boolean bossWave, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
                     MapRules rules, List<Player> players, List<Area> areas, Frame frame,
                     MusicPlayback.State music) {}
 
@@ -1480,7 +1609,7 @@ final class TowerDefense {
                         c.mentor == null ? null : c.mentor.activeResistance(tick),
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.unit, c.child != 0, c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
-                        c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0, c.frozenUntil > tick, c.shell != null,
+                        c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
@@ -1506,16 +1635,18 @@ final class TowerDefense {
                         turret.refund(), turret.targeting == Targeting.FIRST ? Targeting.FIRST : null,
                         turret.manualAim() ? turret.direction : null, turret.disabledUntil > tick ? turret.disabledUntil : 0,
                         turret.weakness, turret.phase, turret.phaseUntil, turret.resonance, turret.fireResonance,
-                        turret.pendingPools > 0 ? 10 : turret.metal));
+                        turret.pendingPools > 0 ? 10 : turret.metal, turret.injectionUntil));
             }
-            areas.add(new Area(lane.hp, lane.kills, built));
+            areas.add(new Area(lane.hp, lane.kills, lane.waveSize, built, lane.doubleNext, List.copyOf(lane.casts)));
         }
         if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,
-                DefenseFishing.reward(wave),
+                currentWave != null && currentWave.boss(), DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.online, m.team, m.gold,
                         active(m) ? m.interest() : 0, m.flyClass, m.charges, m.orbPurchases,
-                        m.unlocked.clone(), m.summoned.clone(), Arrays.asList(m.inventory.clone()))).toList(), areas, frame(true), music);
+                        m.unlocked.clone(), m.summoned.clone(), Arrays.asList(m.items.slots.clone()),
+                        m.interestStart, m.interval(content.balance().interestTicks()), m.interestPercent(), m.discount(),
+                        Set.copyOf(m.items.locked), Map.copyOf(m.items.cooldowns), m.items.offer)).toList(), areas, frame(true), music);
     }
 }

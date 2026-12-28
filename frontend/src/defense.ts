@@ -38,7 +38,16 @@ export const flies = {
   ALCHEMIST: { name: 'Alchemist', skin: 'alchemistfly', element: 'NEUTRAL' },
 } as const;
 export type FlyClass = keyof typeof flies;
-export const orbKeys = ['Z', 'X', 'C', 'V', 'N'];
+export const itemKeys = ['Z', 'X', 'C'];
+export type Reward = 'HONEY' | 'COIN' | 'MEDAL' | 'ROD' | 'TORPEDO' | 'HANDS' | 'ORDER' | 'INJECTION' | 'DEPOSITS';
+export type Item = Element | Reward;
+export type ItemAim = { slot: number; item: Item };
+export const isOrb = (item: Item): item is Element => item in elementals;
+export const itemArt = (item: Item) => '/assets/td/items/' + item.toLowerCase() + '.svg';
+export const passive = (item: Item) => ['COIN', 'MEDAL', 'ROD', 'DEPOSITS'].includes(item);
+export const towerPrice = (price: number, discount: number) => Math.round(price * (100 - discount) / 100);
+export type ItemCast = Point & { item: 'HONEY' | 'TORPEDO'; owner: number; fromX: number; fromY: number;
+  radius: number; start: number; impact: number; until: number };
 export const elementals = {
   FIRE: { model: 'RAGING_VLAD', label: 'Raging Vlad', element: 'FIRE',
     skill: 'After a 10s cooldown, gains a 3s shield if damaged in the last second. Otherwise waits for the next hit.' },
@@ -114,6 +123,10 @@ type Tier = { damage: number; cost: number; range: number; attacksPerSecond: num
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
+  items: { honeyCooldown: number; honeyDuration: number; honeyRadius: number; honeySpeed: number;
+    honeySlow: number; honeyVulnerability: number; coinMultiplier: number; medalSeconds: number;
+    medalCap: number; rodChance: number; torpedoCooldown: number; torpedoRadius: number; torpedoSpeed: number;
+    torpedoDamage: number; injectionCooldown: number; injectionDuration: number; injectionMultiplier: number; discount: number };
   neutral: Tier[];
   physical: (Tier & { critChance: number; critPercent: number })[];
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
@@ -143,7 +156,7 @@ export function levelsFor(balance: DefenseBalance, tower: Tower): TowerLevel[] {
 }
 export type WaveDefinition = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
-  countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
+  boss: boolean; countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
 };
 type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
 export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(
@@ -166,16 +179,18 @@ type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' |
 export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number; training: boolean;
-  wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
+  bossWave: boolean; wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   enemyTypes: Record<number, EnemyType>;
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
-    orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Element | null)[] }[];
-  areas: { hp: number; kills: number; towers: { cell: number; type: string; level: number; owner: number; refund: number;
+    orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
+    interestStart: number; interestTicks: number; interestPercent: number; discount: number;
+    locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[] }[];
+  areas: { hp: number; kills: number; waveSize: number; doubleNext?: boolean; casts?: ItemCast[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
-    disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
+    injectionUntil?: number; disabledUntil?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
@@ -204,8 +219,8 @@ export const shopSpot = (rules: DefenseRoom['rules']) => {
   return { ...spot, x: rules.width - spot.x };
 };
 
-export const useDefense = create<{ room: DefenseRoom | null; countdown: number; interestTick: number }>(
-  () => ({ room: null, countdown: 0, interestTick: 0 }));
+export const useDefense = create<{ room: DefenseRoom | null; countdown: number; tick: number }>(
+  () => ({ room: null, countdown: 0, tick: 0 }));
 export const defenseWorld = {
   current: null as DefenseFrame | null, previous: null as DefenseFrame | null, received: 0, joinedAt: 0,
   zones: new Map<number, Zone>(),
@@ -232,7 +247,7 @@ export function receiveDefense(room: DefenseRoom | null) {
 }
 
 export function receiveFrame(frame: DefenseFrame) {
-  const { room, countdown, interestTick } = useDefense.getState();
+  const { room, countdown, tick } = useDefense.getState();
   if (!room || room.epoch !== frame.epoch) return;
   const world = defenseWorld;
   if (world.current?.tick !== frame.tick) {
@@ -266,6 +281,5 @@ export function receiveFrame(frame: DefenseFrame) {
   }
   const deadline = room.spawnAt || room.waveEndsAt;
   const seconds = Math.max(0, Math.ceil((deadline - frame.tick) / 60));
-  const elapsed = frame.tick % room.rules.interestTicks;
-  if (countdown !== seconds || elapsed !== interestTick) useDefense.setState({ countdown: seconds, interestTick: elapsed });
+  if (countdown !== seconds || frame.tick !== tick) useDefense.setState({ countdown: seconds, tick: frame.tick });
 }

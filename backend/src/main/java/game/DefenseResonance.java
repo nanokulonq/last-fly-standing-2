@@ -40,7 +40,7 @@ final class DefenseResonance {
     static void attack(TowerDefense game, int team, Lane lane, int cell, int target,
                        Turret turret, DefenseBalance.SynthLevel tier) {
         Creep center = lane.enemies[target];
-        double x = center.x, y = center.y, power = turret.power();
+        double x = center.x, y = center.y, power = turret.damagePower();
         Element phase = turret.phase;
         int radius = tier.effectRadius();
         double damage = tier.damage() * power;

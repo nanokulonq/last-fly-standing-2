@@ -54,8 +54,8 @@ class DefenseAlchemyTest {
 
     @Test void greedyMentorJumpsOnceBeforeUnlockingOnlyAlchemyForSummoner() {
         assertEquals(EnumSet.of(Element.NEUTRAL), first.unlocked);
-        for (var orb : List.of("FIRE", "WATER", "FROST", "PHYSICAL", "NEUTRAL")) game.buyOrb(2, 1, orb);
-        game.useOrb(2, 1, 4, "NEUTRAL");
+        for (var orb : List.of("FIRE", "WATER", "NEUTRAL", "FROST", "PHYSICAL")) game.buyOrb(2, 1, orb);
+        game.useOrb(2, 1, 2, "NEUTRAL");
         var boss = lane.enemies[0];
         assertTrue(boss.boss(Element.NEUTRAL));
         assertEquals(Element.NEUTRAL, boss.summon.element());

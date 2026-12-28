@@ -140,7 +140,7 @@ class DefenseFireTest {
         var db = new AuthDatabase(file);
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
         var defaults = DefenseBalance.DEFAULT;
-        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1, 1.5, 2);
+        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1, 1.5, 2, true);
         var game = new TowerDefense(db.initialDefenseSettings.content());
         game.join(1, "Player");
         game.chooseClass(1, "PYROMANCER");
@@ -151,7 +151,7 @@ class DefenseFireTest {
         var balance = new DefenseBalance(132, 1.275, 10, 4, 5, fire, defaults.water(),
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), List.of(75, 0, 330, 400, 500), bosses,
                 defaults.dual(), defaults.triple(), defaults.tripleSkills(), defaults.synthesizer(), defaults.physical(),
-                2.5, defaults.neutral(), defaults.mentorSkills(), defaults.mintPool());
+                2.5, defaults.neutral(), defaults.mentorSkills(), defaults.mintPool(), defaults.items());
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();
@@ -159,7 +159,7 @@ class DefenseFireTest {
             assertThrows(AuthFailure.class, () -> db.saveDefenseSettings(local, settings).block());
             assertEquals(DefenseBalance.DEFAULT, db.defenseSettings().block().balance());
             var initial = new DefenseSettings(defaults, List.of(
-                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1, 1, 1), timurWave));
+                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1, 1, 1, false), timurWave));
             db.saveDefenseSettings(admin, initial).block();
             game.start(1, db.defenseSettings().block().content());
             db.saveDefenseSettings(admin, settings).block();

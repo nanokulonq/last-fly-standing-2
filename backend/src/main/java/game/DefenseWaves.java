@@ -19,16 +19,17 @@ final class DefenseWaves {
 
     @JsonDeserialize(builder = Definition.Builder.class)
     record Definition(int countPerDoor, EnemyType enemyType, Element element, double speed, double spawnIntervalSeconds,
-                      double hpMultiplier, double goldMultiplier) {
+                      double hpMultiplier, double goldMultiplier, boolean boss) {
         // Old files and SQLite rotations can omit either multiplier. Explicit nulls remain invalid.
         static final class Builder {
             public int countPerDoor;
+            public boolean boss;
             public EnemyType enemyType;
             public Element element;
             public double speed, spawnIntervalSeconds, hpMultiplier = 1, goldMultiplier = 1;
 
             public Definition build() {
-                return new Definition(countPerDoor, enemyType, element, speed, spawnIntervalSeconds, hpMultiplier, goldMultiplier);
+                return new Definition(countPerDoor, enemyType, element, speed, spawnIntervalSeconds, hpMultiplier, goldMultiplier, boss);
             }
         }
 
@@ -47,7 +48,7 @@ final class DefenseWaves {
 
         Wave wave(int number, DefenseBalance balance) {
             return new Wave(enemyType.enemy(element, number, speed, balance, hpMultiplier), countPerDoor,
-                    (int) Math.round(spawnIntervalSeconds / Engine.DT), goldMultiplier);
+                    (int) Math.round(spawnIntervalSeconds / Engine.DT), goldMultiplier, boss);
         }
     }
 

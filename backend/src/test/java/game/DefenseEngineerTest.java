@@ -235,9 +235,9 @@ class DefenseEngineerTest {
         game.start(1, content, true);
         lane = game.lanes[0];
         var owner = game.members.get(1);
-        for (var orb : List.of("FIRE", "WATER", "FROST", "PHYSICAL")) game.buyOrb(1, 1, orb);
+        for (var orb : List.of("FIRE", "WATER", "PHYSICAL", "FROST")) game.buyOrb(1, 1, orb);
         game.useOrb(1, 1, 0, "FIRE");
-        game.useOrb(1, 1, 3, "PHYSICAL");
+        game.useOrb(1, 1, 2, "PHYSICAL");
         var vlad = lane.enemies[0];
         var combine = lane.enemies[1];
         assertTrue(combine.boss(Element.PHYSICAL));

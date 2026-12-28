@@ -34,7 +34,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_PERCENT = 2;
 
-    enum Element {
+    enum Element implements DefenseItems.Item {
         ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NEUTRAL, NONE;
 
         static final Map<Element, Element> STRONG_AGAINST = Map.of(
@@ -115,9 +115,9 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
         int offspring() { return model.equals(EnemyType.ARTHUR.name()) ? 3 : 0; }
     }
-    record Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier) {
+    record Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier, boolean boss) {
         Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
-            this(enemy, countPerDoor, intervalTicks, 1);
+            this(enemy, countPerDoor, intervalTicks, 1, false);
         }
 
         double killBounty(int number, DefenseBalance balance) {

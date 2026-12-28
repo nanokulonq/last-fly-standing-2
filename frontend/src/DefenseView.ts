@@ -352,7 +352,8 @@ export class DefenseView {
   }
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
-       selected: Tower | null, hover: number, dt: number, inspected: number) {
+       selected: Tower | null, hover: number, dt: number, inspected: number,
+       target?: { point: Point; center: Point; valid: boolean; radius: number } | null) {
     const { current, previous, received, beams, pulses, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
@@ -455,6 +456,42 @@ export class DefenseView {
         g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
       }
       layer.resetShots();
+      const visualTick = current.tick + mix * 3;
+      for (const cast of area.casts ?? []) {
+        if (visualTick >= cast.until) continue;
+        const { x, y, radius, impact, start, fromX, fromY } = cast;
+        const honey = cast.item === 'HONEY';
+        if (visualTick < impact) {
+          const f = Math.max(0, (visualTick - start) / (impact - start));
+          const px = fromX + (x - fromX) * f;
+          const py = fromY + (y - fromY) * f - (honey ? 220 * Math.sin(Math.PI * f) : 0);
+          const angle = Math.atan2(y - fromY, x - fromX);
+          if (!honey) g.moveTo(px, py).lineTo(px - Math.cos(angle) * 112, py - Math.sin(angle) * 112)
+            .stroke({ color: 0xffae56, width: 18, alpha: .75 });
+          layer.symbol(honey ? layer.art.items.honey : layer.art.items.torpedo, px, py, .88, 1,
+            honey ? f * Math.PI * 2 : angle + Math.PI / 4);
+        } else if (honey) {
+          const alpha = Math.min(1, (cast.until - visualTick) / 30);
+          layer.fields.circle(x, y, radius).fill({ color: 0xe58912, alpha: .5 * alpha })
+            .stroke({ color: 0xffdc57, width: 8, alpha });
+          for (let i = 0; i < 10; i++) {
+            const a = i * 2.4, r = radius * Math.sqrt(i / 12);
+            layer.fields.circle(x + Math.cos(a) * r, y + Math.sin(a) * r, (2 + Math.sin(time * 4 + a)) * radius * .024)
+              .stroke({ color: 0xffeda0, width: 4, alpha: .65 * alpha });
+          }
+        } else {
+          const f = (visualTick - impact) / (cast.until - impact);
+          g.circle(x, y, radius * Math.sqrt(f)).fill({ color: 0xff794a, alpha: .6 * (1 - f) })
+            .stroke({ color: 0xffeb9f, width: 22, alpha: 1 - f });
+        }
+      }
+      if (mine === team && target) {
+        const { center, point, radius, valid } = target;
+        const color = valid ? 0xbfff77 : 0xff6565;
+        g.circle(center.x, center.y, radius).fill({ color, alpha: .17 }).stroke({ color, width: 6 });
+        g.circle(point.x, point.y, 22).stroke({ color, width: 5 });
+        if (point !== center) g.moveTo(point.x, point.y).lineTo(center.x, center.y).stroke({ color, width: 3, alpha: .65 });
+      }
       for (const wave of pulses) if (wave.team === team && wave.until > now) {
         const fade = (wave.until - now) / FLOOD_MS;
         const radius = wave.radius * (1 - .85 * fade ** 3);
@@ -567,6 +604,11 @@ export class DefenseView {
       for (const tower of area.towers) {
         const { weakness, disabledUntil, phase, phaseUntil, resonance, fireResonance } = tower;
         if (tower.type === 'MINT') metalGauge(g, cells[tower.cell].x, cells[tower.cell].y, tower.metal ?? 0);
+        if (tower.injectionUntil && tower.injectionUntil > current.tick) {
+          const p = cells[tower.cell];
+          g.circle(p.x, p.y, 54).stroke({ color: 0x7affbb, width: 5 + Math.sin(time * 8) * 2 });
+          this.label('×' + room.rules.balance.items.injectionMultiplier, ox + p.x, oy + p.y + 48, 0x7affbb);
+        }
         if (!weakness && !disabledUntil && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
         if (phase && phaseUntil)

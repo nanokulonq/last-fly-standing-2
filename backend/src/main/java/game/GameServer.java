@@ -218,6 +218,11 @@ public class GameServer implements WebSocketHandler {
         return value.intValue();
     }
 
+    private static double coordinate(JsonNode m, String field) {
+        JsonNode value = m.path(field);
+        return value.isNumber() ? value.doubleValue() : Double.NaN;
+    }
+
     private void defenseCommand(Peer p, String type, JsonNode m) throws com.fasterxml.jackson.core.JsonProcessingException {
         TowerDefense game = p.room.defense;
         switch (type) {
@@ -290,7 +295,27 @@ public class GameServer implements WebSocketHandler {
                 return;
             }
             case "useOrb" -> {
-                game.useOrb(p.defenseId, integer(m, "epoch"), integer(m, "slot"), m.path("element").asText());
+                int epoch = integer(m, "epoch"), slot = integer(m, "slot");
+                String element = m.path("element").asText();
+                if (m.has("x") || m.has("y"))
+                    game.useOrb(p.defenseId, epoch, slot, element, coordinate(m, "x"), coordinate(m, "y"));
+                else game.useOrb(p.defenseId, epoch, slot, element);
+                return;
+            }
+            case "moveItem" -> {
+                game.moveItem(p.defenseId, integer(m, "epoch"), integer(m, "slot"), integer(m, "to"),
+                        m.path("item").asText(), m.path("other").asText());
+                return;
+            }
+            case "chooseItem" -> {
+                game.chooseItem(p.defenseId, integer(m, "epoch"), m.path("item").asText());
+                return;
+            }
+            case "useItem" -> {
+                game.useItem(p.defenseId, integer(m, "epoch"), integer(m, "slot"), m.path("item").asText(),
+                        integer(m, "team"), m.has("cell") ? integer(m, "cell") : -1,
+                        m.has("level") ? integer(m, "level") : -1,
+                        coordinate(m, "x"), coordinate(m, "y"));
                 return;
             }
             case "fishCast" -> {

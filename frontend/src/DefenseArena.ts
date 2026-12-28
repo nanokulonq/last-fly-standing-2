@@ -2,11 +2,11 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, orbKeys, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
+import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isOrb, towerPrice, levelsFor, type ItemAim, useDefense, type Choice, type DefenseRoom, type Point } from './defense';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
 
-type Controls = { blocked: boolean; choice: Choice; focus: number; action: (key: 'Q' | 'E' | 'T') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
+type Controls = { blocked: boolean; aim: ItemAim | null; choice: Choice; focus: number; action: (key: 'Q' | 'E' | 'T') => void; fish: () => void; shop: () => void; useSlot: (slot: number) => void };
 
 function cellAt(room: DefenseRoom, { x, y }: Point) {
   return room.rules.cells.findIndex(c => Math.abs(x - c.x) <= PAD / 2 && Math.abs(y - c.y) <= PAD / 2);
@@ -22,6 +22,30 @@ function wallButton(room: DefenseRoom, { x, y }: Point) {
 function freeCell(room: DefenseRoom, team: number, point: Point) {
   const cell = cellAt(room, point);
   return room.areas[team]?.towers.some(b => b.cell === cell) ? -1 : cell;
+}
+
+function itemTarget(room: DefenseRoom, id: number, team: number, aim: ItemAim, point: Point) {
+  const { width, height, paths, balance, cells } = room.rules;
+  const { x, y } = point;
+  let valid = x >= 0 && x <= width && y >= 0 && y <= height;
+  const { item } = aim;
+  if (isOrb(item)) {
+    const distance = (door: Point) => Math.hypot(door.x - x, door.y - y);
+    const door = paths[1] && distance(paths[1][0]) < distance(paths[0][0]) ? paths[1][0] : paths[0][0];
+    return { point, valid, center: door, radius: 116, cell: -1, level: 0 };
+  }
+  if (item === 'HONEY' || item === 'TORPEDO') {
+    const radius = item === 'HONEY' ? balance.items.honeyRadius : balance.items.torpedoRadius;
+    return { point, valid, center: point, radius, cell: -1, level: 0 };
+  }
+  const cell = cellAt(room, point);
+  const target = room.areas[team].towers.find(b => b.cell === cell);
+  valid = !!target && target.owner === id && (item === 'ORDER' ? target.level < 4 : target.type !== 'MINT');
+  if (valid && target?.type === 'THERMAL' && item === 'ORDER') {
+    const tower = room.rules.towers.find(t => t.id === target.type)!;
+    valid = !overlapsThermal(room, team, cell, levelsFor(balance, tower)[target.level].range);
+  }
+  return { point, valid, center: cells[cell] ?? point, radius: PAD * .65, cell, level: target?.level ?? 0 };
 }
 
 export function mountDefense(host: HTMLDivElement, id: number, controls: Controls, select: (choice: Choice) => void) {
@@ -46,9 +70,10 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
   function keydown(event: KeyboardEvent) {
     const room = useDefense.getState().room;
     if (!room || !playable(room) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const slot = orbKeys.findIndex(key => event.code === 'Key' + key);
+    const slot = itemKeys.findIndex(key => event.code === 'Key' + key);
     if (slot >= 0 && !event.repeat) controls.useSlot(slot);
     if (event.code === 'Escape') select(null);
+    if (controls.aim) return;
     if (typeof controls.choice === 'number' && (event.code === 'KeyQ' || event.code === 'KeyE' || event.code === 'KeyT')) {
       if (!event.repeat) controls.action(event.code === 'KeyQ' ? 'Q' : event.code === 'KeyE' ? 'E' : 'T');
       return;
@@ -57,7 +82,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (typeof controls.choice === 'string' && index >= 0) {
       const tower = catalog(room.rules.towers, controls.choice)[index];
       const me = room.players.find(p => p.id === id)!;
-      if (!event.repeat && tower && me.gold >= tower.cost && !missingElement(tower, me.unlocked)) select(tower);
+      if (!event.repeat && tower && me.gold >= towerPrice(tower.cost, me.discount) && !missingElement(tower, me.unlocked)) select(tower);
       return;
     }
     const category = categories.find(e => event.code === 'Key' + elements[e].key);
@@ -78,7 +103,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (event.pointerId === captured) reset();
     if (event.pointerId !== movement.pointerId) return;
     const room = useDefense.getState().room;
-    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && controls.choice === null)
+    if (event.type === 'pointerup' && event.button === 2 && room && playable(room) && controls.choice === null && !controls.aim)
       movement.release({ x: event.clientX, y: event.clientY });
     else movement.cancel();
   }
@@ -104,6 +129,18 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     }
     if (!playable(room) || captured !== null) return;
     pointer = { x: event.clientX, y: event.clientY };
+    if (controls.aim) {
+      if (event.button === 2) { select(null); return; }
+      if (event.button !== 0 || controls.aim.item === 'HANDS') return;
+      const { slot, item } = controls.aim;
+      const point = camera.local(team, pointer);
+      const { valid, cell, level } = itemTarget(room, id, team, controls.aim, point);
+      if (!valid) return;
+      const base = { epoch: room.epoch, slot, ...point };
+      send(isOrb(item) ? { type: 'useOrb', ...base, element: item } : { type: 'useItem', ...base, item, team, cell, level });
+      select(null);
+      return;
+    }
     if (event.button === 2) {
       if (typeof controls.choice === 'number') {
         const tower = room.areas[team].towers.find(b => b.cell === controls.choice);
@@ -164,7 +201,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
         controls.focus = -1;
       }
       camera.update(screen, Math.min(.05, clock.deltaMS / 1000));
-      if (!playable(room) || controls.choice !== null) movement.cancel();
+      if (!playable(room) || controls.aim || controls.choice !== null) movement.cancel();
       else if (movement.pointerId !== null) movement.update(pointer, performance.now());
       const { left, top, scale } = camera;
       view.root.scale.set(scale);
@@ -172,9 +209,11 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
       const selected = playable(room) && typeof controls.choice === 'object' ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       const button = playable(room) && pointer && captured === null && wallButton(room, camera.local(team, pointer));
-      app.canvas.style.cursor = captured !== null ? 'grabbing' : button || selected && hover >= 0 ? 'pointer' : selected ? 'crosshair' : 'default';
+      const target = controls.aim && pointer && playable(room) && controls.aim.item !== 'HANDS'
+        ? itemTarget(room, id, team, controls.aim, camera.local(team, pointer)) : null;
+      app.canvas.style.cursor = captured !== null ? 'grabbing' : target ? target.valid ? 'crosshair' : 'not-allowed' : button || selected && hover >= 0 ? 'pointer' : selected ? 'crosshair' : 'default';
       const inspected = typeof controls.choice === 'number' ? controls.choice : -1;
-      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000, inspected);
+      view.draw(room, id, left, top, screen.width / scale, screen.height / scale, selected, hover, clock.deltaMS / 1000, inspected, target);
     });
   }
 

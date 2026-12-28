@@ -26,7 +26,7 @@
 .td-editor [role=alert] { color: #ff9784; }
 
 .td-sections, .td-class-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.td-sections { background: #131a14; padding-inline: 16px; border-bottom: 1px solid #394536; }
+.td-sections { grid-template-columns: repeat(5, minmax(0, 1fr)); background: #131a14; padding-inline: 16px; border-bottom: 1px solid #394536; }
 .td-sections button, .td-class-filter button, .td-tower-list button { background: none; border: 1px solid transparent; color: #c1ceb8; font-weight: 600; }
 .td-sections button { font-size: 16px; padding: 11px 0; border: 0; border-bottom: 3px solid transparent; }
 .td-sections button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: linear-gradient(transparent, #c8ed8312); }
@@ -72,7 +72,11 @@
 .td-wave-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 .td-wave-toolbar button { min-height: 36px; padding: 6px 12px; color: var(--lime); }
 .td-wave-list { overflow: auto; overscroll-behavior: contain; scrollbar-color: #58674d transparent; }
-.td-wave-head, .td-wave-row { display: grid; grid-template-columns: 50px 1.65fr 1.75fr 1fr 1fr 1.15fr 1fr 1fr 34px; gap: 8px; align-items: center; padding: 6px; }
+.td-wave-head, .td-wave-row { display: grid; grid-template-columns: 50px 1.65fr 1.75fr 1fr 1fr 1.15fr 1fr 1fr 44px 34px; gap: 8px; align-items: center; padding: 6px; }
+.td-wave-row input[type=checkbox] { appearance: auto; accent-color: var(--lime); width: 21px; height: 21px; margin: auto; cursor: pointer; }
+.td-item-settings strong { display: flex; align-items: center; gap: 10px; color: var(--lime); }
+.td-item-settings img { width: 38px; }
+.td-item-settings > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; align-items: end; }
 .td-wave-head span:first-child { text-align: center; }
 .td-wave-head { position: sticky; top: 0; z-index: 1; background: var(--panel); font-size: 13px; color: #c1ceb8; }
 .td-wave-row { border-top: 1px solid #354230; }
@@ -120,8 +124,8 @@
   .td-editor header, .td-editor footer, .td-editor-body { padding: 10px 12px; }
   .td-editor h2 { font-size: 18px; }
   .td-editor.panel p { font-size: 12px; }
-  .td-sections { padding: 0; grid-template-columns: 1fr 1fr 1.4fr 1fr; }
-  .td-sections button { font-size: 13px; }
+  .td-sections { padding: 0; grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr; }
+  .td-sections button { font-size: clamp(10px, 2.45vw, 13px); overflow-wrap: anywhere; }
   .td-class-filter { gap: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .td-class-filter button { flex-direction: column; font-size: clamp(10px, 2.7vw, 13px); gap: 0; }
   .td-tier-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 13px; }
@@ -237,9 +241,48 @@
 .td-tools .td-categories button { justify-content: center; flex-wrap: wrap; padding: 6px 2px; gap: 4px; background: #192c26; border-color: #40564c; }
 .td-tools .td-categories button:is(:hover, [aria-pressed=true]) { border-color: currentColor; background: #32493d; }
 .td-categories span { width: 100%; font-size: 11px; }
-.td-inventory { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.td-tools .td-inventory button { padding: 3px 6px; justify-content: center; gap: 6px; }
-.td-tools .td-inventory button:disabled { opacity: .68; background: #101f1c; border-color: #42584e; }
+.td-inventory { display: grid; position: relative; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.td-equipped { display: grid; gap: 5px; }
+.td-inventory [role=group] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.td-pack { display: grid; gap: 3px; border-left: 1px solid #40564c; padding-left: 9px; }
+.td-pack [role=group] { gap: 3px; grid-template-columns: repeat(3, 29px); }
+.td-tools .td-inventory button { position: relative; padding: 0; justify-content: center; height: 70px; border-color: #77916a; background: radial-gradient(ellipse at 50% 20%, #324e3b, #14221e); }
+.td-tools .td-inventory button[draggable=true] { cursor: grab; }
+.td-tools .td-inventory button[draggable=false] { background: #101f1c; border-color: #42584e; cursor: default; }
+.td-inventory button > * { pointer-events: none; }
+.td-tools .td-pack [role=group] button { height: 29px; border-radius: 6px; }
+.td-tools .td-inventory button:is([aria-pressed=true],[data-over=true],:hover) { background: #405d3c; border-color: var(--lime); }
+.td-inventory img { width: 85%; height: 90%; object-fit: contain; }
+.td-inventory button[data-locked=true] img { opacity: .45; }
+.td-inventory button span { height: 42%; aspect-ratio: 1; border-radius: 50%; border: 1px dashed #51685b; }
+.td-tools .td-inventory kbd { position: absolute; top: 2px; left: 2px; padding: 1px 5px; font-size: 13px; color: var(--lime); }
+.td-inventory b { position: absolute; inset: auto 0 0; background: #0c140edb; border-radius: 6px; font-size: 15px; }
+.td-item-tip { position: absolute; z-index: 4; bottom: calc(100% + 6px); right: 0; width: min(100%, 340px); display: grid; gap: 6px; text-align: left; font-size: 14px; line-height: 1.4; padding: 12px 14px; border: 1px solid #71916e; background: #10211bfa; box-shadow: 0 8px 26px #0007; border-radius: 10px; pointer-events: none; }
+.td-item-tip strong { color: var(--lime); }
+.td-item-tip em { font-style: normal; color: #ffda78; }
+.td-rewards { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(720px, 94vw); z-index: 3; text-align: center; max-height: 75dvh; overflow: auto; }
+.td-rewards[data-folded=true] { width: max-content; }
+.td-reward-title, .td-rewards > div button, .td-rewards p { border: 1px solid #90ab75; color: var(--lime); border-radius: 13px; background: #10211bfa; padding: 10px 20px; font-weight: 700; }
+.td-rewards > div { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+.td-rewards > div button { background: linear-gradient(160deg, #324831, #11201d 65%); display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px; flex: 1; max-width: 240px; }
+.td-rewards > div button:enabled:hover { background: #314b31; border-color: var(--lime); }
+.td-rewards img { width: 78px; }
+.td-rewards span { font-size: 12px; color: #ffda78; }
+.td-rewards small { color: #d3ddce; line-height: 1.38; font-weight: 500; }
+.td-arenas { position: absolute; inset: 0; background: #05100e88; display: grid; place-items: center; z-index: 5; }
+.td-arenas strong { display: flex; align-items: center; gap: 12px; color: var(--lime); }
+.td-arenas img { width: 44px; }
+.td-arenas .secondary { overflow-wrap: anywhere; }
+.td-arenas section { display: grid; padding: 18px; gap: 12px; max-height: 94dvh; overflow: auto; width: min(420px, 94vw); }
+@media (max-width: 680px), (max-height: 580px) {
+  .td-rewards > div { flex-direction: column; gap: 5px; }
+  .td-rewards > div button { display: grid; grid-template-columns: 50px 1fr; max-width: 100%; padding: 8px; gap: 3px 10px; text-align: left; }
+  .td-rewards img { grid-row: span 3; width: 50px; }
+  .td-rewards small { font-size: 12px; }
+  .td-pack [role=group] { grid-template-columns: repeat(3, 24px); }
+  .td-tools .td-pack [role=group] button { height: 24px; }
+  .td-tools .td-inventory button { height: 52px; }
+}
 .td-tools .td-categories button:disabled { opacity: .48; background: #11201c; border-color: #40564c; }
 .td-empty-orb, .td-orb { display: grid; place-items: center; border-radius: 50%; width: 30px; aspect-ratio: 1; }
 .td-empty-orb { border: 1px dashed #829e91; }
@@ -281,7 +324,7 @@
 .td-catalog button small span { display: inline-block; white-space: nowrap; }
 .td-catalog button small span:not(:last-child) { margin-right: 5px; }
 /* Leave room for the bank, inventory, category buttons and top controls on short screens. */
-.td-catalog, .td-inspect { max-height: clamp(180px, 100dvh - 324px, 57dvh); }
+.td-catalog, .td-inspect { max-height: clamp(180px, 100dvh - 390px, 57dvh); }
 .td-catalog { grid-template-rows: minmax(0, 1fr) auto; }
 .td-catalog-list > div:hover button { border-color: #9baa8f; }
 .td-catalog-list { display: grid; gap: 5px; overflow-y: auto; pointer-events: auto; scrollbar-width: thin; }

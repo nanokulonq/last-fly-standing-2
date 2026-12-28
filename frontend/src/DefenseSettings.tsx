@@ -8,8 +8,9 @@ import {
 import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
+import { ItemSettings } from './DefenseItems';
 
-type Section = 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
+type Section = 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
 
 function MentorSettings({ skills }: { skills: DefenseBalance['mentorSkills'] }) {
   const field = (name: keyof typeof skills, label: string, max: number) =>
@@ -141,7 +142,7 @@ function readWaves(data: FormData) {
   return data.getAll('enemyType').map((enemyType, i): WaveDefinition => ({
     enemyType: enemyType as WaveDefinition['enemyType'], element: elements[i] as WaveDefinition['element'],
     countPerDoor: Number(counts[i]), speed: Number(speeds[i]), spawnIntervalSeconds: Number(intervals[i]),
-    hpMultiplier: Number(hp[i]), goldMultiplier: Number(gold[i]),
+    boss: data.has('boss.' + i), hpMultiplier: Number(hp[i]), goldMultiplier: Number(gold[i]),
   }));
 }
 
@@ -219,7 +220,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
     }, options);
     setDrag({ from, to });
   }
-  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)'), t('HP ×'), t('Gold ×')];
+  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)'), t('HP ×'), t('Gold ×'), t('Boss')];
   return <>
     <div className="td-wave-toolbar">
       <span>{drag && drag.to >= 0 ? `${drag.from + 1} → ${drag.to + 1}` : `${t('Waves')} · ${rows.length} / ${maxWaves}`}</span>
@@ -259,6 +260,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
         <label><span>{headings[4]}</span><input aria-label={headings[4]} type="number" name="spawnIntervalSeconds" required min={1 / 60} step="any" defaultValue={wave.spawnIntervalSeconds}/></label>
         <label><span>{headings[5]}</span><input aria-label={t('Enemy HP multiplier')} type="number" name="hpMultiplier" required min={Number.MIN_VALUE} max={10000} step="any" defaultValue={wave.hpMultiplier}/></label>
         <label><span>{headings[6]}</span><input aria-label={t('Kill gold multiplier')} type="number" name="goldMultiplier" required min={0} max={10000} step="any" defaultValue={wave.goldMultiplier}/></label>
+        <label><span>{headings[7]}</span><input type="checkbox" name={'boss.' + i} aria-label={headings[7]} defaultChecked={wave.boss}/></label>
         <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
           onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -282,7 +284,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
   const [selection, select] = useState<Selection>({ category: initial, id: initial });
   if (!allowed) return null;
 
-  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), WAVES: t('Waves') };
+  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), WAVES: t('Waves') };
   const selected = towers.find(tower => towerId(tower) === selection.id)!;
   function open() {
     setSubmitted(false);
@@ -325,6 +327,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.tripleSkills[key] = Number(data.get(key));
         settings.mintPool.intervalSeconds = Number(data.get('mintInterval'));
         settings.mintPool.durationSeconds = Number(data.get('mintDuration'));
+        for (const key of Object.keys(settings.items) as (keyof DefenseBalance['items'])[])
+          settings.items[key] = Number(data.get('item.' + key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
         settings.armorPercent = Number(data.get('armorPercent'));
         for (const key of Object.keys(settings.mentorSkills) as (keyof DefenseBalance['mentorSkills'])[])
@@ -438,6 +442,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                 </section>;
               })}
             </div>
+            <div data-section="ITEMS" hidden={section !== 'ITEMS'}><ItemSettings saved={saved.items}/></div>
             <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
               <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
             </div>
