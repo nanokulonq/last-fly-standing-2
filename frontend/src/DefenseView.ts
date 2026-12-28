@@ -8,6 +8,7 @@ import { drawZone, comboShot, drawShards, obsidianShell, synthShot, phaseRing } 
 import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
 import { beerPuddle, scream } from './DefenseRita';
+import { Knives } from './DefenseIlya';
 import { flightTilt, goldenBeam } from './DefenseZhabych';
 import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -108,6 +109,7 @@ export class AreaView extends Container {
   readonly prior = new Map<number, Enemy>();
   readonly walks = new Map<number, DefenseWalk>();
   readonly enemies = new Map<number, Enemy>();
+  readonly knives = new Map<number, Knives>();
   private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
@@ -146,6 +148,7 @@ export class AreaView extends Container {
 
   resetCrowd(activeWave: number) {
     for (const id of this.walks.keys()) if (!this.enemies.has(id)) this.walks.delete(id);
+    for (const id of this.knives.keys()) if (!this.enemies.has(id)) this.knives.delete(id);
     for (const pool of this.pools.values()) {
       for (let i = 0; i < pool.used; i++) pool.rigs[i].visible = false;
       pool.used = pool.live = 0;
@@ -700,8 +703,17 @@ export class DefenseView {
         const size = large ? BOSS_SIZE : enemy.small ? .55 : 1;
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
         const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * fraction;
-        rig.update(phase, walk, !enemy.invulnerable && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
-          !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : enemy, visualTick);
+        let knives: Knives | undefined, shown = enemy;
+        if (wave.model === 'ILYA') {
+          knives = layer.knives.get(enemy.id);
+          if (!knives) layer.knives.set(enemy.id, knives = new Knives(enemy.knives));
+          knives.update(enemy.knives ?? 0, time);
+          knives.draw(g, (kx, ky, scale, alpha, rotation) => layer.symbol(layer.art.ilya.knife, kx, ky, scale, alpha, rotation),
+            x, y, time, phase);
+          shown = { ...enemy, knives: knives.visible(time) };
+        }
+        rig.update(phase, walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
+          !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : shown, visualTick);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         rig.alpha = 1;
         if (enemy.ghostUntil) {
