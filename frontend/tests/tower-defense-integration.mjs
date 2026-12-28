@@ -41,9 +41,11 @@ async function checkTowerBalance() {
   assert.equal(waves.length, 9);
   assert.equal(draft.enemyGold, 2);
   assert.ok(waves.every(w => w.hpMultiplier === 1 && w.goldMultiplier === 1));
-  waves.push({ enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25,
+  waves.push({ boss: false, enemyType: 'GOTH', element: 'FIRE', countPerDoor: 5, speed: 87.5, spawnIntervalSeconds: 0.25,
     hpMultiplier: 1.5, goldMultiplier: 0.75 });
   const save = balance => balanceRequest(admin, { balance, waves });
+  assert.ok((await save({ ...draft, items: { ...draft.items, honeyRadius: 0 } })).failed);
+  draft.items.torpedoSpeed = 900;
   draft.physical[0].range = 412;
   draft.dual.RAILGUN[3].damage = 310000;
   const invalidGun = structuredClone(draft);
@@ -139,7 +141,7 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, electric: draft.electric.slice(1) })).failed);
   for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
     { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' }, { element: 'NEUTRAL' },
-    { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
+    { boss: 'true' }, { boss: null }, { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
     { hpMultiplier: 0 }, { hpMultiplier: '2' }, { goldMultiplier: -1 }, { goldMultiplier: null },
   ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
     assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
@@ -207,7 +209,7 @@ async function checkTowerBalance() {
     const boss = await admin.wait(c => c.room.frame.enemies.find(e => e.summon));
     assert.deepEqual(boss.summon, { owner: host.id, element: 'FROST', maxHp: 310 * 3.25 });
     assert.equal(boss.route, 0);
-    assert.deepEqual(admin.room.players[0].inventory, [null, null, null, null, null]);
+    assert.deepEqual(admin.room.players[0].inventory, Array(12).fill(null));
     await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
     assert.equal(admin.room.players[0].orbPurchases, 1);
     host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'WATER' });
@@ -466,7 +468,7 @@ async function checkArthur(editor, original) {
   balance.enemyGold = 10;
   const tower = balance.water[0];
   tower.damage = balance.enemyHp * 2;
-  const waves = [{ ...original.waves[0], enemyType: 'ARTHUR', countPerDoor: 1, hpMultiplier: 2, goldMultiplier: 2 }];
+  const waves = [{ ...original.waves[0], enemyType: 'ARTHUR', boss: true, countPerDoor: 1, hpMultiplier: 2, goldMultiplier: 2 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
   const host = await open();
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
@@ -488,6 +490,19 @@ async function checkArthur(editor, original) {
   await host.wait(c => c.room.areas[0].kills === 8 && c.messages.some(m =>
     m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(host.room.waveSize, 8);
+  assert.equal(host.room.bossWave, true);
+  const { epoch } = host.room;
+  const { offer } = host.room.players[0];
+  assert.equal(new Set(offer).size, 3);
+  const item = offer[0];
+  await rejected(host, { type: 'chooseItem', epoch, item: 'FIRE' });
+  host.send({ type: 'chooseItem', epoch, item });
+  await host.wait(c => c.room.players[0].inventory[0] === item);
+  await rejected(host, { type: 'chooseItem', epoch, item });
+  host.send({ type: 'moveItem', epoch, slot: 0, to: 11, item, other: '' });
+  await host.wait(c => c.room.players[0].inventory[11] === item);
+  assert.deepEqual(host.room.players[0].locked, [item]);
+  await rejected(host, { type: 'useItem', epoch, team: 0, slot: 11, item, x: 100, y: 100 });
   assert.ok(host.room.spawnAt > 0);
   assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 40);
   assert.equal(host.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty).length, 2);

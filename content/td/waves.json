@@ -16,6 +16,7 @@
   {
     "countPerDoor": 30,
     "enemyType": "alexander",
+    "boss": true,
     "element": "frost",
     "speed": 120,
     "spawnIntervalSeconds": 1.5
@@ -37,6 +38,7 @@
   {
     "countPerDoor": 30,
     "enemyType": "dima",
+    "boss": true,
     "element": "none",
     "speed": 100,
     "spawnIntervalSeconds": 2
@@ -58,6 +60,7 @@
   {
     "countPerDoor": 30,
     "enemyType": "goth",
+    "boss": true,
     "element": "water",
     "speed": 100,
     "spawnIntervalSeconds": 1.5

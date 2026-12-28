@@ -215,7 +215,7 @@ class TowerDefenseTest {
         assertEquals("Renamed", m.name);
         assertEquals(0, m.team);
         assertEquals(DefenseClass.AQUARIUS, m.flyClass);
-        assertEquals(Element.FIRE, m.inventory[0]);
+        assertEquals(Element.FIRE, m.items.slots[0]);
         assertEquals(2, m.charges);
         assertNull(m.fishing);
         assertEquals(2, game.host);

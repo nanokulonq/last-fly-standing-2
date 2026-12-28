@@ -10,8 +10,8 @@ import static game.TowerDefense.*;
 
 /** Independent impact areas retain their firing stats after a sale or a target change. */
 final class DefenseFields {
-    // IDs are sparse. Reserve enough per cell for five casts/s throughout the longest pool.
-    private static final int SLOTS = 5 * DefenseBalance.MintPool.MAX_SECONDS;
+    // IDs are sparse. Reserve enough per cell for the maximum boosted attack rate or the longest Mint pool.
+    private static final int SLOTS = Math.max(60 * 8, 5 * DefenseBalance.MintPool.MAX_SECONDS);
     private final int[] cursor = new int[DefenseMap.CELLS.size()];
 
     record Zone(int team, int id, Combination type, double x, double y, int radius, int until,

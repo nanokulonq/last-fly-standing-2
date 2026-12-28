@@ -118,7 +118,7 @@ final class DefenseAlchemy {
             pay(game, e.owner, bonus * c.bounty);
         }
         // One piece of metal per player. Overlapping Mints of the same player use the nearest cell.
-        if (lane.mints.isEmpty()) return;
+        if (c.extra || lane.mints.isEmpty()) return;
         for (int i = lane.mints.nextSetBit(0); i >= 0; i = lane.mints.nextSetBit(i + 1)) {
             Turret t = lane.towers[i];
             Cell cell = CELLS.get(i);

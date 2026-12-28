@@ -12,7 +12,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       int floodPercent, int bouncePercent, List<Integer> orbCosts, Map<Element, Elemental> elementals,
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
-                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool) {
+                      double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool, DefenseItems.Settings items) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -66,7 +66,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                         new GunLevel(2940, 5, 360, 8000, 25, 250)), 1, List.of(
                         new BasicLevel(24, 2, 360, 175), new BasicLevel(168, 2, 360, 700),
                         new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)),
-                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10));
+                new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10), DefenseItems.Settings.DEFAULT);
     }
 
     record MintPool(double intervalSeconds, int durationSeconds) {
@@ -178,6 +178,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
         java.util.Objects.requireNonNull(tripleSkills);
         java.util.Objects.requireNonNull(mentorSkills);
         java.util.Objects.requireNonNull(mintPool);
+        java.util.Objects.requireNonNull(items);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);

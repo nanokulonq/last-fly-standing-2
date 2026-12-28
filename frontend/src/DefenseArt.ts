@@ -35,7 +35,7 @@ async function parts<T extends string>(prefix: string, names: T[]) {
 
 export const loadDefenseArt = sharedLoad(async () => {
   const [floor, skins, mentor, timur, kirill, shirt, vlad, bruno, dima, andrey, yarik, car, goth, arthur, nikon,
-    vadim, towers, fire, water, frost, lightning, flood, burn, slow, stun, arm, abilities, fishing] = await Promise.all([
+    vadim, towers, fire, water, frost, lightning, flood, burn, slow, stun, arm, abilities, fishing, items] = await Promise.all([
     Assets.load<Texture>('/assets/arenas/ward_background.webp'),
     Promise.all((Object.keys(flies) as FlyClass[]).map(async id => {
       const pair = await flyPair(flies[id].skin);
@@ -69,12 +69,13 @@ export const loadDefenseArt = sharedLoad(async () => {
     Assets.load<Texture>('/assets/kirill/book-arm.svg'),
     parts('td/', ['grave', 'revive', 'guard', 'vitality', 'heal', 'regen', 'rewind']),
     Assets.load<Texture>('/assets/td/fishing.svg'),
+    parts('td/items/', ['honey', 'torpedo']),
   ]);
   return {
     floor, flies: Object.fromEntries(skins), glow: lightTexture(), mentor, towers: Object.fromEntries(towers),
     shots: { FIRE: fire, WATER: water, FROST: frost, ELECTRIC: lightning }, flood, burn, slow, stun,
     timur: walkerParts(timur, 100, 180, 51, 134),
-    kirill: walkerParts(kirill, 124, 184, 62, 137, shirt), arm, abilities, fishing,
+    kirill: walkerParts(kirill, 124, 184, 62, 137, shirt), arm, abilities, fishing, items,
     vlad, bruno, dima, andrey, yarik: walkerParts(yarik, 136, 290, 68, 204), car, goth, arthur, nikon, vadim,
   };
 });

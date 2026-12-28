@@ -12,8 +12,8 @@ const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots:
 const boss = { speed: 90, damage: 5, hpMultiplier: 12 };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
-  code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
-  players: [], areas: [{ hp: 100, kills: 0, towers: [
+  code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, bossWave: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
+  players: [], areas: [{ hp: 100, kills: 0, waveSize: 6, towers: [
     { cell: 0, type: 'FIRE_BASIC', level: 1, owner: 1, refund: 140 },
   ] }],
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
@@ -25,6 +25,10 @@ const room: DefenseRoom = {
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       neutral: [], physical: [], synthesizer: [],
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },
+      items: { honeyCooldown: 30, honeyDuration: 10, honeyRadius: 360, honeySpeed: 1400, honeySlow: 60,
+        honeyVulnerability: 25, coinMultiplier: 2, medalSeconds: .5, medalCap: 5, rodChance: 50, torpedoCooldown: 30,
+        torpedoRadius: 320, torpedoSpeed: 1200, torpedoDamage: 15, injectionCooldown: 45, injectionDuration: 15,
+        injectionMultiplier: 4, discount: 15 },
       mintPool: { intervalSeconds: .5, durationSeconds: 10 },
       tripleSkills: { cycloneMaxRate: 6, ionBonusPercent: 25, ionMaxStacks: 6, ionPulseTicks: 30 },
       dual: { CRUCIBLE: [], STATUE: [], ELECTROLYSIS: [], ACID: [], MINT: [],
