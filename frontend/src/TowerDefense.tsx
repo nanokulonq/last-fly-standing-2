@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, passive, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, type DefenseBalance, purchaseKeys, overlapsThermal, type Combo, type ComboLevel, type GunLevel, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, itemKeys, passive, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
+import { DefenseGuide } from './DefenseGuide';
 import { Inventory, RewardPicker, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
@@ -9,47 +11,6 @@ import { loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
 import { FishingGame } from './FishingGame';
 import './defense.css';
-
-const freezeChance = [2, 5, 10, 15];
-
-function gunInfo(level: GunLevel) {
-  return t`Single target · ${level.critChance}% chance to deal ${level.critPercent}% damage.`;
-}
-
-function stoneInfo(tier: number) {
-  return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${tier * 50}% of its bounty whoever kills it.`;
-}
-
-function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool }: DefenseBalance, factor = 1, tier = 1) {
-  const skill = formatAmount(level.skillDamage * factor);
-  const burn = formatAmount(level.burnDamage * factor);
-  switch (type) {
-    case 'CRUCIBLE': return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds 5% bounty for you, up to 50%. Death leaves a burning pool.`;
-    case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you 50% extra and deals ${skill} shard damage.`;
-    case 'ELECTROLYSIS': return t('Metal Ionization · Lightning chains to up to 5 targets. Each hit pays you 10% of the bounty, up to 50% per enemy. Kill rewards stay intact.');
-    case 'ACID': return t`Corrosion · Acid deals ${skill} every 0.5s. Each second increases all incoming damage by 5%, up to 30%. Lasts 3s after leaving.`;
-    case 'MINT': return t`Golden pool · Every 10 nearby deaths pay you 20% of their total bounty. Waits for the nearest enemy in range, then creates a pool that deals ${formatAmount(level.damage * factor)} physical damage every ${formatAmount(mintPool.intervalSeconds)}s for ${mintPool.durationSeconds}s.`;
-    case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
-    case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
-    case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
-    case 'HYDROCANNON': return t('Water Hammer · Pierces in a line. After 3s under the jet, enemies are pushed back along their route, at most once every 5s.');
-    case 'SYNTHESIZER': return t`Elemental Resonance · Every 5s switch between mass slow, chain stuns, water splash (+${skill}) and burning (${burn}/s).`;
-    case 'INSTABILITY': return t`Cascade Reaction · Slow, burn for ${burn}/s, then charge. All three trigger a ${skill} damage blast and a 1s stun.`;
-    case 'CYCLONE': return t`Ice Cyclone · A 3s moving storm slows enemies inside. Each enemy adds one strike/s, up to ${skills.cycloneMaxRate}. Each strike deals ${skill}.`;
-    case 'GEYSER': return t`Eruption · Electric damage or death shatters the obsidian shell, dealing ${skill} damage to nearby enemies.`;
-    case 'ION': return t`Ionization · Gas deals ${skill} every ${formatAmount(skills.ionPulseTicks / 60)}s for 3s. Each death adds ${skills.ionBonusPercent}% damage and 0.5s, up to ${skills.ionMaxStacks} times.`;
-    case 'THERMAL': return t`Three cold/hot pairs deal ${skill}% max HP. Hits refresh the 5s timer. Ranges cannot overlap.`;
-    case 'SUPERCONDUCTOR': return t`Cryo Discharge · Slows on hit. Every 4th charge deals +${skill} damage and stuns for 1.5s.`;
-    case 'TIDE': return t('Permafrost · Ice slows up to 60%, then briefly freezes enemies.');
-    case 'PLASMA': return t`Overload · Every 5th hit stuns, explodes for ${skill} and ignites neighbors for ${burn}/s.`;
-    case 'STORM': return t`Conductivity · Every 0.5s, lightning deals ${skill} damage and briefly stuns up to 3 wet enemies.`;
-    case 'STEAM': return t`Cascade · Steam deals ${skill} damage every 0.5s and burns for ${burn}/s after exit.`;
-  }
-}
-
-function branchName(element: Element) {
-  return element === 'NEUTRAL' ? t('Alchemist') : element === 'PHYSICAL' ? t('Engineer') : t(elements[element].name);
-}
 
 function unlockHint(element: Element) {
   return t`Use the ${branchName(element)} orb and defeat ${t(elementals[element].label)}`;
@@ -91,7 +52,11 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
   const flyClass = room.players.find(p => p.id === id)!.flyClass;
   useEffect(() => { void loadDefenseArt().catch(() => {}); }, []);
   return <main className="lobby">
-    <div className="page-heading lobby-heading"><h1>Tower Defense</h1>{musicVolume}</div>
+    <div className="page-heading lobby-heading td-heading">
+      <h1>Tower Defense</h1>
+      <DefenseGuide rules={room.rules}/>
+      {musicVolume}
+    </div>
     <div className="lobby-layout">
       <aside className="room-panel panel td-invite">
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
@@ -185,8 +150,6 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
       </li>)}
     </ol>
     {categories.map(element => {
-      const { hpMultiplier, damage } = room.rules.balance.elementals[element];
-      const skills = room.rules.balance.mentorSkills;
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
         : slot >= 3 ? t('Backpack') : slot >= 0 ? t`In slot ${itemKeys[slot]}` : null;
@@ -195,12 +158,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
         <Orb element={element}/>
         <div>
           <strong style={{ color: badgeColor(element) }}>{branchName(element)} · {t(boss.label)}</strong>
-          {boss.element === 'NEUTRAL' ? <>
-            <small>{t`Adaptation · Every ${skills.hits} consecutive hits of one element grant +${skills.resistancePercent}% resistance to it, up to ${skills.capPercent}%. Each hit refreshes the ${skills.resistanceSeconds}s timer. Excludes physical and neutral damage.`}</small>
-            <small>{t`AI Transformation · On damage, disables towers within ${skills.pulseRadius} units for ${skills.disableSeconds}s. Cooldown ${skills.cooldownSeconds}s.`}</small>
-            <small>{t`Future Mentees · On the first lethal hit, jumps ${skills.jumpTiles} tiles ahead with ${skills.revivePercent}% HP.`}</small>
-          </> : <small>{t(boss.skill, formatAmount(room.rules.balance.armorPercent))}</small>}
-          <small>{t`Wave HP ×${formatAmount(hpMultiplier)} · ${damage} goal damage`}</small>
+          <ElementalInfo element={element} balance={room.rules.balance}/>
         </div>
         {status ? <span role="status">{status}</span> :
           <button className="secondary" disabled={cost === undefined || me.gold < cost || !me.inventory.includes(null)}
@@ -244,7 +202,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const selectedId = selected && comboId(selected);
   const balance = room.rules.balance;
   const describe = (id: Combo) => skillInfo(id, comboLevels(balance, id)[0], balance);
-  const { fire, burnSeconds, floodPercent, bouncePercent } = balance;
+  const { burnSeconds, floodPercent, bouncePercent } = balance;
   const levels = tower && levelsFor(balance, tower);
   const current = building && levels?.[building.level - 1];
   const next = building && levels?.[building.level];
@@ -362,7 +320,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {combo === 'MINT' && <small>{t`Metal · ${building.metal ?? 0}/10`}</small>}
               {current && 'skillDamage' in current && combo && <>
                 <small>{skillInfo(combo, current, balance, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
-                {'auraRadius' in current && <small>{t`Matching towers within ${current.auraRadius} gain +${current.bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}</small>}
+                {'auraRadius' in current && <small>{auraInfo(current)}</small>}
                 {current.effectRadius > 0 && <small>{t('Effect radius')} {current.effectRadius}</small>}
               </>}
               {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo(current) : 'burnDamage' in current
@@ -421,7 +379,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           {preview && previewId ? <div className="td-skill-preview">
             <small>{describe(previewId)}</small>
             {previewId === 'SYNTHESIZER' ? <small>
-              {t`Matching towers within ${balance.synthesizer[0].auraRadius} gain +${balance.synthesizer[0].bonusPercent}% damage. Only the strongest aura applies. Excludes synthesizers.`}
+              {auraInfo(balance.synthesizer[0])}
             </small> : <small style={{ color: badgeColor(preview.element) }}>
               {t('Damage type')} · {t(elements[preview.element].name)}
               {preview.element === 'NEUTRAL' && ' ×0.5'}
@@ -430,13 +388,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ' · ' + t`${comboLevels(balance, previewId)[0].effectRadius} radius · 3s`}
             </small>}
           </div> : <div className="td-skill-preview">
-            {category === 'FIRE' && <small>{t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`}</small>}
-            {category === 'WATER' && <small>{t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`}</small>}
-            {category === 'ELECTRIC' && <small>{t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.')}</small>}
-            {category === 'FROST' && <small>{t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`}</small>}
-            {category === 'NEUTRAL' ? <><small>{stoneInfo(1)}</small><small>{t('Neutral damage · ×0.5 against all enemies')}</small></> :
-              category === 'PHYSICAL' ? <><small>{gunInfo(balance.physical[0])}</small>
-              <small>{t('Physical damage · ×1 against every element')}</small></> :
+            <small>{basicInfo(category, balance)}</small>
+            {category === 'NEUTRAL' ? <small>{t('Neutral damage · ×0.5 against all enemies')}</small> :
+              category === 'PHYSICAL' ? <small>{t('Physical damage · ×1 against every element')}</small> :
               <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => e !== 'PHYSICAL' && e !== 'NEUTRAL' && strongAgainst[e] === category)!].name)}</small>}
           </div>}
         </div>}

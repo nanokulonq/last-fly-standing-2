@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+Check the [TD lobby guide](tower-defense.md#presentation-and-controls) as host and guest in both languages and at narrow width. Compare the unfiltered tower list to the room catalog, check a branch filter against its build menu and inspect every enemy, elemental, reward and orb for artwork and skill text. Check keyboard scrolling, Escape, reopening on Basics and starting training with the guest guide open.
+
 For [Dima](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/src/test/java/game/DefenseAbilitiesTest.java) covers the strict HP threshold, lethal hits, burn, cleansing, healing, overlapping slows and the exact immunity window. [DefenseEngineerTest](../backend/src/test/java/game/DefenseEngineerTest.java) checks freeze attempts on the triggering and following shots. In training, watch a Dima wave under electric fire. Check the bottle lift, speed lines, continuing damage and disappearance of the stun indicator.
 
 [DefenseVadimTest](../backend/src/test/java/game/DefenseVadimTest.java) checks cooldowns, straight flight, one-shot impact, chain interception, lane capacity and hatching across wave changes. The isolated TD socket suite checks the editor, late spectator egg state and hatch identity. In a temporary Vadim UA wave, check the large four-arm gait on both routes, rotating propellers, the exit explosion and the smaller walker's health bar after hatching.

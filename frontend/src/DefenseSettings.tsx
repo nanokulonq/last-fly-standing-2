@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
-  bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, flies,
+  bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
   requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
   type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
@@ -126,12 +126,6 @@ function towerTabs(balance: DefenseBalance): { element: TowerId; key: string; ti
 }
 
 const maxWaves = 128;
-const models: Record<WaveDefinition['enemyType'], string> = {
-  ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
-  DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
-  VADIM_UA: 'Vadim UA',
-};
-
 function readWaves(data: FormData) {
   const elements = data.getAll('element');
   const counts = data.getAll('countPerDoor');
@@ -247,7 +241,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
         </button>
         <label><span>{headings[0]}</span>
           <select name="enemyType" aria-label={headings[0]} defaultValue={wave.enemyType} autoFocus={id >= initial.length}>
-            {Object.entries(models).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
+            {Object.entries(enemyModels).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
           </select>
         </label>
         <label><span>{headings[1]}</span>
