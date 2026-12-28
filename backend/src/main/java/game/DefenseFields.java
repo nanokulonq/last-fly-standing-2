@@ -175,7 +175,7 @@ final class DefenseFields {
                 for (int i = 0; i < lane.size; i++) {
                     Creep c = lane.enemies[i];
                     if (c != null && c.targetable(tick) && field.contains(c))
-                        game.secondaryHit(team, lane, i, damage, element, field.owner);
+                        game.secondaryHit(team, lane, i, damage, element, field.owner, field.x, field.y);
                 }
             }
             game.resolveShards(team, lane);
@@ -206,7 +206,7 @@ final class DefenseFields {
         if (game.shots.size() < TEAMS * DefenseMap.CELLS.size())
             game.shots.add(new Shot(team, -1, -1, c.x + 30, c.y - 150, game.tick, 0,
                     List.of(new Link(c.id, c.x, c.y)), null, null));
-        game.secondaryHit(team, lane, target, field.damage, Element.FROST, field.owner);
+        game.secondaryHit(team, lane, target, field.damage, Element.FROST, field.owner, field.x, field.y);
     }
 
     private static boolean alreadyHit(List<Link> links, int id) {
@@ -233,11 +233,12 @@ final class DefenseFields {
             }
             if (target < 0) break;
             Creep c = lane.enemies[target];
+            double fromX = x, fromY = y;
             x = c.x;
             y = c.y;
             links.add(new Link(c.id, x, y));
             c.stun(game.tick, 18);
-            game.secondaryHit(team, lane, target, field.damage, Element.WATER, field.owner);
+            game.secondaryHit(team, lane, target, field.damage, Element.WATER, field.owner, fromX, fromY);
         }
         if (!links.isEmpty() && game.shots.size() < TEAMS * DefenseMap.CELLS.size())
             game.shots.add(new Shot(team, -1, -1, field.x, field.y, game.tick, 0, links, null, null));

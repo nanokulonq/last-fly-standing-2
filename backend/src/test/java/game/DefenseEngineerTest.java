@@ -192,7 +192,7 @@ class DefenseEngineerTest {
         assertTrue(game.frame(true).enemies().getFirst().frozen());
         assertEquals(181, c.slowUntil);
         assertEquals(HP - 220, c.hp);
-        game.secondaryHit(0, lane, 0, 40, Element.FIRE, 1);
+        game.secondaryHit(0, lane, 0, 40, Element.FIRE, 1, 0, 0);
         assertEquals(HP - 300, c.hp);
         steps(180);
         assertEquals(10, c.travelTenths);
@@ -302,8 +302,8 @@ class DefenseEngineerTest {
         combine.frozenUntil = 180;
         steps(60);
         assertEquals(combine.maxHp() - limit, combine.hp);
-        game.secondaryHit(0, lane, 0, limit, Element.ELECTRIC, 1);
-        game.secondaryHit(0, lane, 0, 3.25, Element.WATER, 1);
+        game.secondaryHit(0, lane, 0, limit, Element.ELECTRIC, 1, 0, 0);
+        game.secondaryHit(0, lane, 0, 3.25, Element.WATER, 1, 0, 0);
         assertEquals(combine.maxHp() - 2 * limit - 6.5, combine.hp);
         steps(60);
         assertEquals(combine.maxHp() - 3 * limit - 6.5, combine.hp);

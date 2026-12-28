@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="110 4 172 178" width="172" height="178">
+<defs><linearGradient id="skin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#d0df72"/><stop offset="1" stop-color="#85ad42"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#b96d3c"/><stop offset="1" stop-color="#773926"/></linearGradient><linearGradient id="lens" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5c3" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient></defs>
+<g stroke="#483923" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<g id="head">
+<path d="M158 128Q149 160 174 174Q210 186 234 164L234 139Z" fill="#89ad47"/>
+<path d="M132 65Q145 38 187 38Q237 34 258 72Q277 99 263 137Q253 165 213 170Q165 176 142 148Q124 127 127 98Z" fill="url(#skin)"/>
+<path d="M142 123Q146 151 174 155" fill="none" stroke="#c9db70" stroke-width="5"/>
+<path d="M123 86Q101 54 133 29Q157 9 196 13Q235 15 254 37Q272 55 266 80L253 85Q240 58 207 55Q162 50 137 90Z" fill="url(#cap)"/>
+<path d="M130 52Q151 27 188 26" stroke="#d58a4d" stroke-width="5" fill="none"/>
+<path d="M151 64Q189 45 226 53Q259 59 275 72Q275 80 263 83Q238 77 214 72Q180 69 151 81Z" fill="#8c462d"/>
+<path d="M148 81Q161 73 174 79M219 79Q233 73 244 81" stroke="#536433" stroke-width="5" fill="none"/>
+<ellipse cx="168" cy="99" rx="20" ry="17" fill="#f3edc6" stroke="none"/>
+<ellipse cx="237" cy="97" rx="17" ry="16" fill="#f3edc6" stroke="none"/>
+<ellipse cx="176" cy="100" rx="7" ry="9" fill="#425238" stroke="none"/><ellipse cx="244" cy="98" rx="6.5" ry="8" fill="#425238" stroke="none"/>
+<circle cx="178" cy="97" r="2" fill="#fff" stroke="none"/><circle cx="246" cy="95" r="2" fill="#fff" stroke="none"/>
+<path d="M202 89Q193 105 193 113Q197 120 211 116" fill="#a1bb50" stroke="#758f3a" stroke-width="2.8"/>
+<path d="M180 133Q204 147 231 130Q224 150 204 151Q188 148 180 133Z" fill="#556134" stroke="#556134" stroke-width="2"/>
+<path d="M190 139Q204 143 220 137" stroke="#c8d77b" stroke-width="3" fill="none"/>
+<g fill="#78963e" stroke="none"><circle cx="196" cy="76" r="2.8"/><circle cx="205" cy="74" r="2.2"/><circle cx="212" cy="80" r="2.4"/><circle cx="200" cy="83" r="2.5"/><circle cx="203" cy="126" r="2"/><circle cx="152" cy="130" r="2.5"/><circle cx="161" cy="135" r="2"/></g>
+<g id="glasses" fill="url(#lens)" stroke="#75412f" stroke-width="5">
+<ellipse cx="165" cy="99" rx="34" ry="31"/><ellipse cx="239" cy="97" rx="30" ry="30"/>
+<path d="M199 95Q205 87 209 94M131 93l-11-3" fill="none"/>
+</g>
+<path d="M143 88Q148 77 158 76M221 84Q225 76 234 75" stroke="#fff9df" stroke-opacity=".8" stroke-width="4.3" fill="none"/>
+</g>
+</g>
+</svg>

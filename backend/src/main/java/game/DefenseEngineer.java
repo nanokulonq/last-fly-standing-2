@@ -15,6 +15,7 @@ final class DefenseEngineer {
     static void attack(TowerDefense game, int team, Lane lane, int cell, int target, Turret t,
                        DefenseBalance balance, boolean ready) {
         Creep aim = lane.enemies[target];
+        Cell origin = CELLS.get(cell);
         Dual type = t.type.dual();
         int level = t.level - 1;
         if (t.type.basic()) {
@@ -22,7 +23,7 @@ final class DefenseEngineer {
             boolean critical = game.random.nextInt(100) < gun.critChance();
             double damage = t.type.damage() * t.damagePower() * (critical ? gun.critPercent() / 100.0 : 1);
             double x = aim.x, y = aim.y;
-            double bounty = game.hit(team, lane, target, damage, Element.PHYSICAL, t.owner);
+            double bounty = game.hit(team, lane, target, damage, Element.PHYSICAL, t.owner, origin.x(), origin.y());
             if (game.shots.size() < TEAMS * CELLS.size())
                 game.shots.add(new Shot(team, cell, aim.id, x, y, game.tick, bounty, List.of(), null, null,
                         false, 0, 0, null, null, critical));
@@ -31,7 +32,8 @@ final class DefenseEngineer {
         if (type == Dual.CRYOCANNON) {
             double x = aim.x, y = aim.y;
             aim.slow(game.tick, 180);
-            double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower(), Element.PHYSICAL, t.owner);
+            double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower(), Element.PHYSICAL, t.owner,
+                    origin.x(), origin.y());
             if (aim.hp > 0 && !aim.controlImmune(game.tick) && (aim.frozenUntil == 0 || game.tick >= aim.frozenUntil + 120)
                     && game.random.nextInt(100) < FREEZE_CHANCE[level])
                 aim.frozenUntil = game.tick + 180;
@@ -40,7 +42,6 @@ final class DefenseEngineer {
             return;
         }
 
-        Cell origin = CELLS.get(cell);
         double angle = Math.atan2(aim.y - origin.y(), aim.x - origin.x());
         double ux = Math.cos(angle), uy = Math.sin(angle);
         int tick = game.tick;
@@ -60,7 +61,8 @@ final class DefenseEngineer {
             double width = tier.effectRadius() * along / tier.range();
             if (Math.abs(x * uy - y * ux) > width + 1e-8) continue;
             game.burn(c, tier.burnDamage() * power, t.owner, Element.FIRE);
-            game.secondaryHit(team, lane, slot, tier.damage() * power, t.type.element(), t.owner);
+            game.secondaryHit(team, lane, slot, tier.damage() * power, t.type.element(), t.owner,
+                    origin.x(), origin.y());
         }
     }
 
@@ -92,7 +94,7 @@ final class DefenseEngineer {
                     c.pushReady = tick + 300;
                 }
             }
-            if (ready) game.secondaryHit(team, lane, slot, damage, Element.WATER, t.owner);
+            if (ready) game.secondaryHit(team, lane, slot, damage, Element.WATER, t.owner, origin.x(), origin.y());
         }
         if (!rail) {
             if (t.streamTick != tick - 1) t.streamStart = tick;
@@ -103,7 +105,7 @@ final class DefenseEngineer {
         for (int i = 0; i < count; i++) {
             int slot = (int) (lane.piercing[i] & 0xffff);
             double hit = damage * (1 + .3 * Math.min(i, 10));
-            game.secondaryHit(team, lane, slot, hit, Element.PHYSICAL, t.owner);
+            game.secondaryHit(team, lane, slot, hit, Element.PHYSICAL, t.owner, origin.x(), origin.y());
         }
         if (game.shots.size() < TEAMS * CELLS.size())
             game.shots.add(new Shot(team, cell, -1, origin.x() + range * ux, origin.y() + range * uy,

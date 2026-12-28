@@ -560,7 +560,7 @@ class TowerDefenseTest {
         target.frozenUntil = game.tick + 1;
         game.hit(0, lane, 0, 5.25, Element.WATER, 1);
         game.leave(2);
-        game.secondaryHit(0, lane, 0, hp * 10, Element.ELECTRIC, 2);
+        game.secondaryHit(0, lane, 0, hp * 10, Element.ELECTRIC, 2, 0, 0);
         assertTrue(game.snapshot("ABCDEF").matchResults().isEmpty());
         game.surrender(1);
         var rows = game.snapshot("ABCDEF").matchResults();

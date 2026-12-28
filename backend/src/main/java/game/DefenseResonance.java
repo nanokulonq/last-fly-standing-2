@@ -58,12 +58,14 @@ final class DefenseResonance {
                     case FIRE -> game.burn(c, tier.burnDamage() * power, turret.owner, phase);
                     case WATER -> {
                         if (c == center) damage += tier.skillDamage() * power;
-                        else game.secondaryHit(team, lane, i, tier.skillDamage() * power, phase, turret.owner);
+                        else game.secondaryHit(team, lane, i, tier.skillDamage() * power, phase, turret.owner, x, y);
                     }
                 }
             }
         }
-        double paid = game.hit(team, lane, target, damage * phase.multiplier(center.type.element()), phase, turret.owner);
+        Cell origin = CELLS.get(cell);
+        double paid = game.hit(team, lane, target, damage * phase.multiplier(center.type.element()), phase, turret.owner,
+                origin.x(), origin.y());
         if (game.shots.size() < TEAMS * CELLS.size())
             game.shots.add(new Shot(team, cell, center.id, x, y, game.tick, paid, links,
                     null, null, false, radius, 0, null, phase, false));
@@ -93,12 +95,13 @@ final class DefenseResonance {
             }
             if (target < 0) break;
             Creep c = lane.enemies[target];
+            double fromX = x, fromY = y;
             x = c.x;
             y = c.y;
             links.add(new Link(c.id, x, y));
             if (extract) DefenseAlchemy.extract(game, c, turret.owner, turret.level);
             else c.stun(game.tick);
-            game.secondaryHit(team, lane, target, damage, Element.ELECTRIC, turret.owner);
+            game.secondaryHit(team, lane, target, damage, Element.ELECTRIC, turret.owner, fromX, fromY);
         }
         return links;
     }

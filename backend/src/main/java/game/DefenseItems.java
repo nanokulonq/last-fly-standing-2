@@ -240,7 +240,8 @@ final class DefenseItems {
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 if (c != null && c.targetable(game.tick) && cast.covers(c))
-                    game.secondaryHit(team, lane, i, c.maxHp() * s.torpedoDamage / 100, DefenseContent.Element.PHYSICAL, cast.owner);
+                    game.secondaryHit(team, lane, i, c.maxHp() * s.torpedoDamage / 100, DefenseContent.Element.PHYSICAL, cast.owner,
+                            cast.x, cast.y);
             }
             game.resolveShards(team, lane);
         }

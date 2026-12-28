@@ -207,6 +207,7 @@ final class TowerDefense {
         int attackAt, segment;
         int stunUntil, slowUntil, iceTicks, frozenUntil;
         private int bottleUntil, screamUntil, fearUntil;
+        private boolean retreating;
         Stele wall;
         int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
@@ -367,6 +368,7 @@ final class TowerDefense {
                 double multiplier = unit != null || driving(tick) ? 2 : tick <= screamUntil ? 1.5 : 1;
                 step = speed * honeySpeed * multiplier;
             }
+            retreating = fleeing;
             Stele blocked = null;
             if (fleeing) flee(step, walls);
             else {
@@ -431,6 +433,21 @@ final class TowerDefense {
                 x += (child - 2) * 34;
                 y += child == 2 ? -46 : 32;
             }
+        }
+
+        /** Damage share let through by Chepukh's shell, in quarter sectors around his heading. */
+        double shellFactor(double fromX, double fromY) {
+            if (model != EnemyType.NIKON_CHEPUKH) return 1;
+            // The segment index stays behind when the last step reaches the exit.
+            int i = distance() >= route.getLast().distance() ? route.size() - 2 : segment;
+            Knot from = route.get(i), to = route.get(i + 1);
+            double side = retreating ? -1 : 1;
+            double ux = side * (to.x() - from.x()), uy = side * (to.y() - from.y());
+            double dx = fromX - x, dy = fromY - y;
+            double along = ux * dx + uy * dy, across = Math.abs(ux * dy - uy * dx);
+            // A source at his own position has no direction and counts as frontal.
+            if (along >= across) return 1;
+            return -along >= across ? .25 : .65;
         }
 
         boolean applyDamage(double damage, int tick) {
@@ -1424,7 +1441,8 @@ final class TowerDefense {
         List<Link> links = turret.type.basic() ? skill(team, lane, target, turret, creep, baseDamage) : List.of();
         double x = creep.x, y = creep.y;
         double damage = baseDamage * turret.type.element().multiplier(creep.type.element());
-        double paid = hit(team, lane, target, damage, turret.type.element(), turret.owner);
+        Cell origin = CELLS.get(i);
+        double paid = hit(team, lane, target, damage, turret.type.element(), turret.owner, origin.x(), origin.y());
         resolveShards(team, lane);
         if (shots.size() < TEAMS * CELLS.size())
             shots.add(new Shot(team, i, creep.id, x, y, tick, paid, links, null, null));
@@ -1533,7 +1551,8 @@ final class TowerDefense {
             case TIDE, STORM, STEAM, ACID -> lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick);
         }
         double total = power * (damage * element.multiplier(creep.type.element()) + maxHpDamage);
-        double paid = hit(team, lane, target, total, element, turret.owner);
+        Cell origin = CELLS.get(cell);
+        double paid = hit(team, lane, target, total, element, turret.owner, origin.x(), origin.y());
         if (shots.size() < TEAMS * CELLS.size())
             shots.add(new Shot(team, cell, creep.id, x, y, tick, paid, links, null, null,
                     type == Dual.THERMAL && element == Element.FIRE, burst, stage, null, null, false));
@@ -1549,7 +1568,7 @@ final class TowerDefense {
             if (dx * dx + dy * dy > tier.effectRadius() * tier.effectRadius()) continue;
             if (cascade) other.stun(tick, 60);
             else burn(other, tier.burnDamage() * power, owner, Element.ELECTRIC);
-            secondaryHit(team, lane, slot, tier.skillDamage() * power, Element.ELECTRIC, owner);
+            secondaryHit(team, lane, slot, tier.skillDamage() * power, Element.ELECTRIC, owner, center.x, center.y);
         }
     }
 
@@ -1588,7 +1607,7 @@ final class TowerDefense {
                 if (c == null || !c.targetable(tick)) continue;
                 double dx = c.x - flood.x, dy = c.y - flood.y;
                 if (dx * dx + dy * dy <= flood.radius * flood.radius)
-                    secondaryHit(team, lane, slot, flood.damage, Element.WATER, flood.owner);
+                    secondaryHit(team, lane, slot, flood.damage, Element.WATER, flood.owner, flood.x, flood.y);
             }
             resolveShards(team, lane);
         }
@@ -1624,19 +1643,28 @@ final class TowerDefense {
             links.add(new Link(c.id, c.x, c.y));
             if (stun) c.stun(tick);
             else c.slow(tick, 180);
-            secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner);
+            secondaryHit(team, lane, slot, damage, turret.type.element(), turret.owner, center.x, center.y);
         }
         return links;
     }
 
-    void secondaryHit(int team, Lane lane, int slot, double damage, Element element, int owner) {
+    /** The origin is where this effect started: a tower, blast center, field center or previous chain victim. */
+    void secondaryHit(int team, Lane lane, int slot, double damage, Element element, int owner,
+                      double fromX, double fromY) {
         Creep c = lane.enemies[slot];
-        double paid = hit(team, lane, slot, damage * element.multiplier(c.type.element()), element, owner);
+        double paid = hit(team, lane, slot, damage * element.multiplier(c.type.element()), element, owner, fromX, fromY);
         if (paid > 0) recordShot(team, c, paid);
     }
 
+    /** Damage without a direction, such as burning. */
     double hit(int team, Lane lane, int slot, double damage, Element element, int owner) {
         Creep c = lane.enemies[slot];
+        return hit(team, lane, slot, damage, element, owner, c.x, c.y);
+    }
+
+    double hit(int team, Lane lane, int slot, double damage, Element element, int owner, double fromX, double fromY) {
+        Creep c = lane.enemies[slot];
+        damage *= c.shellFactor(fromX, fromY);
         Shell shell = c.shell;
         double x = c.x, y = c.y;
         boolean shatter = shell != null && element == Element.ELECTRIC && damage > 0 && !c.invulnerable(tick);
@@ -1677,7 +1705,7 @@ final class TowerDefense {
                 if (c == null || c == event.source || !c.targetable(tick)) continue;
                 double dx = c.x - event.x, dy = c.y - event.y;
                 if (dx * dx + dy * dy <= shell.radius * shell.radius)
-                    secondaryHit(team, lane, i, shell.damage, shell.element, shell.owner);
+                    secondaryHit(team, lane, i, shell.damage, shell.element, shell.owner, event.x, event.y);
             }
         }
     }

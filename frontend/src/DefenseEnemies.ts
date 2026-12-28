@@ -8,6 +8,7 @@ import { WalkerFigure } from './KirillDuo';
 import { YaroslavCar } from './Yaroslav';
 import { quadcopter, vadimWalk } from './DefenseVadim';
 import { ritaWalk } from './DefenseRita';
+import { chepukhWalk } from './DefenseChepukh';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
@@ -183,6 +184,7 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
     case 'VADIM_UA': return vadimWalk(root, art.vadim);
     case 'RITA': return ritaWalk(root, art.rita);
+    case 'NIKON_CHEPUKH': return chepukhWalk(root, art.chepukh);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);

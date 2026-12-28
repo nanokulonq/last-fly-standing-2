@@ -172,7 +172,7 @@ class DefenseAlchemyTest {
     private void checkHit(Element element, double expected) {
         var boss = lane.enemies[0];
         double before = boss.hp;
-        game.secondaryHit(0, lane, 0, 100, element, 1);
+        game.secondaryHit(0, lane, 0, 100, element, 1, 0, 0);
         assertEquals(expected, before - boss.hp, .001);
     }
 
