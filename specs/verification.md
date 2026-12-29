@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[DefenseMutationTest](../backend/src/test/java/game/DefenseMutationTest.java) checks [TD mutation](td-mutations.md) draws, eligibility, mixed waves, combat, clocks, rewards and lingering area effects. The TD socket suite validates wave flags and spectator forecasts. In a browser, reorder a mixed wave, save and reopen the editor, and check both forecast rows in preparation and combat at desktop and mobile widths.
+
 [DefenseRitaTest](../backend/src/test/java/game/DefenseRitaTest.java) covers cooldowns, tower selection, sale, overlap, expiry, random targeting, misses, manual aim, damage credit, Boolean logic, smoke and fear during the one-time speed and protection window. The isolated TD socket suite checks wave editing and a spectator joining during the boost and puddle. In a temporary Rita wave check the boss-sized walk in both directions, the bottle arc, foam, missed shots and two seconds of sound waves followed by the remaining gold guard.
 
 For [TD match statistics](tower-defense.md#match-statistics), simulation tests cover damage attribution, overkill, shields, earnings, rod rescues, skipped and capped charges, elimination, offline seats and reset. The TD socket suite checks frozen results from a spectator across a class change and replay. In a browser check both languages, narrow screens, full rooms, local row highlighting and surrender before the first wave. Check descending damage on entry, both directions for each sortable column and stable ties.

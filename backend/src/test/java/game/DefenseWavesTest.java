@@ -58,12 +58,14 @@ class DefenseWavesTest {
             }
             var second = settings.waves().getLast();
             mixed = new DefenseSettings(settings.balance(), List.of(
-                    new DefenseWaves.Definition(first.first(), first.boss(), List.of(second.first())), second));
+                    new DefenseWaves.Definition(first.first(), first.boss(), true, List.of(second.first())), second));
             db.saveDefenseSettings(new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE), mixed).block();
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
         try {
             assertEquals(mixed, reopened.initialDefenseSettings);
+            assertTrue(reopened.initialDefenseSettings.content().wave().apply(1).mutation());
+            assertFalse(reopened.initialDefenseSettings.content().wave().apply(2).mutation());
             assertEquals(16, reopened.initialDefenseSettings.content().wave().apply(1).killCount());
         } finally { reopened.close(); }
     }

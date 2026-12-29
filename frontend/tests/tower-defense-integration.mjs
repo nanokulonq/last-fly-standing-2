@@ -156,7 +156,7 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, electric: draft.electric.slice(1) })).failed);
   for (const invalid of [[], [null], Array(129).fill(waves[0]), ...[
     { countPerDoor: 257 }, { countPerDoor: 1.5 }, { enemyType: 1 }, { element: 'ICE' }, { element: 'PHYSICAL' }, { element: 'NEUTRAL' },
-    { boss: 'true' }, { boss: null }, { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
+    { boss: 'true' }, { boss: null }, { mutation: null }, { mutation: 1 }, { speed: '120' }, { spawnIntervalSeconds: 0.001 }, { extra: true },
     { hpMultiplier: 0 }, { hpMultiplier: '2' }, { goldMultiplier: -1 }, { goldMultiplier: null },
   ].map(patch => [waves[0], { ...waves[1], ...patch }])]) {
     assert.ok((await balanceRequest(admin, { balance: draft, waves: invalid })).failed);
@@ -267,6 +267,18 @@ async function checkMixedWave(editor, original) {
   const second = { enemyType: 'DIMA', element: 'FIRE', countPerDoor: 1, speed: 200,
     spawnIntervalSeconds: .25, hpMultiplier: 3, goldMultiplier: 2 };
   const waves = [{ ...original.waves[0], countPerDoor: 1, spawnIntervalSeconds: 2, additionalEnemies: [second] }];
+  const mutated = [{ ...waves[0], mutation: true }];
+  assert.deepEqual((await balanceRequest(editor, { ...original, waves: mutated })).settings.waves, mutated);
+  const preview = await open();
+  preview.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await preview.wait(c => c.room);
+  preview.send({ type: 'start' });
+  await preview.wait(c => c.room?.mutation && c.room.nextMutation);
+  const observer = await join(preview);
+  assert.equal(observer.room.mutation, preview.room.mutation);
+  assert.equal(observer.room.nextMutation, preview.room.nextMutation);
+  await observer.close();
+  await preview.close();
   assert.deepEqual((await balanceRequest(editor, { ...original, waves })).settings.waves, waves);
   assert.deepEqual((await balanceRequest(editor)).settings.waves, waves);
   const host = await open();

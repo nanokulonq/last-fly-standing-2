@@ -49,7 +49,7 @@ export const isOrb = (item: Item): item is Element => item in elementals;
 export const itemArt = (item: Item) => '/assets/td/items/' + item.toLowerCase() + '.svg';
 export const passive = (item: Item) => ['COIN', 'MEDAL', 'ROD', 'DEPOSITS', 'PLATING', 'ROADMAP'].includes(item);
 export const untargeted = (item: Item) => ['KEYCLOAK', 'CIGAR', 'EXCHANGE'].includes(item);
-export const towerPrice = (price: number, discount: number) => Math.round(price * (100 - discount) / 100);
+export const towerPrice = (price: number, discount: number) => Math.round(price * (100 - discount) / 100 + 1e-9);
 export type ItemCast = Point & { item: 'HONEY' | 'TORPEDO' | 'GEYSERBEAM'; owner: number; fromX: number; fromY: number;
   radius: number; start: number; impact: number; until: number };
 export const elementals = {
@@ -190,7 +190,7 @@ export type EnemyGroup = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
   countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
 };
-export type WaveDefinition = EnemyGroup & { boss: boolean; additionalEnemies?: EnemyGroup[] };
+export type WaveDefinition = EnemyGroup & { boss: boolean; mutation?: boolean; additionalEnemies?: EnemyGroup[] };
 export const enemyKey = (wave: number, group = 0) => group ? `${wave}:${group}` : wave;
 type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
 export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(
@@ -205,6 +205,7 @@ export type DefenseFrame = {
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; group?: number; route: number; hp: number; burning?: boolean; napalm?: number; obsidian?: boolean; marked?: 1 | 2; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
+    general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
     driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
@@ -215,6 +216,7 @@ type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' |
 export type DefenseRoom = {
   music: MusicState | null;
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number; training: boolean;
+  mutation?: import('./DefenseMutations').Mutation; nextMutation?: import('./DefenseMutations').Mutation;
   bossWave: boolean; wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
   additionalGroups?: number;
@@ -228,13 +230,13 @@ export type DefenseRoom = {
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
     locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { hp: number; kills: number; waveSize: number; group?: number; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
+  areas: { hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
     walls?: (Point & { id: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
-    injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; beamAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
+    injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */

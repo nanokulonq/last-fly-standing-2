@@ -148,12 +148,12 @@ function readWaves(data: FormData) {
   return data.getAll('groupCount').map((count, i): WaveDefinition => {
     const [first, ...additionalEnemies] = groups.slice(offset, offset + Number(count));
     offset += Number(count);
-    return { ...first, boss: data.has('boss.' + i), ...(additionalEnemies.length ? { additionalEnemies } : {}) };
+    return { ...first, boss: data.has('boss.' + i), mutation: data.has('mutation.' + i), ...(additionalEnemies.length ? { additionalEnemies } : {}) };
   });
 }
 
-function waveRow({ boss, additionalEnemies = [], ...first }: WaveDefinition, id: number) {
-  return { id, boss, groups: [first, ...additionalEnemies].map((enemy, key) => ({ enemy, key })) };
+function waveRow({ boss, mutation, additionalEnemies = [], ...first }: WaveDefinition, id: number) {
+  return { id, boss, mutation, groups: [first, ...additionalEnemies].map((enemy, key) => ({ enemy, key })) };
 }
 
 function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: () => void }) {
@@ -244,7 +244,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
     </div>
     <div className="td-wave-list" ref={list}>
       <div className="td-wave-head" aria-hidden="true">{headings.map(label => <span key={label}>{label}</span>)}</div>
-      {rows.map(({ groups, boss, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row"
+      {rows.map(({ groups, boss, mutation, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row"
         data-drag={drag?.from === i ? 'source' : drag?.to === i ? (i < drag.from ? 'before' : 'after') : undefined}>
         <input type="hidden" name="groupCount" value={groups.length}/>
         <div className="td-wave-title">
@@ -260,6 +260,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
             </svg>{t`Wave ${i + 1}`}
           </button>
           <label className="td-boss-toggle"><input type="checkbox" name={'boss.' + i} defaultChecked={boss}/>{t('Boss')}</label>
+          <label className="td-boss-toggle"><input type="checkbox" name={'mutation.' + i} defaultChecked={mutation}/>{t('Mutation')}</label>
           <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
             onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -291,7 +292,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
         </div>)}
         <div className="td-wave-add">
           <button type="button" disabled={groups.length >= maxPerDoor} onClick={event => {
-            const { additionalEnemies = [], boss: _, ...first } = readWaves(new FormData(event.currentTarget.form!))[i];
+            const { additionalEnemies = [], boss: _, mutation: _mutation, ...first } = readWaves(new FormData(event.currentTarget.form!))[i];
             const current = [first, ...additionalEnemies];
             const last = current.at(-1)!;
             const remaining = maxPerDoor - current.reduce((sum, group) => sum + group.countPerDoor, 0);

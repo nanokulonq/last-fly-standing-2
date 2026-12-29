@@ -64,7 +64,7 @@ final class DefenseResonance {
             }
         }
         Cell origin = CELLS.get(cell);
-        double paid = game.hit(team, lane, target, damage * phase.multiplier(center.type.element()), phase, turret.owner,
+        double paid = game.hit(team, lane, target, damage * lane.multiplier(phase, center.type.element()), phase, turret.owner,
                 origin.x(), origin.y());
         if (game.shots.size() < TEAMS * CELLS.size())
             game.shots.add(new Shot(team, cell, center.id, x, y, game.tick, paid, links,

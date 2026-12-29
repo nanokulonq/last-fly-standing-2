@@ -7,10 +7,12 @@ const BAR_X = 70, BAR_W = 380, BOBBER = { x: 330, y: 176 };
 type Phase = 'ready' | 'casting' | 'waiting' | 'hook' | 'reeling' | 'caught' | 'escaped';
 
 /** Presentation only: the server rolls every sweep and decides whether the press caught the fish. */
-export function FishingGame({ room, charges, onClose }: { room: DefenseRoom; charges: number; onClose: () => void }) {
+export function FishingGame({ room, charges, onClose, doubleCatch }: { room: DefenseRoom; doubleCatch?: boolean; charges: number; onClose: () => void }) {
   const { offer, received, result, pending } = useFishing();
   const [bitten, setBitten] = useState(false);
   const [sent, setSent] = useState(false);
+  const reward = room.fishGold * (doubleCatch ? 2 : 1);
+  const castReward = useRef(reward);
   const needle = useRef<SVGRectElement>(null);
   const phase: Phase = result ? result.caught ? 'caught' : 'escaped'
     : pending ? 'casting' : !offer ? 'ready' : sent ? 'reeling' : bitten ? 'hook' : 'waiting';
@@ -32,6 +34,7 @@ export function FishingGame({ room, charges, onClose }: { room: DefenseRoom; cha
   function cast() {
     if (state.current.charges <= 0 || useFishing.getState().pending) return;
     setBitten(false);
+    castReward.current = reward;
     setSent(false);
     useFishing.setState({ offer: null, result: null, pending: true });
     send({ type: 'fishCast', epoch: room.epoch });
@@ -92,7 +95,7 @@ export function FishingGame({ room, charges, onClose }: { room: DefenseRoom; cha
           </svg>
           {t`Charges: ${charges}`}
         </span>
-        <span className="td-fish-reward">{t`Catch: +${formatAmount(room.fishGold)} gold`}</span>
+        <span className="td-fish-reward">{t`Catch: +${formatAmount(offer || pending ? castReward.current : reward)} gold`}</span>
         <button className="td-fish-close" aria-label={t('Close')} onClick={onClose}>✕</button>
       </header>
       <svg className={`td-fish-scene ${phase}`} viewBox="0 0 520 320" onPointerDown={e => { if (e.button === 0) act(); }}>

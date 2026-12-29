@@ -9,6 +9,7 @@ import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { colors, loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
+import { MutationInfo } from './DefenseMutations';
 import { FishingGame } from './FishingGame';
 import './defense.css';
 
@@ -259,7 +260,6 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const options = category ? catalog(room.rules.towers, category) : [];
   const preview = hovered && options.find(tower => comboId(tower) === hovered);
   const selected = typeof choice === 'object' && !isInspection(choice) ? choice : null;
-  const { strongAgainst } = room.rules;
   useEffect(() => setHovered(undefined), [category]);
   const [confirm, setConfirm] = useState(false);
   const [shop, setShop] = useState(false);
@@ -287,7 +287,11 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
-  const group = (active ? area : room.areas.find(a => a.hp > 0))?.group ?? 0;
+  const viewedArea = active ? area : room.areas.find(a => a.hp > 0);
+  const group = viewedArea?.group ?? 0;
+  const normal = room.rules.strongAgainst;
+  const strongAgainst = (inspected ? room.areas[inspected.team] : viewedArea)?.inverted
+    ? Object.fromEntries(Object.entries(normal).map(([from, to]) => [to, from])) as typeof normal : normal;
   const waveNumber = room.spawnAt ? room.wave + 1 : room.wave;
   const currentEnemy = group ? room.enemyTypes[enemyKey(waveNumber, group)] : room.enemy;
   const enemy = currentEnemy?.element;
@@ -375,6 +379,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
             {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
           </div>}
+          {(room.mutation || room.nextMutation) && <>
+            <MutationInfo wave={waveNumber} id={room.mutation}/>
+            <MutationInfo wave={waveNumber + 1} id={room.nextMutation}/>
+          </>}
         </div>
         {!active && <SpectatorRoster room={room} focus={focus}/>}
       </div>
@@ -458,7 +466,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
             </button>}
             <button className="td-sell" onClick={() => action('E')}>
-              <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
+              <kbd>E</kbd><span>{area.fullRefund ? t('Sell (100%)') : t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
           </> : active ? <small>{t('Only the owner can change this tower.')}</small> :
             building.direction === undefined && combo !== 'MINT' && <small>{t('Targeting')} · {building.targeting === 'FIRST'
@@ -525,7 +533,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       : me.offer?.length && !aim && !spinning && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
     {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
-    {fishing && active && !ended && <FishingGame room={room} charges={me.charges} onClose={() => setFishing(false)}/>}
+    {fishing && active && !ended && <FishingGame room={room} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}

@@ -22,15 +22,19 @@ final class DefenseWaves {
 
     // Keep the first group flat so existing SQLite rows and files need no migration.
     @JsonDeserialize(builder = Definition.Builder.class)
-    record Definition(@JsonUnwrapped Group first, boolean boss,
+    record Definition(@JsonUnwrapped Group first, boolean boss, @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean mutation,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Group> additionalEnemies) {
         static final class Builder extends Fields {
-            public boolean boss;
+            public boolean boss, mutation;
             public List<Group> additionalEnemies = List.of();
 
             public Definition build() {
-                return new Definition(group(), boss, additionalEnemies);
+                return new Definition(group(), boss, mutation, additionalEnemies);
             }
+        }
+
+        Definition(Group first, boolean boss, List<Group> additionalEnemies) {
+            this(first, boss, false, additionalEnemies);
         }
 
         Definition {
@@ -49,7 +53,7 @@ final class DefenseWaves {
             var groups = new ArrayList<EnemyGroup>();
             groups.add(first.resolve(number, balance));
             for (Group group : additionalEnemies) groups.add(group.resolve(number, balance));
-            return new Wave(groups, boss);
+            return new Wave(groups, boss, mutation);
         }
     }
 

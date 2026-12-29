@@ -121,11 +121,11 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         int killCount() { return countPerDoor * ROUTES.size() * (1 + enemy.offspring()); }
     }
 
-    record Wave(List<EnemyGroup> groups, boolean boss) {
+    record Wave(List<EnemyGroup> groups, boolean boss, boolean mutation) {
         Wave { groups = List.copyOf(groups); }
 
         Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier, boolean boss) {
-            this(List.of(new EnemyGroup(enemy, countPerDoor, intervalTicks, goldMultiplier)), boss);
+            this(List.of(new EnemyGroup(enemy, countPerDoor, intervalTicks, goldMultiplier)), boss, false);
         }
 
         Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
