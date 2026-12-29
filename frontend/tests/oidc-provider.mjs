@@ -1,6 +1,7 @@
 // Test-only OIDC provider. No fixture routes or alternate login exist in the game JAR.
 import http from 'node:http';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 const random = () => randomBytes(16).toString('hex');
 export async function startProvider(base, { setRole } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -11,7 +12,11 @@ export async function startProvider(base, { setRole } = {}) {
     const url = new URL(req.url, issuer);
     function json(body, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); }
     try {
-      if (url.pathname === '/.well-known/jwks.json') return json({ keys: [jwk] });
+      if (url.pathname === '/.well-known/jwks.json') {
+        // Telegram can send gzip even when the request omits Accept-Encoding.
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' });
+        return res.end(gzipSync(JSON.stringify({ keys: [jwk] })));
+      }
       if (url.pathname === '/auth') {
         const code = random();
         codes.set(code, { params: url.searchParams, expires: Date.now() + 60000 });
