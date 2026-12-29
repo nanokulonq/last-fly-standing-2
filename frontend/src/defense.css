@@ -256,8 +256,26 @@
 .td-top, .td-bottom { display: flex; position: absolute; inset: 22px 24px auto; align-items: center; justify-content: space-between; gap: 10px; pointer-events: none; }
 .td-bottom { inset: auto 24px 22px; align-items: end; }
 .td-match button { pointer-events: auto; }
-.td-info, .td-watch, .td-map, .td-tools { background: #0d1b19ed; border: 1px solid #51685b; border-radius: 15px; box-shadow: 0 6px 14px #06120d40; }
+.td-info, .td-watch, .td-map, .td-tools, .td-roster { background: #0d1b19ed; border: 1px solid #51685b; border-radius: 15px; box-shadow: 0 6px 14px #06120d40; }
 .td-info, .td-watch { padding: 14px 20px; font-variant-numeric: tabular-nums; }
+.td-watch small { display: block; color: #bed0bd; margin-top: 4px; }
+.td-overview { display: flex; flex-direction: column; align-items: start; gap: 8px; max-height: calc(100dvh - 150px); max-width: calc(100% - min(164px, 38vw) - 10px); }
+.td-roster { display: flex; flex-direction: column; min-height: 0; width: 250px; font-size: 13px; pointer-events: auto; }
+.td-roster button { background: none; border: 0; color: var(--lime); font-weight: 700; }
+.td-roster > button { display: flex; justify-content: space-between; padding: 9px 12px; }
+.td-roster ul { margin: 0; padding: 0 9px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.td-roster li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 6px 0; border-top: 1px solid #415348; }
+.td-roster li[data-out=true] { opacity: .7; }
+.td-roster li button { border: 1px solid currentColor; border-radius: 6px; width: 25px; height: 28px; padding: 0; }
+.td-roster li button:hover { background: #405d3c; }
+.td-roster strong { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.td-roster b { display: flex; align-items: center; gap: 4px; color: #ffda78; font-size: 12px; font-variant-numeric: tabular-nums; }
+.td-roster svg { width: 13px; height: 13px; }
+.td-roster small { display: block; color: #ffb8a7; }
+.td-slots { display: flex; gap: 3px; }
+.td-slots > span { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #496255; background: #162923; border-radius: 6px; color: #799788; }
+.td-slots img { width: 100%; }
+.td-slots em { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: #06120dbb; color: white; font-style: normal; font-weight: bold; }
 .td-top { align-items: start; }
 .td-actions { display: grid; justify-items: end; gap: 8px; }
 .td-actions .music-volume {
@@ -403,6 +421,8 @@
 .td-results :is(th, td) { padding: 8px 12px; }
 .td-results th:first-child { text-align: left; width: 34%; overflow-wrap: anywhere; }
 .td-results thead th { position: sticky; top: 0; background: #293126; color: #dce4d3; font-size: 13px; }
+.td-results th button { display: flex; align-items: center; justify-content: end; gap: 3px; width: 100%; padding: 4px 0; color: inherit; background: none; border: none; text-align: right; }
+.td-results th[aria-sort], .td-results th button:hover { color: var(--lime); }
 .td-results tbody :is(th, td) { border-top: 1px solid #343d2f; }
 .td-results td { white-space: nowrap; }
 .td-results td:nth-child(3) { color: #ffda7e; }
@@ -425,11 +445,14 @@
   .td-info { padding: 10px 12px; font-size: 13px; gap: 5px 10px; }
 }
 @media (max-width: 650px), (max-height: 530px) {
+  .td-overview { max-height: calc(100dvh - 107px); width: min(210px, 56vw); }
+  .td-roster { width: min(250px, 85vw); }
+  .td-roster:has([aria-expanded=false]) { width: 132px; }
   .td-teams { padding: 12px; gap: 8px; }
   .td-teams button { padding: 10px; }
   .td-top, .td-bottom { left: 8px; right: 8px; font-size: 12px; }
   .td-top { top: 8px; }
-  .td-info { font-size: 12px; width: min(210px, 56vw); }
+  .td-info { font-size: 12px; width: 100%; }
   .td-bank { padding: 1px 3px 4px; gap: 4px 8px; }
   .td-bank > b { font-size: 13px; }
   .td-interest { font-size: 11px; }
@@ -446,6 +469,8 @@
   .td-tools small { font-size: 10px; }
 }
 @media (max-width: 540px) {
+  .td-overview { max-height: 55dvh; }
+  .td-match:has(.td-roster) .td-inspect { max-height: 30dvh; }
   .td-bottom { flex-direction: column-reverse; gap: 4px; }
   .td-map { grid-template-columns: repeat(6, 30px); }
   .td-tools { max-height: calc(100dvh - 60px); }

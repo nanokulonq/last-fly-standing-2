@@ -128,7 +128,11 @@ export function overlapsThermal(room: DefenseRoom, team: number, cell: number, r
   });
 }
 
-export type Choice = Element | Tower | number | null;
+export type Inspection = { team: number; cell: number };
+export type Choice = Element | Tower | Inspection | null;
+export function isInspection(choice: Choice): choice is Inspection {
+  return choice !== null && typeof choice === 'object' && 'cell' in choice;
+}
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };

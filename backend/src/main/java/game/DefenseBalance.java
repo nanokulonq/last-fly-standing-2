@@ -47,7 +47,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                         Map.entry(Dual.CRYOCANNON, dualLevels(220, 1.2, 410, 0, 0, 0)),
                         Map.entry(Dual.RAILGUN, dualLevels(600, .5, 850, 32, 0, 0)),
                         Map.entry(Dual.HYDROCANNON, dualLevels(45, 5, 455, 44, 0, 0)),
-                        Map.entry(Dual.CRUCIBLE, dualLevels(80, 1, 380, 150, 0, 60)),
+                        Map.entry(Dual.CRUCIBLE, dualLevels(80, 1, 380, 150, 60, 60)),
                         Map.entry(Dual.STATUE, dualLevels(70, 2.5, 390, 175, 300, 0)),
                         Map.entry(Dual.ELECTROLYSIS, dualLevels(55, 1, 385, 220, 0, 0)),
                         Map.entry(Dual.ACID, dualLevels(90, .7, 400, 165, 55, 0)),

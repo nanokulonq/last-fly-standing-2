@@ -108,6 +108,7 @@ function TowerLevels({ element, prefix, tiers, gold, napalm }: {
         ['ACID', 'STEAM', 'STORM', 'ION'].includes(element) ? t('Damage per pulse') : t('Bonus damage'),
         0, element === 'THERMAL' ? 100 : 1000000)}
     {('burnRadius' in level || 'burnDamage' in level && ['CRUCIBLE', 'STEAM', 'PLASMA', 'INSTABILITY', 'SYNTHESIZER', 'FLAMETHROWER'].includes(element)) && field('burnDamage', t('Burn DPS'))}
+    {element === 'CRUCIBLE' && field('skillDamage', t('Pool DPS'))}
     {field('range', t('Attack range'), 1, 5000)}
     {'burnRadius' in level ? field('burnRadius', radiusLabels.FIRE, 0, 5000)
       : 'effectRadius' in level && !['THERMAL', 'SUPERCONDUCTOR', 'CRYOCANNON'].includes(element) && field('effectRadius',

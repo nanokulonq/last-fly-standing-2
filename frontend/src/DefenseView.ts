@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Placement, type Point } from './defense';
+import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
@@ -366,7 +366,7 @@ export class DefenseView {
   }
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
-       selected: Placement | null, hover: number, dt: number, inspected: number,
+       selected: Placement | null, hover: number, dt: number, inspected: Inspection | null,
        target?: { point: Point; center: Point; valid: boolean; radius: number } | null) {
     const { current, previous, received, beams, pulses, bounties } = defenseWorld;
     if (!current) return;
@@ -420,6 +420,18 @@ export class DefenseView {
       for (const { root } of layer.previews.values()) root.visible = false;
       this.label(t`Team ${team + 1}`, ox + width / 2, oy + 101, color);
       layer.shop.visible = layer.fishing.visible = false;
+      const focus = inspected?.team === team ? layer.mounts.get(inspected.cell) : null;
+      if (focus) {
+        const { x, y } = focus.base;
+        g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
+        if (focus.direction !== undefined && (focus.combo === 'RAILGUN' || focus.combo === 'HYDROCANNON')) {
+          const tier = room.rules.balance.dual[focus.combo][focus.level - 1];
+          firingLane(g, focus.base, focus.direction, focus.range, tier.effectRadius, focus.color);
+        }
+        if (focus.combo === 'SYNTHESIZER') g.circle(x, y, room.rules.balance.synthesizer[focus.level - 1].auraRadius)
+          .stroke({ color: 0xd6acff, width: 5 });
+        g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
+      }
       if (!area.hp) {
         g.rect(0, 0, width, height).fill({ color: 0x050b0a, alpha: .73 });
         const occupied = room.players.some(p => p.team === team);
@@ -465,18 +477,6 @@ export class DefenseView {
         }
       }
 
-      const focus = mine === team ? layer.mounts.get(inspected) : null;
-      if (focus) {
-        const { x, y } = focus.base;
-        g.circle(x, y, focus.range).fill({ color: focus.color, alpha: .09 }).stroke({ color: focus.color, width: 4 });
-        if (focus.direction !== undefined && (focus.combo === 'RAILGUN' || focus.combo === 'HYDROCANNON')) {
-          const tier = room.rules.balance.dual[focus.combo][focus.level - 1];
-          firingLane(g, cells[inspected], focus.direction, focus.range, tier.effectRadius, focus.color);
-        }
-        if (focus.combo === 'SYNTHESIZER') g.circle(x, y, room.rules.balance.synthesizer[focus.level - 1].auraRadius)
-          .stroke({ color: 0xd6acff, width: 5 });
-        g.circle(x, y, 56).stroke({ color: 0xffffff, width: 4 });
-      }
       layer.resetShots();
       const visualTick = current.tick + mix * 3;
       drawPortals(layer.fields, area.portals ?? [], visualTick);

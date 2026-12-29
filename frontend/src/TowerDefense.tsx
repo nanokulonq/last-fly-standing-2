@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
-import { loadDefenseArt } from './DefenseArt';
+import { colors, loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
 import { FishingGame } from './FishingGame';
 import './defense.css';
@@ -47,15 +47,27 @@ function ClassPicker({ flyClass }: { flyClass: FlyClass }) {
 type DefenseProps = { room: DefenseRoom; musicVolume: ReactNode };
 
 function DefenseResults({ results, localId }: { results: NonNullable<DefenseRoom['matchResults']>; localId: number }) {
+  type Metric = 'damageDealt' | 'goldEarned';
+  const [sort, setSort] = useState<{ metric: Metric; descending: boolean }>({ metric: 'damageDealt', descending: true });
+  const rows = [...results].sort((a, b) => (a[sort.metric] - b[sort.metric]) * (sort.descending ? -1 : 1));
+  function header(metric: Metric, label: string) {
+    const current = sort.metric === metric;
+    return <th scope="col" aria-sort={current ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+      <button onClick={event => {
+        setSort({ metric, descending: !current || !sort.descending });
+        event.currentTarget.closest('.td-results')?.scrollTo(0, 0);
+      }}>{label}<span aria-hidden="true">{current ? (sort.descending ? '↓' : '↑') : '↕'}</span></button>
+    </th>;
+  }
   return <div className="td-results" tabIndex={0} role="region" aria-label={t('Match statistics')}>
     <table>
       <thead><tr>
         <th scope="col">{t('Player')}</th>
-        <th scope="col">{t('Damage')}</th>
-        <th scope="col">{t('Gold earned')}</th>
+        {header('damageDealt', t('Damage'))}
+        {header('goldEarned', t('Gold earned'))}
         <th scope="col">{t('Fishing')}<small>{t('Caught / possible')}</small></th>
       </tr></thead>
-      <tbody>{results.map(player => <tr key={player.id} className={player.id === localId ? 'td-local' : undefined}>
+      <tbody>{rows.map(player => <tr key={player.id} className={player.id === localId ? 'td-local' : undefined}>
         <th scope="row">{player.name}<small>{t`Team ${player.team + 1}`}{player.id === localId && <> · {t('You')}</>}</small></th>
         <td>{formatAmount(player.damageDealt)}</td>
         <td>{formatAmount(player.goldEarned)}</td>
@@ -124,20 +136,64 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
 
 type Confirmation = ComponentType<{ onCancel: () => void; onConfirm: () => void }>;
 
+function Gold({ amount, compact = false }: { amount: number; compact?: boolean }) {
+  const value = formatAmount(amount);
+  const label = t`${value} gold`;
+  return <b title={compact ? label : undefined}>
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9" fill="#e49a32" stroke="#ffe293" strokeWidth="1.5"/>
+      <circle cx="10" cy="10" r="6.5" fill="#ffd266" stroke="#b87722"/>
+      <path d="M10 5 13.5 10 10 15 6.5 10Z" fill="#aa691e"/>
+    </svg>{compact ? value : label}
+  </b>;
+}
+
 function GoldMeter({ player }: { player: DefenseRoom['players'][number] }) {
   const elapsed = useDefense(s => (player.interestPercent ? s.tick : s.room?.frame.tick ?? 0) - player.interestStart);
   const seconds = Math.ceil((player.interestTicks - elapsed) / 60);
   return <div className="td-bank">
-    <b><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9" fill="#e49a32" stroke="#ffe293" strokeWidth="1.5"/>
-      <circle cx="10" cy="10" r="6.5" fill="#ffd266" stroke="#b87722"/>
-      <path d="M10 5 13.5 10 10 15 6.5 10Z" fill="#aa691e"/>
-    </svg>{t`${formatAmount(player.gold)} gold`}</b>
+    <Gold amount={player.gold}/>
     <div className="td-interest">
       <div><span>{t('Interest')} {player.interestPercent}%</span><b>+{formatAmount(player.interest)}</b><time>{player.interestPercent ? t`${seconds}s` : t('Frozen')}</time></div>
       <progress aria-label={t('Interest')} max={player.interestTicks} value={elapsed}/>
     </div>
   </div>;
+}
+
+function SpectatorRoster({ room, focus }: { room: DefenseRoom; focus: (team: number) => void }) {
+  const [open, setOpen] = useState(() => !matchMedia('(max-width: 650px), (max-height: 530px)').matches);
+  const players = room.players.filter(p => p.team >= 0).sort((a, b) => a.team - b.team);
+  return <aside className="td-roster">
+    <button aria-expanded={open} onClick={() => setOpen(!open)}>
+      {t('Players')} · {players.length}<span aria-hidden="true">{open ? '▴' : '▾'}</span>
+    </button>
+    {open && <ul>{players.map(player => <li key={player.id} data-out={!room.areas[player.team].hp}>
+      <button title={t`Team ${player.team + 1}`} aria-label={t`Team ${player.team + 1}`}
+        style={{ color: '#' + colors[player.team].toString(16) }} onClick={() => focus(player.team)}>
+        {player.team + 1}
+      </button>
+      <div>
+        <strong title={player.name}>{player.name}</strong>
+        <Gold amount={player.gold} compact/>
+        {!player.online && <small>{t('Offline')}</small>}
+        {!room.areas[player.team].hp && <small>{t('Goal destroyed')}</small>}
+      </div>
+      <div className="td-slots">{itemKeys.map((key, i) =>
+        <SpectatorSlot key={key} player={player} index={i}/>)}</div>
+    </li>)}</ul>}
+  </aside>;
+}
+
+function SpectatorSlot({ player, index }: { player: DefenseRoom['players'][number]; index: number }) {
+  const item = player.inventory[index];
+  const locked = item && player.locked?.includes(item);
+  const ready = item ? player.cooldowns?.[item] ?? 0 : 0;
+  const cooldown = useDefense(s => Math.max(0, Math.ceil((ready - s.tick) / 60)));
+  const label = item ? itemName(item) + (locked ? ' · ' + t('Available next wave') : '') : t('Empty slot');
+  return <span title={label}>
+    {item ? <img draggable={false} src={itemArt(item)} alt={label}/> : <span aria-label={label}>–</span>}
+    {(locked || cooldown > 0) && <em>{locked ? '⌛' : cooldown}</em>}
+  </span>;
 }
 
 function Orb({ element }: { element: Element }) {
@@ -202,7 +258,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const category = typeof choice === 'string' ? choice : null;
   const options = category ? catalog(room.rules.towers, category) : [];
   const preview = hovered && options.find(tower => comboId(tower) === hovered);
-  const selected = typeof choice === 'object' ? choice : null;
+  const selected = typeof choice === 'object' && !isInspection(choice) ? choice : null;
   const { strongAgainst } = room.rules;
   useEffect(() => setHovered(undefined), [category]);
   const [confirm, setConfirm] = useState(false);
@@ -215,7 +271,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const spinning = useDefense(s => !!me.spin && s.tick < me.spin.until);
   const cleared = room.spawnAt > 0 && area?.kills === area?.waveSize;
   const canvas = useRef<HTMLDivElement>(null);
-  const building = area?.towers.find(b => b.cell === choice);
+  const inspected = isInspection(choice) ? choice : null;
+  const building = inspected && room.areas[inspected.team].towers.find(b => b.cell === inspected.cell);
   const tower = building && room.rules.towers.find(t => t.id === building.type);
   const combo = tower && comboId(tower);
   const previewId = preview && comboId(preview);
@@ -227,7 +284,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const current = building && levels?.[building.level - 1];
   const next = building && levels?.[building.level];
   const gold = tower && goldRates(balance, combo ?? tower.element);
-  const blockedUpgrade = tower && next && building && (missingElement(tower, me.unlocked)
+  const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
   const enemy = room.enemy?.element;
@@ -240,7 +297,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const hotPower = speed * (1 + (building?.fireResonance ?? 0) / 100);
   const stat = (base: number, factor = power) => base > 0 && base * factor < .01
     ? '<' + formatAmount(.01) : formatAmount(base * factor);
-  const owned = building?.owner === id;
+  const owned = active && building?.owner === id;
   const aiming = owned && building?.direction !== undefined;
   function action(key: 'Q' | 'E' | 'T') {
     if (!building || !owned || !active || ended || confirm || !connected) return;
@@ -276,31 +333,38 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   }, [aim, me]);
   controls.current.action = action;
   controls.current.blocked = confirm || shop || fishing || ended || !connected;
-  controls.current.choice = active ? choice : null;
+  controls.current.choice = active ? choice : inspected;
+  function focus(team: number) {
+    if (!active && inspected && inspected.team !== team) select(null);
+    controls.current.focus = team;
+  }
   useEffect(() => {
-    if (!active || confirm || ended || (typeof choice === 'number' && !building)) select(null);
+    if (confirm || ended || (inspected ? !building : !active)) select(null);
     if (!host || ended) setConfirm(false);
     if (!active || ended || confirm) { setFishing(false); setShop(false); }
-  }, [active, confirm, ended, host, choice, building]);
+  }, [active, confirm, ended, host, inspected, building]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
   return <main className="match td-match" onContextMenu={e => { e.preventDefault(); setAim(null); }}>
     <div ref={canvas} className="td-canvas" aria-label={t('Tower Defense map')}/>
     {!ended && <><div className="td-top">
-      <div className="td-info">
-        <div className="td-stat">
-          <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s`
-            : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
-          {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
+      <div className="td-overview">
+        <div className="td-info">
+          <div className="td-stat">
+            <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s`
+              : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
+            {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
+          </div>
+          {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
+            {room.enemy.element !== 'NONE' && <Emblem element={room.enemy.element}/>}
+            {room.bossWave && <b>{t('Boss')} · </b>}{t(room.enemy.label)} · {t(enemyElements[room.enemy.element].name)}
+          </span>}
+          {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
+            <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
+            {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
+          </div>}
         </div>
-        {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
-          {room.enemy.element !== 'NONE' && <Emblem element={room.enemy.element}/>}
-          {room.bossWave && <b>{t('Boss')} · </b>}{t(room.enemy.label)} · {t(enemyElements[room.enemy.element].name)}
-        </span>}
-        {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
-          <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
-          {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
-        </div>}
+        {!active && <SpectatorRoster room={room} focus={focus}/>}
       </div>
       <div className="td-actions">
         {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
@@ -310,17 +374,18 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     <div className="td-bottom">
       <nav className="td-map" aria-label={t('Team areas')}>
         {room.areas.map((a, i) => <button key={i} className={i === me.team ? 'mine' : ''} data-alive={a.hp > 0}
-          title={t`Team ${i + 1} · ${a.hp} HP`} onClick={() => { controls.current.focus = i; }}>
+          title={t`Team ${i + 1} · ${a.hp} HP`} onClick={() => focus(i)}>
           {i + 1}<span style={{ width: `${100 * a.hp / room.rules.goalHp}%` }}/>
         </button>)}
       </nav>
-      {active ? <div className="td-tools">
-        <GoldMeter player={me}/>
-        <Inventory room={room} me={me} aim={aim} activate={activate} cancel={() => setAim(null)}/>
+      {active || building ? <div className="td-tools">
+        {active && <GoldMeter player={me}/>}
+        {active && <Inventory room={room} me={me} aim={aim} activate={activate} cancel={() => setAim(null)}/>}
         {building && tower && <div className="td-options td-inspect">
           <div className="td-built">
             <img src={towerArt(combo ?? tower.element, building.level)} alt=""/>
             <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
+              {!active && inspected && <small>{t`Team ${inspected.team + 1}`} · {room.players.find(p => p.id === building.owner)?.name}</small>}
               {combo && <small>{requiredElements(tower).map(branchName).join(' + ')}</small>}
               {(tower.triple || requiredElements(tower).some(e => e === 'PHYSICAL' || e === 'NEUTRAL')) && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
               {tower.dual !== 'THERMAL' && multiplier !== 1 && enemy && <small style={{ color: badgeColor(enemy) }}>
@@ -368,6 +433,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
                 <small>{combo === 'MINT' ? t('Max pools/s') + ' ' + stat(next.attacksPerSecond, speed) : t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
+                {combo === 'CRUCIBLE' && 'skillDamage' in next && <small>{t('Pool DPS')} · {stat(next.skillDamage * multiplier)}</small>}
                 {gold && <small>{goldLabel(combo ?? tower.element)} · {gold[building.level]}%</small>}
                 {!combo && tower.element === 'ELECTRIC' && 'effectRadius' in next && <small>{t('Bounce radius')} {next.effectRadius}</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
@@ -382,7 +448,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             <button className="td-sell" onClick={() => action('E')}>
               <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
-          </> : <small>{t('Only the owner can change this tower.')}</small>}
+          </> : active ? <small>{t('Only the owner can change this tower.')}</small> :
+            building.direction === undefined && combo !== 'MINT' && <small>{t('Targeting')} · {building.targeting === 'FIRST'
+              ? t('First target · until it leaves range') : t('Nearest enemy')}</small>}
         </div>}
         {category && <div className="td-options td-catalog">
           <div className="td-catalog-list">{options.map((tower, i) => {
@@ -437,7 +505,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         </div>}
         <small>{aim ? itemName(aim.item) + ' · ' + (aim.from ? t('Choose a free cell · RMB to cancel') : aim.item === 'WRENCH' ? t('Choose your tower · RMB to cancel')
           : t('LMB to use · RMB to cancel')) : aiming ? t('Right-click to aim · Esc to deselect') : building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
-      </div> : <strong className="td-watch">{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>}
+      </div> : <div className="td-watch"><strong>{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>
+        <small>{t('Click a tower to see its stats')}</small></div>}
     </div></>}
     {active && !ended && !confirm && !shop && !fishing && (aim?.item === 'HANDS'
       ? <ArenaPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>

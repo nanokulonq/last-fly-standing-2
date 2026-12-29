@@ -140,7 +140,8 @@ final class DefenseFields {
                 } else if (field.type == Dual.ACID) {
                     if (!acid && field.contains(c)) acid = true;
                 } else if (field.type == Dual.CRUCIBLE) {
-                    if (field.contains(c)) DefenseAlchemy.ignite(game, c, field.tier, field.owner, field.power, field.crucibleLevel);
+                    if (field.contains(c)) DefenseAlchemy.ignite(game, c, field.tier, field.owner, field.power,
+                            field.crucibleLevel, field.damage);
                 } else if ((steam == null || field.burn > steam.burn) && field.contains(c)) {
                     steam = field;
                 }
