@@ -23,7 +23,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                 new Level(490, 150, 360, 180, 2500, 3.2),
                 new Level(4900, 1500, 360, 180, 8000, 3.2)),
                 levels(180, 1, 35, 245, 1720, 17200),
-                levels(5000, .5, 50, 350, 2450, 24500),
+                levels(1500, .5, 50, 350, 2450, 24500),
                 levels(360, 1, 20, 210, 1470, 14700), 50, 50,
                 List.of(100, 200, 300, 400, 500),
                 Map.of(Element.FIRE, new Elemental(80, 5, 12),

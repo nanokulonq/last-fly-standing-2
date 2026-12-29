@@ -82,7 +82,7 @@ function TowerLevels({ element, prefix, tiers, gold, napalm }: {
 }) {
   // All tiers of one tower share the same fields.
   const level = tiers[0];
-  const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
+  const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Bounce radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
   const field = (name: string, label: string, min = 0, max = 1000000, step = 1, values?: number[]) =>
     <div className="td-tier-row">
       <span>{label}</span>

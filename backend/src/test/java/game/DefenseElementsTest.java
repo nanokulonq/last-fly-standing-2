@@ -127,6 +127,24 @@ class DefenseElementsTest {
         assertEquals(2, game.shots.size());
     }
 
+    @Test void thunderMeasuresBothBouncesFromThePrimaryTargetIncludingTheBoundary() {
+        var enemies = start(Element.ELECTRIC);
+        for (var c : enemies) if (c != null) {
+            c.attackAt = game.tick + 100;
+            c.x = CELLS.get(CELL).x() + 2000;
+            c.y = CELLS.get(CELL).y();
+        }
+        enemies[0].x = CELLS.get(CELL).x() + 100;
+        enemies[2].x = enemies[0].x + 1500;
+        enemies[4].x = enemies[0].x + 1501;
+        game.step();
+        assertEquals(List.of(2), game.shots.getFirst().links().stream().map(TowerDefense.Link::target).toList());
+        assertEquals(485, enemies[2].hp);
+        assertEquals(game.tick + 30, enemies[2].stunUntil);
+        assertEquals(500, enemies[4].hp);
+        assertEquals(0, enemies[4].stunUntil);
+    }
+
     @Test void thunderCannotExtendStunOrReapplyItUntilTwoSecondsAfterExpiry() {
         var enemies = start(Element.ELECTRIC);
         // Keep the same targets in range and force shots at the cooldown boundaries.
@@ -272,6 +290,33 @@ class DefenseElementsTest {
                 assertEquals(1, balance.frost().get(i).attacksPerSecond());
             }
         } finally { db.close(); }
+    }
+
+    @Test void migratesOnlyTheOldMapWideThunderRadiusOnce(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("16").load().migrate();
+        ObjectNode saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        for (var tier : saved.get("electric")) ((ObjectNode) tier).put("effectRadius", 5000);
+        ((ObjectNode) saved.get("electric").get(1)).put("effectRadius", 825).put("range", 490);
+        try (var c = DriverManager.getConnection(url);
+             var insert = c.prepareStatement("INSERT INTO defense_balance(id, settings) VALUES (1, ?)")) {
+            insert.setString(1, saved.toString());
+            insert.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var levels = db.defenseSettings().block().balance().electric();
+            assertEquals(List.of(1500, 825, 1500, 1500), levels.stream().map(DefenseBalance.SkillLevel::effectRadius).toList());
+            assertEquals(490, levels.get(1).range());
+        } finally { db.close(); }
+        try (var c = DriverManager.getConnection(url); var s = c.createStatement()) {
+            s.executeUpdate("UPDATE defense_balance SET settings=json_set(settings, '$.electric[0].effectRadius', 5000)");
+        }
+        var reopened = new AuthDatabase(file);
+        try {
+            assertEquals(5000, reopened.defenseSettings().block().balance().electric().getFirst().effectRadius());
+        } finally { reopened.close(); }
     }
 
     @Test void replacesLegacyElementPricesWithoutChangingOtherSettings(@TempDir Path temp) throws Exception {
