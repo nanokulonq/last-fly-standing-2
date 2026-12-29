@@ -18,7 +18,7 @@ export function stoneInfo(percent: number) {
   return t`Philosopher’s Stone · Hits refresh your 5s mark. If the enemy dies, you earn an extra ${percent}% of its bounty whoever kills it.`;
 }
 
-export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool, alchemyGold }: DefenseBalance, factor = 1, tier = 1) {
+export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills, mintPool, alchemyGold, engineerSkills }: DefenseBalance, factor = 1, tier = 1) {
   const skill = formatAmount(level.skillDamage * factor);
   const burn = formatAmount(level.burnDamage * factor);
   switch (type) {
@@ -33,10 +33,13 @@ export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills
     }
     case 'ACID': return t`Corrosion · Acid deals ${skill} every 0.5s. Each second increases all incoming damage by 5%, up to 30%. Lasts 3s after leaving.`;
     case 'MINT': return t`Golden pool · Every 10 nearby deaths pay you ${alchemyGold.mint[tier - 1]}% of their total bounty. Waits for the nearest enemy in range, then creates a pool that deals ${formatAmount(level.damage * factor)} physical damage every ${formatAmount(mintPool.intervalSeconds)}s for ${mintPool.durationSeconds}s.`;
-    case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`;
+    case 'FLAMETHROWER': return t`Overheat · Burns for ${burn}/s. Cone damage rises by 20% each second to +100%. After 5s the barrel cools for 1.5s.`
+      + ' ' + t`Napalm · Each direct hit adds +${engineerSkills.napalmPercent[tier - 1]}% incoming fire damage for ${engineerSkills.napalmSeconds}s. Max stacks: ${engineerSkills.napalmMaxStacks}.`;
     case 'CRYOCANNON': return t`Brittleness · Slows by 30%. A ${freezeChance[tier - 1]}% chance to freeze for 3s. Frozen enemies take double damage and resist freezing for 2s after thawing.`;
     case 'RAILGUN': return t('Electromagnetic Acceleration · Pierces the entire line. Each enemy adds 30% damage to subsequent hits, up to +300%.');
-    case 'HYDROCANNON': return t('Water Hammer · Pierces in a line. After 3s under the jet, enemies are pushed back along their route, at most once every 5s.');
+    case 'HYDROCANNON': return engineerSkills.pushDistance
+      ? t`Water Hammer · Pierces in a line. After 3s under the jet, pushes enemies back ${engineerSkills.pushDistance} units along their route, at most once every 5s.`
+      : t('Water Hammer · Pierces in a line. Pushback is disabled.');
     case 'SYNTHESIZER': return t`Elemental Resonance · Every 5s switch between mass slow, chain stuns, water splash (+${skill}) and burning (${burn}/s).`;
     case 'INSTABILITY': return t`Cascade Reaction · Slow, burn for ${burn}/s, then charge. All three trigger a ${skill} damage blast and a 1s stun.`;
     case 'CYCLONE': return t`Ice Cyclone · A 3s moving storm slows enemies inside. Each enemy adds one strike/s, up to ${skills.cycloneMaxRate}. Each strike deals ${skill}.`;

@@ -370,6 +370,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
                 {gold && <small>{goldLabel(combo ?? tower.element)} · {gold[building.level]}%</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
+                {combo === 'FLAMETHROWER' && <small>{t`Napalm · +${balance.engineerSkills.napalmPercent[building.level]}% fire damage per stack`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
               <b>{t`${formatAmount(price(next.cost))} gold`}</b>
             </button> : <small>{t('Maximum level')}</small>}

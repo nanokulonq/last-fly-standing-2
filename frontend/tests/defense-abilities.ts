@@ -26,6 +26,7 @@ const room: DefenseRoom = {
         pulseRadius: 240, disableSeconds: 1, cooldownSeconds: 5, jumpTiles: 3, revivePercent: 15 },
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       neutral: [], physical: [], synthesizer: [],
+      engineerSkills: { napalmPercent: [2, 4, 6, 8], napalmMaxStacks: 20, napalmSeconds: 5, pushDistance: 80 },
       alchemyGold: { neutral: [], crucible: [], statue: [], electrolysis: [], mint: [] },
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },
       items: { honeyCooldown: 30, honeyDuration: 10, honeyRadius: 360, honeySpeed: 1400, honeySlow: 60,
