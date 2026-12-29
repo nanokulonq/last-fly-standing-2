@@ -346,6 +346,9 @@ async function checkAlchemy(editor, original) {
   const host = await open();
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await host.wait(c => c.room);
+  const ally = await join(host);
+  ally.send({ type: 'class', class: 'ALCHEMIST' });
+  await host.wait(c => c.room.players[1]?.flyClass === 'ALCHEMIST');
   host.send({ type: 'class', class: 'ALCHEMIST' });
   host.send({ type: 'start', training: true });
   await host.wait(c => c.room.state === 'PLAYING');
@@ -360,8 +363,11 @@ async function checkAlchemy(editor, original) {
   host.send(build);
   const sample = await host.wait(c => c.messages.flatMap(m => m.enemies ?? []).find(e => e.marked && e.burning), 10000);
   assert.equal(sample.hp, balance.enemyHp - 15 - balance.dual.CRUCIBLE[0].damage);
+  assert.equal(sample.marked, 1);
+  ally.send({ ...build, tower: 'NEUTRAL_BASIC', cell: 2 });
+  await host.wait(c => c.messages.some(m => m.enemies?.some(e => e.id === sample.id && e.marked === 2)));
   const viewer = await join(host);
-  assert.ok(viewer.room.frame.enemies.some(e => e.marked));
+  assert.ok(viewer.room.frame.enemies.some(e => e.id === sample.id && e.marked === 2));
   assert.equal(viewer.room.rules.balance.dual.CRUCIBLE[0].skillDamage, 31);
   host.send({ type: 'surrender' });
 }
@@ -813,6 +819,15 @@ try {
   await spectator.wait(c => c.room.state === 'PLAYING' && !c.room.training && c.room.frame.actors.length === 12);
   assert.equal(spectator.room.areas.filter(a => a.hp > 0).length, 6);
   assert.ok(spectator.room.players.every(p => p.gold === 250 && p.interest === 5));
+  const team = spectator.room.players.find(p => p.id === guest.id).team;
+  guest.send({ ...build, team, epoch: spectator.room.epoch });
+  await spectator.wait(c => c.room.areas[team].kills === 1);
+  for (const p of spectator.room.players) {
+    const spent = p.id === guest.id ? 175 : 0;
+    assert.equal(p.gold, 250 - spent + (p.team === team ? 1 : 0));
+  }
+  await spectator.wait(c => c.messages.some(m => m.type === 'defense' && m.epoch === c.room.epoch
+    && m.shots.some(s => s.team === team && s.bounty === 1)));
   if (process.env.GAME_TEST_AUTH_URL) await checkTowerBalance();
   console.log('Tower Defense room, shuffle, movement, construction, fishing, spectating, reconnect, host migration, restart and capacity passed');
 } finally {

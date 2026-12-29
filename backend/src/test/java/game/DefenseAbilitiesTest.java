@@ -49,7 +49,8 @@ class DefenseAbilitiesTest {
         assertEquals(d.maxHp() / 2 - 2.2, sample.hp(), 1e-8);
         assertEquals(game.tick + 180, sample.bottleUntil());
         assertFalse(sample.stunned() || sample.slowed() || sample.frozen() || sample.burning());
-        assertFalse(sample.obsidian() || sample.marked());
+        assertFalse(sample.obsidian());
+        assertEquals(0, sample.marked());
         assertEquals(0, sample.corrosion());
         assertEquals(1, d.credit.extracted);
         game.burn(d, 1, 1, Element.FIRE);

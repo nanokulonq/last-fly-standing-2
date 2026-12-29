@@ -364,7 +364,7 @@ class DefenseItemsTest {
         assertEquals(2, lane.walls.size());
     }
 
-    @Test void roadmapEntersTheBackpackThenAppliesForeverAndDoublesOnlyOwnKills() {
+    @Test void roadmapAppliesOncePerTeamAndBoostsBothSharesRegardlessOfFinisher() {
         equip(COIN);
         player.items.offer = java.util.List.of(ROADMAP);
         game.chooseItem(1, 1, "ROADMAP");
@@ -378,15 +378,26 @@ class DefenseItemsTest {
         assertEquals(COIN, player.items.slots[4]);
         assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 0, 5, "ROADMAP", ""));
         assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 4, 0, "COIN", "ROADMAP"));
+        var ally = game.members.get(2);
+        ally.items.slots[3] = ROADMAP;
+        ally.items.slots[0] = COIN;
+        lane.hp = 8;
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 3, 1, "ROADMAP", ""));
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 0, 3, "COIN", "ROADMAP"));
+        assertEquals(8, lane.hp);
+        assertEquals(ROADMAP, ally.items.slots[3]);
+        assertTrue(ally.items.equipped(COIN));
         steps(OPENING_TICKS + 1);
-        double earned = player.goldEarned;
-        assertEquals(4, game.hit(0, lane, 0, 1e9, Element.PHYSICAL, 1));
-        assertEquals(earned + 4, player.goldEarned, 1e-9);
+        assertEquals(2, game.hit(0, lane, 0, 1e9, Element.PHYSICAL, 1));
+        game.leave(1);
         assertEquals(2, game.hit(0, lane, 1, 1e9, Element.PHYSICAL, 2));
-        lane.hp = 3;
-        game.members.get(2).items.slots[3] = ROADMAP;
-        game.moveItem(2, 1, 3, 0, "ROADMAP", "");
-        assertEquals(3, lane.hp);
+        assertEquals(4, player.goldEarned);
+        assertEquals(4, ally.goldEarned);
+        var solo = game.members.get(3);
+        solo.items.slots[3] = ROADMAP;
+        game.moveItem(3, 1, 3, 0, "ROADMAP", "");
+        assertEquals(4, game.hit(1, game.lanes[1], 0, 1e9, Element.PHYSICAL, 3));
+        assertEquals(4, solo.goldEarned);
     }
 
     @Test void exchangeReplacesItselfWithAnUnclaimedRewardInTheBackpack() {

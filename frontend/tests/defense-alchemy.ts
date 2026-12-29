@@ -35,7 +35,7 @@ app.ticker.add(() => {
     const y = 110 + row * 162, origin = { x: 668, y }, end = { x: 965, y };
     if (type === 'ACID' || type === 'CRUCIBLE' || type === 'MINT')
       drawZone(g, { ...end, id: 1, type, team: 0, radius: 68, until: tick + 60 }, tick);
-    if (type === 'NEUTRAL') alchemyStatus(g, end.x, y, .8, time, { marked: true });
+    if (type === 'NEUTRAL') alchemyStatus(g, end.x, y, .8, time, { marked: time % 4 < 2 ? 1 : 2 });
     if (type === 'STATUE') {
       if (age < .74) alchemyStatus(g, end.x, y, .8, time, { golden: true });
       else drawShards(g, end, 76, (age - .74) / .26, true);

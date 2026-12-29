@@ -123,9 +123,9 @@ class DefenseWavesTest {
             var creep = lane.enemies[i];
             assertEquals(150, creep.hp);
             DefenseAlchemy.mark(creep, game.tick, 2, 1);
-            assertEquals(20, game.hit(0, lane, i, 150, Element.PHYSICAL, 1));
-            assertEquals(START_GOLD + (i + 1) * 20, game.members.get(1).gold);
-            assertEquals(START_GOLD + (i + 1) * 10, game.members.get(2).gold);
+            assertEquals(10, game.hit(0, lane, i, 150, Element.PHYSICAL, 1));
+            assertEquals(START_GOLD + (i + 1) * 10, game.members.get(1).gold);
+            assertEquals(START_GOLD + (i + 1) * 20, game.members.get(2).gold);
         }
         var repeated = content.wave().apply(2);
         assertEquals(150 * 1.214, repeated.enemy().hp());
@@ -249,7 +249,7 @@ class DefenseWavesTest {
         assertEquals(75 * 1.214, content.wave().apply(2).enemy().hp());
     }
 
-    @Test void onlyLastHitPaysEvenWhenTheBuilderIsOffline() throws IOException {
+    @Test void bothDefendersEarnEqualSharesEvenWhenTheFinisherIsOffline() throws IOException {
         var content = load("[" + SECOND.replace("kirill", "andrey") + "]");
         var tower = new Tower("TEST", "Test", Element.ELECTRIC, 100, 10000, 40, 1);
         var game = new TowerDefense(new DefenseContent(List.of(tower), content.wave()));
@@ -259,18 +259,18 @@ class DefenseWavesTest {
         game.build(1, game.epoch, 0, 0, tower.id());
         game.build(2, game.epoch, 0, 1, tower.id());
         advance(game, OPENING_TICKS + 1);
-        assertEquals(150, game.members.get(1).gold);
-        assertEquals(152, game.members.get(2).gold);
+        assertEquals(151, game.members.get(1).gold);
+        assertEquals(151, game.members.get(2).gold);
         assertTrue(game.snapshot("ABCDEF").frame().shots().isEmpty());
         assertEquals(0, game.frame(false).shots().getFirst().bounty());
-        assertEquals(2, game.frame(false).shots().getLast().bounty());
+        assertEquals(1, game.frame(false).shots().getLast().bounty());
         assertEquals(1, game.snapshot("ABCDEF").areas().getFirst().kills());
         game.leave(2);
         game.step();
         assertTrue(game.frame(true).enemies().isEmpty());
-        assertEquals(150, game.members.get(1).gold);
-        assertEquals(154, game.members.get(2).gold);
-        assertEquals(2, game.frame(false).shots().getLast().bounty());
+        assertEquals(152, game.members.get(1).gold);
+        assertEquals(152, game.members.get(2).gold);
+        assertEquals(1, game.frame(false).shots().getLast().bounty());
         assertEquals(2, game.snapshot("ABCDEF").areas().getFirst().kills());
     }
 

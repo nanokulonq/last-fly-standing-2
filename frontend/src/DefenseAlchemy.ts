@@ -22,8 +22,12 @@ export function alchemyStatus(g: Graphics, x: number, y: number, scale: number, 
   }
   if (enemy.marked) {
     const top = y - 64 * scale + 4 * Math.sin(time * 6);
-    g.regularPoly(x, top, 18, 4).fill(dark).stroke({ width: 4, color: gold });
-    g.star(x, top, 4, 12, 4, time).fill(shine);
+    const pair = enemy.marked === 2;
+    for (let i = 0; i < (pair ? 2 : 1); i++) {
+      const center = pair ? x + (i ? 21 : -21) : x;
+      g.regularPoly(center, top, 18, 4).fill(dark).stroke({ width: 4, color: gold });
+      g.star(center, top, 4, 12, 4, time).fill(shine);
+    }
   }
   for (let j = 0; j < (enemy.gilding ?? 0); j++)
     g.circle(x - 35 * scale, y + (26 - j * 15) * scale, 6).fill(gold).stroke({ color: dark, width: 2 });

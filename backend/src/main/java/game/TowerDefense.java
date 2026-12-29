@@ -552,7 +552,7 @@ final class TowerDefense {
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
         final BitSet ghostSlots = new BitSet();
-        boolean doubleNext, doubled;
+        boolean doubleNext, doubled, roadmapActive;
         int lockUntil, smokeUntil, nextWall;
         final List<Stele> walls = new ArrayList<>();
         int waveSize;
@@ -1069,8 +1069,9 @@ final class TowerDefense {
 
     void moveItem(int id, int epoch, int slot, int to, String item, String other) {
         Member m = itemUser(id, epoch);
-        if (m.items.move(slot, to, item, other)) {
-            Lane lane = lanes[m.team];
+        Lane lane = lanes[m.team];
+        if (m.items.move(slot, to, item, other, lane.roadmapActive)) {
+            lane.roadmapActive = true;
             lane.hp = Math.min(lane.hp, m.settings.roadmapHp());
         }
         dirty = true;
@@ -1889,7 +1890,7 @@ final class TowerDefense {
             c.shell = null;
             lane.shards.addLast(new Shatter(c, x, y, shell));
         }
-        return dead ? kill(team, lane, slot, attacker) : 0;
+        return dead ? kill(team, lane, slot) : 0;
     }
 
     // Finish a multi-target attack before its secondary deaths can invalidate the selected slots.
@@ -1935,7 +1936,7 @@ final class TowerDefense {
         c.burnUntil = tick + content.balance().burnSeconds() * 60;
     }
 
-    private double kill(int team, Lane lane, int slot, Member owner) {
+    private double kill(int team, Lane lane, int slot) {
         Creep creep = lane.enemies[slot];
         lane.enemies[slot] = null;
         lane.fields.death(creep, tick, content.balance().tripleSkills());
@@ -1988,10 +1989,11 @@ final class TowerDefense {
             }
         }
         dirty = true;
-        if (owner == null || creep.bounty == 0) return 0;
-        double paid = creep.bounty * (owner.items.equipped(ROADMAP) ? owner.settings.roadmapMultiplier() : 1);
-        owner.earn(paid);
-        return paid;
+        if (creep.bounty == 0) return 0;
+        double reward = creep.bounty * (lane.roadmapActive ? content.balance().items().roadmapMultiplier() : 1);
+        double share = reward / count(team);
+        for (Member player : members.values()) if (player.team == team) player.earn(share);
+        return share;
     }
 
     private void recordShot(int team, Creep creep, double paid) {
@@ -2073,7 +2075,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean frozen,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean obsidian,
-                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean marked,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int marked,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean golden,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int gilding,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int corrosion,
@@ -2154,7 +2156,7 @@ final class TowerDefense {
                         c.unit, c.child != 0, c.wall != null || c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
                         c.napalm == null ? 0 : c.napalm.count,
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
-                        DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
+                        DefenseAlchemy.markCount(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
                         tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.echo,

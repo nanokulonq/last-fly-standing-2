@@ -45,7 +45,7 @@ export function itemDescription(item: Item, s: Settings) {
     case 'LOGIC': return t`For ${s.logicDuration}s, each shot of your tower deals ×${s.logicMultiplier} damage with a ${s.logicChance}% chance and none otherwise. Cooldown ${s.logicCooldown}s.`;
     case 'KEYCLOAK': return t`Lock the shared doors. They take no damage for ${s.keycloakDuration}s. Cooldown ${s.keycloakCooldown}s.`;
     case 'STELE': return t`Block an empty stretch of road. Enemies must destroy the stele to pass. ${s.steleHp} HP. Cooldown ${s.steleCooldown}s.`;
-    case 'ROADMAP': return t`Applies when dragged into an active slot and occupies it for the whole match. Cuts the shared doors to ${s.roadmapHp} HP and multiplies your kill gold by ${s.roadmapMultiplier}.`;
+    case 'ROADMAP': return t`Only one player per team can equip this for the rest of the match. Caps door HP at ${s.roadmapHp} once and multiplies the team's kill rewards by ${s.roadmapMultiplier}.`;
     case 'EXCHANGE': return t('Spin the reel and swap this item for a random unclaimed reward in your backpack.');
     case 'PLATING': return t`Restore ${s.platingHp} HP to the shared doors every ${s.platingInterval}s.`;
     case 'CIGAR': return t`Fill your map with smoke. All enemies on it are slowed by ${s.cigarSlow}% for ${s.cigarDuration}s. Cooldown ${s.cigarCooldown}s.`;
@@ -62,18 +62,27 @@ export function itemKind(item: Item) {
 }
 
 type Props = { room: DefenseRoom; me: Player; aim: ItemAim | null; cancel: () => void };
+function teamHasRoadmap(room: DefenseRoom, team: number) {
+  return room.players.some(p => p.team === team && p.inventory.slice(0, 3).includes('ROADMAP'));
+}
+
 export function Inventory({ room, me, aim, cancel, activate }: Props & { activate: (slot: number) => void }) {
   const drag = useRef<{ slot: number; item: Item } | null>(null);
   const [over, setOver] = useState(-1);
   const [hover, setHover] = useState(-1);
   const tick = useDefense(s => s.tick);
   const hovered = me.inventory[hover];
+  const roadmapActive = teamHasRoadmap(room, me.team);
   const spinning = me.spin && tick < me.spin.until ? me.spin.item : null;
   function slotButton(stored: Item | null, i: number) {
     // Keep the prize secret and in place until the reel stops.
     const secret = stored !== null && stored === spinning;
     const item = secret ? null : stored;
     const fixed = secret || item === 'ROADMAP' && i < 3;
+    function canDrop(source: typeof drag.current) {
+      if (!source || fixed || source.slot === i) return false;
+      return !roadmapActive || !(source.item === 'ROADMAP' && i < 3 || item === 'ROADMAP' && source.slot < 3);
+    }
     const key = itemKeys[i];
     const locked = item && me.locked?.includes(item);
     const cooldown = item ? Math.ceil(((me.cooldowns?.[item] ?? 0) - tick) / 60) : 0;
@@ -89,13 +98,13 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
         e.dataTransfer.setData('text/plain', item);
         setHover(-1);
       }}
-      onDragOver={e => { if (drag.current && !fixed) { e.preventDefault(); setOver(i); } }}
+      onDragOver={e => { if (canDrop(drag.current)) { e.preventDefault(); setOver(i); } }}
       onDragLeave={() => setOver(-1)}
       onDragEnd={() => { drag.current = null; setOver(-1); }}
       onDrop={e => {
         e.preventDefault();
         const source = drag.current;
-        if (source && source.slot !== i && !fixed)
+        if (source && canDrop(source))
           send({ type: 'moveItem', epoch: room.epoch, ...source, to: i, other: item ?? '' });
         setOver(-1);
       }}
@@ -115,7 +124,8 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
     {hovered && hovered !== spinning && !drag.current && <div role="tooltip" className="td-item-tip">
       <strong>{itemName(hovered)} · {itemKind(hovered)}</strong>
       {itemDescription(hovered, room.rules.balance.items)}
-      {hovered === 'ROADMAP' ? hover >= 3 && <em>{t('Drag to Z, X or C to apply. This cannot be undone.')}</em>
+      {hovered === 'ROADMAP' ? hover >= 3 && <em>{roadmapActive ? t('Your team already has a 1C roadmap equipped.')
+        : t('Drag to Z, X or C to apply. This cannot be undone.')}</em>
         : hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
         : me.locked?.includes(hovered) && <em>{t('Available next wave')}</em>}
     </div>}
@@ -135,7 +145,8 @@ export function RewardPicker({ room, me }: Pick<Props, 'room' | 'me'>) {
       <div>{me.offer?.map(item => <button key={item} disabled={full || item === 'ROADMAP' && packed}
         onClick={() => send({ type: 'chooseItem', item, epoch: room.epoch })}>
         <img src={itemArt(item)} alt=""/><span>{itemKind(item)}</span><strong>{itemName(item)}</strong>
-        <small>{itemDescription(item, room.rules.balance.items)}</small>
+        <small>{item === 'ROADMAP' && teamHasRoadmap(room, me.team) ? t('Your team already has a 1C roadmap equipped.')
+          : itemDescription(item, room.rules.balance.items)}</small>
       </button>)}</div>
     </>}
   </section>;
