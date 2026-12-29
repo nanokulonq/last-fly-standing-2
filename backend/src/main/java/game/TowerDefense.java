@@ -203,7 +203,7 @@ final class TowerDefense {
         private final History history;
         private final GreedyMentor mentor;
         int reviveAt, ghostUntil;
-        final int id, wave, routeIndex, child;
+        final int id, wave, group, routeIndex, child;
         final double bounty;
         double hp;
         int attackAt, segment;
@@ -232,15 +232,16 @@ final class TowerDefense {
         double x, y;
 
         Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty) {
-            this(type, tick, route, id, wave, bounty, 0, null, ROUTES.indexOf(route));
+            this(type, tick, route, id, wave, 0, bounty, 0, null, ROUTES.indexOf(route));
         }
 
-        private Creep(Enemy type, int tick, List<Knot> route, int id, int wave, double bounty, int child,
+        private Creep(Enemy type, int tick, List<Knot> route, int id, int wave, int group, double bounty, int child,
                       Summon summon, int routeIndex) {
             this.summon = summon;
             this.id = id;
             this.child = child;
             this.wave = wave;
+            this.group = group;
             this.bounty = bounty;
             this.route = route;
             this.routeIndex = routeIndex;
@@ -259,7 +260,7 @@ final class TowerDefense {
         // Keep the original wave definition for snapshots, even for airborne units.
         private Creep(Creep parent, int tick, int id, VadimUnit unit) {
             this(parent.type, tick, unit == VadimUnit.DRONE ? parent.flightPath() : parent.route,
-                    id, parent.wave, 0, 0, null, parent.routeIndex);
+                    id, parent.wave, parent.group, 0, 0, null, parent.routeIndex);
             this.unit = unit;
             extra = parent.extra;
             x = parent.x;
@@ -277,7 +278,7 @@ final class TowerDefense {
         }
 
         private Creep ghost(int tick, int id) {
-            Creep copy = new Creep(type, tick, flightPath(), id, wave, 0, 0, null, routeIndex);
+            Creep copy = new Creep(type, tick, flightPath(), id, wave, group, 0, 0, null, routeIndex);
             copy.ghostUntil = tick + 3 * 60;
             return copy;
         }
@@ -289,7 +290,7 @@ final class TowerDefense {
         }
 
         Creep offspring(int tick, int id, int index) {
-            Creep copy = new Creep(type, tick, route, id, wave, 0, index, null, routeIndex);
+            Creep copy = new Creep(type, tick, route, id, wave, group, 0, index, null, routeIndex);
             copy.extra = extra;
             copy.travelTenths = travelTenths;
             copy.segment = segment;
@@ -551,6 +552,7 @@ final class TowerDefense {
         // Includes slots reserved for the children of living Arthurs.
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
+        int group, pairsInGroup;
         final BitSet ghostSlots = new BitSet();
         boolean doubleNext, doubled, roadmapActive;
         int lockUntil, smokeUntil, nextWall;
@@ -621,7 +623,7 @@ final class TowerDefense {
             doubleNext = false;
             waveSize = wave.killCount() * (doubled ? 2 : 1);
             if (wave.boss()) bossKillsLeft.put(number, waveSize);
-            kills = spawned = 0;
+            kills = spawned = group = pairsInGroup = 0;
             nextPairAt = tick;
             for (Turret turret : towers) if (turret != null) turret.fireHits.clear();
             compact(false);
@@ -671,24 +673,34 @@ final class TowerDefense {
             launches.add(fallen.echo(tick, nextId++));
         }
 
-        void release(int tick, int wave, Wave definition, double bounty) {
-            if (tick < nextPairAt || spawned >= definition.size()) return;
+        boolean finished(Wave wave) {
+            return group == wave.groups().size() - 1 && pairsInGroup == wave.groups().get(group).countPerDoor();
+        }
+
+        void release(int tick, int wave, Wave definition, double baseBounty) {
+            if (tick < nextPairAt || finished(definition)) return;
+            int next = pairsInGroup == definition.groups().get(group).countPerDoor() ? group + 1 : group;
+            EnemyGroup batch = definition.groups().get(next);
             // Reserve enough slots for every possible split, even through later waves.
             int count = ROUTES.size() * (doubled ? 2 : 1);
-            int slots = count * Math.max(1, definition.enemy().offspring());
+            int slots = count * Math.max(1, batch.enemy().offspring());
             if (occupiedSlots + slots > CAPACITY) return;
+            if (group != next) {
+                group = next;
+                pairsInGroup = 0;
+            }
             occupiedSlots += slots;
             makeRoom(count);
-            for (var route : ROUTES) {
-                enemies[size++] = new Creep(definition.enemy(), tick, route, nextId++, wave, bounty);
-                spawned++;
+            for (int i = 0; i < count; i++) {
+                int route = i % ROUTES.size();
+                boolean extra = i >= ROUTES.size();
+                double bounty = extra ? 0 : baseBounty * batch.goldMultiplier();
+                var creep = new Creep(batch.enemy(), tick, ROUTES.get(route), nextId++, wave, group, bounty, 0, null, route);
+                creep.extra = extra;
+                enemies[size++] = creep;
             }
-            if (doubled) for (var route : ROUTES) {
-                var extra = new Creep(definition.enemy(), tick, route, nextId++, wave, 0);
-                extra.extra = true;
-                enemies[size++] = extra;
-            }
-            nextPairAt = tick + definition.intervalTicks();
+            spawned += ROUTES.size();
+            nextPairAt = tick + (++pairsInGroup == batch.countPerDoor() ? GROUP_GAP_TICKS : batch.intervalTicks());
         }
 
         // Compact only after combat so a multi-target attack never changes slots mid-hit.
@@ -708,7 +720,7 @@ final class TowerDefense {
     int host, epoch, tick, wave, spawnAt;
     private int waveEndsAt, waveSize;
     private Wave currentWave;
-    private double bounty;
+    private double baseBounty;
     boolean dirty;
     final List<Shot> shots = new ArrayList<>();
 
@@ -1055,13 +1067,13 @@ final class TowerDefense {
         if (!(m.items.ready(slot, expected, tick) instanceof Element element)
                 || !(x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT)) throw invalid();
         var stats = content.balance().elementals().get(element);
-        double hp = stats.hpMultiplier() * currentWave.enemy().hp();
+        Lane lane = lanes[m.team];
+        double hp = stats.hpMultiplier() * currentWave.groups().get(spawnAt == 0 ? lane.group : 0).enemy().hp();
         var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
                 Math.hypot(path.getFirst().x() - x, path.getFirst().y() - y))).orElseThrow();
-        Lane lane = lanes[m.team];
         var summon = new Summon(id, element, hp, hp * content.balance().armorPercent() / 100);
-        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, summon, ROUTES.indexOf(route)));
+        lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, 0, summon, ROUTES.indexOf(route)));
         m.items.slots[slot] = null;
         m.summoned.add(element);
         dirty = true;
@@ -1220,7 +1232,7 @@ final class TowerDefense {
         }
         if (starting) {
             wave++;
-            bounty = currentWave.killBounty(wave, content.balance());
+            baseBounty = content.balance().enemyGold() * Math.pow(1.10, wave - 1);
             waveSize = currentWave.killCount();
             for (Lane lane : lanes) if (lane.hp > 0) lane.beginWave(tick, wave, currentWave);
             for (Member m : members.values()) if (active(m)) {
@@ -1235,7 +1247,11 @@ final class TowerDefense {
         for (int i = 0; i < TEAMS; i++) {
             Lane lane = lanes[i];
             if (lane.hp <= 0) continue;
-            if (spawnAt == 0 && waveEndsAt == 0) lane.release(tick, wave, currentWave, bounty);
+            if (spawnAt == 0 && waveEndsAt == 0) {
+                int previous = lane.group;
+                lane.release(tick, wave, currentWave, baseBounty);
+                if (previous != lane.group) dirty = true;
+            }
             if (tick >= lane.nextPhase) {
                 DefenseResonance.refresh(lane, content.balance(), tick);
                 dirty = true;
@@ -2006,7 +2022,7 @@ final class TowerDefense {
         for (Lane lane : lanes) {
             if (lane.hp <= 0) continue;
             alive = true;
-            if (lane.spawned < currentWave.size()) {
+            if (spawnAt == 0 && !lane.finished(currentWave)) {
                 allSpawned = false;
                 pendingSpecial |= currentWave.boss() || lane.doubled;
             }
@@ -2052,6 +2068,7 @@ final class TowerDefense {
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int logicUntil,
                     @JsonInclude(JsonInclude.Include.NON_DEFAULT) int movedAt) {}
     record Area(int hp, int kills, int waveSize, List<Building> towers,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) int group,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean doubleNext,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Cast> casts,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseBeer.Bottle> beer,
@@ -2063,6 +2080,7 @@ final class TowerDefense {
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
     record Target(int team, int id, int wave, int route, double x, double y, double hp,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int group,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Summon summon,
                   @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Element, Integer> resistance,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer laserCell,
@@ -2126,7 +2144,8 @@ final class TowerDefense {
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseElementals.Surge> surges) {}
     record MatchStats(int id, String name, int team, double damageDealt, double goldEarned, int catches, int fishingChances) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
-                    int wave, int waveSize, int spawnAt, int waveEndsAt, boolean bossWave, double fishGold, Enemy enemy, Map<Integer, Enemy> enemyTypes,
+                    int wave, int waveSize, int spawnAt, int waveEndsAt, boolean bossWave, double fishGold, Enemy enemy,
+                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) int additionalGroups, Map<String, Enemy> enemyTypes,
                     MapRules rules, List<Player> players, List<Area> areas, Frame frame,
                     MusicPlayback.State music, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<MatchStats> matchResults) {}
 
@@ -2150,7 +2169,7 @@ final class TowerDefense {
                 Creep c = lanes[i].enemies[slot];
                 if (c == null) continue;
                 Rewind rewind = c.mentor != null ? c.mentor.jump : c.history == null ? null : c.history.rewind;
-                enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp, c.summon,
+                enemies.add(new Target(i, c.id, c.wave, c.routeIndex, c.x, c.y, c.hp, c.group, c.summon,
                         c.mentor == null ? null : c.mentor.activeResistance(tick),
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.unit, c.child != 0, c.wall != null || c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
@@ -2166,16 +2185,21 @@ final class TowerDefense {
         return new Frame("defense", epoch, tick, actors, enemies, snapshot ? List.of() : List.copyOf(shots), zones, jets, surges);
     }
 
+    private static String typeKey(int wave, int group) {
+        return group == 0 ? Integer.toString(wave) : wave + ":" + group;
+    }
+
     Snapshot snapshot(String code) {
         return snapshot(code, null);
     }
 
     Snapshot snapshot(String code, MusicPlayback.State music) {
         List<Area> areas = new ArrayList<>();
-        Map<Integer, Enemy> enemyTypes = new HashMap<>();
+        Map<String, Enemy> enemyTypes = new HashMap<>();
         for (int team = 0; team < lanes.length; team++) {
             Lane lane = lanes[team];
-            for (Creep creep : lane.enemies) if (creep != null && creep.summon == null) enemyTypes.put(creep.wave, creep.type);
+            for (Creep creep : lane.enemies) if (creep != null && creep.summon == null && (spawnAt != 0 || creep.wave != wave))
+                enemyTypes.put(typeKey(creep.wave, creep.group), creep.type);
             List<Building> built = new ArrayList<>();
             for (int i = 0; i < lane.towers.length; i++) {
                 Turret turret = lane.towers[i];
@@ -2186,16 +2210,19 @@ final class TowerDefense {
                         turret.pendingPools > 0 ? 10 : turret.metal, turret.injectionUntil,
                         turret.logicUntil, turret.movedAt != 0 && tick - turret.movedAt < 60 ? turret.movedAt : 0));
             }
-            areas.add(new Area(lane.hp, lane.kills, lane.waveSize, built, lane.doubleNext, List.copyOf(lane.casts),
+            areas.add(new Area(lane.hp, lane.kills, lane.waveSize, built, spawnAt == 0 ? lane.group : 0, lane.doubleNext, List.copyOf(lane.casts),
                     lane.beer.snapshot(),
                     lane.lockUntil > tick ? lane.lockUntil : 0, lane.smokeUntil > tick ? lane.smokeUntil : 0,
                     lane.walls.stream().map(w -> new Wall(w.id, w.x, w.y, w.hp, w.maxHp)).toList(),
                     lane.elementals.swords(), lane.elementals.portals()));
         }
-        if (spawnAt == 0 && currentWave != null) enemyTypes.put(wave, currentWave.enemy());
+        int additional = currentWave == null ? 0 : currentWave.groups().size() - 1;
+        if (spawnAt == 0 && currentWave != null) enemyTypes.put(typeKey(wave, 0), currentWave.enemy());
+        for (int i = 1; i <= additional; i++)
+            enemyTypes.put(typeKey(spawnAt == 0 ? wave : wave + 1, i), currentWave.groups().get(i).enemy());
         return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,
                 currentWave != null && currentWave.boss(), DefenseFishing.reward(wave),
-                currentWave == null ? null : currentWave.enemy(), enemyTypes, content.rules(),
+                currentWave == null ? null : currentWave.enemy(), additional, enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.online, m.team, m.gold,
                         active(m) ? m.interest() : 0, m.flyClass, m.charges, m.orbPurchases,
                         m.unlocked.clone(), m.summoned.clone(), Arrays.asList(m.items.slots.clone()),

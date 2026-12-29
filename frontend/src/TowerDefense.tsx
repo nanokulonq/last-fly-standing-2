@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { enemyKey, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
@@ -287,7 +287,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
-  const enemy = room.enemy?.element;
+  const group = (active ? area : room.areas.find(a => a.hp > 0))?.group ?? 0;
+  const waveNumber = room.spawnAt ? room.wave + 1 : room.wave;
+  const currentEnemy = group ? room.enemyTypes[enemyKey(waveNumber, group)] : room.enemy;
+  const enemy = currentEnemy?.element;
   const matchup = (element: Element) => element === 'NEUTRAL' ? .5 : !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
   const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
@@ -355,10 +358,19 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
             {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
           </div>
-          {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
-            {room.enemy.element !== 'NONE' && <Emblem element={room.enemy.element}/>}
-            {room.bossWave && <b>{t('Boss')} · </b>}{t(room.enemy.label)} · {t(enemyElements[room.enemy.element].name)}
+          {currentEnemy && <span className="td-wave" style={{ color: badgeColor(currentEnemy.element) }}>
+            {currentEnemy.element !== 'NONE' && <Emblem element={currentEnemy.element}/>}
+            <span>{room.bossWave && <b>{t('Boss')} · </b>}
+              {!!room.additionalGroups && <b>{group + 1}/{room.additionalGroups + 1} · </b>}
+              {t(currentEnemy.label)} · {t(enemyElements[currentEnemy.element].name)}
+            </span>
           </span>}
+          {!!room.additionalGroups && room.spawnAt > 0 && <div className="td-wave-order">
+            {Array.from({ length: room.additionalGroups }, (_, i) => {
+              const next = room.enemyTypes[enemyKey(waveNumber, i + 1)];
+              return <span key={i} style={{ color: badgeColor(next.element) }}>{i + 2}. {t(next.label)}</span>;
+            })}
+          </div>}
           {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
             <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
             {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}

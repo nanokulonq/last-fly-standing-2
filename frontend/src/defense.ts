@@ -186,10 +186,12 @@ export const enemyModels: Record<WaveDefinition['enemyType'], string> = {
   NSVI_ZHABYCH: 'NSVI Zhabych',
 };
 
-export type WaveDefinition = {
+export type EnemyGroup = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
-  boss: boolean; countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
+  countPerDoor: number; speed: number; spawnIntervalSeconds: number; hpMultiplier: number; goldMultiplier: number;
 };
+export type WaveDefinition = EnemyGroup & { boss: boolean; additionalEnemies?: EnemyGroup[] };
+export const enemyKey = (wave: number, group = 0) => group ? `${wave}:${group}` : wave;
 type SavedDefense = { balance: DefenseBalance; waves: WaveDefinition[] };
 export const useBalance = create<{ saved: SavedDefense | null; pending: boolean; failed: boolean }>(
   () => ({ saved: null, pending: false, failed: false }));
@@ -201,7 +203,7 @@ export type DefenseFrame = {
   surges?: (Point & { team: number; id: number; direction: number; radius: number; until: number })[];
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
-  enemies: (Point & { team: number; id: number; wave: number; route: number; hp: number; burning?: boolean; napalm?: number; obsidian?: boolean; marked?: 1 | 2; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
+  enemies: (Point & { team: number; id: number; wave: number; group?: number; route: number; hp: number; burning?: boolean; napalm?: number; obsidian?: boolean; marked?: 1 | 2; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
     driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
@@ -215,7 +217,8 @@ export type DefenseRoom = {
   code: string; host: number; state: 'LOBBY' | 'PLAYING' | 'DEFEAT'; epoch: number; training: boolean;
   bossWave: boolean; wave: number; waveSize: number; spawnAt: number; waveEndsAt: number; fishGold: number; frame: DefenseFrame;
   enemy: EnemyType | null;
-  enemyTypes: Record<number, EnemyType>;
+  additionalGroups?: number;
+  enemyTypes: Record<string, EnemyType>;
   matchResults?: { id: number; name: string; team: number; damageDealt: number; goldEarned: number;
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
@@ -225,7 +228,7 @@ export type DefenseRoom = {
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
     locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { hp: number; kills: number; waveSize: number; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
+  areas: { hp: number; kills: number; waveSize: number; group?: number; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];

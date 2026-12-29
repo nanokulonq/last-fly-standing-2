@@ -133,14 +133,20 @@
 .td-wave-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 .td-wave-toolbar button { min-height: 36px; padding: 6px 12px; color: var(--lime); }
 .td-wave-list { overflow: auto; overscroll-behavior: contain; scrollbar-color: #58674d transparent; }
-.td-wave-head, .td-wave-row { display: grid; grid-template-columns: 50px 1.65fr 1.75fr 1fr 1fr 1.15fr 1fr 1fr 44px 34px; gap: 8px; align-items: center; padding: 6px; }
+.td-wave-head, .td-wave-enemy { display: grid; grid-template-columns: 1.85fr 1.65fr 1fr 1fr 1.15fr 1fr 1fr 34px; gap: 8px; align-items: center; padding: 6px; }
 .td-wave-row input[type=checkbox] { appearance: auto; accent-color: var(--lime); width: 21px; height: 21px; margin: auto; cursor: pointer; }
 .td-item-settings strong { display: flex; align-items: center; gap: 10px; color: var(--lime); }
 .td-item-settings img { width: 38px; }
 .td-item-settings > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; align-items: end; }
-.td-wave-head span:first-child { text-align: center; }
+.td-wave-title, .td-wave-add { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
+.td-wave-title { background: #ffffff06; }
+.td-wave-title .td-boss-toggle { display: flex; align-items: center; cursor: pointer; margin-left: auto; }
+.td-wave-add small { font-size: 12px; color: #b7c5ad; }
+.td-wave-row .td-wave-add button { padding: 0 8px; color: var(--lime); font-size: 13px; font-weight: 700; }
+.td-wave-row .td-wave-add button:hover:enabled { color: var(--lime); background: #35482b; }
 .td-wave-head { position: sticky; top: 0; z-index: 1; background: var(--panel); font-size: 13px; color: #c1ceb8; }
-.td-wave-row { border-top: 1px solid #354230; }
+.td-wave-row { border-top: 1px solid #46583c; padding-bottom: 5px; }
+.td-wave-enemy + .td-wave-enemy { border-top: 1px dashed #3c4937; }
 .td-wave-row:focus-within { background: #283426; }
 .td-wave-row[data-drag="source"] { background: #394d2b; }
 .td-wave-row[data-drag="before"] { box-shadow: inset 0 3px var(--lime); }
@@ -206,15 +212,16 @@
 }
 @media (max-width: 900px) {
   .td-wave-head { display: none; }
-  .td-wave-row { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; padding: 10px 4px; }
-  .td-wave-row .td-wave-handle { grid-column: 1; grid-row: 1 / 3; align-self: center; flex-direction: column; height: 64px; }
-  .td-wave-row label { grid-column: span 2; font-size: 12px; }
-  .td-wave-row label:has(input[name$="Multiplier"]) { grid-column: span 3; }
-  .td-wave-row label span { display: block; }
-  .td-wave-row label:has(select) span { display: none; }
-  .td-wave-row label:has(select) { grid-column: 2 / 6; }
-  .td-wave-row button:last-child { grid-column: 6; grid-row: 1 / 3; align-self: center; }
+  .td-wave-enemy { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; padding: 10px 4px; }
+  .td-wave-enemy label { grid-column: span 2; font-size: 12px; }
+  .td-wave-enemy label:has(input[name$="Multiplier"]) { grid-column: span 3; }
+  .td-wave-enemy label span { display: block; }
+  .td-wave-enemy label:has(select) span { display: none; }
+  .td-wave-enemy label:has(select) { grid-column: 1 / 6; }
+  .td-wave-enemy button { grid-column: 6; grid-row: 1 / 3; align-self: center; }
   .td-wave-row :is(input, select) { padding: 4px; }
+  .td-wave-add { flex-wrap: wrap; gap: 4px; }
+  .td-wave-add small { padding-left: 8px; }
   .td-wave-toolbar { font-size: 13px; }
 }
 @media (max-height: 560px) {
@@ -292,6 +299,7 @@
 .td-life { color: #ffaba2; white-space: nowrap; font-size: .92em; }
 .td-wave { display: flex; align-items: center; gap: 5px; font-size: .94em; }
 .td-wave svg { flex: none; }
+.td-wave-order { display: grid; gap: 3px; max-height: 12vh; overflow-y: auto; pointer-events: auto; font-size: .9em; scrollbar-width: thin; }
 .td-score { display: grid; gap: 3px; border-top: 1px solid #415348; padding-top: 6px; color: #c0d0c3; font-size: .94em; }
 .td-score.cleared .td-stat:last-child { color: var(--lime); font-weight: 700; }
 .td-score.cleared .td-stat:last-child::before { content: '✓'; }

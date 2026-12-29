@@ -13,13 +13,15 @@ test('moving to a numbered slot shifts intervening waves and retains row identit
 
 test('wave drop respects scroll offset, sticky header, compact layout and leaving the list', () => {
   const bounds = { top: 100, bottom: 400, left: 40, right: 750 };
-  const drop = (y, x = 70) => waveDrop(x, y, bounds, 30, { top: 30, height: 50 }, 12);
+  const drop = (y, x = 70) => waveDrop(x, y, bounds, 30, [80, 130, 180, 230, 330, 380, 430]);
   assert.deepEqual(drop(250), { index: 4, scroll: 0 });
   assert.equal(drop(110).index, 2);
   assert.ok(drop(110).scroll < 0);
   assert.ok(drop(395).scroll > 0);
   assert.deepEqual(drop(300, 30), { index: -1, scroll: 0 });
   assert.deepEqual(drop(405), { index: -1, scroll: 0 });
-  assert.equal(waveDrop(70, 260, bounds, 0, { top: 100, height: 168 }, 4).index, 0);
-  assert.equal(waveDrop(70, 270, bounds, 0, { top: 100, height: 168 }, 4).index, 1);
+  assert.equal(drop(320).index, 4);
+  assert.equal(drop(330).index, 5);
+  assert.equal(waveDrop(70, 260, bounds, 0, [268, 604, 772]).index, 0);
+  assert.equal(waveDrop(70, 270, bounds, 0, [268, 604, 772]).index, 1);
 });

@@ -140,7 +140,7 @@ class DefenseFireTest {
         var db = new AuthDatabase(file);
         var admin = new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE);
         var defaults = DefenseBalance.DEFAULT;
-        var timurWave = new DefenseWaves.Definition(1, EnemyType.TIMUR, Element.NONE, 120, 1, 1.5, 2, true);
+        var timurWave = new DefenseWaves.Definition(new DefenseWaves.Group(1, EnemyType.TIMUR, Element.NONE, 120, 1, 1.5, 2), true, List.of());
         var game = new TowerDefense(db.initialDefenseSettings.content());
         game.join(1, "Player");
         game.chooseClass(1, "PYROMANCER");
@@ -160,7 +160,7 @@ class DefenseFireTest {
             assertThrows(AuthFailure.class, () -> db.saveDefenseSettings(local, settings).block());
             assertEquals(DefenseBalance.DEFAULT, db.defenseSettings().block().balance());
             var initial = new DefenseSettings(defaults, List.of(
-                    new DefenseWaves.Definition(2, EnemyType.MENTOR, Element.WATER, 100, 1, 1, 1, false), timurWave));
+                    new DefenseWaves.Definition(new DefenseWaves.Group(2, EnemyType.MENTOR, Element.WATER, 100, 1, 1, 1), false, List.of()), timurWave));
             db.saveDefenseSettings(admin, initial).block();
             game.start(1, db.defenseSettings().block().content());
             db.saveDefenseSettings(admin, settings).block();

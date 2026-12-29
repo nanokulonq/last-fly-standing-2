@@ -247,6 +247,7 @@ async function checkTowerBalance() {
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
+    await checkMixedWave(editor, original);
     await checkArthur(editor, original);
     await checkVadim(editor, original);
     await checkRita(editor, original);
@@ -260,6 +261,32 @@ async function checkTowerBalance() {
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkMixedWave(editor, original) {
+  const second = { enemyType: 'DIMA', element: 'FIRE', countPerDoor: 1, speed: 200,
+    spawnIntervalSeconds: .25, hpMultiplier: 3, goldMultiplier: 2 };
+  const waves = [{ ...original.waves[0], countPerDoor: 1, spawnIntervalSeconds: 2, additionalEnemies: [second] }];
+  assert.deepEqual((await balanceRequest(editor, { ...original, waves })).settings.waves, waves);
+  assert.deepEqual((await balanceRequest(editor)).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'start' });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const start = host.room.spawnAt;
+  assert.equal(host.room.waveSize, 4);
+  assert.equal(host.room.enemyTypes['1:1'].model, 'DIMA');
+  await host.wait(c => c.room.areas[0].group === 1);
+  assert.equal(host.room.waveEndsAt, start + 60 + 15 * 60);
+  const spectator = await join(host);
+  const { frame, enemyTypes } = spectator.room;
+  assert.deepEqual(frame.enemies.map(e => e.group), [undefined, undefined, 1, 1]);
+  assert.deepEqual(frame.enemies.map(e => e.hp), [75, 75, 225, 225]);
+  assert.equal(enemyTypes[1].model, 'ANDREY');
+  assert.equal(enemyTypes['1:1'].element, 'FIRE');
+  await spectator.close();
+  await host.close();
 }
 
 async function checkElementalSkills(editor, original) {

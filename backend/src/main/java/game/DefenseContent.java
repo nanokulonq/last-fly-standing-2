@@ -115,17 +115,25 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     record Enemy(String model, String label, Element element, double hp, double speed, int damage, int attackTicks) {
         int offspring() { return model.equals(EnemyType.ARTHUR.name()) ? 3 : 0; }
     }
-    record Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier, boolean boss) {
+    static final int GROUP_GAP_TICKS = 60;
+
+    record EnemyGroup(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier) {
+        int killCount() { return countPerDoor * ROUTES.size() * (1 + enemy.offspring()); }
+    }
+
+    record Wave(List<EnemyGroup> groups, boolean boss) {
+        Wave { groups = List.copyOf(groups); }
+
+        Wave(Enemy enemy, int countPerDoor, int intervalTicks, double goldMultiplier, boolean boss) {
+            this(List.of(new EnemyGroup(enemy, countPerDoor, intervalTicks, goldMultiplier)), boss);
+        }
+
         Wave(Enemy enemy, int countPerDoor, int intervalTicks) {
             this(enemy, countPerDoor, intervalTicks, 1, false);
         }
 
-        double killBounty(int number, DefenseBalance balance) {
-            return balance.enemyGold() * Math.pow(1.10, number - 1) * goldMultiplier;
-        }
-
-        int size() { return countPerDoor * ROUTES.size(); }
-        int killCount() { return size() * (1 + enemy.offspring()); }
+        Enemy enemy() { return groups.getFirst().enemy(); }
+        int killCount() { return groups.stream().mapToInt(EnemyGroup::killCount).sum(); }
     }
 
     enum EnemyType {

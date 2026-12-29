@@ -1,10 +1,13 @@
 package game;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static game.DefenseContent.*;
@@ -17,23 +20,59 @@ final class DefenseWaves {
     // Bound per-area enemy slots, targeting work and frame size independently of rotation length.
     static final int MAX_PER_DOOR = 256;
 
+    // Keep the first group flat so existing SQLite rows and files need no migration.
     @JsonDeserialize(builder = Definition.Builder.class)
-    record Definition(int countPerDoor, EnemyType enemyType, Element element, double speed, double spawnIntervalSeconds,
-                      double hpMultiplier, double goldMultiplier, boolean boss) {
-        // Old files and SQLite rotations can omit either multiplier. Explicit nulls remain invalid.
-        static final class Builder {
-            public int countPerDoor;
+    record Definition(@JsonUnwrapped Group first, boolean boss,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Group> additionalEnemies) {
+        static final class Builder extends Fields {
             public boolean boss;
-            public EnemyType enemyType;
-            public Element element;
-            public double speed, spawnIntervalSeconds, hpMultiplier = 1, goldMultiplier = 1;
+            public List<Group> additionalEnemies = List.of();
 
             public Definition build() {
-                return new Definition(countPerDoor, enemyType, element, speed, spawnIntervalSeconds, hpMultiplier, goldMultiplier, boss);
+                return new Definition(group(), boss, additionalEnemies);
             }
         }
 
         Definition {
+            additionalEnemies = List.copyOf(additionalEnemies);
+            long count = first.countPerDoor();
+            long ticks = first.releaseTicks();
+            for (Group group : additionalEnemies) {
+                count += group.countPerDoor();
+                ticks += GROUP_GAP_TICKS + group.releaseTicks();
+            }
+            if (count > MAX_PER_DOOR || ticks > Integer.MAX_VALUE)
+                throw new IllegalArgumentException("Invalid total wave size or duration");
+        }
+
+        Wave wave(int number, DefenseBalance balance) {
+            var groups = new ArrayList<EnemyGroup>();
+            groups.add(first.resolve(number, balance));
+            for (Group group : additionalEnemies) groups.add(group.resolve(number, balance));
+            return new Wave(groups, boss);
+        }
+    }
+
+    // Old files and SQLite rotations can omit either multiplier. Explicit nulls remain invalid.
+    static class Fields {
+        public int countPerDoor;
+        public EnemyType enemyType;
+        public Element element;
+        public double speed, spawnIntervalSeconds, hpMultiplier = 1, goldMultiplier = 1;
+
+        Group group() {
+            return new Group(countPerDoor, enemyType, element, speed, spawnIntervalSeconds, hpMultiplier, goldMultiplier);
+        }
+    }
+
+    @JsonDeserialize(builder = Group.Builder.class)
+    record Group(int countPerDoor, EnemyType enemyType, Element element, double speed, double spawnIntervalSeconds,
+                 double hpMultiplier, double goldMultiplier) {
+        static final class Builder extends Fields {
+            public Group build() { return group(); }
+        }
+
+        Group {
             if (countPerDoor < 1 || countPerDoor > MAX_PER_DOOR)
                 throw new IllegalArgumentException("countPerDoor must be between 1 and " + MAX_PER_DOOR);
             if (enemyType == null || element == null || element == Element.PHYSICAL || element == Element.NEUTRAL)
@@ -46,9 +85,11 @@ final class DefenseWaves {
                 throw new IllegalArgumentException("spawnIntervalSeconds must allow at least one tick and fit the wave clock");
         }
 
-        Wave wave(int number, DefenseBalance balance) {
-            return new Wave(enemyType.enemy(element, number, speed, balance, hpMultiplier), countPerDoor,
-                    (int) Math.round(spawnIntervalSeconds / Engine.DT), goldMultiplier, boss);
+        long releaseTicks() { return (countPerDoor - 1L) * Math.round(spawnIntervalSeconds / Engine.DT); }
+
+        EnemyGroup resolve(int number, DefenseBalance balance) {
+            return new EnemyGroup(enemyType.enemy(element, number, speed, balance, hpMultiplier), countPerDoor,
+                    (int) Math.round(spawnIntervalSeconds / Engine.DT), goldMultiplier);
         }
     }
 

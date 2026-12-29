@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
+import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
@@ -23,8 +23,8 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
 const BOSS_SIZE = 2.25;
-// Drones need a separate rig but share their positive wave's element and lifetime.
-const poolKey = (enemy: Enemy) => enemy.summon?.element ?? (enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave);
+// Each group has its own artwork. A drone needs a separate rig from its parent.
+const poolKey = (enemy: Enemy) => enemy.summon?.element ?? enemyKey(enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave, enemy.group);
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
@@ -111,7 +111,7 @@ export class AreaView extends Container {
   readonly walks = new Map<number, DefenseWalk>();
   readonly enemies = new Map<number, Enemy>();
   readonly knives = new Map<number, Knives>();
-  private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
+  private readonly pools = new Map<number | string, { wave: number; rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
   readonly structures = new Container();
@@ -158,20 +158,21 @@ export class AreaView extends Container {
       const wave = poolKey(enemy);
       const pool = this.pools.get(wave);
       if (pool) pool.live++;
-      else this.pools.set(wave, { rigs: [], used: 0, live: 1 });
+      else this.pools.set(wave, { wave: enemy.wave, rigs: [], used: 0, live: 1 });
     }
     // Retain at most one rig per survivor. A later split can grow the pool again.
-    for (const [wave, pool] of this.pools) if (wave !== activeWave) {
+    for (const [wave, pool] of this.pools) if (!activeWave || pool.wave !== activeWave) {
       while (pool.rigs.length > pool.live) pool.rigs.pop()!.destroy({ children: true });
       if (!pool.live) this.pools.delete(wave);
     }
     this.hits.clear();
   }
 
-  enemyRig(wave: number | Element, type: EnemyArt) {
+  enemyRig(enemy: Enemy, type: EnemyArt) {
+    const wave = poolKey(enemy);
     const pool = this.pools.get(wave)!;
-    const parent = typeof wave === 'number' ? this.crowd : this.bosses;
-    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, typeof wave === 'number' && wave < 0));
+    const parent = enemy.summon ? this.bosses : this.crowd;
+    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, enemy.unit === 'DRONE'));
   }
 
   refresh(room: DefenseRoom, highlighted: Placement | null, now: number) {
@@ -403,7 +404,7 @@ export class DefenseView {
         walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
         if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
-        if (room.enemyTypes[enemy.wave]?.model === 'NSVI_ZHABYCH' && prior) {
+        if (room.enemyTypes[enemyKey(enemy.wave, enemy.group)]?.model === 'NSVI_ZHABYCH' && prior) {
           const dx = enemy.x - prior.x, dy = enemy.y - prior.y;
           const lean = dx / (Math.hypot(dx, dy) || 1) * flightTilt;
           walk.rotation += (lean - walk.rotation) * (1 - Math.exp(-5 * dt));
@@ -686,7 +687,8 @@ export class DefenseView {
       }
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;
-        const wave = boss ? elementals[boss.element] : room.enemyTypes[enemy.wave];
+        const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
+        const wave = boss ? elementals[boss.element] : type;
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
@@ -699,14 +701,14 @@ export class DefenseView {
           continue;
         }
         if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
-        else if (!enemy.ghostUntil) layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, visualTick, phase);
+        else if (!enemy.ghostUntil) layer.ability(enemy, type, x, y, visualTick, phase);
         if (enemy.hp <= 0) continue;
-        const rig = layer.enemyRig(poolKey(enemy), wave);
+        const rig = layer.enemyRig(enemy, wave);
         rig.visible = true;
         rig.position.set(x, y);
         const size = large ? BOSS_SIZE : enemy.small ? .55 : 1;
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
-        const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * fraction;
+        const maxHp = boss?.maxHp ?? type.hp * fraction;
         let knives: Knives | undefined, shown = enemy;
         if (wave.model === 'ILYA') {
           knives = layer.knives.get(enemy.id);
