@@ -129,7 +129,7 @@ app.ticker.add(clock => {
     receiveFrame({ ...frame, enemies, shots, tick });
     last = tick;
   }
-  view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, -1);
+  view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, null);
 });
 document.querySelector('#status')!.textContent = zhabych ? 'NSVI Zhabych / ghost / golden beams.' :
   'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik / Nikon.';

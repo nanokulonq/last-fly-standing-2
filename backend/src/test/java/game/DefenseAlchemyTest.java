@@ -272,6 +272,54 @@ class DefenseAlchemyTest {
         assertFalse(DefenseAlchemy.marked(expired, 301));
     }
 
+    @Test void cruciblePoolsUseTheirOwnDamageAndKeepShotPowerAcrossDeaths() {
+        var tier = new DefenseBalance.ComboLevel(80, 1, 380, 1000, 150, 14, 60);
+        Creep source = at(0, 100);
+        DefenseAlchemy.ignite(game, source, tier, 1, 1.5, 1);
+        assertEquals(90, source.burnDamage);
+        game.hit(0, lane, 0, source.hp, Element.FIRE, 2);
+        lane.fields.flushMolten();
+        Creep next = at(130, 100);
+        Creep last = at(260, 100);
+        steps(61);
+        assertEquals(ENEMY.hp() - 21, next.hp);
+        assertEquals(0, last.nextBurn);
+        game.hit(0, lane, 1, next.hp, Element.FIRE, 2);
+        lane.fields.flushMolten();
+        steps(61);
+        assertEquals(ENEMY.hp() - 21, last.hp);
+        assertEquals(1, last.burnOwner);
+    }
+
+    @Test void migratesCruciblePoolDamageFromEachSavedBurnOnlyOnce(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        String url = "jdbc:sqlite:" + file;
+        org.flywaydb.core.Flyway.configure().dataSource(url, null, null).target("17").load().migrate();
+        var saved = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        var levels = saved.get("dual").get("CRUCIBLE");
+        for (int i = 0; i < 4; i++)
+            ((com.fasterxml.jackson.databind.node.ObjectNode) levels.get(i)).put("skillDamage", 0).put("burnDamage", 27 + i);
+        try (var c = DriverManager.getConnection(url);
+             var insert = c.prepareStatement("INSERT INTO defense_balance(id, settings) VALUES (1, ?)")) {
+            insert.setString(1, saved.toString());
+            insert.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var tiers = db.initialDefenseSettings.balance().dual().get(Dual.CRUCIBLE);
+            assertEquals(List.of(27, 28, 29, 30), tiers.stream().map(DefenseBalance.ComboLevel::skillDamage).toList());
+        } finally { db.close(); }
+        try (var c = DriverManager.getConnection(url); var s = c.createStatement()) {
+            s.executeUpdate("UPDATE defense_balance SET settings=json_set(settings, '$.dual.CRUCIBLE[0].skillDamage', 0)");
+        }
+        var reopened = new AuthDatabase(file);
+        try {
+            var tier = reopened.initialDefenseSettings.balance().dual().get(Dual.CRUCIBLE).getFirst();
+            assertEquals(27, tier.burnDamage());
+            assertEquals(0, tier.skillDamage());
+        } finally { reopened.close(); }
+    }
+
     @Test void crucibleBurnPaysAtExpiryAndLeavesAPoolEvenAfterSale() {
         Creep c = at(30, 100);
         Creep outside = at(200, 100);

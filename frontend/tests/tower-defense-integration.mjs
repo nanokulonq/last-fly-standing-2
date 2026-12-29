@@ -340,7 +340,7 @@ async function checkAlchemy(editor, original) {
   balance.enemyHp = 100000;
   balance.elementals.FIRE.hpMultiplier = .00001;
   Object.assign(balance.neutral[0], { range: 5000, damage: 30 });
-  balance.dual.CRUCIBLE[0].range = 5000;
+  Object.assign(balance.dual.CRUCIBLE[0], { range: 5000, burnDamage: 85, skillDamage: 31 });
   const waves = [{ ...original.waves[0], enemyType: 'DIMA', element: 'NONE', speed: 40 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.balance, balance);
   const host = await open();
@@ -362,6 +362,7 @@ async function checkAlchemy(editor, original) {
   assert.equal(sample.hp, balance.enemyHp - 15 - balance.dual.CRUCIBLE[0].damage);
   const viewer = await join(host);
   assert.ok(viewer.room.frame.enemies.some(e => e.marked));
+  assert.equal(viewer.room.rules.balance.dual.CRUCIBLE[0].skillDamage, 31);
   host.send({ type: 'surrender' });
 }
 

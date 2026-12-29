@@ -24,7 +24,7 @@ export function skillInfo(type: Combo, level: ComboLevel, { tripleSkills: skills
   switch (type) {
     case 'CRUCIBLE': {
       const rate = alchemyGold.crucible[tier - 1];
-      return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds ${rate}% of the bounty for you, up to ${rate * 10}%. Death leaves a burning pool.`;
+      return t`Gold Rush · Burns nearby enemies for ${burn}/s. Each second adds ${rate}% of the bounty for you, up to ${rate * 10}%. Death leaves a pool that ignites enemies for ${skill}/s.`;
     }
     case 'STATUE': return t`Gilding · Each layer slows by 5%. Five layers stun for 1.5s unless immune. A shattered statue pays you ${alchemyGold.statue[tier - 1]}% extra and deals ${skill} shard damage.`;
     case 'ELECTROLYSIS': {

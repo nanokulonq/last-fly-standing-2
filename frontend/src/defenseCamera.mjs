@@ -84,6 +84,12 @@ export class DefenseCamera {
     this.top = this.center.y - halfH;
   }
 
+  teamAt(point) {
+    const col = Math.floor((this.left + point.x / this.scale) / this.width);
+    const row = Math.floor((this.top + point.y / this.scale) / this.height);
+    return col < 0 || col >= this.columns || row < 0 || row >= this.rows ? -1 : row * this.columns + col;
+  }
+
   local(team, point) {
     return {
       x: this.left + point.x / this.scale - team % this.columns * this.width,

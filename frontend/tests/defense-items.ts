@@ -58,5 +58,5 @@ app.ticker.add(clock => {
       shots: phase % 30 ? [] : [{ team: 0, cell: 0, target: 0, x: 994, y: enemies[0].y, tick, logic: phase % 60 ? 4 : 0 }] });
     last = tick;
   }
-  view.draw(room, 1, 0, 0, 3920, 3144, null, -1, clock.deltaMS / 1000, -1);
+  view.draw(room, 1, 0, 0, 3920, 3144, null, -1, clock.deltaMS / 1000, null);
 });

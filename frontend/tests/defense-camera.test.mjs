@@ -30,6 +30,25 @@ test('camera starts with both entrances visible and smoothly fits one whole area
   }
 });
 
+test('spectator clicks resolve the team under the pointer across seams, zoom and empty margins', () => {
+  const camera = new DefenseCamera(winding, 6, 0);
+  camera.update(screen, .016);
+  camera.grab(400, 225);
+  camera.pan(0, -225);
+  camera.update(screen, .016);
+  assert.equal(camera.teamAt({ x: 395, y: 180 }), 0);
+  assert.equal(camera.teamAt({ x: 405, y: 180 }), 1);
+  assert.equal(camera.teamAt({ x: 405, y: 240 }), 4);
+  camera.reset();
+  camera.wheel(600, 400, 225);
+  settle(camera);
+  assert.equal(camera.teamAt({ x: 400, y: 225 }), 4);
+  camera.focus = camera.teamCenter(3);
+  settle(camera);
+  assert.equal(camera.teamAt({ x: 0, y: 225 }), -1);
+  assert.equal(camera.teamAt({ x: 400, y: 225 }), 3);
+});
+
 test('zoom-in keeps a build cell under the pointer and drag can reach the last corner', () => {
   const camera = new DefenseCamera(winding, 6, 1);
   camera.update(screen, .016);
