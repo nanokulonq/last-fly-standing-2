@@ -63,7 +63,7 @@ export function basicInfo(element: Element, balance: DefenseBalance) {
   switch (element) {
     case 'FIRE': return t`Repeat hits ignite the target and nearby enemies for ${fire[0].burnDamage} damage/s for ${burnSeconds}s.`;
     case 'WATER': return t`Flood hits the impact area after 0.5s for ${floodPercent}% damage.`;
-    case 'ELECTRIC': return t('Thunderstrike stuns the target and its two nearest neighbors for 0.5s. Each neighbor takes 30% damage. Hits cannot extend the stun. Each enemy resists new stuns for 2s after it ends.');
+    case 'ELECTRIC': return t`Thunderstrike bounces to the two nearest enemies within ${balance.electric[0].effectRadius} units of the target for 30% damage each. All hits stun for 0.5s. Stuns cannot be extended and grant 2s of immunity when they end.`;
     case 'FROST': return t`Frost bounces to two neighbors for ${bouncePercent}% damage. All hits slow by 30% for 3s.`;
     case 'NEUTRAL': return stoneInfo(balance.alchemyGold.neutral[0]);
     case 'PHYSICAL': return gunInfo(balance.physical[0]);

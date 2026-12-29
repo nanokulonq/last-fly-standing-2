@@ -355,7 +355,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 : !('effectRadius' in current) ? stoneInfo(balance.alchemyGold.neutral[building.level - 1])
                 : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
-                : t`Thunderstrike · 30% damage to neighbors · 0.5s stun · ${current.effectRadius} radius`}</small>}
+                : t`Thunderstrike · 30% bounce damage · ${current.effectRadius} bounce radius · 0.5s stun`}</small>}
             </div>
             <button aria-label={t('Close')} onClick={() => select(null)}>✕</button>
           </div>
@@ -369,6 +369,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 <small>{combo === 'MINT' ? t('Max pools/s') + ' ' + stat(next.attacksPerSecond, speed) : t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
                 {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
                 {gold && <small>{goldLabel(combo ?? tower.element)} · {gold[building.level]}%</small>}
+                {!combo && tower.element === 'ELECTRIC' && 'effectRadius' in next && <small>{t('Bounce radius')} {next.effectRadius}</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {combo === 'FLAMETHROWER' && <small>{t`Napalm · +${balance.engineerSkills.napalmPercent[building.level]}% fire damage per stack`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>

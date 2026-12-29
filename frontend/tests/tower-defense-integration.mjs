@@ -135,6 +135,7 @@ async function checkTowerBalance() {
   draft.fire[1].range = 500;
   draft.water[2].effectRadius = 271;
   draft.electric[0].damage = 40;
+  draft.electric[0].effectRadius = 725;
   draft.frost[3].cost = 6000;
   draft.floodPercent = 35;
   draft.bouncePercent = 45;
