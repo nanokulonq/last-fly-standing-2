@@ -4,11 +4,12 @@ import { Arsenal } from './Arsenal';
 import { chooseUsername, loadAuth, loginLocal, request, useAuth } from './auth';
 import { connect, useGame } from './store';
 import { t } from './i18n.mjs';
+import { releaseNotes } from './releaseNotes.mjs';
 import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
 import type { Statistics, StatisticMetric } from './statistics.mjs';
 import { cleanUsername, USERNAME_MAX, usernameLength, validUsername } from './username.mjs';
 
-type Screen = 'home' | 'play' | 'statistics' | 'leaderboard' | 'arsenal';
+type Screen = 'home' | 'play' | 'statistics' | 'leaderboard' | 'arsenal' | 'releases';
 type Leader = { id: number; username: string; statistics: Statistics };
 const metrics: StatisticMetric[] = ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd'];
 function metricLabel(metric: StatisticMetric) {
@@ -94,20 +95,52 @@ function PlayView({ invite }: { invite: string }) {
   </div>;
 }
 
+function ReleaseNotesView() {
+  const [selected, setSelected] = useState(0);
+  return <section className="release-notes panel">
+    <label>{t('Version')}
+      <select value={selected} onChange={event => setSelected(event.currentTarget.selectedIndex)}>
+        {releaseNotes.map(({ version }, index) => <option key={version} value={index}>
+          {index === 0 ? `${version} · ${t('Latest')}` : version}
+        </option>)}
+      </select>
+    </label>
+    <ul lang="ru" aria-live="polite">
+      {releaseNotes[selected].changes.map(change => <li key={change}>{change}</li>)}
+    </ul>
+  </section>;
+}
+
 function Dashboard({ username, userId, invite }: { username: string; userId: number; invite: string }) {
   const [screen, setScreen] = useState<Screen>(invite ? 'play' : 'home');
   const heading = useRef<HTMLHeadingElement>(null);
   function navigate(next: Screen) { setScreen(next); }
   useEffect(() => { heading.current?.focus(); }, [screen]);
+  const titles = {
+    home: t('Main menu'), play: t('Play'), statistics: t('Statistics'),
+    arsenal: t('Arsenal'), leaderboard: t('Leaderboard'), releases: t('Release Notes'),
+  };
   return <main className="home-shell">
-    <div className="home-heading">{screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {t('Main menu')}</button>}<div><PlayerName key={username} username={username}/><h1 ref={heading} tabIndex={-1}>{screen === 'home' ? t('Main menu') : screen === 'play' ? t('Play') : screen === 'statistics' ? t('Statistics') : screen === 'arsenal' ? t('Arsenal') : t('Leaderboard')}</h1></div>{screen === 'home' && <span className="home-party-size">{t('1–12 players')}</span>}</div>
+    <div className="home-heading">
+      {screen !== 'home' && <button className="text-button home-back" onClick={() => navigate('home')}>← {titles.home}</button>}
+      <div><PlayerName key={username} username={username}/><h1 ref={heading} tabIndex={-1}>{titles[screen]}</h1></div>
+      {screen === 'home' && <div className="home-actions">
+        <span className="home-party-size">{t('1–12 players')}</span>
+        <button className="release-button" onClick={() => navigate('releases')}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/>
+          </svg>
+          {titles.releases} <span>v{releaseNotes[0].version}</span>
+        </button>
+      </div>}
+    </div>
     {screen === 'home' ? <nav className="home-grid" aria-label={t('Main menu')}>
       <button className="menu-card menu-card--play" onClick={() => navigate('play')}><div className="menu-card-copy"><span className="menu-icon"><MenuIcon kind="play"/></span><h2>{t('Play')}</h2><p>{t('Create a room or join your squad')}</p><span className="card-action">{t('Choose a room')} <span aria-hidden="true">→</span></span></div><div className="menu-fly-scene" aria-hidden="true"><div className="menu-orbit"/><FlyArt className="menu-fly"/><span className="scene-shot scene-shot--one"/><span className="scene-shot scene-shot--two"/><span className="scene-shot scene-shot--three"/></div></button>
       <button className="menu-card menu-card--locked" onClick={() => navigate('arsenal')}><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span aria-hidden="true">→</span></button>
       <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="shop"/></span><h2>{t('Shop')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
       <button className="menu-card menu-card--stats" onClick={() => navigate('statistics')}><span className="menu-icon"><MenuIcon kind="statistics"/></span><div><h2>{t('Statistics')}</h2><p>{t('Your waves, damage and victories')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
       <button className="menu-card menu-card--leaders" onClick={() => navigate('leaderboard')}><span className="menu-icon"><MenuIcon kind="leaderboard"/></span><div><h2>{t('Leaderboard')}</h2><p>{t('Top players across six rankings')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
-    </nav> : screen === 'play' ? <PlayView invite={invite}/> : screen === 'arsenal' ? <Arsenal/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
+    </nav> : screen === 'releases' ? <ReleaseNotesView/> : screen === 'play' ? <PlayView invite={invite}/> : screen === 'arsenal' ? <Arsenal/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
   </main>;
 }
 

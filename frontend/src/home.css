@@ -7,7 +7,19 @@
 .rename-form { margin-top: 0; max-width: 420px; }
 .rename-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .online-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px #c8ed8333; flex: none; }
-.home-party-size { color: var(--muted); font-size: 13px; padding-bottom: 4px; }
+.home-actions { display: flex; align-items: center; gap: 20px; }
+.home-party-size { color: var(--muted); font-size: 13px; }
+.release-button, .release-notes select { min-height: 44px; padding: 8px 13px; border: 1px solid #46583a; border-radius: 10px; background: #202b1c; color: #edf2e8; font: inherit; font-size: 14px; cursor: pointer; }
+.release-button { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; }
+.release-button svg, .release-button span, .release-notes li::marker { color: var(--lime); }
+.release-button span { font-size: 13px; }
+.release-button:hover, .release-notes select:hover { background: #263322; border-color: #9ab873; }
+.release-notes { padding: clamp(18px, 3vw, 32px); }
+.release-notes label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-weight: 600; }
+.release-notes select:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+.release-notes ul { margin: 20px 0 0; padding: 20px 0 0 20px; border-top: 1px solid #343d2f; line-height: 1.65; }
+.release-notes li { max-width: 76ch; padding-left: 5px; overflow-wrap: anywhere; }
+.release-notes li + li { margin-top: 12px; }
 .home-back { flex-basis: 100%; text-align: left; padding: 0 0 4px; }
 .home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .menu-card { position: relative; overflow: hidden; min-width: 0; border: 1px solid #3a4634; border-radius: 18px; color: #edf2e8; background: #1d251c; text-align: left; padding: 28px; transition: border-color .16s, background .16s, transform .16s; }
@@ -108,6 +120,7 @@
   .menu-card--stats, .menu-card--leaders { padding: 24px; gap: 16px; }.menu-card h2 { font-size: 23px; }.menu-card--play h2 { font-size: 40px; }
 }
 @media (max-width: 700px) {
+  .home-actions { display: contents; }
   .home-shell { padding-top: 28px; }.home-heading { gap: 14px; margin-bottom: 24px; }.home-party-size { font-size: 12px; }
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .menu-card--play { grid-column: span 2; grid-row: auto; min-height: 270px; padding: 24px; }.menu-card--play h2 { margin-top: 18px; }
