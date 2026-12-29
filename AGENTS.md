@@ -20,7 +20,12 @@ Browser game with private rooms and an authoritative server. Classic is a cooper
 3. Implement within the applicable contracts. If implementation and specification disagree, investigate the cause. Do not silently choose either as correct; report the discrepancy if intent cannot be established.
 4. Update affected specifications in the same task whenever behavior, architecture, contracts or subsystem rules change. Add a specification and index link when needed; split a document when its subject becomes too broad.
 5. Update this file only when global instructions, architectural principles, workflow or navigation change. There is no requirement to edit it for every project update.
-6. Check documentation against implementation, run appropriate verification and report what was actually checked and any remaining limits. Documentation maintenance is part of completing the task.
+6. At the end of each task with player-visible changes, update the [release notes](frontend/src/releaseNotes.mjs) before verification and commit. Write concise player-facing bullets in Russian only. Prepend one entry per release, update that entry for follow-ups to the same open release, preserve older entries and skip internal-only work.
+   Use the version the user requests. Otherwise choose the highest applicable change level across the release, increment that part of the last released `MAJOR.MINOR.PATCH` version once and reset all lower parts to zero.
+   - **PATCH** for bug fixes and small adjustments (`1.2.3` → `1.2.4`).
+   - **MINOR** for substantial features or content updates, such as a new class or boss (`1.2.3` → `1.3.0`).
+   - **MAJOR** for game-wide changes, such as a new game mode or a complete progression overhaul (`1.2.3` → `2.0.0`).
+7. Check documentation against implementation, run appropriate verification and report what was actually checked and any remaining limits. Documentation maintenance is part of completing the task.
 
 `AGENTS.md` owns agent instructions. `specs/` owns agreed expected behavior and architectural contracts. Source code and configuration own the actual implementation. Specifications describe the current design: replace superseded descriptions instead of appending iterations, task reports or chat history. Clearly mark proposals or unimplemented requirements; never present them as shipped behavior.
 
