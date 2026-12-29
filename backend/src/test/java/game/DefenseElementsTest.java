@@ -358,8 +358,8 @@ class DefenseElementsTest {
             var settings = reopened.defenseSettings().block();
             assertEquals(2, settings.balance().enemyGold());
             assertEquals(123, settings.balance().fire().getFirst().cost());
-            assertEquals(1, settings.waves().getFirst().hpMultiplier());
-            assertEquals(1, settings.waves().getFirst().goldMultiplier());
+            assertEquals(1, settings.waves().getFirst().first().hpMultiplier());
+            assertEquals(1, settings.waves().getFirst().first().goldMultiplier());
         } finally { reopened.close(); }
     }
 

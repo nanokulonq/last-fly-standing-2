@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.util.List;
 
 import static game.DefenseContent.*;
@@ -28,6 +29,119 @@ class DefenseWavesTest {
 
     private static void advance(TowerDefense game, int ticks) {
         for (int i = 0; i < ticks; i++) game.step();
+    }
+
+    @Test void existingSqliteRotationLoadsUnchangedAndCanBeExtendedAndReopened() throws Exception {
+        var file = directory.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        String old = "[" + FIRST.replace("}", ",\"boss\":true,\"hpMultiplier\":1.5,\"goldMultiplier\":0.25}") + "," + SECOND + "]";
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file);
+             var update = c.prepareStatement("UPDATE defense_balance SET waves=?")) {
+            update.setString(1, old);
+            update.executeUpdate();
+        }
+        var db = new AuthDatabase(file);
+        DefenseSettings mixed;
+        try {
+            var settings = db.defenseSettings().block();
+            var first = settings.waves().getFirst();
+            assertTrue(first.boss());
+            assertEquals(1.5, first.first().hpMultiplier());
+            assertEquals(.25, first.first().goldMultiplier());
+            assertEquals(14, settings.content().wave().apply(1).killCount());
+            assertEquals(2, settings.content().wave().apply(2).killCount());
+            assertFalse(DefenseSettings.JSON.writeValueAsString(settings).contains("additionalEnemies"));
+            try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var query = c.createStatement();
+                 var rows = query.executeQuery("SELECT waves FROM defense_balance")) {
+                assertTrue(rows.next());
+                assertEquals(old, rows.getString(1));
+            }
+            var second = settings.waves().getLast();
+            mixed = new DefenseSettings(settings.balance(), List.of(
+                    new DefenseWaves.Definition(first.first(), first.boss(), true, List.of(second.first())), second));
+            db.saveDefenseSettings(new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE), mixed).block();
+        } finally { db.close(); }
+        var reopened = new AuthDatabase(file);
+        try {
+            assertEquals(mixed, reopened.initialDefenseSettings);
+            assertTrue(reopened.initialDefenseSettings.content().wave().apply(1).mutation());
+            assertFalse(reopened.initialDefenseSettings.content().wave().apply(2).mutation());
+            assertEquals(16, reopened.initialDefenseSettings.content().wave().apply(1).killCount());
+        } finally { reopened.close(); }
+    }
+
+    @Test void groupsReleaseInOrderWithOneSecondGapsAndRetainTheirOwnStats() throws IOException {
+        var game = new TowerDefense(load("""
+                [{"countPerDoor":2,"enemyType":"andrey","element":"none","speed":200,"spawnIntervalSeconds":0.25,
+                  "boss":true,"additionalEnemies":[
+                    {"countPerDoor":2,"enemyType":"timur","element":"fire","speed":90,"spawnIntervalSeconds":0.5,
+                     "hpMultiplier":2,"goldMultiplier":3},
+                    {"countPerDoor":1,"enemyType":"arthur","element":"water","speed":80,"spawnIntervalSeconds":2}]}]
+                """));
+        game.join(1, "Host");
+        game.reset(1, true);
+        var lane = game.lanes[0];
+        assertEquals(16, lane.waveSize);
+        advance(game, OPENING_TICKS + 15);
+        assertEquals(4, lane.spawned);
+        for (int i = 0; i < 4; i++) game.hit(0, lane, i, 1000, Element.PHYSICAL, 1);
+        advance(game, 59);
+        assertEquals(0, game.spawnAt);
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        assertEquals(12, lane.bossKillsLeft.get(1));
+        assertTrue(game.frame(true).enemies().isEmpty());
+        game.step();
+        assertEquals(6, lane.spawned);
+        assertEquals(300, lane.enemies[4].hp);
+        assertEquals(90, lane.enemies[4].type.speed());
+        assertEquals(6, lane.enemies[4].bounty);
+        advance(game, 29);
+        assertEquals(6, lane.spawned);
+        game.step();
+        assertEquals(8, lane.spawned);
+        advance(game, 59);
+        assertEquals(8, lane.spawned);
+        assertEquals(0, game.snapshot("ABCDEF").waveEndsAt());
+        game.step();
+        assertEquals(10, lane.spawned);
+        assertEquals(game.tick + AFTER_LAST_SPAWN_TICKS, game.snapshot("ABCDEF").waveEndsAt());
+        game.hit(0, lane, 8, 1000, Element.PHYSICAL, 1);
+        advance(game, AFTER_LAST_SPAWN_TICKS);
+        var preview = game.snapshot("ABCDEF");
+        assertTrue(preview.spawnAt() > 0);
+        assertEquals("TIMUR", preview.enemyTypes().get("1:1").model());
+        assertEquals("ARTHUR", preview.enemyTypes().get("1:2").model());
+        assertEquals(3, preview.frame().enemies().stream().filter(c -> c.small() && c.group() == 2).count());
+    }
+
+    @Test void doubledBossWaveRewardsOnlyAfterBothGroupsAndEveryExtra() throws IOException {
+        var game = new TowerDefense(load("""
+                [{"countPerDoor":1,"enemyType":"andrey","element":"none","speed":200,"spawnIntervalSeconds":2,
+                  "boss":true,"additionalEnemies":[
+                    {"countPerDoor":1,"enemyType":"andrey","element":"fire","speed":90,"spawnIntervalSeconds":0.5,
+                     "hpMultiplier":2,"goldMultiplier":3}]}]
+                """));
+        game.join(1, "Host");
+        game.reset(1, true);
+        var lane = game.lanes[0];
+        lane.doubleNext = true;
+        advance(game, OPENING_TICKS);
+        var player = game.members.get(1);
+        int charges = player.charges;
+        assertEquals(8, lane.waveSize);
+        for (int i = 0; i < 4; i++) game.hit(0, lane, i, 1000, Element.PHYSICAL, 1);
+        advance(game, 60);
+        assertEquals(charges, player.charges);
+        assertEquals(150, lane.enemies[4].hp);
+        assertEquals(Element.FIRE, lane.enemies[4].type.element());
+        assertEquals(6, lane.enemies[4].bounty);
+        assertEquals(0, lane.enemies[6].bounty);
+        for (int i = 4; i < 7; i++) game.hit(0, lane, i, 1000, Element.PHYSICAL, 1);
+        assertTrue(player.items.offer.isEmpty());
+        game.hit(0, lane, 7, 1000, Element.PHYSICAL, 1);
+        assertEquals(3, player.items.offer.size());
+        game.step();
+        assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
     }
 
     @Test void neutralWavesUsePlainNamesAndDoNotAddTowerMatchups() throws IOException {
@@ -129,7 +243,8 @@ class DefenseWavesTest {
         }
         var repeated = content.wave().apply(2);
         assertEquals(150 * 1.214, repeated.enemy().hp());
-        assertEquals(22, repeated.killBounty(2, content.balance()), 1e-10);
+        advance(game, 2 * 60 + AFTER_LAST_SPAWN_TICKS + BREAK_TICKS);
+        assertEquals(22, game.lanes[0].enemies[4].bounty, 1e-10);
     }
 
     @Test void timeoutKeepsOldEnemiesFightingWithTheirOwnIdentityEffectsAndBounty() throws IOException {
@@ -164,7 +279,7 @@ class DefenseWavesTest {
         var preview = game.snapshot("ABCDEF");
         assertEquals(0, preview.waveEndsAt());
         assertEquals("KIRILL", preview.enemy().model());
-        assertEquals("TIMUR", preview.enemyTypes().get(1).model());
+        assertEquals("TIMUR", preview.enemyTypes().get("1").model());
         game.step();
         assertEquals(GOAL_HP - 1, lane.hp);
         advance(game, BREAK_TICKS - 1);
@@ -176,7 +291,7 @@ class DefenseWavesTest {
         assertSame(survivor, lane.enemies[1]);
         assertTrue(next.frame().enemies().get(1).burning());
         assertEquals(2, next.frame().enemies().getLast().wave());
-        assertEquals(next.enemy(), next.enemyTypes().get(2));
+        assertEquals(next.enemy(), next.enemyTypes().get("2"));
         assertEquals(16, next.frame().enemies().stream().map(TowerDefense.Target::id).distinct().count());
         game.step();
         assertNull(lane.enemies[1]);
@@ -282,7 +397,10 @@ class DefenseWavesTest {
                 FIRST.replace("}", ",\"hp\":10}"), FIRST.replace("}", ",\"gold\":100}"),
                 FIRST.replace("}", ",\"hpMultiplier\":0}"), FIRST.replace("}", ",\"goldMultiplier\":-1}"),
                 FIRST.replace("}", ",\"hpMultiplier\":null}"), FIRST.replace("}", ",\"goldMultiplier\":\"2\"}"),
-                FIRST.replace("}", ",\"speed\":100}"))) {
+                FIRST.replace("}", ",\"speed\":100}"),
+                FIRST.replace("}", ",\"additionalEnemies\":[null]}"),
+                FIRST.replace("}", ",\"additionalEnemies\":[" + SECOND.replace("30,", "0,") + "]}"),
+                FIRST.replace("}", ",\"additionalEnemies\":[" + SECOND.replace("1,", "250,") + "]}"))) {
             String json = invalid.startsWith("{") ? "[" + FIRST + "," + invalid + "]" : invalid;
             var failure = assertThrows(IllegalStateException.class, () -> load(json), json);
             assertTrue(failure.getMessage().contains("waves.json"));

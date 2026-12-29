@@ -136,6 +136,7 @@ final class DefenseEngineer {
         double reach = range;
         for (int i = 0; i < count; i++) {
             int slot = (int) (lane.piercing[i] & 0xffff);
+            if (lane.enemies[slot] == null || !lane.enemies[slot].targetable(tick)) continue;
             if (lane.enemies[slot].parry()) {
                 reach = (lane.piercing[i] >> 16) / 1e6;
                 break;

@@ -136,7 +136,7 @@ class DefenseSummonsTest {
         assertEquals(1200, vlad.hp);
         assertEquals(2, game.wave);
         assertEquals(0, game.lanes[0].kills);
-        assertEquals(Set.of(2), game.snapshot("ABCDEF").enemyTypes().keySet());
+        assertEquals(Set.of("2"), game.snapshot("ABCDEF").enemyTypes().keySet());
     }
 
     @Test void brunoDisablesOnlyNearestTowerForExactlyThreeSeconds() {

@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
+import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
@@ -23,13 +23,13 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
 const BOSS_SIZE = 2.25;
-// Drones need a separate rig but share their positive wave's element and lifetime.
-const poolKey = (enemy: Enemy) => enemy.summon?.element ?? (enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave);
+// Each group has its own artwork. A drone needs a separate rig from its parent.
+const poolKey = (enemy: Enemy) => enemy.general ? 'general-' + enemy.wave : enemy.summon?.element ?? enemyKey(enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave, enemy.group);
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
   for (const enemy of enemies.values()) {
-    if (enemy.hp <= 0 || enemy.unit === 'EGG') continue;
+    if (enemy.hp <= 0 || enemy.phased || enemy.unit === 'EGG') continue;
     if (target?.ghostUntil && !enemy.ghostUntil) continue;
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
     const priority = enemy.ghostUntil && !target?.ghostUntil;
@@ -111,7 +111,7 @@ export class AreaView extends Container {
   readonly walks = new Map<number, DefenseWalk>();
   readonly enemies = new Map<number, Enemy>();
   readonly knives = new Map<number, Knives>();
-  private readonly pools = new Map<number | Element, { rigs: DefenseEnemy[]; used: number; live: number }>();
+  private readonly pools = new Map<number | string, { wave: number; rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
   readonly structures = new Container();
@@ -158,20 +158,21 @@ export class AreaView extends Container {
       const wave = poolKey(enemy);
       const pool = this.pools.get(wave);
       if (pool) pool.live++;
-      else this.pools.set(wave, { rigs: [], used: 0, live: 1 });
+      else this.pools.set(wave, { wave: enemy.wave, rigs: [], used: 0, live: 1 });
     }
     // Retain at most one rig per survivor. A later split can grow the pool again.
-    for (const [wave, pool] of this.pools) if (wave !== activeWave) {
+    for (const [wave, pool] of this.pools) if (!activeWave || pool.wave !== activeWave) {
       while (pool.rigs.length > pool.live) pool.rigs.pop()!.destroy({ children: true });
       if (!pool.live) this.pools.delete(wave);
     }
     this.hits.clear();
   }
 
-  enemyRig(wave: number | Element, type: EnemyArt) {
+  enemyRig(enemy: Enemy, type: EnemyArt) {
+    const wave = poolKey(enemy);
     const pool = this.pools.get(wave)!;
-    const parent = typeof wave === 'number' ? this.crowd : this.bosses;
-    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, typeof wave === 'number' && wave < 0));
+    const parent = enemy.summon || enemy.general ? this.bosses : this.crowd;
+    return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, enemy.unit === 'DRONE'));
   }
 
   refresh(room: DefenseRoom, highlighted: Placement | null, now: number) {
@@ -273,13 +274,13 @@ export class AreaView extends Container {
 
   ability(enemy: Enemy, type: NonNullable<DefenseRoom['enemy']>, x: number, y: number, tick: number, time: number) {
     const art = this.art.abilities;
-    if (enemy.invulnerable) this.symbol(art.guard, x, y - 5, .82 + .035 * Math.sin(time * 9), .94);
+    if (enemy.invulnerable && !enemy.phased) this.symbol(art.guard, x, y - 5, .82 + .035 * Math.sin(time * 9), .94);
     if (enemy.screamUntil && enemy.screamUntil > tick) scream(this.overlay, x, y, enemy.screamUntil - tick);
-    if (type.model === 'TIMUR') {
+    if (!enemy.small && type.model === 'TIMUR') {
       const beat = Math.max(0, Math.sin(time * 5)) ** 6;
       this.symbol(art.vitality, x + 36, y + 32, .43 + .09 * beat, 1, -.14);
     }
-    if (type.model === 'GOTH' && enemy.hp < type.hp) {
+    if (!enemy.small && type.model === 'GOTH' && enemy.hp < (enemy.maxHp ?? type.hp)) {
       for (let i = 0; i < 2; i++) {
         const phase = (time * .94 + i * .5) % 1;
         this.symbol(art.regen, x + (i ? -35 : 35), y + 41 - 98 * phase, .4 + .18 * phase,
@@ -403,7 +404,7 @@ export class DefenseView {
         walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
         if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
-        if (room.enemyTypes[enemy.wave]?.model === 'NSVI_ZHABYCH' && prior) {
+        if (room.enemyTypes[enemyKey(enemy.wave, enemy.group)]?.model === 'NSVI_ZHABYCH' && prior) {
           const dx = enemy.x - prior.x, dy = enemy.y - prior.y;
           const lean = dx / (Math.hypot(dx, dy) || 1) * flightTilt;
           walk.rotation += (lean - walk.rotation) * (1 - Math.exp(-5 * dt));
@@ -662,6 +663,10 @@ export class DefenseView {
           g.circle(p.x, p.y, 54).stroke({ color: 0x7affbb, width: 5 + Math.sin(time * 8) * 2 });
           this.label('×' + room.rules.balance.items.injectionMultiplier, ox + p.x, oy + p.y + 48, 0x7affbb);
         }
+        if (tower.empCharges) {
+          const p = cells[tower.cell];
+          this.label('⚡' + tower.empCharges + '/5', ox + p.x, oy + p.y - 62, 0x94dfff);
+        }
         if (!weakness && !disabledUntil && !beamAt && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
         if (phase && phaseUntil)
@@ -686,12 +691,14 @@ export class DefenseView {
       }
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;
-        const wave = boss ? elementals[boss.element] : room.enemyTypes[enemy.wave];
+        const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
+        const wave = boss ? elementals[boss.element] : enemy.general
+          ? { ...type, model: 'MENTOR' as const, label: 'General Zhukov' } : type;
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        const large = boss || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = boss || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
@@ -699,16 +706,21 @@ export class DefenseView {
           continue;
         }
         if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
-        else if (!enemy.ghostUntil) layer.ability(enemy, room.enemyTypes[enemy.wave], x, y, visualTick, phase);
+        else if (!enemy.ghostUntil && !enemy.general) layer.ability(enemy, type, x, y, visualTick, phase);
+        if (enemy.bond) this.label('∞ ' + enemy.bond, ox + x, oy + y - 64 * (large ? BOSS_SIZE : 1), 0xbfe0ff).scale.set(.8);
+        if (enemy.linkUntil) {
+          layer.symbol(layer.art.abilities.revive, x, y, .9, .8);
+          this.label(String(Math.max(0, Math.ceil((enemy.linkUntil - visualTick) / 60))), ox + x, oy + y, 0xffdd85);
+        }
         if (enemy.hp <= 0) continue;
-        const rig = layer.enemyRig(poolKey(enemy), wave);
+        const rig = layer.enemyRig(enemy, wave);
         rig.visible = true;
         rig.position.set(x, y);
-        const size = large ? BOSS_SIZE : enemy.small ? .55 : 1;
+        const size = (large ? BOSS_SIZE : 1) * (enemy.small ? .55 : 1);
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
-        const maxHp = boss?.maxHp ?? room.enemyTypes[enemy.wave].hp * fraction;
+        const maxHp = boss?.maxHp ?? enemy.maxHp ?? type.hp * fraction;
         let knives: Knives | undefined, shown = enemy;
-        if (wave.model === 'ILYA') {
+        if (!enemy.small && wave.model === 'ILYA') {
           knives = layer.knives.get(enemy.id);
           if (!knives) layer.knives.set(enemy.id, knives = new Knives(enemy.knives));
           knives.update(enemy.knives ?? 0, time);
@@ -719,7 +731,7 @@ export class DefenseView {
         rig.update(phase, walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
           !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : shown, visualTick);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
-        rig.alpha = 1;
+        rig.alpha = enemy.phased ? .32 : 1;
         if (enemy.ghostUntil) {
           const fade = Math.max(0, Math.min(1, (enemy.ghostUntil - visualTick) / 18));
           rig.tint = 0x85eaff;
@@ -735,24 +747,25 @@ export class DefenseView {
         if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;
         const color = wave.element === 'NONE' ? enemyElements.NONE.color : elements[wave.element].color;
-        const bars = boss ? g : layer.healthBars;
+        const bars = boss || enemy.general ? g : layer.healthBars;
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
         bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
+        if (enemy.barrier) bars.rect(x - 40 * size, bar - 4, 80 * size * enemy.barrier / maxHp, 5).fill(0x84e7ff);
         if (enemy.napalm && (boss || this.root.scale.x > .55))
           this.label(`×${enemy.napalm}`, ox + x + 43 * size + 22, oy + bar + 6, 0xff903d).scale.set(.8);
-        if (boss) {
+        if (boss || enemy.general) {
           this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
-          if (enemy.resistance) {
-            let offset = 74;
-            for (const key of Object.keys(enemy.resistance) as (keyof typeof enemy.resistance)[]) {
-              const info = elements[key];
-              this.label(`${t(info.name)} −${enemy.resistance[key]}%`, ox + x, oy + bar + offset, info.color);
-              offset += 32;
-            }
-          }
         } else if (this.root.scale.x > .55) {
           const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
           if (enemy.small) label.scale.set(.75);
+        }
+        if (enemy.resistance && (boss || this.root.scale.x > .55)) {
+          let offset = boss ? 74 : 56;
+          for (const key of Object.keys(enemy.resistance) as (keyof typeof enemy.resistance)[]) {
+            const info = elements[key];
+            this.label(`${t(info.name)} −${enemy.resistance[key]}%`, ox + x, oy + bar + offset, info.color);
+            offset += 32;
+          }
         }
       }
     }

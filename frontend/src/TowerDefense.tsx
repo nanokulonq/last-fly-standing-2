@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { enemyKey, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
@@ -9,6 +9,7 @@ import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
 import { colors, loadDefenseArt } from './DefenseArt';
 import { FlyPortrait } from './Classes';
+import { MutationInfo } from './DefenseMutations';
 import { FishingGame } from './FishingGame';
 import './defense.css';
 
@@ -259,7 +260,6 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const options = category ? catalog(room.rules.towers, category) : [];
   const preview = hovered && options.find(tower => comboId(tower) === hovered);
   const selected = typeof choice === 'object' && !isInspection(choice) ? choice : null;
-  const { strongAgainst } = room.rules;
   useEffect(() => setHovered(undefined), [category]);
   const [confirm, setConfirm] = useState(false);
   const [shop, setShop] = useState(false);
@@ -287,7 +287,14 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
       ? t('Thermal Shock ranges must not overlap.') : null);
-  const enemy = room.enemy?.element;
+  const viewedArea = active ? area : room.areas.find(a => a.hp > 0);
+  const group = viewedArea?.group ?? 0;
+  const normal = room.rules.strongAgainst;
+  const strongAgainst = (inspected ? room.areas[inspected.team] : viewedArea)?.inverted
+    ? Object.fromEntries(Object.entries(normal).map(([from, to]) => [to, from])) as typeof normal : normal;
+  const waveNumber = room.spawnAt ? room.wave + 1 : room.wave;
+  const currentEnemy = group ? room.enemyTypes[enemyKey(waveNumber, group)] : room.enemy;
+  const enemy = currentEnemy?.element;
   const matchup = (element: Element) => element === 'NEUTRAL' ? .5 : !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
   const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
@@ -355,14 +362,27 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
             {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
           </div>
-          {room.enemy && <span className="td-wave" style={{ color: badgeColor(room.enemy.element) }}>
-            {room.enemy.element !== 'NONE' && <Emblem element={room.enemy.element}/>}
-            {room.bossWave && <b>{t('Boss')} · </b>}{t(room.enemy.label)} · {t(enemyElements[room.enemy.element].name)}
+          {currentEnemy && <span className="td-wave" style={{ color: badgeColor(currentEnemy.element) }}>
+            {currentEnemy.element !== 'NONE' && <Emblem element={currentEnemy.element}/>}
+            <span>{room.bossWave && <b>{t('Boss')} · </b>}
+              {!!room.additionalGroups && <b>{group + 1}/{room.additionalGroups + 1} · </b>}
+              {t(currentEnemy.label)} · {t(enemyElements[currentEnemy.element].name)}
+            </span>
           </span>}
+          {!!room.additionalGroups && room.spawnAt > 0 && <div className="td-wave-order">
+            {Array.from({ length: room.additionalGroups }, (_, i) => {
+              const next = room.enemyTypes[enemyKey(waveNumber, i + 1)];
+              return <span key={i} style={{ color: badgeColor(next.element) }}>{i + 2}. {t(next.label)}</span>;
+            })}
+          </div>}
           {active && <div className={'td-score' + (cleared ? ' cleared' : '')}>
             <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
             {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
           </div>}
+          {(room.mutation || room.nextMutation) && <>
+            <MutationInfo wave={waveNumber} id={room.mutation}/>
+            <MutationInfo wave={waveNumber + 1} id={room.nextMutation}/>
+          </>}
         </div>
         {!active && <SpectatorRoster room={room} focus={focus}/>}
       </div>
@@ -446,7 +466,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
             </button>}
             <button className="td-sell" onClick={() => action('E')}>
-              <kbd>E</kbd><span>{t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
+              <kbd>E</kbd><span>{area.fullRefund ? t('Sell (100%)') : t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
           </> : active ? <small>{t('Only the owner can change this tower.')}</small> :
             building.direction === undefined && combo !== 'MINT' && <small>{t('Targeting')} · {building.targeting === 'FIRST'
@@ -513,7 +533,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       : me.offer?.length && !aim && !spinning && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
     {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
-    {fishing && active && !ended && <FishingGame room={room} charges={me.charges} onClose={() => setFishing(false)}/>}
+    {fishing && active && !ended && <FishingGame room={room} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}

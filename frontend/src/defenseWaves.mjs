@@ -10,13 +10,13 @@ export function moveWave(rows, from, to) {
   return next;
 }
 
-// Each layout has uniform rows. The first row can be scrolled behind the sticky header.
-export function waveDrop(x, y, bounds, headerHeight, first, count) {
+// Mixed waves have different heights. Use the actual bottom of each wave, including scroll offset.
+export function waveDrop(x, y, bounds, headerHeight, bottoms) {
   const top = bounds.top + headerHeight;
-  if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom || !first.height)
+  if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom || !bottoms.length)
     return { index: -1, scroll: 0 };
-  const row = Math.floor((Math.max(y, top) - first.top) / first.height);
+  const row = bottoms.findIndex(bottom => bottom > Math.max(y, top));
   const edge = Math.min(32, (bounds.bottom - top) / 4);
   const scroll = Math.max(0, y - (bounds.bottom - edge)) - Math.max(0, top + edge - y);
-  return { index: Math.max(0, Math.min(row, count - 1)), scroll: Math.max(-edge, scroll) };
+  return { index: row < 0 ? bottoms.length - 1 : row, scroll: Math.max(-edge, scroll) };
 }

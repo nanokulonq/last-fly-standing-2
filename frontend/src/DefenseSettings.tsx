@@ -3,7 +3,7 @@ import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
   bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
   goldRates, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
-  type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
+  type EnemyGroup, type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
 import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
@@ -131,7 +131,7 @@ function towerTabs(balance: DefenseBalance): { element: TowerId; key: string; ti
   ];
 }
 
-const maxWaves = 128;
+const maxWaves = 128, maxPerDoor = 256;
 function readWaves(data: FormData) {
   const elements = data.getAll('element');
   const counts = data.getAll('countPerDoor');
@@ -139,17 +139,28 @@ function readWaves(data: FormData) {
   const intervals = data.getAll('spawnIntervalSeconds');
   const hp = data.getAll('hpMultiplier');
   const gold = data.getAll('goldMultiplier');
-  return data.getAll('enemyType').map((enemyType, i): WaveDefinition => ({
+  const groups = data.getAll('enemyType').map((enemyType, i): EnemyGroup => ({
     enemyType: enemyType as WaveDefinition['enemyType'], element: elements[i] as WaveDefinition['element'],
     countPerDoor: Number(counts[i]), speed: Number(speeds[i]), spawnIntervalSeconds: Number(intervals[i]),
-    boss: data.has('boss.' + i), hpMultiplier: Number(hp[i]), goldMultiplier: Number(gold[i]),
+    hpMultiplier: Number(hp[i]), goldMultiplier: Number(gold[i]),
   }));
+  let offset = 0;
+  return data.getAll('groupCount').map((count, i): WaveDefinition => {
+    const [first, ...additionalEnemies] = groups.slice(offset, offset + Number(count));
+    offset += Number(count);
+    return { ...first, boss: data.has('boss.' + i), mutation: data.has('mutation.' + i), ...(additionalEnemies.length ? { additionalEnemies } : {}) };
+  });
+}
+
+function waveRow({ boss, mutation, additionalEnemies = [], ...first }: WaveDefinition, id: number) {
+  return { id, boss, mutation, groups: [first, ...additionalEnemies].map((enemy, key) => ({ enemy, key })) };
 }
 
 function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: () => void }) {
   // Keep unsaved input values attached to their row across moves and deletions.
-  const [rows, setRows] = useState(() => initial.map((wave, id) => ({ wave, id })));
+  const [rows, setRows] = useState(() => initial.map(waveRow));
   const nextId = useRef(initial.length);
+  const nextGroup = useRef(maxPerDoor);
   const list = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const cancelDrag = useRef<() => void>(null);
@@ -169,11 +180,12 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
     if (!event.isPrimary || event.button !== 0 || cancelDrag.current || event.currentTarget.matches(':disabled')) return;
     const handle: HTMLButtonElement = event.currentTarget;
     const container = list.current!;
-    const header = container.firstElementChild!, first = header.nextElementSibling!;
+    const header = container.firstElementChild!;
+    const waves = Array.from(container.querySelectorAll('.td-wave-row'));
     const { pointerId, clientY: startY } = event;
     let x = event.clientX, y = startY, to = from, frame = 0, moved = false;
     const drop = () => waveDrop(x, y, container.getBoundingClientRect(),
-      header.getBoundingClientRect().height, first.getBoundingClientRect(), rows.length);
+      header.getBoundingClientRect().height, waves.map(row => row.getBoundingClientRect().bottom));
     function update() {
       const { index, scroll } = drop();
       if (index !== to) {
@@ -220,53 +232,79 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
     }, options);
     setDrag({ from, to });
   }
-  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)'), t('HP ×'), t('Gold ×'), t('Boss')];
+  const headings = [t('Enemy'), t('Element'), t('Per door'), t('Speed'), t('Interval (s)'), t('HP ×'), t('Gold ×')];
   return <>
     <div className="td-wave-toolbar">
       <span>{drag && drag.to >= 0 ? `${drag.from + 1} → ${drag.to + 1}` : `${t('Waves')} · ${rows.length} / ${maxWaves}`}</span>
       <button className="secondary" type="button" disabled={rows.length >= maxWaves} onClick={event => {
         const last = readWaves(new FormData(event.currentTarget.form!)).at(-1)!;
-        setRows([...rows, { id: nextId.current++, wave: last }]);
+        setRows([...rows, waveRow(last, nextId.current++)]);
         onEdit();
       }}>+ {t('Add wave')}</button>
     </div>
     <div className="td-wave-list" ref={list}>
-      <div className="td-wave-head" aria-hidden="true"><span>#</span>{headings.map(label => <span key={label}>{label}</span>)}</div>
-      {rows.map(({ wave, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row"
+      <div className="td-wave-head" aria-hidden="true">{headings.map(label => <span key={label}>{label}</span>)}</div>
+      {rows.map(({ groups, boss, mutation, id }, i) => <div key={id} role="group" aria-label={t`Wave ${i + 1}`} className="td-wave-row"
         data-drag={drag?.from === i ? 'source' : drag?.to === i ? (i < drag.from ? 'before' : 'after') : undefined}>
-        <button type="button" className="td-wave-handle" disabled={rows.length === 1}
-          aria-label={t`Move wave ${i + 1}`} title={t('Drag or use ↑ and ↓ to move the wave')}
-          onPointerDown={event => startDrag(event, i)} onKeyDown={event => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-            event.preventDefault();
-            move(i, i + (event.key === 'ArrowUp' ? -1 : 1), event.currentTarget);
-          }}>
-          <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
-            {[3, 8, 13].map(y => <g key={y}><circle cx="2" cy={y} r="1.5"/><circle cx="8" cy={y} r="1.5"/></g>)}
-          </svg>{i + 1}
-        </button>
-        <label><span>{headings[0]}</span>
-          <select name="enemyType" aria-label={headings[0]} defaultValue={wave.enemyType} autoFocus={id >= initial.length}>
-            {Object.entries(enemyModels).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
-          </select>
-        </label>
-        <label><span>{headings[1]}</span>
-          <select name="element" aria-label={headings[1]} defaultValue={wave.element}>
-            {Object.entries(enemyElements).map(([key, element]) => <option key={key} value={key}>{t(element.name)}</option>)}
-          </select>
-        </label>
-        <label><span>{headings[2]}</span><input aria-label={headings[2]} type="number" name="countPerDoor" required min={1} max={256} defaultValue={wave.countPerDoor}/></label>
-        <label><span>{headings[3]}</span><input aria-label={headings[3]} type="number" name="speed" required min={Number.MIN_VALUE} step="any" defaultValue={wave.speed}/></label>
-        <label><span>{headings[4]}</span><input aria-label={headings[4]} type="number" name="spawnIntervalSeconds" required min={1 / 60} step="any" defaultValue={wave.spawnIntervalSeconds}/></label>
-        <label><span>{headings[5]}</span><input aria-label={t('Enemy HP multiplier')} type="number" name="hpMultiplier" required min={Number.MIN_VALUE} max={10000} step="any" defaultValue={wave.hpMultiplier}/></label>
-        <label><span>{headings[6]}</span><input aria-label={t('Kill gold multiplier')} type="number" name="goldMultiplier" required min={0} max={10000} step="any" defaultValue={wave.goldMultiplier}/></label>
-        <label><span>{headings[7]}</span><input type="checkbox" name={'boss.' + i} aria-label={headings[7]} defaultChecked={wave.boss}/></label>
-        <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
-          onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/>
-          </svg>
-        </button>
+        <input type="hidden" name="groupCount" value={groups.length}/>
+        <div className="td-wave-title">
+          <button type="button" className="td-wave-handle" disabled={rows.length === 1}
+            aria-label={t`Move wave ${i + 1}`} title={t('Drag or use ↑ and ↓ to move the wave')}
+            onPointerDown={event => startDrag(event, i)} onKeyDown={event => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+              event.preventDefault();
+              move(i, i + (event.key === 'ArrowUp' ? -1 : 1), event.currentTarget);
+            }}>
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+              {[3, 8, 13].map(y => <g key={y}><circle cx="2" cy={y} r="1.5"/><circle cx="8" cy={y} r="1.5"/></g>)}
+            </svg>{t`Wave ${i + 1}`}
+          </button>
+          <label className="td-boss-toggle"><input type="checkbox" name={'boss.' + i} defaultChecked={boss}/>{t('Boss')}</label>
+          <label className="td-boss-toggle"><input type="checkbox" name={'mutation.' + i} defaultChecked={mutation}/>{t('Mutation')}</label>
+          <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
+            onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/>
+            </svg>
+          </button>
+        </div>
+        {groups.map(({ enemy, key }, j) => <div key={key} className="td-wave-enemy" role="group" aria-label={t`Enemy ${j + 1}`}>
+          <label><span>{headings[0]}</span>
+            <select name="enemyType" aria-label={headings[0]} defaultValue={enemy.enemyType} autoFocus={key >= maxPerDoor || (id >= initial.length && j === 0)}>
+              {Object.entries(enemyModels).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
+            </select>
+          </label>
+          <label><span>{headings[1]}</span>
+            <select name="element" aria-label={headings[1]} defaultValue={enemy.element}>
+              {Object.entries(enemyElements).map(([key, element]) => <option key={key} value={key}>{t(element.name)}</option>)}
+            </select>
+          </label>
+          <label><span>{headings[2]}</span><input aria-label={headings[2]} type="number" name="countPerDoor" required min={1} max={maxPerDoor} defaultValue={enemy.countPerDoor}/></label>
+          <label><span>{headings[3]}</span><input aria-label={headings[3]} type="number" name="speed" required min={Number.MIN_VALUE} step="any" defaultValue={enemy.speed}/></label>
+          <label><span>{headings[4]}</span><input aria-label={headings[4]} type="number" name="spawnIntervalSeconds" required min={1 / 60} step="any" defaultValue={enemy.spawnIntervalSeconds}/></label>
+          <label><span>{headings[5]}</span><input aria-label={t('Enemy HP multiplier')} type="number" name="hpMultiplier" required min={Number.MIN_VALUE} max={10000} step="any" defaultValue={enemy.hpMultiplier}/></label>
+          <label><span>{headings[6]}</span><input aria-label={t('Kill gold multiplier')} type="number" name="goldMultiplier" required min={0} max={10000} step="any" defaultValue={enemy.goldMultiplier}/></label>
+          {groups.length > 1 && <button type="button" aria-label={t`Remove enemy ${j + 1}`} title={t('Remove enemy')}
+            onClick={() => {
+              setRows(rows.map(row => row.id === id ? { ...row, groups: groups.filter(g => g.key !== key) } : row));
+              onEdit();
+            }}>✕</button>}
+        </div>)}
+        <div className="td-wave-add">
+          <button type="button" disabled={groups.length >= maxPerDoor} onClick={event => {
+            const { additionalEnemies = [], boss: _, mutation: _mutation, ...first } = readWaves(new FormData(event.currentTarget.form!))[i];
+            const current = [first, ...additionalEnemies];
+            const last = current.at(-1)!;
+            const remaining = maxPerDoor - current.reduce((sum, group) => sum + group.countPerDoor, 0);
+            const enemyType = (Object.keys(enemyModels) as EnemyGroup['enemyType'][]).find(
+              model => !current.some(group => group.enemyType === model)) ?? last.enemyType;
+            const enemy = { ...last, enemyType, countPerDoor: Math.max(1, Math.min(remaining, last.countPerDoor)) };
+            const added = { key: nextGroup.current++, enemy };
+            setRows(rows.map(row => row.id === id ? { ...row, groups: [...groups, added] } : row));
+            onEdit();
+          }}>+ {t('Add enemy')}</button>
+          {groups.length > 1 && <small>{t('1s between groups')}</small>}
+        </div>
       </div>)}
     </div>
   </>;
@@ -278,6 +316,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
   const details = useRef<HTMLDivElement>(null);
   const { saved: snapshot, pending, failed } = useBalance();
   const saved = snapshot?.balance;
+  const [tooLarge, setTooLarge] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [section, setSection] = useState<Section>('TOWERS');
   const initial = flies[flyClass].element;
@@ -287,6 +326,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
   const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), WAVES: t('Waves') };
   const selected = towers.find(tower => towerId(tower) === selection.id)!;
   function open() {
+    setTooLarge(false);
     setSubmitted(false);
     setSection('TOWERS');
     select({ category: initial, id: initial });
@@ -314,9 +354,14 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
         <button className="text-button" aria-label={t('Close')} onClick={() => dialog.current?.close()}>✕</button>
       </header>
       {saved && <form noValidate onChange={event => {
-        if (event.target.name) setSubmitted(false);
+        if (event.target.name) { setSubmitted(false); setTooLarge(false); }
       }} onSubmit={event => {
         event.preventDefault();
+        for (const row of event.currentTarget.querySelectorAll('.td-wave-row')) {
+          const counts = row.querySelectorAll<HTMLInputElement>('input[name=countPerDoor]');
+          const total = Array.from(counts).reduce((sum, input) => sum + input.valueAsNumber, 0);
+          counts[0].setCustomValidity(total > maxPerDoor ? t`Maximum ${maxPerDoor} enemies per door across all groups.` : '');
+        }
         const invalid = event.currentTarget.querySelector<HTMLInputElement>('input:invalid');
         if (invalid) return reveal(invalid);
         const data = new FormData(event.currentTarget);
@@ -351,9 +396,17 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
             }
           });
         }
+        const command = { type: 'saveDefenseSettings', settings: { balance: settings, waves: readWaves(data) } };
+        // The socket closes on oversized admin messages. Settings contain only ASCII keys and values.
+        if (JSON.stringify(command).length > 48 * 1024) {
+          setSection('WAVES');
+          setTooLarge(true);
+          return;
+        }
+        setTooLarge(false);
         useBalance.setState({ pending: true, failed: false });
         setSubmitted(true);
-        send({ type: 'saveDefenseSettings', settings: { balance: settings, waves: readWaves(data) } });
+        send(command);
       }}>
         <fieldset disabled={pending}>
           <div className="td-sections" role="group" aria-label={t('Defense settings')}>
@@ -455,11 +508,12 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
             </div>
             <div data-section="ITEMS" hidden={section !== 'ITEMS'}><ItemSettings saved={saved.items}/></div>
             <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
-              <WaveEditor initial={snapshot.waves} onEdit={() => setSubmitted(false)}/>
+              <WaveEditor initial={snapshot.waves} onEdit={() => { setSubmitted(false); setTooLarge(false); }}/>
             </div>
           </div>
           <footer>
-            {failed ? <span role="alert">{t('Could not save defense settings.')}</span> :
+            {tooLarge ? <span role="alert">{t('Settings are too large. Remove a group or wave to save.')}</span> :
+              failed ? <span role="alert">{t('Could not save defense settings.')}</span> :
               <span role="status">{pending ? t('Please wait…') : submitted && t('Saved')}</span>}
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('Close')}</button>
             <button className="primary" type="submit">{t('Save')}</button>
