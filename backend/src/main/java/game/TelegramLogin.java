@@ -2,7 +2,7 @@ package game;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.stereotype.Component;
@@ -13,6 +13,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
+import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -33,7 +34,8 @@ final class TelegramLogin {
 
     TelegramLogin(AuthSettings settings, AuthDatabase database) {
         this.settings = settings; this.database = database;
-        SimpleClientHttpRequestFactory http = new SimpleClientHttpRequestFactory();
+        // Telegram may gzip its signing keys even without an Accept-Encoding header.
+        var http = new ReactorClientHttpRequestFactory(HttpClient.create().compress(true));
         http.setConnectTimeout(Duration.ofSeconds(5)); http.setReadTimeout(Duration.ofSeconds(5));
         decoder = NimbusJwtDecoder.withJwkSetUri(settings.jwksUri).jwsAlgorithm(SignatureAlgorithm.RS256)
                 .restOperations(new RestTemplate(http)).build();
