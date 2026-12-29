@@ -86,18 +86,21 @@ final class DefenseItems {
         }
 
         /** Returns true when the move puts the roadmap to work. It can never leave its equipped slot. */
-        boolean move(int from, int to, String expected, String other) {
+        boolean move(int from, int to, String expected, String other, boolean roadmapActive) {
             if (from < 0 || from >= slots.length || to < 0 || to >= slots.length || from == to
                     || slots[from] == null || !slots[from].name().equals(expected)
                     || !(slots[to] == null ? "" : slots[to].name()).equals(other)
                     || from < EQUIPPED && slots[from] == Reward.ROADMAP
                     || to < EQUIPPED && slots[to] == Reward.ROADMAP) throw invalid();
+            boolean activatesRoadmap = to < EQUIPPED && slots[from] == Reward.ROADMAP
+                    || from < EQUIPPED && slots[to] == Reward.ROADMAP;
+            if (activatesRoadmap && roadmapActive) throw new IllegalArgumentException("Your team already has a 1C roadmap equipped.");
             if (slots[from] != Reward.ROADMAP) locked.add(slots[from]);
             if (slots[to] != null && slots[to] != Reward.ROADMAP) locked.add(slots[to]);
             Item swap = slots[to];
             slots[to] = slots[from];
             slots[from] = swap;
-            return to < EQUIPPED && slots[to] == Reward.ROADMAP || from < EQUIPPED && slots[from] == Reward.ROADMAP;
+            return activatesRoadmap;
         }
 
         private int free(int start) {

@@ -76,8 +76,8 @@ class DefenseAlchemyTest {
         steps(97);
         game.sell(1, game.epoch, 0, CELL, 3);
         game.hit(0, lane, 0, c.hp, Element.FIRE, 2);
-        assertEquals(2.5 * (1.2 + .7), first.goldEarned, 1e-9);
-        assertEquals(2.5, second.goldEarned);
+        assertEquals(2.5 * (.5 + 1.2 + .7), first.goldEarned, 1e-9);
+        assertEquals(1.25, second.goldEarned);
     }
 
     @Test void crucibleUpgradeKeepsEarnedSecondsAndPassesRateToMoltenPool() throws Exception {
@@ -89,12 +89,12 @@ class DefenseAlchemyTest {
         steps(61);
         game.sell(1, game.epoch, 0, CELL, 2);
         game.hit(0, lane, 0, c.hp, Element.FIRE, 2);
-        assertEquals(3 + 8, first.goldEarned);
+        assertEquals(50 + 3 + 8, first.goldEarned);
         lane.fields.flushMolten();
         var next = at(50, 100);
         steps(61);
         game.hit(0, lane, lane.size - 1, next.hp, Element.FIRE, 2);
-        assertEquals(3 + 8 + 8, first.goldEarned);
+        assertEquals(100 + 3 + 8 + 8, first.goldEarned);
     }
 
     @Test void electrolysisAppliesEachHitRateToTheWholeChainWithinFiveHits() throws Exception {
@@ -117,7 +117,7 @@ class DefenseAlchemyTest {
             at(0, 3);
             game.hit(0, lane, i, ENEMY.hp(), Element.FIRE, 2);
         }
-        assertEquals(7.5, first.goldEarned);
+        assertEquals(15 + 7.5, first.goldEarned);
     }
 
     @Test void legacyGoldDefaultsPreserveSavedTierEdits(@TempDir Path temp) throws Exception {
@@ -250,11 +250,48 @@ class DefenseAlchemyTest {
         } finally { db.close(); }
     }
 
+    @Test void marksCountDistinctOwnersUntilEachExpires() {
+        var c = at(30, 10);
+        DefenseAlchemy.mark(c, 0, 1, 2);
+        DefenseAlchemy.mark(c, 0, 1, 1);
+        assertEquals(1, game.frame(false).enemies().getFirst().marked());
+        game.tick = 20;
+        DefenseAlchemy.mark(c, game.tick, 2, 1);
+        assertEquals(2, game.frame(true).enemies().getFirst().marked());
+        game.tick = 300;
+        assertEquals(1, game.frame(false).enemies().getFirst().marked());
+        game.tick = 320;
+        assertEquals(0, game.frame(true).enemies().getFirst().marked());
+    }
+
+    @Test void marksPayEachOwnerFromTheFullBountyBeforeSharingOrRoadmap() {
+        var c = at(30, 10);
+        DefenseAlchemy.mark(c, game.tick, 1, 2);
+        game.hit(0, lane, 0, c.hp, Element.FIRE, 2);
+        assertEquals(15, first.goldEarned);
+        assertEquals(5, second.goldEarned);
+
+        var both = at(30, 10);
+        DefenseAlchemy.mark(both, game.tick, 1, 2);
+        DefenseAlchemy.mark(both, game.tick, 2, 2);
+        game.hit(0, lane, 1, both.hp, Element.FIRE, 1);
+        assertEquals(15 + 15, first.goldEarned);
+        assertEquals(5 + 15, second.goldEarned);
+
+        second.items.slots[3] = DefenseItems.Reward.ROADMAP;
+        game.moveItem(2, game.epoch, 3, 0, "ROADMAP", "");
+        var boosted = at(30, 10);
+        DefenseAlchemy.mark(boosted, game.tick, 1, 2);
+        game.hit(0, lane, 2, boosted.hp, Element.FIRE, 2);
+        assertEquals(30 + 20, first.goldEarned);
+        assertEquals(20 + 10, second.goldEarned);
+    }
+
     @Test void marksRefreshPerOwnerAndStackWithGoldRushAndOrdinaryKill() {
         var c = at(50, 100);
         build("NEUTRAL_BASIC");
         steps(1);
-        assertTrue(game.frame(true).enemies().getFirst().marked());
+        assertEquals(1, game.frame(true).enemies().getFirst().marked());
         game.sell(1, 1, 0, CELL, 1);
         var tier = DefenseBalance.DEFAULT.dual().get(Dual.CRUCIBLE).getFirst();
         DefenseAlchemy.ignite(game, c, tier, 1, 1, 1);
@@ -263,13 +300,13 @@ class DefenseAlchemyTest {
         DefenseAlchemy.mark(c, game.tick, 1, 1);
         DefenseAlchemy.mark(c, game.tick, 2, 4);
         int gold = first.gold;
-        assertEquals(100, game.hit(0, lane, 0, c.hp, Element.FIRE, 2));
-        assertEquals(gold + 160, first.gold);
-        assertEquals(TRAINING_GOLD + 300, second.gold);
+        assertEquals(50, game.hit(0, lane, 0, c.hp, Element.FIRE, 2));
+        assertEquals(gold + 50 + 160, first.gold);
+        assertEquals(TRAINING_GOLD + 50 + 200, second.gold);
         var expired = at(40, 100);
         DefenseAlchemy.mark(expired, 1, 1, 1);
-        assertTrue(DefenseAlchemy.marked(expired, 300));
-        assertFalse(DefenseAlchemy.marked(expired, 301));
+        assertEquals(1, DefenseAlchemy.markCount(expired, 300));
+        assertEquals(0, DefenseAlchemy.markCount(expired, 301));
     }
 
     @Test void cruciblePoolsUseTheirOwnDamageAndKeepShotPowerAcrossDeaths() {
@@ -332,7 +369,8 @@ class DefenseAlchemyTest {
         c.hp = 180;
         steps(180);
         assertNull(lane.enemies[0]);
-        assertEquals(gold + 115, first.gold);
+        assertEquals(gold + 50 + 15, first.gold);
+        assertEquals(50, second.goldEarned);
         assertEquals(Dual.CRUCIBLE, game.frame(true).zones().getFirst().type());
         outside.x -= 100;
         steps(1);
@@ -356,9 +394,9 @@ class DefenseAlchemyTest {
         int gold = first.gold;
         game.hit(0, lane, 0, c.hp, Element.ELECTRIC, 2);
         game.resolveShards(0, lane);
-        assertEquals(gold + 50, first.gold);
+        assertEquals(gold + 50 + 50, first.gold);
         assertEquals(ENEMY.hp() - 300, neighbor.hp);
-        assertEquals(TRAINING_GOLD + 100, second.gold);
+        assertEquals(TRAINING_GOLD + 50, second.gold);
         neighbor.stun(game.tick);
         steps(120);
         assertEquals(0, neighbor.statueUntil);
@@ -378,8 +416,8 @@ class DefenseAlchemyTest {
             DefenseAlchemy.extract(game, lane.enemies[0], 2, 1);
         }
         game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 2);
-        assertEquals(gold + 90, first.gold);
-        assertEquals(TRAINING_GOLD + 150, second.gold);
+        assertEquals(gold + 50 + 90, first.gold);
+        assertEquals(TRAINING_GOLD + 50 + 50, second.gold);
     }
 
     @Test void overlappingAcidCountsOnceLingersAndMultipliesFreeze() {
@@ -413,8 +451,8 @@ class DefenseAlchemyTest {
         game.upgrade(1, 1, 0, CELL, 1);
         int gold = first.gold;
         game.hit(0, lane, 9, ENEMY.hp(), Element.FIRE, 2);
-        assertEquals(gold + 4, first.gold);
-        assertEquals(TRAINING_GOLD + 20, second.gold);
+        assertEquals(gold + 1 + 4, first.gold);
+        assertEquals(TRAINING_GOLD + 10, second.gold);
         steps(2);
         var outside = at(mint.type.range() + 1, 2);
         steps(2);
@@ -495,7 +533,8 @@ class DefenseAlchemyTest {
             steps(1);
             assertEquals(246, target.hp);
             steps(36);
-            assertEquals(gold + 7, first.gold);
+            assertEquals(gold + 3, first.gold);
+            assertEquals(3.5, second.goldEarned);
             steps(6);
             assertTrue(game.frame(true).zones().isEmpty());
         } finally { db.close(); }
@@ -528,8 +567,8 @@ class DefenseAlchemyTest {
         assertEquals(1, c.burnOwner);
         game.tick = 1010;
         game.hit(0, lane, 0, ENEMY.hp(), Element.FIRE, 1);
-        assertEquals(TRAINING_GOLD + 150, first.gold);
-        assertEquals(TRAINING_GOLD + 15, second.gold);
+        assertEquals(TRAINING_GOLD + 50 + 50, first.gold);
+        assertEquals(TRAINING_GOLD + 50 + 15, second.gold);
     }
 
     @Test void addsTiersAndFifthPriceToExistingSettings(@TempDir Path temp) throws Exception {

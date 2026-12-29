@@ -50,9 +50,10 @@ final class DefenseAlchemy {
         e.markUntil = tick + 300;
     }
 
-    static boolean marked(Creep c, int tick) {
-        for (Credit e = c.credit; e != null; e = e.next) if (tick < e.markUntil) return true;
-        return false;
+    static int markCount(Creep c, int tick) {
+        int count = 0;
+        for (Credit e = c.credit; e != null; e = e.next) if (tick < e.markUntil) count++;
+        return count;
     }
 
     private static void pay(TowerDefense game, int owner, double gold) {

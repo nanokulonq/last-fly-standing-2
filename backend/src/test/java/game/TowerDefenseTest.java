@@ -304,8 +304,8 @@ class TowerDefenseTest {
         assertEquals(60, game.lanes[0].kills);
         assertEquals(0, game.lanes[1].kills);
         assertEquals(game.tick + BREAK_TICKS, game.spawnAt);
-        assertEquals(builder + 4, game.members.get(1).gold);
-        assertEquals(teammate, game.members.get(2).gold);
+        assertEquals(builder + 2, game.members.get(1).gold);
+        assertEquals(teammate + 2, game.members.get(2).gold);
         assertEquals(other, game.members.get(3).gold);
         var survivor = game.lanes[1].enemies[59];
         double y = survivor.y;
@@ -567,8 +567,8 @@ class TowerDefenseTest {
         game.surrender(1);
         var rows = game.snapshot("ABCDEF").matchResults();
         assertEquals(2, rows.size());
-        assertEquals(new TowerDefense.MatchStats(1, "Player 1", 0, 10.5, 0, 0, 3), rows.getFirst());
-        assertEquals(new TowerDefense.MatchStats(2, "Player 2", 0, hp - 10.5, target.bounty, 0, 3), rows.getLast());
+        assertEquals(new TowerDefense.MatchStats(1, "Player 1", 0, 10.5, target.bounty / 2, 0, 3), rows.getFirst());
+        assertEquals(new TowerDefense.MatchStats(2, "Player 2", 0, hp - 10.5, target.bounty / 2, 0, 3), rows.getLast());
         game.leave(1);
         game.join(4, "Late");
         assertEquals(rows, game.snapshot("ABCDEF").matchResults());

@@ -14,7 +14,7 @@ function Basics({ rules }: { rules: Rules }) {
     [t('Build your first tower'), t('Your class unlocks one branch. Open it on the bottom bar or with Q/W/E/R/T/Y, press Q for the basic tower, then left-click a highlighted cross. Build at any distance, even during waves. Esc cancels placement.')],
     [t('Upgrade and aim'), t('Select your tower. Q upgrades it up to level 4, E sells it for 80% of your investment. T switches most towers between shooting the nearest enemy and sticking to the first target in range. Right-click to aim a Railgun or Hydrocannon.')],
     [t('Survive each wave'), t('Waves are endless. Once all enemies have spawned, the next countdown begins when any team clears its wave or 15 seconds pass. Survivors stay on the map.')],
-    [t('Economy'), t('Gold is personal. You earn it for finishing blows and collect 2% interest on your savings. Training gives each player 100,000 gold to try different builds.')],
+    [t('Economy'), t('Solo defenders keep the full bounty. Teammates split each bounty equally, whoever lands the final hit. Each player earns 2% interest on their own savings and starts training with 100,000 gold.')],
     [t('Fishing'), t('Click the fishing spot to the right of the exit. Press Space to cast, wait for a bite, then press Space again when the needle is in the target zone. A catch earns gold. Waves keep moving.')],
     [t('Movement and camera'), t('With nothing selected, right-click to fly or hold to steer. Drag with the middle mouse button to pan, scroll to zoom and use the numbered buttons to watch other teams.')],
   ];
