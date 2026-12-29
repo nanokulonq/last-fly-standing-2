@@ -225,6 +225,7 @@ final class TowerDefense {
         DefenseAlchemy.Credit credit;
         int gilding, statueUntil, corrosion, acidTicks, acidUntil;
         int burnUntil, nextBurn, burnOwner;
+        DefenseEngineer.Napalm napalm;
         double burnDamage;
         final int spawnedAt;
         final List<Knot> route;
@@ -434,9 +435,9 @@ final class TowerDefense {
             return first;
         }
 
-        void pushBack(int tick) {
+        void pushBack(int tick, int distance) {
             double progress = Math.min(route.getLast().distance(), travelTenths / 10.0 * Engine.DT * type.speed());
-            travelTenths = Math.round(Math.max(0, progress - TILE / 3.0) * 10 / (Engine.DT * type.speed()));
+            travelTenths = Math.round(Math.max(0, progress - distance) * 10 / (Engine.DT * type.speed()));
             segment = 0;
             locate(tick);
         }
@@ -528,6 +529,7 @@ final class TowerDefense {
         }
 
         private void clearEffects() {
+            napalm = null;
             jetTick = -1;
             honeySpeed = 1;
             gilding = statueUntil = corrosion = acidTicks = acidUntil = 0;
@@ -1390,6 +1392,7 @@ final class TowerDefense {
                 }
                 continue;
             }
+            if (creep.napalm != null) creep.napalm.expire(tick);
             creep.honeySpeed = lane.casts.isEmpty() || tick <= creep.bottleUntil ? 1 :
                     honeyFactor(lane, creep, tick, 1 - content.balance().items().honeySlow() / 100.0);
             if (tick <= lane.smokeUntil && tick > creep.bottleUntil)
@@ -1538,7 +1541,7 @@ final class TowerDefense {
                 return;
             }
             if (ready) dirty |= lane.elementals.pierce(i, turret.streamDirection, tier.range(), tier.effectRadius());
-            DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready);
+            DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready, content.balance().engineerSkills().pushDistance());
             resolveShards(team, lane);
             return;
         }
@@ -1831,8 +1834,13 @@ final class TowerDefense {
     /** The origin is where this effect started: a tower, blast center, field center or previous chain victim. */
     void secondaryHit(int team, Lane lane, int slot, double damage, Element element, int owner,
                       double fromX, double fromY) {
+        secondaryHit(team, lane, slot, damage, element, owner, fromX, fromY, 0);
+    }
+
+    void secondaryHit(int team, Lane lane, int slot, double damage, Element element, int owner,
+                      double fromX, double fromY, int napalmPercent) {
         Creep c = lane.enemies[slot];
-        double paid = hit(team, lane, slot, damage * element.multiplier(c.type.element()), element, owner, fromX, fromY);
+        double paid = hit(team, lane, slot, damage * element.multiplier(c.type.element()), element, owner, fromX, fromY, napalmPercent);
         if (paid > 0) recordShot(team, c, paid);
     }
 
@@ -1843,6 +1851,11 @@ final class TowerDefense {
     }
 
     double hit(int team, Lane lane, int slot, double damage, Element element, int owner, double fromX, double fromY) {
+        return hit(team, lane, slot, damage, element, owner, fromX, fromY, 0);
+    }
+
+    private double hit(int team, Lane lane, int slot, double damage, Element element, int owner,
+                       double fromX, double fromY, int napalmPercent) {
         Creep c = lane.enemies[slot];
         damage *= c.shellFactor(fromX, fromY);
         Shell shell = c.shell;
@@ -1855,6 +1868,13 @@ final class TowerDefense {
         }
         if (!lane.casts.isEmpty())
             damage *= honeyFactor(lane, c, tick, 1 + content.balance().items().honeyVulnerability() / 100.0);
+        if (element == Element.FIRE && c.napalm != null) damage *= 1 + c.napalm.totalPercent / 100.0;
+        // The triggering hit uses the previous stacks. Damage reactions may immediately cleanse the new one.
+        if (napalmPercent > 0 && damage > 0 && !c.invulnerable(tick)) {
+            var skills = content.balance().engineerSkills();
+            if (c.napalm == null) c.napalm = new DefenseEngineer.Napalm(skills.napalmMaxStacks());
+            c.napalm.add(tick + skills.napalmSeconds() * 60, napalmPercent);
+        }
         Member attacker = members.get(owner);
         boolean dead = c.applyDamage(damage, tick, attacker);
         if (dead && c.mentor != null && c.mentor.jump == null) {
@@ -2048,6 +2068,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean small,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean atGoal,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean burning,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int napalm,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean stunned,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean slowed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean frozen,
@@ -2131,6 +2152,7 @@ final class TowerDefense {
                         c.mentor == null ? null : c.mentor.activeResistance(tick),
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.unit, c.child != 0, c.wall != null || c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
+                        c.napalm == null ? 0 : c.napalm.count,
                         c.stunUntil > tick, c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.marked(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),

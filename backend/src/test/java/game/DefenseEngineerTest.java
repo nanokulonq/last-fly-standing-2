@@ -26,9 +26,13 @@ class DefenseEngineerTest {
     }
 
     private TowerDefense.Turret build(String id) {
+        return build(id, content);
+    }
+
+    private TowerDefense.Turret build(String id, DefenseContent match) {
         game.join(1, "Host");
         game.chooseClass(1, "ENGINEER");
-        game.start(1, content, true);
+        game.start(1, match, true);
         lane = game.lanes[0];
         game.members.get(1).unlocked.addAll(EnumSet.allOf(Element.class));
         game.build(1, 1, 0, CELL, id);
@@ -141,16 +145,19 @@ class DefenseEngineerTest {
         var outside = at(200, 104);
         var behind = at(-120, 0);
         steps(60);
-        assertEquals(HP - 5 * 36, inside.hp);
+        assertEquals(HP - 36 * (1 + 1.02 + 1.04 + 1.06 + 1.08), inside.hp, .001);
+        assertEquals(5, game.frame(true).enemies().getFirst().napalm());
         assertEquals(inside.hp, front.hp);
         assertEquals(HP, outside.hp);
         assertEquals(HP, behind.hp);
         game.step();
-        assertEquals(HP - 5 * 36 - 40 - 36 * 1.2, inside.hp, .001);
+        assertEquals(HP - 36 * 5.2 - (40 + 36 * 1.2) * 1.10, inside.hp, .001);
+        assertEquals(6, inside.napalm.count);
         steps(239);
         double hp = front.hp;
         game.step();
-        assertEquals(hp - 40 * 1.8 - 36 * 2, front.hp, .001);
+        assertEquals(hp - (40 * 1.8 + 36 * 2) * 1.4, front.hp, .001);
+        assertEquals(20, front.napalm.count);
         assertEquals(90, game.frame(true).jets().getFirst().cooling());
         steps(89);
         assertEquals(301, t.streamTick);
@@ -161,6 +168,54 @@ class DefenseEngineerTest {
         assertTrue(game.frame(true).jets().isEmpty());
         game.step();
         assertEquals(game.tick, t.streamStart);
+    }
+
+    private DefenseContent customEngineer() throws Exception {
+        ObjectNode json = DefenseSettings.JSON.valueToTree(content.balance());
+        json.set("engineerSkills", DefenseSettings.JSON.valueToTree(
+                new DefenseBalance.EngineerSkills(List.of(3, 7, 11, 15), 2, 1, 125)));
+        return content.withBalance(DefenseSettings.JSON.treeToValue(json, DefenseBalance.class));
+    }
+
+    @Test void napalmKeepsEachTierAndReplacesTheOldestStackUntilIndependentExpiry() throws Exception {
+        var t = build("FLAMETHROWER", customEngineer());
+        var c = at(80, 0);
+        steps(13); // Hits on ticks 1 and 13.
+        game.upgrade(1, 1, 0, CELL, 1);
+        steps(12);
+        assertEquals(2, c.napalm.count);
+        t.disabledUntil = 500;
+        double hp = c.hp;
+        game.hit(0, lane, 0, 100, Element.WATER, 1);
+        game.hit(0, lane, 0, 100, Element.FIRE, 1);
+        assertEquals(hp - 100 - 110, c.hp, .001);
+        steps(47);
+        assertEquals(2, c.napalm.count);
+        game.step();
+        assertEquals(1, c.napalm.count);
+        hp = c.hp;
+        game.hit(0, lane, 0, 100, Element.FIRE, 1);
+        assertEquals(hp - 107, c.hp, .001);
+        steps(12);
+        assertEquals(0, game.frame(true).enemies().getFirst().napalm());
+        hp = c.hp;
+        game.hit(0, lane, 0, 100, Element.FIRE, 1);
+        assertEquals(hp - 100, c.hp, .001);
+    }
+
+    @Test void blockedHitsDoNotStackAndDimaCleansesNapalmOnTheTriggeringHit() {
+        build("FLAMETHROWER");
+        var c = at(80, 0);
+        game.step();
+        assertEquals(1, c.napalm.count);
+        c.ghostUntil = 100;
+        game.secondaryHit(0, lane, 0, 50, Element.FIRE, 1, 0, 0, 2);
+        c.ghostUntil = 0;
+        game.secondaryHit(0, lane, 0, 0, Element.FIRE, 1, 0, 0, 2);
+        assertEquals(1, c.napalm.count);
+        c.hp = HP / 2;
+        steps(12);
+        assertNull(c.napalm);
     }
 
     @Test void cryocannonCannotFreezeDimaOnTheTriggeringShotOrDuringTheBoost() {
@@ -216,9 +271,19 @@ class DefenseEngineerTest {
         c.travelTenths = (long) Math.ceil(c.route.getLast().distance() * 10);
         c.segment = c.route.size() - 2;
         c.attackAt = game.tick + 1;
-        c.pushBack(game.tick);
+        c.pushBack(game.tick, content.balance().engineerSkills().pushDistance());
         assertEquals(0, c.attackAt);
         assertEquals(c.route.getLast().y() + 80, c.y, .1);
+    }
+
+    @Test void customJetDistanceUsesMapUnitsAndStopsAtEntrance() throws Exception {
+        build("HYDROCANNON", customEngineer());
+        var c = at(0, -100);
+        c.travelTenths = 1800;
+        steps(181);
+        assertEquals(550, c.travelTenths);
+        c.pushBack(game.tick, 125);
+        assertEquals(0, c.travelTenths);
     }
 
     private void aimJetsAt(TowerDefense.Creep creep, int ticks) {
@@ -329,6 +394,24 @@ class DefenseEngineerTest {
             assertEquals(42, b.physical().getLast().critChance());
             assertEquals(DefenseBalance.DEFAULT.elementals().get(Element.PHYSICAL), b.elementals().get(Element.PHYSICAL));
             assertEquals(1, b.armorPercent());
+        } finally { db.close(); }
+    }
+
+    @Test void backfillsEngineerSkillsWithoutOverwritingCustomTiers(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("""
+                    UPDATE defense_balance SET settings=json_set(json_remove(settings, '$.engineerSkills'),
+                        '$.dual.FLAMETHROWER[0].damage', 123, '$.dual.HYDROCANNON[3].effectRadius', 77)
+                    """);
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var b = db.defenseSettings().block().balance();
+            assertEquals(DefenseBalance.DEFAULT.engineerSkills(), b.engineerSkills());
+            assertEquals(123, b.dual().get(Dual.FLAMETHROWER).getFirst().damage());
+            assertEquals(77, b.dual().get(Dual.HYDROCANNON).getLast().effectRadius());
         } finally { db.close(); }
     }
 

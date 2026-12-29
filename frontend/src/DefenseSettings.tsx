@@ -77,7 +77,9 @@ function TowerPicker({ towers, selection, select }: {
   </>;
 }
 
-function TowerLevels({ element, prefix, tiers, gold }: { element: TowerId; prefix: string; tiers: TowerLevel[]; gold?: number[] }) {
+function TowerLevels({ element, prefix, tiers, gold, napalm }: {
+  element: TowerId; prefix: string; tiers: TowerLevel[]; gold?: number[]; napalm?: number[];
+}) {
   // All tiers of one tower share the same fields.
   const level = tiers[0];
   const radiusLabels = { WATER: t('Flood radius'), ELECTRIC: t('Stun radius'), FROST: t('Bounce radius'), FIRE: t('Burn radius') };
@@ -116,6 +118,7 @@ function TowerLevels({ element, prefix, tiers, gold }: { element: TowerId; prefi
       {field('bonusPercent', t('Resonance (%)'), 0, 1000)}
     </>}
     {gold && field('goldPercent', goldLabel(element) + ' (%)', 0, 1000, 1, gold)}
+    {napalm && field('napalmPercent', t('Fire damage per stack (%)'), 0, 100, 1, napalm)}
     {field('cost', t('Gold cost'))}
   </div>;
 }
@@ -323,6 +326,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.tripleSkills[key] = Number(data.get(key));
         settings.mintPool.intervalSeconds = Number(data.get('mintInterval'));
         settings.mintPool.durationSeconds = Number(data.get('mintDuration'));
+        for (const key of ['napalmMaxStacks', 'napalmSeconds', 'pushDistance'] as const)
+          settings.engineerSkills[key] = Number(data.get(key));
         for (const key of Object.keys(settings.items) as (keyof DefenseBalance['items'])[])
           settings.items[key] = Number(data.get('item.' + key));
         settings.orbCosts = data.getAll('orbCost').map(Number);
@@ -338,6 +343,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           const gold = goldRates(settings, element);
           tiers.forEach((level, i) => {
             if (gold) gold[i] = Number(data.get(`${key}.${i}.goldPercent`));
+            if (element === 'FLAMETHROWER') settings.engineerSkills.napalmPercent[i] = Number(data.get(`${key}.${i}.napalmPercent`));
             for (const field of Object.keys(level)) {
               const input = data.get(`${key}.${i}.${field}`);
               if (input !== null) Object.assign(level, { [field]: Number(input) });
@@ -396,13 +402,19 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                 </div>
                 {towerTabs(saved).map(({ element, key, tiers }) =>
                   <div key={element} hidden={selection.id !== element} data-element={element}>
-                    <TowerLevels element={element} prefix={key} tiers={tiers} gold={goldRates(saved, element)}/>
+                    <TowerLevels element={element} prefix={key} tiers={tiers} gold={goldRates(saved, element)}
+                      napalm={element === 'FLAMETHROWER' ? saved.engineerSkills.napalmPercent : undefined}/>
                   </div>)}
                 <div className="td-globals">
                   <label hidden={selection.id !== 'FIRE'} data-element="FIRE">{t('Burn duration (s)')}<input type="number" name="burnSeconds" required min={1} max={60} defaultValue={saved.burnSeconds}/></label>
                   <label hidden={selection.id !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
                   <label hidden={selection.id !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
                   <label hidden={selection.id !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
+                  <label hidden={selection.id !== 'HYDROCANNON'} data-element="HYDROCANNON">{t('Push distance (map units)')}<input type="number" name="pushDistance" required min={0} max={5000} defaultValue={saved.engineerSkills.pushDistance}/></label>
+                </div>
+                <div className="td-globals" hidden={selection.id !== 'FLAMETHROWER'} data-element="FLAMETHROWER">
+                  <label>{t('Max napalm stacks')}<input type="number" name="napalmMaxStacks" required min={1} max={100} defaultValue={saved.engineerSkills.napalmMaxStacks}/></label>
+                  <label>{t('Stack duration (s)')}<input type="number" name="napalmSeconds" required min={1} max={60} defaultValue={saved.engineerSkills.napalmSeconds}/></label>
                 </div>
                 <div className="td-globals" hidden={selection.id !== 'MINT'} data-element="MINT">
                   <label>{t('Damage interval (s)')}<input type="number" name="mintInterval" required min={0.1} step={0.1}

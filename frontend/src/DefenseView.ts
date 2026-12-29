@@ -738,6 +738,8 @@ export class DefenseView {
         const bars = boss ? g : layer.healthBars;
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
         bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
+        if (enemy.napalm && (boss || this.root.scale.x > .55))
+          this.label(`×${enemy.napalm}`, ox + x + 43 * size + 22, oy + bar + 6, 0xff903d).scale.set(.8);
         if (boss) {
           this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
           if (enemy.resistance) {

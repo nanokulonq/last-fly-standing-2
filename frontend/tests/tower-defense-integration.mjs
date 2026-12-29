@@ -54,6 +54,10 @@ async function checkTowerBalance() {
   Object.assign(draft.items, { logicMultiplier: 6, steleHp: 25, geyserbeamRadius: 500 });
   draft.physical[0].range = 412;
   draft.dual.RAILGUN[3].damage = 310000;
+  for (const patch of [{ napalmPercent: [1, 2, 3] }, { napalmPercent: [1, 2, 3, 101] }, { napalmMaxStacks: 0 },
+    { napalmSeconds: 61 }, { pushDistance: -1 }, { pushDistance: 1.5 }])
+    assert.ok((await save({ ...draft, engineerSkills: { ...draft.engineerSkills, ...patch } })).failed);
+  draft.engineerSkills = { napalmPercent: [3, 5, 7, 9], napalmMaxStacks: 12, napalmSeconds: 4, pushDistance: 135 };
   const invalidGun = structuredClone(draft);
   invalidGun.physical[1].critChance = 101;
   assert.ok((await save(invalidGun)).failed);
@@ -185,6 +189,7 @@ async function checkTowerBalance() {
     assert.equal(admin.room.rules.towers.find(t => t.id === 'SYNTHESIZER').range, 510);
     assert.deepEqual(admin.room.rules.balance.triple, draft.triple);
     assert.deepEqual(admin.room.rules.balance.mintPool, draft.mintPool);
+    assert.deepEqual(admin.room.rules.balance.engineerSkills, draft.engineerSkills);
     assert.deepEqual(admin.room.rules.balance.tripleSkills, draft.tripleSkills);
     assert.equal(admin.room.rules.interestTicks, 720);
     assert.equal(admin.room.rules.towers.find(t => t.id === 'ELECTRIC_BASIC').damage, 40);
@@ -404,7 +409,9 @@ async function checkEngineer(editor, original) {
   assert.equal(built(host, 2).direction, 0);
   host.send(build);
   await host.wait(c => c.messages.some(m => m.jets?.some(j => j.cell === cell)), 10000);
+  await host.wait(c => c.messages.some(m => m.enemies?.some(e => e.napalm >= 2)));
   const spectator = await join(host);
+  assert.ok(spectator.room.frame.enemies.some(e => e.napalm >= 2));
   assert.ok(spectator.room.frame.jets.some(j => j.cell === cell));
   assert.equal(built(spectator, 2).direction, 0);
   assert.ok(spectator.room.frame.jets.some(j => j.cell === cell + 3 && j.direction === Math.PI / 4));

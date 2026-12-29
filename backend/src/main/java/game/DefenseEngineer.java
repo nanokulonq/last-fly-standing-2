@@ -12,6 +12,36 @@ final class DefenseEngineer {
     private static final int[] FREEZE_CHANCE = {2, 5, 10, 15};
     private static final int HEAT_TICKS = 5 * 60, COOL_TICKS = 90;
 
+    // All stacks have the same lifetime, so the oldest stack always expires first.
+    static final class Napalm {
+        private final int[] until, percent;
+        private int first;
+        int count, totalPercent;
+
+        Napalm(int capacity) {
+            until = new int[capacity];
+            percent = new int[capacity];
+        }
+
+        void add(int deadline, int bonus) {
+            if (count == until.length) removeFirst();
+            int index = (first + count++) % until.length;
+            until[index] = deadline;
+            percent[index] = bonus;
+            totalPercent += bonus;
+        }
+
+        void expire(int tick) {
+            while (count > 0 && tick >= until[first]) removeFirst();
+        }
+
+        private void removeFirst() {
+            totalPercent -= percent[first];
+            first = (first + 1) % until.length;
+            count--;
+        }
+    }
+
     static void attack(TowerDefense game, int team, Lane lane, int cell, int target, Turret t,
                        DefenseBalance balance, boolean ready) {
         Creep aim = lane.enemies[target];
@@ -53,6 +83,7 @@ final class DefenseEngineer {
         if (heat == HEAT_TICKS) t.coolUntil = tick + COOL_TICKS;
         if (!ready) return;
         double power = t.damagePower() * (1 + .2 * (heat / 60));
+        int napalm = balance.engineerSkills().napalmPercent().get(level);
         for (int slot = 0; slot < lane.size; slot++) {
             Creep c = lane.enemies[slot];
             if (c == null || !c.targetable(tick)) continue;
@@ -62,13 +93,13 @@ final class DefenseEngineer {
             if (Math.abs(x * uy - y * ux) > width + 1e-8) continue;
             game.burn(c, tier.burnDamage() * power, t.owner, Element.FIRE);
             game.secondaryHit(team, lane, slot, tier.damage() * power, t.type.element(), t.owner,
-                    origin.x(), origin.y());
+                    origin.x(), origin.y(), napalm);
         }
     }
 
     // Both weapons fire along their saved bearing, including through empty lanes.
     static void fireLine(TowerDefense game, int team, Lane lane, int cell, Turret t,
-                         DefenseBalance.ComboLevel tier, boolean ready) {
+                         DefenseBalance.ComboLevel tier, boolean ready, int pushDistance) {
         Cell origin = CELLS.get(cell);
         int tick = game.tick, range = tier.range();
         boolean rail = t.type.dual() == Dual.RAILGUN;
@@ -89,8 +120,8 @@ final class DefenseEngineer {
             if (c.jetTick != tick) {
                 if (c.jetTick != tick - 1) c.wetSince = tick;
                 c.jetTick = tick;
-                if (tick - c.wetSince >= 180 && tick >= c.pushReady) {
-                    c.pushBack(tick);
+                if (pushDistance > 0 && tick - c.wetSince >= 180 && tick >= c.pushReady) {
+                    c.pushBack(tick, pushDistance);
                     c.pushReady = tick + 300;
                 }
             }

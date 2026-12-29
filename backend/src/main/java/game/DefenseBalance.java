@@ -13,7 +13,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
                       double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool,
-                      AlchemyGold alchemyGold, DefenseItems.Settings items) {
+                      AlchemyGold alchemyGold, DefenseItems.Settings items, EngineerSkills engineerSkills) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -69,7 +69,18 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                         new BasicLevel(1176, 2, 360, 2500), new BasicLevel(11760, 2, 360, 8000)),
                 new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10),
                 new AlchemyGold(List.of(50, 100, 150, 200), List.of(5, 5, 5, 5), List.of(50, 50, 50, 50),
-                        List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT);
+                        List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT,
+                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3));
+    }
+
+    record EngineerSkills(List<Integer> napalmPercent, int napalmMaxStacks, int napalmSeconds, int pushDistance) {
+        EngineerSkills {
+            napalmPercent = List.copyOf(napalmPercent);
+            if (napalmPercent.size() != 4 || napalmPercent.stream().anyMatch(value -> value < 0 || value > 100)
+                    || napalmMaxStacks < 1 || napalmMaxStacks > 100 || napalmSeconds < 1 || napalmSeconds > 60
+                    || pushDistance < 0 || pushDistance > 5000)
+                throw new IllegalArgumentException("Invalid defense settings.");
+        }
     }
 
     record AlchemyGold(List<Integer> neutral, List<Integer> crucible, List<Integer> statue,
@@ -200,6 +211,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
         java.util.Objects.requireNonNull(mintPool);
         java.util.Objects.requireNonNull(alchemyGold);
         java.util.Objects.requireNonNull(items);
+        java.util.Objects.requireNonNull(engineerSkills);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);
