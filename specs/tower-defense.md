@@ -257,6 +257,8 @@ For unusually slow or dense custom waves, [Lane.CAPACITY](../backend/src/main/ja
 
 ### Gold
 
+The [Telegram room card](telegram-bot.md#match-cards) displays a separate wave-start snapshot of each defender's balance. The live game and purchases continue to use the current balance.
+
 At each match start, seat waiting players first and calculate starting gold separately for each team. In a regular match a solo player receives 500 gold and each member of a pair receives 250. In training each player receives 100,000 gold regardless of team size. A teammate leaving during play does not change the starting allocation. [DefenseContent](../backend/src/main/java/game/DefenseContent.java) owns the economy and tower catalog. The [saved balance](#saved-balance) sets all tower prices. Use the listed cost before [personal item effects](#items-and-boss-rewards). By default, selling a tower returns 80% of all gold invested in that tower, including upgrades, and frees the cell. Keep fractional refunds. Only the owner may sell, upgrade or change targeting, even when that owner is offline.
 
 All classes have Interest. Before [item modifiers](#items-and-boss-rewards), at each [configured interval](#saved-balance) of match time, each active player earns 2% of their current personal balance, including fractional gold and previously earned interest. The clock starts with the first preparation and runs continuously across waves and breaks. The server samples the balance after accepted purchases, upgrades and sales and before combat on that tick. Waiting spectators and eliminated teams earn nothing. Defeat stops the clock and a new match starts it from zero.

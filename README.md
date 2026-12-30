@@ -82,6 +82,18 @@ For Telegram sign-in through Vite, register the Vite origin and its `/api/auth/c
 
 Public play requires Telegram credentials. For loopback HTTP development, see the [local test account contract](specs/authentication.md#local-test-account). No real Telegram credentials are needed for the [isolated OIDC test fixture](specs/verification.md#authentication-checks).
 
+## Telegram room bot
+
+The optional [room bot](specs/telegram-bot.md) runs inside the backend JAR. Configure [browser login](#telegram-login-setup) and an HTTPS `GAME_PUBLIC_URL` first. Set `TELEGRAM_BOT_TOKEN` to the BotFather **Bot API token** on the server. This secret is separate from the OIDC credentials. Leaving it empty disables polling without disabling login. Compose passes it through from the ignored root `.env`.
+
+Use one long-polling process per token. An active webhook or another poller conflicts with [getUpdates](https://core.telegram.org/bots/api#getupdates). The game logs a startup warning for an active webhook and never changes it. Give the bot permission to post in the intended chat. Send `/lfs` privately or in a group. In a group with other bots use `/lfs@<bot>` if [privacy mode](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get) prevents delivery. The author chooses the mode, then anyone with the invitation can join.
+
+### Room emoji
+
+The bot reads the [LastFlyStanding pack](https://t.me/addemoji/LastFlyStanding) at startup. The first column of the [catalog](telegram-bot/src/main/resources/lfs-emoji.tsv) gives one-based upload positions and filenames. Upload missing static PNGs in numeric order through [@Stickers](https://core.telegram.org/stickers#stickers-mini-app). Preserve the existing order. Missing images use ordinary emoji. Custom emoji in these chats require [Telegram's bot eligibility](https://core.telegram.org/bots/api#html-style). Set `TELEGRAM_EMOJI_IDS=off` for standard emoji only.
+
+To keep assignments stable across later reordering, run `node scripts/telegram-emoji-ids.mjs` with the token exported in the shell. It reads the public set through the Bot API, prints the numbered mapping for review and emits a `TELEGRAM_EMOJI_IDS` environment assignment. Verify the positions against the published set, correct any mismatched IDs and save the assignment in the server environment. Explicit comma-separated `KEY=custom_emoji_id` pairs override positions. The helper does not edit the pack or write secrets. The next bot startup reads the updated mapping.
+
 ## Checks
 
 ```sh

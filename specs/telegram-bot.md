@@ -1,0 +1,29 @@
+# Telegram room bot
+
+The optional [room bot](../telegram-bot/src/main/java/lfs/telegram/TelegramBot.java) runs in the game process. [Setup and emoji mapping](../README.md#telegram-room-bot) describe activation. Public play still requires the usual [profile and session](authentication.md). A Telegram button press never authenticates a game socket.
+
+## One message per room
+
+- Each `/lfs` in a private chat, group or supergroup opens an independent menu in the originating topic. The addressed spelling `/lfs@<bot>` refers to the same command. Other commands, edited messages, anonymous senders and other bots cannot create rooms. The author's Telegram language selects English for English locales and Russian otherwise.
+- The menu contains the game title, a prompt and two inline buttons for Classic and Tower Defense. Only the command author can choose. Check the originating chat, message and Telegram sender. Answer other users privately through the callback. Serialize choices so only one reservation can succeed per menu. Busy responses allow retry. Ignore repeated update IDs.
+- The initial lobby displays an empty roster. The bot holds no player seat. A successful authenticated join materializes the reserved code and mode. The first member becomes host. Normal [membership and succession](multiplayer.md) apply, including [Tower Defense reconnection](tower-defense.md#membership-and-outcomes).
+- Edit the original post in place. Display occupied seats and capacity, escaped game names, class icons and the host. Group TD players by team. Offer **Join** in the lobby and **Watch** while playing only when there is room. Both actions open the room in a browser. Waiting spectators and reserved TD seats count towards capacity. The server still checks availability at join time.
+- [Bot links](../frontend/src/Home.tsx) use the normal six-character room query with `from=telegram`. After login and profile completion, consume that flag once and submit the usual join. A failed attempt leaves the normal join screen available. Ordinary invite links only prefill the form.
+- A replay or return to lobby replaces results. When the last member leaves, remove the room link and mark the message closed. Retain any final results in that post. Expired menus and unused reservations cannot start new games. A new command always starts a new menu.
+
+## Match cards
+
+[Messages](../telegram-bot/src/main/java/lfs/telegram/Messages.java) renders the server's [compact projection](../backend/src/main/java/game/TelegramRooms.java). Spectators appear separately. Use the existing localization of encounter names and the [numbered emoji catalog](../telegram-bot/src/main/resources/lfs-emoji.tsv). Each custom emoji has an ordinary fallback. A rejected custom rendering retries in plain emoji for that post.
+
+**Classic.** Show the encounter, wave for endless mode, living participants out of connected fighters, deaths and upgrade selection. Results show outcome, reached and cleared waves or the selected boss, elapsed time and the leaders by damage and survival from [frozen match statistics](game-loop.md#match-statistics). Clear credit survives surrender during upgrade selection. **My statistics** and **Leaderboard** open the signed-in player's [existing views](player-statistics.md) via `view=statistics` and `view=leaderboard`. They do not change the group post.
+
+**Tower Defense.** Identify training, preparation and wave. Before wave one show initial funds. During subsequent preparation identify the upcoming wave and label balances with the previous wave. At the first release tick, capture each active defender's whole gold after interest and before combat payouts. Keep that value until the next wave. Include offline and eliminated defenders. Show the six equipped positions, including empty, passive, locked and duplicate entries. Omit the backpack and mask an unresolved exchange prize. Results use [TD match statistics](tower-defense.md#match-statistics) sorted by team and descending damage within each team, including earnings and fishing. TD adds no lifetime ranking.
+
+## Ownership and limits
+
+- [GameServer](../backend/src/main/java/game/GameServer.java) accepts reservations through its bounded command queue. Unused invitations have a separate limit and lifetime in [TelegramRooms](../backend/src/main/java/game/TelegramRooms.java) and count against the [room cap](architecture.md#resource-bounds). They allocate neither a game engine nor a peer until a player joins. Codes are unique across live rooms and invitations.
+- Only the simulation thread reads mutable game objects. It publishes immutable copies of the latest state of bot-linked rooms. Lobby and result broadcasts refresh directly. Periodic samples include changes that do not cause roster broadcasts, such as deaths. One latest value replaces a history of edits.
+- The poller hands updates to one message worker through a bounded inbox. [TelegramBot](../telegram-bot/src/main/java/lfs/telegram/TelegramBot.java) owns menu lifetimes, post limits, per-chat pacing and retry delays. Unchanged posts cause no edit. A rejected command or callback in one chat does not delay other rooms. Respect Telegram flood responses and detach deleted or inaccessible posts without cancelling a match. No network or database calls run on the simulation or Netty event-loop threads.
+- [TelegramIntegration](../backend/src/main/java/game/TelegramIntegration.java) stores bot, chat and message IDs and the language flag in [SQLite](../backend/src/main/resources/db/migration/V19__telegram_room_messages.sql) through the existing database worker. On restart retire those obsolete posts for the same bot and remove completed or inaccessible entries. Rooms and Telegram menu authors are not restored. Never include credentials, Telegram identity or internal account IDs in the card.
+
+See [verification](verification.md#telegram-room-bot) for regression coverage.

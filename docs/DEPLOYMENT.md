@@ -24,6 +24,8 @@ Use `.env.example` for settings. When `PUBLIC_HOST` is empty the script detects 
 
 Configure Telegram credentials in ignored `.env` using [the setup guide](../README.md#telegram-login-setup) before inviting players. Register the public origin and its `/api/auth/callback` in BotFather. Compose supplies the public HTTPS origin and backend-only credentials; absent credentials keep gameplay login unavailable.
 
+The [optional room bot](../README.md#telegram-room-bot) uses the same game container. Configure its token and optional emoji mapping separately. Only one instance may poll a given bot.
+
 Compose bind-mounts the checkout's ignored [account data directory](../specs/authentication.md#persistence-and-migrations) at `/game/data`. The build script initializes only that directory's ownership/mode for the non-root game UID/GID; account files are never copied into the image. Preserve the directory, including SQLite sidecars, across updates. Standalone containers need a persistent writable mount at `/game/data` to retain profiles/sessions after removal.
 
 Flyway validates/applies migrations on application startup. Back up SQLite before schema upgrades using SQLite's backup API/`.backup`, or stop the game and copy the complete data directory; copying only a live database file can omit WAL changes. Image rollback does not roll back the database. Keep migrations compatible with rollback images or restore a matching backup while stopped. Never run multiple game replicas/migrators against this installation.

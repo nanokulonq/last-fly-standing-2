@@ -112,7 +112,18 @@ function ReleaseNotesView() {
 }
 
 function Dashboard({ username, userId, invite }: { username: string; userId: number; invite: string }) {
-  const [screen, setScreen] = useState<Screen>(invite ? 'play' : 'home');
+  const [screen, setScreen] = useState<Screen>(() => {
+    const view = new URLSearchParams(location.search).get('view');
+    return invite ? 'play' : view === 'statistics' || view === 'leaderboard' ? view : 'home';
+  });
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    // Consume this one-shot intent before refreshing the session or opening the socket.
+    if (params.get('from') === 'telegram' && /^[A-Z2-9]{6}$/.test(invite)) {
+      history.replaceState(null, '', `/?room=${invite}`);
+      void connect(invite);
+    } else if (!invite && params.has('view')) history.replaceState(null, '', '/');
+  }, [invite]);
   const heading = useRef<HTMLHeadingElement>(null);
   function navigate(next: Screen) { setScreen(next); }
   useEffect(() => { heading.current?.focus(); }, [screen]);
@@ -177,6 +188,10 @@ function PlayerName({ username }: { username: string }) {
 
 function SignIn({ invite }: { invite: string }) {
   const { loginAvailable, localLoginAvailable } = useAuth();
+  const params = new URLSearchParams(location.search);
+  const view = params.get('view');
+  const target = invite ? `?room=${encodeURIComponent(invite)}${params.get('from') === 'telegram' ? '&from=telegram' : ''}`
+    : view === 'statistics' || view === 'leaderboard' ? `?view=${view}` : '';
   const [signingIn, setSigningIn] = useState(false);
   async function signIn() {
     setSigningIn(true);
@@ -186,7 +201,7 @@ function SignIn({ invite }: { invite: string }) {
   }
   return <div className="entry-form">
     {localLoginAvailable && <button type="button" className="primary large" disabled={signingIn} onClick={() => void signIn()}>{t(signingIn ? 'Signing in…' : 'Sign in as test user')}</button>}
-    {loginAvailable && <a className={`${localLoginAvailable ? 'secondary' : 'primary'} large telegram-login`} href={`/api/auth/telegram${invite ? `?room=${encodeURIComponent(invite)}` : ''}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a>}
+    {loginAvailable && <a className={`${localLoginAvailable ? 'secondary' : 'primary'} large telegram-login`} href={`/api/auth/telegram${target}`}>{t('Sign in with Telegram')}<span aria-hidden="true">↗</span></a>}
     {!loginAvailable && !localLoginAvailable && <p role="status">{t('Telegram login is not configured.')}</p>}
   </div>;
 }

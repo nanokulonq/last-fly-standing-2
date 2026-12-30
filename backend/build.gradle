@@ -41,6 +41,7 @@ tasks.register('settingsFixtureTest', JavaExec) {
     mainClass = 'game.SettingsFixtureTest'
 }
 dependencies {
+    implementation project(':telegram-bot')
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.20.1'
     implementation 'org.springframework.security:spring-security-oauth2-jose'
@@ -49,7 +50,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-tasks.named('test') { dependsOn 'settingsFixtureTest'; useJUnitPlatform(); testLogging { events 'passed', 'skipped', 'failed' } }
+tasks.named('test') { dependsOn 'settingsFixtureTest', ':telegram-bot:test'; useJUnitPlatform(); testLogging { events 'passed', 'skipped', 'failed' } }
 tasks.register('benchmark', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

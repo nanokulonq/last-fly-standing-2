@@ -77,7 +77,8 @@ class AuthWeb {
                     return database.leaderboard(metric).flatMap(entries -> ServerResponse.ok().bodyValue(Map.of("entries", entries)));
                 })
                 .GET("/api/auth/telegram", request -> Mono.defer(() -> {
-                    TelegramLogin.Start start = telegram.start(request.queryParam("room").orElse(null), cookie(request, settings.flowCookieName()));
+                    TelegramLogin.Start start = telegram.start(request.queryParam("room").orElse(null), cookie(request, settings.flowCookieName()),
+                            request.queryParam("view").orElse(""), request.queryParam("from").orElse("").equals("telegram"));
                     return ServerResponse.temporaryRedirect(URI.create(start.location())).cookie(cookie(settings.flowCookieName(), start.cookie(), AuthSettings.LOGIN_SECONDS)).build();
                 }))
                 .GET("/api/auth/callback", this::callback)

@@ -37,6 +37,20 @@ class TelegramLoginTest {
             assertEquals(429, assertThrows(AuthFailure.class, () -> login.start(null, null)).status);
         } finally { login.close(); db.close(); }
     }
+    @Test void roomBotDestinationsAreFixedAndNeverAcceptArbitraryRedirects() {
+        AuthSettings settings = settings("https://game.example");
+        AuthDatabase db = new AuthDatabase(settings); TelegramLogin login = new TelegramLogin(settings, db);
+        try {
+            for (String view : java.util.List.of("statistics", "leaderboard", "//example.org", "room&from=telegram")) {
+                var start = login.start(null, null, view, true);
+                String state = UriComponentsBuilder.fromUriString(start.location()).build().getQueryParams().getFirst("state");
+                assertEquals(view.matches("statistics|leaderboard") ? "/?view=" + view : "/", login.consume(state, start.cookie()).returnTo());
+            }
+            var start = login.start("ABCDEF", null, "statistics", true);
+            String state = UriComponentsBuilder.fromUriString(start.location()).build().getQueryParams().getFirst("state");
+            assertEquals("/?room=ABCDEF&from=telegram", login.consume(state, start.cookie()).returnTo());
+        } finally { login.close(); db.close(); }
+    }
     @Test void productionLoginCookiesAreHostOnlySecureHttpOnlyAndLax() {
         AuthSettings settings = settings("https://game.example");
         AuthDatabase db = new AuthDatabase(settings); TelegramLogin login = new TelegramLogin(settings, db);

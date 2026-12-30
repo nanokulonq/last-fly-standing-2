@@ -19,7 +19,7 @@ final class TowerDefense {
         final long userId;
         String name;
         boolean online = true;
-        int team = -1, gold, sequence, charges, orbPurchases;
+        int team = -1, gold, waveStartGold, sequence, charges, orbPurchases;
         double damageDealt, goldEarned;
         int catches, fishingChances;
         DefenseFishing.Attempt fishing;
@@ -877,6 +877,8 @@ final class TowerDefense {
     private DefenseContent content;
     private boolean training;
     private List<MatchStats> matchResults = List.of();
+    boolean training() { return training; }
+    List<MatchStats> results() { return matchResults; }
     RandomGenerator random = new SplittableRandom();
     private int attempts;
     TowerDefense(DefenseContent content) {
@@ -1005,6 +1007,7 @@ final class TowerDefense {
         for (Member m : members.values()) if (m.team < 0) seat(m);
         for (Member m : members.values()) {
             m.gold = training ? TRAINING_GOLD : START_GOLD * (start ? goldShares(m.team) : 1);
+            m.waveStartGold = m.gold;
             m.fractionalGold = 0;
             m.damageDealt = m.goldEarned = 0;
             m.catches = m.fishingChances = 0;
@@ -1419,6 +1422,8 @@ final class TowerDefense {
         }
         if (starting) {
             wave++;
+            // Interest for this tick has been paid. No releases or combat rewards have run yet.
+            for (Member m : members.values()) if (active(m)) m.waveStartGold = m.gold;
             baseBounty = content.balance().enemyGold() * Math.pow(1.10, wave - 1);
             waveSize = DefenseMutation.kills(currentWave, mutation, false);
             for (Lane lane : lanes) if (lane.hp > 0) {

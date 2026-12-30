@@ -22,6 +22,7 @@ public class GameServer implements WebSocketHandler {
     final AuthDatabase authDatabase;
     final ObjectMapper json = new ObjectMapper();
     final Map<String, Room> rooms = new HashMap<>();
+    final TelegramRooms telegram = new TelegramRooms(this);
     final Map<Integer, Peer> peers = new HashMap<>();
     final ArrayBlockingQueue<Runnable> commands = new ArrayBlockingQueue<>(8192);
     final AtomicInteger ids = new AtomicInteger();
@@ -32,6 +33,7 @@ public class GameServer implements WebSocketHandler {
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
+        lfs.telegram.RoomCard.Feed feed;
         PendingDefenseStart start;
         Map<Integer, Peer> peers = new LinkedHashMap<>();
         MusicPlayback music = new MusicPlayback(List.of(), new Random());
@@ -134,24 +136,17 @@ public class GameServer implements WebSocketHandler {
                 p.binaryVersion = version;
                 Room room;
                 if (type.equals("create")) {
-                    if (rooms.size() >= 64) throw new IllegalArgumentException("Server is busy. Try again later.");
-                    room = switch (m.has("game") ? m.path("game").asText() : "CLASSIC") {
-                        case "CLASSIC" -> new Room(new Engine(results -> authDatabase.recordMatch(results)
-                                .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
-                        case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent));
-                        default -> throw new IllegalArgumentException("Unknown match mode.");
-                    };
-                    var musicRandom = new Random(random.nextLong());
-                    room.music = room.defense == null ? new MusicPlayback(musicCatalog, musicRandom)
-                            : MusicPlayback.shuffled(musicCatalog, musicRandom);
-                    do { room.code = code(); } while (rooms.containsKey(room.code));
+                    if (telegram.full()) throw new IllegalArgumentException("Server is busy. Try again later.");
+                    room = newRoom(m.has("game") ? m.path("game").asText() : "CLASSIC", freeCode());
                 } else {
-                    room = rooms.get(m.path("code").asText().toUpperCase(Locale.ROOT));
+                    String code = m.path("code").asText().toUpperCase(Locale.ROOT);
+                    room = rooms.get(code);
                     // A join can be queued before the pulse has collected closed sockets.
                     if (room != null && room.defense != null) {
                         room.peers.values().stream().filter(peer -> expired(peer, p.lastSeen)).toList().forEach(this::disconnect);
                         if (room.peers.isEmpty()) room = null;
                     }
+                    if (room == null) room = telegram.open(code, p.lastSeen);
                     if (room == null) throw new IllegalArgumentException("Room not found. Check your invite link.");
                 }
                 if (room.defense != null) {
@@ -162,6 +157,7 @@ public class GameServer implements WebSocketHandler {
                     Engine.Player joined = room.engine.join(p.id, p.auth.username, p.auth.userId);
                     joined.progress = p.auth.progress; joined.equipped = p.auth.progress.selectedFor(joined.kit.kind);
                 }
+                if (room.feed != null) telegram.joined(room.code);
                 rooms.put(room.code, room); room.peers.put(p.id, p); p.room = room;
                 p.auth.inRoom = true;
                 boolean snapshot = room.defense == null && room.state() != Engine.State.LOBBY;
@@ -429,6 +425,7 @@ public class GameServer implements WebSocketHandler {
                 accumulator -= Engine.DT;
             }
             if (accumulator > .1) accumulator = 0;
+            telegram.refresh(now);
             for (Room room : rooms.values()) updateMusic(room, System.nanoTime());
         } catch (Exception e) { System.err.println("Game loop failure: " + e); }
     }
@@ -455,6 +452,7 @@ public class GameServer implements WebSocketHandler {
     }
     void broadcast(Room r) {
         try {
+            if (r.feed != null && r.state() != Engine.State.PLAYING) TelegramRooms.publish(r);
             long now = System.nanoTime();
             refreshMusic(r, now);
             if (r.defense != null) {
@@ -505,8 +503,29 @@ public class GameServer implements WebSocketHandler {
         if (p.room != null) {
             Room room = p.room; room.peers.remove(p.id); p.room = null;
             if (room.defense != null) room.defense.leave(p.defenseId); else room.engine.leave(p.id);
-            if (room.peers.isEmpty()) rooms.remove(room.code); else broadcast(room);
+            if (room.peers.isEmpty()) {
+                rooms.remove(room.code);
+                if (room.feed != null) room.feed.close();
+            } else broadcast(room);
         }
+    }
+    Room newRoom(String game, String code) {
+        Room room = switch (game) {
+            case "CLASSIC" -> new Room(new Engine(results -> authDatabase.recordMatch(results)
+                    .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
+            case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent));
+            default -> throw new IllegalArgumentException("Unknown match mode.");
+        };
+        var musicRandom = new Random(random.nextLong());
+        room.music = room.defense == null ? new MusicPlayback(musicCatalog, musicRandom)
+                : MusicPlayback.shuffled(musicCatalog, musicRandom);
+        room.code = code;
+        return room;
+    }
+    String freeCode() {
+        String code;
+        do { code = code(); } while (rooms.containsKey(code) || telegram.reserved(code));
+        return code;
     }
     String code() {
         String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; StringBuilder result = new StringBuilder();

@@ -113,7 +113,7 @@ final class AuthDatabase {
             initialDefenseSettings = readDefenseSettings(true);
         } catch (Exception ex) { throw new IllegalStateException("Could not initialize the account database.", ex); }
     }
-    private Connection connection() throws SQLException {
+    Connection connection() throws SQLException {
         Connection c = DriverManager.getConnection(url);
         try (Statement s = c.createStatement()) { s.execute("PRAGMA foreign_keys=ON"); s.execute("PRAGMA busy_timeout=5000"); }
         catch (SQLException ex) { c.close(); throw ex; }
