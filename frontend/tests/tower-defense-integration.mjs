@@ -259,6 +259,7 @@ async function checkTowerBalance() {
     await checkVadim(editor, original);
     await checkRita(editor, original);
     await checkYura(editor, original);
+    await checkSaid(editor, original);
     await checkZhabych(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
@@ -611,6 +612,29 @@ async function checkYura(editor, original) {
   assert.equal(dash.hp, 25);
   await host.wait(c => c.messages.some(m => m.tick >= held.dashUntil && sample(m) && !sample(m).invulnerable && !sample(m).dashUntil));
   await spectator.close();
+  await host.close();
+}
+
+async function checkSaid(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100;
+  balance.floodPercent = 0;
+  Object.assign(balance.water[0], { damage: 60, range: 450, attacksPerSecond: 2 });
+  const waves = [{ ...original.waves[0], enemyType: 'SAID', element: 'NONE', countPerDoor: 2, spawnIntervalSeconds: 1, speed: 100 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { cells, paths } = host.room.rules;
+  const door = paths[0][0];
+  const cell = cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < 300);
+  host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  const fed = await host.wait(c => c.messages.filter(m => m.type === 'defense').flatMap(m => m.enemies).find(e => e.absorbed));
+  assert.equal(fed.absorbed, 1);
+  assert.ok(Math.abs(fed.maxHp - 110) < 1e-9);
   await host.close();
 }
 

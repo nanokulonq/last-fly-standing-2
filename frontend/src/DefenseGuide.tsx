@@ -100,6 +100,7 @@ function Enemies({ rules }: { rules: Rules }) {
     NIKON_CHEPUKH: ['td/chepukh/character', t('Takes full damage from the front, 35% less from the sides and 75% less from behind. Burning ignores the shell.')],
     ILYA: ['td/ilya/character', t('Three knives circle him. Each blocks one projectile or lightning strike and disappears. Knives do not stop puddles, burning, area damage, the Flamethrower or the Hydrocannon.')],
     NSVI_ZHABYCH: ['td/zhabych/monk', t('Every 20s he marks the two most expensive towers he has never marked. He skips active marks and their effects. After 5s a beam disables each tower for 6s. Every 10s an invulnerable ghost flies straight to the exit for 3s. All towers in range prioritize it. It deals no damage.')],
+    SAID: ['td/said/character', t('Absorbs the remains of enemies that die within 500 units. Each gives him +10% max HP, heals the same amount and adds 10% damage to the exit and 10% size. Up to 10 times.')],
     VADIM_UA: ['td/vadim/head', t('Every 3s he launches a drone that flies straight to the exit and deals 1 damage on impact. Every 5s he lays an untargetable egg. After 3s a small Vadim hatches and runs at double speed. Neither gives gold or counts toward the wave.')],
   };
   return <>

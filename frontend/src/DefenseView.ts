@@ -10,6 +10,7 @@ import { DefenseEnemy } from './DefenseEnemies';
 import { vadimEgg } from './DefenseVadim';
 import { beerPuddle, scream } from './DefenseRita';
 import { Knives } from './DefenseIlya';
+import { Feast, saidSize } from './DefenseSaid';
 import { flightTilt, goldenBeam } from './DefenseZhabych';
 import { combineRotation, DefenseWalk } from './defenseWalk.mjs';
 import { Fly } from './Fly';
@@ -151,6 +152,7 @@ export class AreaView extends Container {
   private groupedTick = -1;
   readonly enemies = new Map<number, Enemy>();
   readonly knives = new Map<number, Knives>();
+  readonly feasts = new Map<number, Feast>();
   private readonly pools = new Map<number | string, { wave: number; rigs: DefenseEnemy[]; used: number; live: number }>();
   readonly overlay = new Graphics();
   readonly previews = new Map<Element | Combo, { root: Container; base: Graphics }>();
@@ -205,6 +207,7 @@ export class AreaView extends Container {
   resetCrowd(activeWave: number) {
     for (const id of this.walks.keys()) if (!this.enemies.has(id)) this.walks.delete(id);
     for (const id of this.knives.keys()) if (!this.enemies.has(id)) this.knives.delete(id);
+    for (const id of this.feasts.keys()) if (!this.enemies.has(id)) this.feasts.delete(id);
     for (const pool of this.pools.values()) {
       for (let i = 0; i < pool.used; i++) pool.rigs[i].visible = false;
       pool.used = pool.live = 0;
@@ -768,8 +771,9 @@ export class DefenseView {
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
+        const growth = saidSize(enemy.absorbed);
         const large = !!merc || boss || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
-        if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
+        if (!large && !enemy.rewind && (ox + x < left - 90 * growth || ox + x > left + w + 90 * growth || oy + y < top - 100 * growth || oy + y > top + h + 100 * growth)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
           vadimEgg(g, x, y, phase);
@@ -777,7 +781,7 @@ export class DefenseView {
         }
         if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
         else if (!merc && !enemy.ghostUntil && !enemy.general) layer.ability(enemy, type, x, y, visualTick, phase);
-        if (enemy.bond) this.label('∞ ' + enemy.bond, ox + x, oy + y - 64 * (large ? BOSS_SIZE : 1), 0xbfe0ff).scale.set(.8);
+        if (enemy.bond) this.label('∞ ' + enemy.bond, ox + x, oy + y - 64 * (large ? BOSS_SIZE : growth), 0xbfe0ff).scale.set(.8);
         if (enemy.linkUntil) {
           layer.symbol(layer.art.abilities.revive, x, y, .9, .8);
           this.label(String(Math.max(0, Math.ceil((enemy.linkUntil - visualTick) / 60))), ox + x, oy + y, 0xffdd85);
@@ -787,7 +791,14 @@ export class DefenseView {
         rig.visible = true;
         rig.position.set(x, y);
         const helper = merc === 'PARASITE' || merc === 'MINI_RITA';
-        const size = merc ? (helper ? .74 : 1.65) : (large ? BOSS_SIZE : 1) * (enemy.small ? .55 : 1);
+        let feast: Feast | undefined;
+        if (!enemy.small && wave.model === 'SAID') {
+          feast = layer.feasts.get(enemy.id);
+          if (!feast) layer.feasts.set(enemy.id, feast = new Feast(enemy.absorbed ?? 0, walk.distance, time));
+          feast.update(enemy.absorbed ?? 0, walk.distance, time);
+          feast.draw(g, x, y, time);
+        }
+        const size = merc ? (helper ? .74 : 1.65) : (large ? BOSS_SIZE : feast?.size ?? 1) * (enemy.small ? .55 : 1);
         mercenaryEffects(g, enemy, layer.walks, x, y, size, visualTick);
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
         const maxHp = boss?.maxHp ?? enemy.maxHp ?? type.hp * fraction;
@@ -800,7 +811,7 @@ export class DefenseView {
             x, y, time, phase);
           shown = { ...enemy, knives: knives.visible(time) };
         }
-        rig.update(phase, walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
+        rig.update(phase, feast ? { distance: feast.distance, facing: walk.facing, rotation: 0 } : walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
           !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : shown, visualTick);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
         rig.alpha = enemy.phased ? .32 : 1;

@@ -247,6 +247,10 @@ final class TowerDefense {
         private int bottleUntil, screamUntil, fearUntil;
         private boolean retreating;
         private int knives;
+        // Remains absorbed by Said and the tenths of goal damage left over from his earlier strikes.
+        private static final int FEAST_RADIUS = 500, FEAST_LIMIT = 10;
+        int absorbed;
+        private int spareTenths;
         Stele wall;
         int wetSince, jetTick = -1, pushReady;
         int thermalUntil, shifts, charge, plasma;
@@ -328,7 +332,25 @@ final class TowerDefense {
             if (unit == VadimUnit.DRONE) return type.hp() * .01;
             if (unit != null) return type.hp() * .1;
             double base = type.hp() * (general ? 10 : doll ? .25 : child == 0 ? 1 : .5);
-            return base * (mutation == HEAVYWEIGHT ? 1.5 : 1 + .05 * kin);
+            return base * (mutation == HEAVYWEIGHT ? 1.5 : 1 + .05 * kin) * (1 + .1 * absorbed);
+        }
+
+        /** Said grows from every enemy that finally dies near him. The new maximum HP arrives as healing. */
+        void feast(Creep fallen) {
+            if (model != EnemyType.SAID || absorbed == FEAST_LIMIT || hp <= 0) return;
+            double dx = x - fallen.x, dy = y - fallen.y;
+            if (dx * dx + dy * dy > FEAST_RADIUS * FEAST_RADIUS) return;
+            double previous = maxHp();
+            absorbed++;
+            hp += maxHp() - previous;
+        }
+
+        /** Structures have whole HP, so the fraction of a strengthened strike carries over to the next one. */
+        int strikeDamage(int damage) {
+            spareTenths += damage * absorbed;
+            int bonus = spareTenths / 10;
+            spareTenths %= 10;
+            return damage + bonus;
         }
 
         Creep offspring(int tick, int id, int index) {
@@ -347,6 +369,7 @@ final class TowerDefense {
         Creep echo(int tick, int id) {
             Creep copy = offspring(tick, id, child);
             copy.echo = copy.extra = true;
+            copy.absorbed = absorbed;
             copy.hp = copy.maxHp() * DefenseElementals.ECHO_HP;
             copy.reviveAt = reviveAt;
             copy.bottleUntil = bottleUntil;
@@ -1863,8 +1886,8 @@ final class TowerDefense {
             if (tick < creep.attackAt) continue;
             creep.attackAt = tick + creep.type.attackTicks();
             dirty = true;
-            if (creep.wall != null) lane.strike(creep.wall, creep.type.damage());
-            else if (lane.strike(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1), tick)) { lane.eliminate(); break; }
+            if (creep.wall != null) lane.strike(creep.wall, creep.strikeDamage(creep.type.damage()));
+            else if (lane.strike(creep.strikeDamage(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1)), tick)) { lane.eliminate(); break; }
         }
     }
 
@@ -2221,6 +2244,7 @@ final class TowerDefense {
         lane.fields.death(creep, tick, content.balance().tripleSkills());
         lane.elementals.fallen(creep, tick);
         DefenseAlchemy.death(this, team, lane, creep);
+        for (int i = 0; i < lane.size; i++) if (lane.enemies[i] != null) lane.enemies[i].feast(creep);
         if (creep.merc != null || creep.infected) lane.mercs.fallen(this, team, lane, creep);
         if (creep.merc != null) return 0;
         if (lane.has(KINSHIP)) strengthen(lane, creep);
@@ -2419,6 +2443,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int ghostUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean scared,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int knives,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int absorbed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean echo,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
@@ -2489,7 +2514,7 @@ final class TowerDefense {
                         c.merc == null ? null : c.merc.kind, c.merc == null ? 0 : c.spawnedAt,
                         c.infected, c.drumUntil > tick, c.tauntUntil > tick, c.unarmored,
                         c.protectedBy == null ? null : c.protectedBy.id, c.group,
-                        c.general, phased(c, tick), c.merc != null || c.general || c.doll || c.kin > 0 || c.mutation == HEAVYWEIGHT ? c.maxHp() : 0,
+                        c.general, phased(c, tick), c.merc != null || c.general || c.doll || c.kin > 0 || c.absorbed > 0 || c.mutation == HEAVYWEIGHT ? c.maxHp() : 0,
                         c.barrier, c.partner == null ? 0 : 1 + Math.min(c.id, c.partner.id), c.linkUntil, c.summon,
                         c.is(MIRROR) ? c.merc.resistance(tick) : c.adaptation != null ? c.adaptation.activeResistance(tick) :
                                 c.mentor == null ? null : c.mentor.activeResistance(tick),
@@ -2501,7 +2526,7 @@ final class TowerDefense {
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
                         tick < c.dashUntil ? c.dashUntil : 0,
-                        tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.echo,
+                        tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.absorbed, c.echo,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }

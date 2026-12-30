@@ -141,7 +141,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"),
         ARTHUR("Arthur"), NIKON("Nikon"), VADIM_UA("Vadim UA"), RITA("Rita the Chicken"),
         NIKON_CHEPUKH("Nikon Chepukh"), ILYA("Convict Ilya"), NSVI_ZHABYCH("NSVI Zhabych"),
-        YURA("Nerdy Yura");
+        YURA("Nerdy Yura"), SAID("Said");
 
         private final String baseName;
 
