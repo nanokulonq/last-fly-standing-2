@@ -794,7 +794,7 @@ export default {
   'The fish got away': 'Рыба сорвалась',
   'Hook': 'Подсечь',
   'Cast': 'Забросить',
-  'Each cast costs 1 charge. Gain 3 per wave, up to 9. Solo players gain 6 per wave, up to 18.': 'Заброс стоит 1 заряд. За волну даётся 3 заряда, максимум 9. Если ты один в команде, получаешь 6 за волну, максимум 18.',
+  'Each cast costs 1 charge. Gain 3 per wave, up to 9. Solo players earn double gold per catch.': 'Заброс стоит 1 заряд. За волну даётся 3 заряда, максимум 9. Если ты один в команде, улов приносит вдвое больше золота.',
   'You cannot fish now.': 'Сейчас рыбачить нельзя.',
   'No fishing charges left.': 'Нет зарядов для рыбалки.',
   'No fish on the line.': 'На крючке ничего нет.',

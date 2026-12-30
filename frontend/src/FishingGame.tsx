@@ -7,11 +7,11 @@ const BAR_X = 70, BAR_W = 380, BOBBER = { x: 330, y: 176 };
 type Phase = 'ready' | 'casting' | 'waiting' | 'hook' | 'reeling' | 'caught' | 'escaped';
 
 /** Presentation only: the server rolls every sweep and decides whether the press caught the fish. */
-export function FishingGame({ room, charges, onClose, doubleCatch, bonus }: { bonus: number; room: DefenseRoom; doubleCatch?: boolean; charges: number; onClose: () => void }) {
+export function FishingGame({ room, charges, onClose, solo, doubleCatch, bonus }: { bonus: number; solo: boolean; room: DefenseRoom; doubleCatch?: boolean; charges: number; onClose: () => void }) {
   const { offer, received, result, pending } = useFishing();
   const [bitten, setBitten] = useState(false);
   const [sent, setSent] = useState(false);
-  const reward = room.fishGold * (1 + bonus / 100) * (doubleCatch ? 2 : 1);
+  const reward = room.fishGold * (solo ? 2 : 1) * (1 + bonus / 100) * (doubleCatch ? 2 : 1);
   const prize = result?.prize && { GOLD: t('Bonus gold'), REPAIR: t('Door repair'), HASTE: t('Attack speed'),
     BAIT: t('Combat bait'), ORDER: t('Teahouse order'), EXCHANGE: t('IMOEX exchange') }[result.prize];
   const castReward = useRef(reward);
@@ -163,7 +163,7 @@ export function FishingGame({ room, charges, onClose, doubleCatch, bonus }: { bo
           <kbd>Space</kbd>{busy ? t('Hook') : t('Cast')}
         </button>
       </footer>
-      <small>{t('Each cast costs 1 charge. Gain 3 per wave, up to 9. Solo players gain 6 per wave, up to 18.')}</small>
+      <small>{t('Each cast costs 1 charge. Gain 3 per wave, up to 9. Solo players earn double gold per catch.')}</small>
     </section>
   </div>;
 }
