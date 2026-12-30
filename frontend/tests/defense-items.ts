@@ -26,7 +26,7 @@ const player = { id: 1, name: 'Fly', online: true, team: 0, gold: 0, interest: 0
 const room = {
   music: null, host: 1, enemy: null, code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, bossWave: false,
   wave: 1, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame, players: [player], areas: [area],
-  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
+  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2, steleLimit: 3,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
     balance: { fire: [tier], items: { injectionMultiplier: 4 }, mintPool: { intervalSeconds: .5, durationSeconds: 10 } },
     paths: [left, left.map(p => ({ x: 3917 - p.x, y: p.y }))], cells,
@@ -49,7 +49,7 @@ app.ticker.add(clock => {
     const enemies = [0, 1, 2].map(id => ({ team: 0, id, wave: 1, route: 0, hp: 60, x: 994, y: 420 + walked - id * 80, scared }));
     const hp = 10 - Math.floor(phase / 40);
     room.areas = [{ ...area, lockUntil: start + 240, smokeUntil: start + 470,
-      walls: hp > 0 ? [{ id: start, x: 1958, y: 1500, hp, maxHp: 10 }] : [],
+      walls: hp > 0 ? [{ id: start, owner: 1, x: 1958, y: 1500, hp, maxHp: 10 }] : [],
       casts: phase >= 120 && phase < 166 ? [{ item: 'GEYSERBEAM', owner: 1, fromX: 1500, fromY: 900, x: 994, y: 600,
         radius: 360, start: start + 120, impact: start + 121, until: start + 166 }] : [],
       towers: [{ cell: 0, type: 'FIRE_BASIC', level: 1, owner: 1, refund: 1, logicUntil: start + 480 },

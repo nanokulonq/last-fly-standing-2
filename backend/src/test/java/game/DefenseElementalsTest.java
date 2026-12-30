@@ -242,7 +242,7 @@ class DefenseElementalsTest {
         place(timur, end - 700);
         step(2);
         var wall = along(caught.route, end - 400);
-        var stele = DefenseItems.Stele.place(lane, wall.x(), wall.y(), 1);
+        var stele = DefenseItems.Stele.place(lane, 1, wall.x(), wall.y(), 1);
         step(30);
         assertSame(stele, caught.wall);
         assertEquals(end - 400 - DefenseItems.Stele.STANDOFF, caught.distance(), 1);

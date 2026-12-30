@@ -352,6 +352,38 @@ class DefenseItemsTest {
         assertEquals(GOAL_HP, lane.hp);
     }
 
+    @Test void steleLimitCountsOnlyTheOwnersIntactWalls() {
+        equip(STELE);
+        var ally = game.members.get(2);
+        ally.items.slots[0] = STELE;
+        for (int distance : new int[]{200, 500, 800}) {
+            var left = along(ROUTES.getFirst(), distance);
+            var right = along(ROUTES.getLast(), distance);
+            place(left.x(), left.y());
+            game.useItem(2, 1, 0, "STELE", 0, -1, -1, right.x(), right.y());
+            player.items.cooldowns.clear();
+            ally.items.cooldowns.clear();
+        }
+        var snapshot = game.snapshot("ABCDEF");
+        assertEquals(3, snapshot.rules().steleLimit());
+        var walls = snapshot.areas().getFirst().walls();
+        assertEquals(3, walls.stream().filter(w -> w.owner() == 1).count());
+        assertEquals(3, walls.stream().filter(w -> w.owner() == 2).count());
+
+        var free = along(ROUTES.getFirst(), 1200);
+        assertThrows(IllegalArgumentException.class, () -> place(free.x(), free.y()));
+        assertFalse(player.items.cooldowns.containsKey(STELE));
+        var wall = lane.walls.getFirst();
+        lane.strike(wall, wall.hp - 1);
+        assertThrows(IllegalArgumentException.class, () -> place(free.x(), free.y()));
+        lane.strike(wall, 1);
+        assertThrows(IllegalArgumentException.class, () ->
+                game.useItem(2, 1, 0, "STELE", 0, -1, -1, free.x(), free.y()));
+        place(free.x(), free.y());
+        assertEquals(6, lane.walls.size());
+        assertTrue(player.items.cooldowns.containsKey(STELE));
+    }
+
     @Test void centralSteleBlocksBothRoutesAndNeedsSpace() {
         equip(STELE);
         place(WIDTH / 2.0, HEIGHT / 2.0);
@@ -453,6 +485,28 @@ class DefenseItemsTest {
         lane.hp = GOAL_HP;
         steps(600);
         assertEquals(GOAL_HP, lane.hp);
+    }
+
+    @Test void roadmapCapsPendingAndLaterPlatingRepairsForBothTeammates() {
+        equip(PLATING);
+        int interval = player.settings.platingInterval() * 60;
+        steps(interval - 1);
+        player.items.slots[3] = ROADMAP;
+        game.moveItem(1, 1, 3, 1, "ROADMAP", "");
+        game.step(); // The first repair was already due when the roadmap took effect.
+        assertEquals(5, lane.hp);
+
+        var ally = game.members.get(2);
+        ally.items.offer = java.util.List.of(PLATING);
+        game.chooseItem(2, 1, "PLATING");
+        lane.hp = 2;
+        steps(interval);
+        assertEquals(4, lane.hp);
+        steps(interval);
+        assertEquals(5, lane.hp);
+        game.leave(1);
+        steps(interval);
+        assertEquals(5, lane.hp);
     }
 
     @Test void cigarSlowsTheWholeOwnMapForTenSeconds() {

@@ -1215,7 +1215,7 @@ final class TowerDefense {
             }
             case STELE -> {
                 if (team != m.team) throw invalid();
-                Stele.place(lanes[team], x, y, s.steleHp());
+                Stele.place(lanes[team], id, x, y, s.steleHp());
                 m.items.cooldowns.put(reward, tick + s.steleCooldown() * 60);
             }
             case GEYSERBEAM -> {
@@ -1300,8 +1300,9 @@ final class TowerDefense {
             else if (++m.items.platingTicks >= m.settings.platingInterval() * 60) {
                 m.items.platingTicks = 0;
                 Lane lane = lanes[m.team];
-                if (lane.hp < GOAL_HP) {
-                    lane.hp = Math.min(GOAL_HP, lane.hp + m.settings.platingHp());
+                int repairLimit = lane.roadmapActive ? m.settings.roadmapHp() : GOAL_HP;
+                if (lane.hp < repairLimit) {
+                    lane.hp = Math.min(repairLimit, lane.hp + m.settings.platingHp());
                     dirty = true;
                 }
             }
@@ -2392,7 +2393,7 @@ final class TowerDefense {
                     lane.has(INVERSION), lane.has(FISHING), lane.has(BLACK_FRIDAY), lane.doubleNext, List.copyOf(lane.casts),
                     lane.beer.snapshot(),
                     lane.lockUntil > tick ? lane.lockUntil : 0, lane.smokeUntil > tick ? lane.smokeUntil : 0,
-                    lane.walls.stream().map(w -> new Wall(w.id, w.x, w.y, w.hp, w.maxHp)).toList(),
+                    lane.walls.stream().map(w -> new Wall(w.id, w.owner, w.x, w.y, w.hp, w.maxHp)).toList(),
                     lane.elementals.swords(), lane.elementals.portals()));
         }
         int additional = currentWave == null ? 0 : currentWave.groups().size() - 1;

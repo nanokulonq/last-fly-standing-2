@@ -169,13 +169,15 @@ final class DefenseItems {
     /** An intact wall across every route within reach. Distances are measured from each entrance. */
     static final class Stele {
         static final int REACH = 120, STANDOFF = 70, CLEARANCE = 90;
-        final int id, maxHp;
+        static final int LIMIT_PER_PLAYER = 3;
+        final int id, owner, maxHp;
         final double x, y;
         final double[] at = new double[DefenseMap.ROUTES.size()];
         int hp;
 
-        private Stele(int id, double x, double y, int hp) {
+        private Stele(int id, int owner, double x, double y, int hp) {
             this.id = id;
+            this.owner = owner;
             this.hp = maxHp = hp;
             var nearest = DefenseMap.ROUTES.stream().map(route -> DefenseMap.project(route, x, y))
                     .min(Comparator.comparingDouble(DefenseMap.Spot::gap)).orElseThrow();
@@ -197,12 +199,14 @@ final class DefenseItems {
             this.y = sumY / count;
         }
 
-        // Spacing also bounds the number of walls on the road.
-        static Stele place(Lane lane, double x, double y, int hp) {
+        static Stele place(Lane lane, int owner, double x, double y, int hp) {
             if (!(x >= 0 && x <= DefenseMap.WIDTH && y >= 0 && y <= DefenseMap.HEIGHT)) throw invalid();
-            var stele = new Stele(lane.nextWall, x, y, hp);
-            for (Stele other : lane.walls)
+            var stele = new Stele(lane.nextWall, owner, x, y, hp);
+            int owned = 0;
+            for (Stele other : lane.walls) {
+                if (other.owner == owner && ++owned >= LIMIT_PER_PLAYER) throw invalid();
                 if (Math.hypot(other.x - stele.x, other.y - stele.y) < DefenseMap.TILE) throw invalid();
+            }
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 // NaN never compares, so other routes stay out of the check.
@@ -215,7 +219,7 @@ final class DefenseItems {
         }
     }
 
-    record Wall(int id, double x, double y, int hp, int maxHp) {}
+    record Wall(int id, int owner, double x, double y, int hp, int maxHp) {}
 
     static void beam(Lane lane, Member m, double x, double y, int tick, Settings s) {
         if (!(x >= 0 && x <= DefenseMap.WIDTH && y >= 0 && y <= DefenseMap.HEIGHT)) throw invalid();

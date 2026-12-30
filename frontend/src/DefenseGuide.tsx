@@ -136,7 +136,7 @@ function Items({ rules }: { rules: Rules }) {
       <h3>{i === 0 ? t('Boss rewards') : t('Summoning orbs')}</h3>
       <div className="td-guide-grid">
         {group.map(item => <Entry key={item} name={itemName(item)} art={itemArt(item)} detail={itemKind(item)}>
-          {itemDescription(item, rules.balance.items)}
+          {itemDescription(item, rules)}
         </Entry>)}
       </div>
     </section>)}

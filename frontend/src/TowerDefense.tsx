@@ -268,6 +268,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
+  const steleCount = area?.walls?.filter(w => w.owner === id).length ?? 0;
   const spinning = useDefense(s => !!me.spin && s.tick < me.spin.until);
   const cleared = room.spawnAt > 0 && area?.kills === area?.waveSize;
   const canvas = useRef<HTMLDivElement>(null);
@@ -322,6 +323,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   function activate(slot: number) {
     const item = me.inventory[slot];
     if (!item || slot >= 3 || passive(item) || !active || ended || confirm || fishing || shop || !connected
+        || (item === 'STELE' && steleCount >= room.rules.steleLimit)
         || me.locked?.includes(item) || (me.cooldowns?.[item] ?? 0) > useDefense.getState().tick) return;
     setChoice(null);
     if (untargeted(item)) {
@@ -400,7 +402,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </nav>
       {active || building ? <div className="td-tools">
         {active && <GoldMeter player={me}/>}
-        {active && <Inventory room={room} me={me} aim={aim} activate={activate} cancel={() => setAim(null)}/>}
+        {active && <Inventory room={room} me={me} steleCount={steleCount} aim={aim} activate={activate} cancel={() => setAim(null)}/>}
         {building && tower && <div className="td-options td-inspect">
           <div className="td-built">
             <img src={towerArt(combo ?? tower.element, building.level)} alt=""/>
