@@ -7,8 +7,8 @@ import static game.TowerDefense.*;
 
 /** Personal equipment and team-local item effects. All deadlines use simulation ticks. */
 final class DefenseItems {
-    static final int EQUIPPED = 3;
-    sealed interface Item permits DefenseContent.Element, Reward { String name(); }
+    static final int EQUIPPED = 6;
+    sealed interface Item permits DefenseContent.Element, Reward, DefenseMercenaries.Kind { String name(); }
     enum Reward implements Item {
         HONEY, COIN, MEDAL, ROD, TORPEDO, HANDS, ORDER, INJECTION, DEPOSITS,
         LOGIC, KEYCLOAK, STELE, ROADMAP, EXCHANGE, PLATING, CIGAR, WRENCH, GEYSERBEAM
@@ -65,7 +65,8 @@ final class DefenseItems {
     record Spin(Reward item, int start, int until) {}
 
     static final class Inventory {
-        final Item[] slots = new Item[EQUIPPED + 9];
+        final Item[] slots = new Item[EQUIPPED + 18];
+        final Set<Integer> lockedContracts = new HashSet<>();
         final Set<Item> locked = new HashSet<>();
         final EnumMap<Reward, Integer> cooldowns = new EnumMap<>(Reward.class);
         private final EnumSet<Reward> available = EnumSet.allOf(Reward.class);
@@ -81,8 +82,17 @@ final class DefenseItems {
 
         Item ready(int slot, String expected, int tick) {
             if (slot < 0 || slot >= EQUIPPED || slots[slot] == null || !slots[slot].name().equals(expected)
-                    || locked.contains(slots[slot]) || cooldowns.getOrDefault(slots[slot], 0) > tick) throw invalid();
+                    || lockedContracts.contains(slot) || locked.contains(slots[slot]) || cooldowns.getOrDefault(slots[slot], 0) > tick) throw invalid();
             return slots[slot];
+        }
+
+        // Contracts can have duplicates. Moving one must not lock the others.
+        private void lockMoved(int from, int to) {
+            if (slots[from] instanceof DefenseMercenaries.Kind) lockedContracts.add(to);
+            else {
+                lockedContracts.remove(to);
+                if (slots[from] != null && slots[from] != Reward.ROADMAP) locked.add(slots[from]);
+            }
         }
 
         /** Returns true when the move puts the roadmap to work. It can never leave its equipped slot. */
@@ -95,8 +105,8 @@ final class DefenseItems {
             boolean activatesRoadmap = to < EQUIPPED && slots[from] == Reward.ROADMAP
                     || from < EQUIPPED && slots[to] == Reward.ROADMAP;
             if (activatesRoadmap && roadmapActive) throw new IllegalArgumentException("Your team already has a 1C roadmap equipped.");
-            if (slots[from] != Reward.ROADMAP) locked.add(slots[from]);
-            if (slots[to] != null && slots[to] != Reward.ROADMAP) locked.add(slots[to]);
+            lockMoved(from, to);
+            lockMoved(to, from);
             Item swap = slots[to];
             slots[to] = slots[from];
             slots[from] = swap;

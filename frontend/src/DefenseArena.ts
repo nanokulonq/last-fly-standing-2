@@ -2,7 +2,7 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isOrb, defenseWorld, towerPrice, levelsFor, type ItemAim, useDefense, isInspection, type Choice, type DefenseRoom, type Placement, type Point } from './defense';
+import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isMercenary, isOrb, defenseWorld, towerPrice, levelsFor, type ItemAim, useDefense, isInspection, type Choice, type DefenseRoom, type Placement, type Point } from './defense';
 import { roadSpot } from './defenseRoad.mjs';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
@@ -99,7 +99,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     if (!room || controls.blocked || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') { select(null); return; }
     if (!playable(room)) return;
-    const slot = itemKeys.findIndex(key => event.code === 'Key' + key);
+    const slot = itemKeys.findIndex(key => event.code === (/\d/.test(key) ? 'Digit' : 'Key') + key);
     if (slot >= 0 && !event.repeat) controls.useSlot(slot);
     if (controls.aim) return;
     if (isInspection(controls.choice) && (event.code === 'KeyQ' || event.code === 'KeyE' || event.code === 'KeyT')) {
@@ -161,7 +161,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     const active = playable(room);
     if (active && controls.aim) {
       if (event.button === 2) { select(null); return; }
-      if (event.button !== 0 || controls.aim.item === 'HANDS') return;
+      if (event.button !== 0 || controls.aim.item === 'HANDS' || isMercenary(controls.aim.item)) return;
       const { slot, item } = controls.aim;
       const point = camera.local(team, pointer);
       const { valid, cell, level, center } = itemTarget(room, id, team, controls.aim, point);
@@ -250,7 +250,7 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
         : typeof controls.choice === 'object' && !isInspection(controls.choice) ? controls.choice : null;
       const hover = selected && pointer && captured === null ? freeCell(room, team, camera.local(team, pointer)) : -1;
       const button = playable(room) && pointer && captured === null && wallButton(room, camera.local(team, pointer));
-      const target = controls.aim && pointer && playable(room) && controls.aim.item !== 'HANDS'
+      const target = controls.aim && pointer && playable(room) && controls.aim.item !== 'HANDS' && !isMercenary(controls.aim.item)
         ? itemTarget(room, id, team, controls.aim, camera.local(team, pointer)) : null;
       app.canvas.style.cursor = captured !== null ? 'grabbing' : target ? target.valid ? 'crosshair' : 'not-allowed' : button || selected && hover >= 0 ? 'pointer' : selected ? 'crosshair' : 'default';
       const inspected = isInspection(controls.choice) ? controls.choice : null;

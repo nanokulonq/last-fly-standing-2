@@ -14,7 +14,7 @@ import { zhabychFlight } from './DefenseZhabych';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
-  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil' | 'screamUntil' | 'knives'>;
+  'burning' | 'slowed' | 'frozen' | 'stunned' | 'reviveAt' | 'driving' | 'bottleUntil' | 'screamUntil' | 'knives' | 'merc' | 'born' | 'unarmored'>;
 
 // Cut at the trouser seam in source viewBox coordinates. All instances share the same texture views.
 export function walkerParts(body: Texture, width: number, height: number, seam: number, hip: number, shirt?: Texture) {
@@ -70,8 +70,8 @@ function walker(root: Container, parts: ReturnType<typeof walkerParts>, suitArm?
     flowers.width = width; flowers.height = height;
     const step = gait(root, legs, 68, .3, 6);
     return (distance: number, moving: boolean, _time: number, effects: Effects) => {
-      flowers.visible = !effects.reviveAt;
-      arm.visible = !!effects.reviveAt;
+      flowers.visible = !effects.reviveAt && effects.merc !== 'CHARMER';
+      arm.visible = !flowers.visible;
       step(distance, moving);
       arm.rotation = -legs[1].rotation * .78;
     };
@@ -184,6 +184,29 @@ function dimaDrink(root: Container, actor: WalkerFigure, texture: Texture, step:
 
 function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
   switch (model) {
+    case 'BUS':
+    case 'VAT':
+    case 'PARASITE': {
+      const sprite = root.addChild(new Sprite(art.mercs[model === 'VAT' ? 'vat' : model === 'BUS' ? 'bus' : 'parasite']));
+      sprite.anchor.set(.5);
+      const armor = model === 'BUS' ? root.addChild(new Graphics()) : null;
+      if (armor) {
+        armor.roundRect(-68, 0, 91, 23, 4).fill(0x7793ab).stroke({ width: 3, color: 0x182338 });
+        for (let x = -60; x < 22; x += 22) armor.circle(x, 10, 4).fill(0xe3f6ff);
+      }
+      return (distance: number, moving: boolean, time: number, effects: Effects) => {
+        if (armor) {
+          armor.visible = !effects.unarmored;
+          root.y = -7 - (moving ? Math.abs(Math.sin(distance / 25)) * 3 : 0);
+        } else if (model === 'VAT') {
+          sprite.y = Math.sin(time * 5) * 10 - 8;
+          sprite.rotation = .14 * Math.sin(time * 4);
+        } else {
+          sprite.rotation = .2 * Math.sin(time * 13);
+          sprite.scale.y = .94 + .1 * Math.sin(time * 16);
+        }
+      };
+    }
     case 'VADIM_UA': return vadimWalk(root, art.vadim);
     case 'RITA': return ritaWalk(root, art.rita);
     case 'NIKON_CHEPUKH': return chepukhWalk(root, art.chepukh);

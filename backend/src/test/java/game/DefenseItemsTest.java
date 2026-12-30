@@ -99,14 +99,17 @@ class DefenseItemsTest {
         player.items.slots[0] = COIN;
         player.items.slots[1] = ROD;
         player.items.slots[2] = MEDAL;
+        player.items.slots[3] = HONEY;
+        player.items.slots[4] = STELE;
+        player.items.slots[5] = INJECTION;
         game.buyOrb(1, 1, "WATER");
-        assertThrows(IllegalArgumentException.class, () -> game.useOrb(1, 1, 3, "WATER"));
+        assertThrows(IllegalArgumentException.class, () -> game.useOrb(1, 1, 6, "WATER"));
         assertEquals(4, player.interestPercent());
-        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 0, 3, "COIN", ""));
-        game.moveItem(1, 1, 0, 3, "COIN", "WATER");
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 0, 6, "COIN", ""));
+        game.moveItem(1, 1, 0, 6, "COIN", "WATER");
         assertEquals(2, player.interestPercent());
         assertThrows(IllegalArgumentException.class, () -> game.useOrb(1, 1, 0, "WATER"));
-        game.moveItem(1, 1, 3, 2, "COIN", "MEDAL");
+        game.moveItem(1, 1, 6, 2, "COIN", "MEDAL");
         steps(OPENING_TICKS - 1);
         assertEquals(2, player.interestPercent());
         game.step();
@@ -142,8 +145,8 @@ class DefenseItemsTest {
         game.step();
         assertEquals(hp - 1500 * 1.25 * 2 * 1.3, c.hp, 1e-6);
         assertEquals(10000, lane.enemies[1].hp);
-        game.moveItem(1, 1, 0, 3, "HONEY", "");
-        game.moveItem(1, 1, 3, 0, "HONEY", "");
+        game.moveItem(1, 1, 0, 6, "HONEY", "");
+        game.moveItem(1, 1, 6, 0, "HONEY", "");
         steps(600);
         assertTrue(lane.casts.isEmpty());
         assertEquals(1, c.honeySpeed);
@@ -257,7 +260,7 @@ class DefenseItemsTest {
         };
         assertEquals(20, game.hook(1, offer.attempt(), -1, 0).gold());
         assertThrows(IllegalArgumentException.class, () -> game.hook(1, offer.attempt(), -1, 0));
-        game.moveItem(1, 1, 0, 3, "ROD", "");
+        game.moveItem(1, 1, 0, 6, "ROD", "");
         var second = game.cast(1, 1, 0);
         assertEquals(0, game.hook(1, second.attempt(), -1, 0).gold());
         game.surrender(1);
@@ -400,24 +403,24 @@ class DefenseItemsTest {
         equip(COIN);
         player.items.offer = java.util.List.of(ROADMAP);
         game.chooseItem(1, 1, "ROADMAP");
-        assertEquals(ROADMAP, player.items.slots[3]);
+        assertEquals(ROADMAP, player.items.slots[6]);
         assertEquals(GOAL_HP, lane.hp);
-        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 3, "ROADMAP", 0, -1, -1, 0, 0));
-        game.moveItem(1, 1, 3, 4, "ROADMAP", "");
+        assertThrows(IllegalArgumentException.class, () -> game.useItem(1, 1, 6, "ROADMAP", 0, -1, -1, 0, 0));
+        game.moveItem(1, 1, 6, 7, "ROADMAP", "");
         assertEquals(GOAL_HP, lane.hp);
-        game.moveItem(1, 1, 4, 0, "ROADMAP", "COIN");
+        game.moveItem(1, 1, 7, 0, "ROADMAP", "COIN");
         assertEquals(5, lane.hp);
-        assertEquals(COIN, player.items.slots[4]);
+        assertEquals(COIN, player.items.slots[7]);
         assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 0, 5, "ROADMAP", ""));
-        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 4, 0, "COIN", "ROADMAP"));
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(1, 1, 7, 0, "COIN", "ROADMAP"));
         var ally = game.members.get(2);
-        ally.items.slots[3] = ROADMAP;
+        ally.items.slots[6] = ROADMAP;
         ally.items.slots[0] = COIN;
         lane.hp = 8;
-        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 3, 1, "ROADMAP", ""));
-        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 0, 3, "COIN", "ROADMAP"));
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 6, 1, "ROADMAP", ""));
+        assertThrows(IllegalArgumentException.class, () -> game.moveItem(2, 1, 0, 6, "COIN", "ROADMAP"));
         assertEquals(8, lane.hp);
-        assertEquals(ROADMAP, ally.items.slots[3]);
+        assertEquals(ROADMAP, ally.items.slots[6]);
         assertTrue(ally.items.equipped(COIN));
         steps(OPENING_TICKS + 1);
         assertEquals(2, game.hit(0, lane, 0, 1e9, Element.PHYSICAL, 1));
@@ -426,8 +429,8 @@ class DefenseItemsTest {
         assertEquals(4, player.goldEarned);
         assertEquals(4, ally.goldEarned);
         var solo = game.members.get(3);
-        solo.items.slots[3] = ROADMAP;
-        game.moveItem(3, 1, 3, 0, "ROADMAP", "");
+        solo.items.slots[6] = ROADMAP;
+        game.moveItem(3, 1, 6, 0, "ROADMAP", "");
         assertEquals(4, game.hit(1, game.lanes[1], 0, 1e9, Element.PHYSICAL, 3));
         assertEquals(4, solo.goldEarned);
     }
@@ -437,7 +440,7 @@ class DefenseItemsTest {
         player.items.cleared(game.random);
         for (int i = 0; i < 40; i++) {
             player.items.slots[1] = EXCHANGE;
-            java.util.Arrays.fill(player.items.slots, 3, 12, null);
+            java.util.Arrays.fill(player.items.slots, 6, 24, null);
             var before = player.items.offer;
             try {
                 cast(1, "EXCHANGE", 0, -1, -1);
@@ -446,7 +449,7 @@ class DefenseItemsTest {
                 assertEquals(EXCHANGE, player.items.slots[1]);
                 return;
             }
-            var prize = player.items.slots[3];
+            var prize = player.items.slots[6];
             assertNull(player.items.slots[1]);
             assertNotEquals(EXCHANGE, prize);
             assertEquals(prize, player.items.spin.item());
@@ -475,12 +478,12 @@ class DefenseItemsTest {
         assertEquals(98, lane.hp);
         game.step();
         assertEquals(99, lane.hp);
-        game.moveItem(1, 1, 0, 3, "PLATING", "");
+        game.moveItem(1, 1, 0, 6, "PLATING", "");
         for (var c : lane.enemies) if (c != null) c.stunUntil = 100000;
         steps(600);
         assertEquals(99, lane.hp);
         equip(PLATING);
-        player.items.slots[3] = null;
+        player.items.slots[6] = null;
         player.items.locked.clear();
         lane.hp = GOAL_HP;
         steps(600);
@@ -491,8 +494,8 @@ class DefenseItemsTest {
         equip(PLATING);
         int interval = player.settings.platingInterval() * 60;
         steps(interval - 1);
-        player.items.slots[3] = ROADMAP;
-        game.moveItem(1, 1, 3, 1, "ROADMAP", "");
+        player.items.slots[6] = ROADMAP;
+        game.moveItem(1, 1, 6, 1, "ROADMAP", "");
         game.step(); // The first repair was already due when the roadmap took effect.
         assertEquals(5, lane.hp);
 

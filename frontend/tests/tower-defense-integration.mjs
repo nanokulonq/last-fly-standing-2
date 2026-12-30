@@ -50,6 +50,13 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, items: { ...draft.items, honeyRadius: 0 } })).failed);
   for (const bad of [{ logicChance: 101 }, { steleHp: 0 }, { roadmapHp: 101 }, { cigarSlow: 30.5 }, { wrenchCooldown: null }])
     assert.ok((await save({ ...draft, items: { ...draft.items, ...bad } })).failed);
+  assert.equal(Object.keys(draft.mercenaries).length, 12);
+  for (const bad of [{ hpMultiplier: 0 }, { speed: -1 }]) {
+    const invalid = structuredClone(draft);
+    Object.assign(invalid.mercenaries.QUEEN, bad);
+    assert.ok((await save(invalid)).failed);
+  }
+  draft.mercenaries.QUEEN = { hpMultiplier: 5.25, speed: 184 };
   draft.items.torpedoSpeed = 900;
   Object.assign(draft.items, { logicMultiplier: 6, steleHp: 25, geyserbeamRadius: 500 });
   draft.physical[0].range = 412;
@@ -225,7 +232,7 @@ async function checkTowerBalance() {
     const boss = await admin.wait(c => c.room.frame.enemies.find(e => e.summon));
     assert.deepEqual(boss.summon, { owner: host.id, element: 'FROST', maxHp: 310 * 3.25 });
     assert.equal(boss.route, 0);
-    assert.deepEqual(admin.room.players[0].inventory, Array(12).fill(null));
+    assert.deepEqual(admin.room.players[0].inventory, Array(24).fill(null));
     await rejected(host, { type: 'useOrb', ...orb, slot: 0 });
     assert.equal(admin.room.players[0].orbPurchases, 1);
     host.send({ type: 'buyOrb', epoch: cell.epoch, element: 'WATER' });
@@ -667,10 +674,10 @@ async function checkArthur(editor, original) {
   host.send({ type: 'chooseItem', epoch, item });
   await host.wait(c => c.room.players[0].inventory[0] === item);
   await rejected(host, { type: 'chooseItem', epoch, item });
-  host.send({ type: 'moveItem', epoch, slot: 0, to: 11, item, other: '' });
-  await host.wait(c => c.room.players[0].inventory[11] === item);
+  host.send({ type: 'moveItem', epoch, slot: 0, to: 23, item, other: '' });
+  await host.wait(c => c.room.players[0].inventory[23] === item);
   assert.deepEqual(host.room.players[0].locked, [item]);
-  await rejected(host, { type: 'useItem', epoch, team: 0, slot: 11, item, x: 100, y: 100 });
+  await rejected(host, { type: 'useItem', epoch, team: 0, slot: 23, item, x: 100, y: 100 });
   assert.ok(host.room.spawnAt > 0);
   assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 40);
   assert.equal(host.messages.filter(m => m.type === 'defense').flatMap(m => m.shots).filter(s => s.bounty).length, 2);

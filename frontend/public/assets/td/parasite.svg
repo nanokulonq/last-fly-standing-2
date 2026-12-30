@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="140" viewBox="0 0 160 140">
+<g stroke="#172030" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <radialGradient id="flesh" cx=".35" cy=".25" r=".75"><stop stop-color="#ffe081"/><stop offset=".45" stop-color="#e3546e"/><stop offset="1" stop-color="#712447"/></radialGradient>
+  <path id="leg" fill="#a15485" d="M62 65L24 42L7 71L27 57L52 86Z"/>
+</defs>
+<use href="#leg"/><use href="#leg" y="26"/><use href="#leg" transform="translate(160) scale(-1 1)"/><use href="#leg" transform="translate(160 26) scale(-1 1)"/>
+<path d="M64 39Q13 -2 31 38M93 38Q123 -5 134 32" fill="none" stroke-width="7"/>
+<path d="M36 83Q25 23 76 22Q125 17 129 79L108 110L88 126L54 113Z" fill="url(#flesh)"/>
+<path d="M52 80Q80 66 116 80Q113 117 86 117Q59 113 52 80Z" fill="#400f26"/>
+<path d="M54 80L64 99L69 76L79 92L85 76L94 99L100 78L108 91L115 80M68 109L74 96L85 114L96 102L100 113" fill="#fff5c3" stroke-width="2"/>
+<path d="M74 111Q89 104 85 122Q83 137 74 127Z" fill="#b9fe59"/>
+<g fill="#e4ff65"><circle cx="61" cy="53" r="17"/><circle cx="96" cy="46" r="12"/><circle cx="112" cy="61" r="8"/><circle cx="42" cy="76" r="6"/></g>
+<path d="M63 47L60 60M96 42V49M111 60V64" stroke-width="7"/>
+</g>
+</svg>

@@ -4,6 +4,7 @@ import {
   catalog, categories, comboId, comboLevels, elementals, elements, enemyModels, itemArt, requiredElements,
   rewards, towerArt, type DefenseRoom, type Element, type WaveDefinition,
 } from './defense';
+import { MercenaryList } from './DefenseMercenaries';
 import { itemDescription, itemKind, itemName } from './DefenseItems';
 import { auraInfo, basicInfo, branchName, ElementalInfo, skillInfo } from './DefenseSkills';
 
@@ -117,7 +118,7 @@ function Enemies({ rules }: { rules: Rules }) {
 
 function Elementals({ rules }: { rules: Rules }) {
   return <>
-    <p>{t('Buy an orb from the shop left of the exit. Press Z, X or C and click near the door you want the boss to enter through. Only the summoner unlocks the branch, even if a teammate lands the final hit.')}</p>
+    <p>{t('Buy an orb from the shop left of the exit. Press Z, X, C, 1, 2 or 3 and click near the door you want the boss to enter through. Only the summoner unlocks the branch, even if a teammate lands the final hit.')}</p>
     <p>{t('Orb prices depend on purchase order. Boss HP scales with the current wave. Summons give no gold and do not count toward clearing the wave.')}</p>
     <div className="td-guide-grid">
       {categories.map(element => <Entry key={element} name={t(elementals[element].label)}
@@ -131,7 +132,7 @@ function Elementals({ rules }: { rules: Rules }) {
 function Items({ rules }: { rules: Rules }) {
   return <>
     <p>{t('Clear a boss wave on your map to choose one reward per player. Each reward can be claimed once per match. Buy summoning orbs in the shop.')}</p>
-    <p>{t('Only the three equipped slots work. Press Z, X or C and select a target. Drag items to swap with the nine-slot backpack. Moved items become usable when the next wave arrives.')}</p>
+    <p>{t('Only the six equipped slots work. Press Z, X, C, 1, 2 or 3 and select a target. Drag items to swap with the 18-slot backpack. Moved items become usable when the next wave arrives.')}</p>
     {[rewards, categories].map((group, i) => <section key={i}>
       <h3>{i === 0 ? t('Boss rewards') : t('Summoning orbs')}</h3>
       <div className="td-guide-grid">
@@ -151,6 +152,7 @@ export function DefenseGuide({ rules }: { rules: Rules }) {
     { title: t('Towers'), content: <Towers rules={rules}/>, preview: true },
     { title: t('Enemies'), content: <Enemies rules={rules}/> },
     { title: t('Elementals'), content: <Elementals rules={rules}/>, preview: true },
+    { title: t('Mercenaries'), content: <MercenaryList balance={rules.balance}/>, preview: true },
     { title: t('Items'), content: <Items rules={rules}/>, preview: true },
   ];
   const current = section === null ? null : sections[section];

@@ -2,7 +2,7 @@
 
 The optional **Mutation** checkbox belongs to the whole [wave](tower-defense.md#wave-configuration). [DefenseMutation](../backend/src/main/java/game/DefenseMutation.java) makes one authoritative draw per enabled match wave for the entire room. Draw the first two at match start, promote the forecast at the next preparation and draw one new forecast. Repeating the rotation rolls again. A disabled wave consumes no draw. Pick the category first, then choose uniformly among eligible entries in that category.
 
-All groups, doubled releases and Arthur's children use their original wave's mutation. Boss waves remain eligible unless explicitly excluded below. Orb summons, portal echoes, drones, eggs, mini Vadims and ghosts receive no wave mutation. Effects on survivors persist across preparations and subsequent waves. Area effects start at wave start and end on that team's last required death, including splits. Overlapping copies of the same area effect do not stack. Wait for every surviving area's releases before advancing on another team's clear of a mutated wave.
+All groups, doubled releases and Arthur's children use their original wave's mutation. Boss waves remain eligible unless explicitly excluded below. [Mercenaries and their children](td-mercenaries.md), orb summons, portal echoes, drones, eggs, mini Vadims and ghosts receive no wave mutation. Effects on survivors persist across preparations and subsequent waves. Area effects start at wave start and end on that team's last required death, including splits. Overlapping copies of the same area effect do not stack. Wait for every surviving area's releases before advancing on another team's clear of a mutated wave.
 
 ## Common (50%)
 

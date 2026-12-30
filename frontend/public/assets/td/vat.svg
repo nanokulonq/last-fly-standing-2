@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="140" viewBox="0 0 160 140">
+<g stroke="#172030" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <linearGradient id="bill" x2="0" y2="1"><stop stop-color="#aaff94"/><stop offset="1" stop-color="#258960"/></linearGradient>
+  <path id="wing" fill="#f3fcff" d="M48 75Q7 66 4 14Q23 31 50 31L60 57L38 44L53 64L28 55L50 71Z"/>
+</defs>
+<use href="#wing"/><use href="#wing" transform="translate(160) scale(-1 1)"/>
+<g transform="rotate(-12 80 80)">
+  <rect x="24" y="55" width="112" height="66" rx="7" fill="#277356"/>
+  <rect x="24" y="48" width="112" height="64" rx="7" fill="#e1f3a5"/>
+  <rect x="24" y="40" width="112" height="64" rx="7" fill="url(#bill)"/>
+  <path fill="none" stroke="#246149" d="M34 59Q43 58 44 49H115Q116 58 126 59V85Q116 86 115 95H44Q43 86 34 85Z"/>
+  <path fill="#ffc85b" d="M66 41H94V120H66Z"/>
+  <circle cx="80" cy="72" r="23" fill="#ffdd66"/>
+  <path fill="none" d="M88 61Q71 55 71 65Q71 70 80 72Q92 74 89 81Q86 88 71 83M80 55V90"/>
+  <circle cx="46" cy="72" r="4" fill="#edffb6"/><circle cx="114" cy="72" r="4" fill="#edffb6"/>
+</g>
+</g>
+</svg>

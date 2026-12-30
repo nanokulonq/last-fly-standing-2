@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { enemyKey, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
+import { Incoming, MercenaryList, MercenaryPicker, Tapes } from './DefenseMercenaries';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
 import { mountDefense } from './DefenseArena';
@@ -187,7 +188,7 @@ function SpectatorRoster({ room, focus }: { room: DefenseRoom; focus: (team: num
 
 function SpectatorSlot({ player, index }: { player: DefenseRoom['players'][number]; index: number }) {
   const item = player.inventory[index];
-  const locked = item && player.locked?.includes(item);
+  const locked = item && (player.locked?.includes(item) || player.lockedContracts?.includes(index));
   const ready = item ? player.cooldowns?.[item] ?? 0 : 0;
   const cooldown = useDefense(s => Math.max(0, Math.ceil((ready - s.tick) / 60)));
   const label = item ? itemName(item) + (locked ? ' · ' + t('Available next wave') : '') : t('Empty slot');
@@ -203,6 +204,7 @@ function Orb({ element }: { element: Element }) {
 
 function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['players'][number]; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [contracts, setContracts] = useState(false);
   const prices = room.rules.balance.orbCosts;
   const cost = prices[me.orbPurchases];
   useEffect(() => { dialog.current?.showModal(); }, []);
@@ -214,11 +216,18 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
         close();
     }}>
     <div className="td-shop-title">
-      <h2 id="td-shop-title">{t('Summoning orbs')}</h2>
-      <b>{t`${formatAmount(me.gold)} gold`}</b>
+      <h2 id="td-shop-title">{contracts ? t('Mercenaries') : t('Summoning orbs')}</h2>
+      {contracts ? <Tapes amount={room.areas[me.team].tapes}/> : <b>{t`${formatAmount(me.gold)} gold`}</b>}
       <button className="text-button" aria-label={t('Close')} onClick={close}>✕</button>
     </div>
-    <p>{t('Press Z, X or C, then click near an entrance to summon a boss. Defeat it to unlock its towers.')}</p>
+    <div className="td-guide-nav td-shop-tabs">
+      <button aria-pressed={!contracts} onClick={() => setContracts(false)}>{t('Summoning orbs')}</button>
+      <button aria-pressed={contracts} onClick={() => setContracts(true)} disabled={room.wave < 5}>
+        {t('Mercenaries')}{room.wave < 5 && ' · ' + t('Opens on wave 5')}
+      </button>
+    </div>
+    {contracts ? <MercenaryList balance={room.rules.balance} shop={{ room, me }}/> : <>
+    <p>{t('Press Z, X, C, 1, 2 or 3, then click near an entrance to summon a boss. Defeat it to unlock its towers.')}</p>
     <ol className="td-prices" aria-label={t('Orb prices by purchase order (gold)')}>
       {prices.map((price, index) => <li key={index} aria-current={index === me.orbPurchases ? 'step' : undefined}>
         <span>{t`Purchase ${index + 1}`}</span>
@@ -228,7 +237,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
     {categories.map(element => {
       const slot = me.inventory.indexOf(element);
       const status = me.unlocked.includes(element) ? t('Unlocked') : me.summoned.includes(element) ? t('Summoned')
-        : slot >= 3 ? t('Backpack') : slot >= 0 ? t`In slot ${itemKeys[slot]}` : null;
+        : slot >= itemKeys.length ? t('Backpack') : slot >= 0 ? t`In slot ${itemKeys[slot]}` : null;
       const boss = elementals[element];
       return <section key={element}>
         <Orb element={element}/>
@@ -244,6 +253,7 @@ function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['play
           </button>}
       </section>;
     })}
+    </>}
     <button className="primary" onClick={close}>{t('Back to battle')}</button>
   </dialog>;
 }
@@ -322,9 +332,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   }
   function activate(slot: number) {
     const item = me.inventory[slot];
-    if (!item || slot >= 3 || passive(item) || !active || ended || confirm || fishing || shop || !connected
+    if (!item || slot >= itemKeys.length || passive(item) || !active || ended || confirm || fishing || shop || !connected
         || (item === 'STELE' && steleCount >= room.rules.steleLimit)
-        || me.locked?.includes(item) || (me.cooldowns?.[item] ?? 0) > useDefense.getState().tick) return;
+        || me.lockedContracts?.includes(slot) || me.locked?.includes(item) || (me.cooldowns?.[item] ?? 0) > useDefense.getState().tick) return;
     setChoice(null);
     if (untargeted(item)) {
       setAim(null);
@@ -338,10 +348,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   controls.current.useSlot = activate;
   controls.current.aim = aim;
   useEffect(() => {
-    if (aim && (me.inventory[aim.slot] !== aim.item || me.locked?.includes(aim.item))) setAim(null);
+    if (aim && (me.inventory[aim.slot] !== aim.item || me.lockedContracts?.includes(aim.slot) || me.locked?.includes(aim.item))) setAim(null);
   }, [aim, me]);
   controls.current.action = action;
-  controls.current.blocked = confirm || shop || fishing || ended || !connected;
+  controls.current.blocked = !!(aim && isMercenary(aim.item)) || confirm || shop || fishing || ended || !connected;
   controls.current.choice = active ? choice : inspected;
   function focus(team: number) {
     if (!active && inspected && inspected.team !== team) select(null);
@@ -381,6 +391,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             <div className="td-stat"><span>{t`Team ${me.team + 1}`} · {t('Kills')}</span><strong>{area.kills}/{area.waveSize}</strong></div>
             {cleared && <div className="td-stat"><span>{t`Wave ${room.wave} cleared`}</span></div>}
           </div>}
+          {active && <div className="td-stat"><Tapes amount={area.tapes}/></div>}
+          {active && <Incoming area={area} wave={room.wave + 1}/>}
           {(room.mutation || room.nextMutation) && <>
             <MutationInfo wave={waveNumber} id={room.mutation}/>
             <MutationInfo wave={waveNumber + 1} id={room.nextMutation}/>
@@ -530,7 +542,9 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </div> : <div className="td-watch"><strong>{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>
         <small>{t('Click a tower to see its stats')}</small></div>}
     </div></>}
-    {active && !ended && !confirm && !shop && !fishing && (aim?.item === 'HANDS'
+    {active && !ended && !confirm && !shop && !fishing && (aim && isMercenary(aim.item)
+      ? <MercenaryPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
+      : aim?.item === 'HANDS'
       ? <ArenaPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
       : me.offer?.length && !aim && !spinning && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
     {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}

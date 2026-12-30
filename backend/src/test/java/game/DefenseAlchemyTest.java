@@ -278,8 +278,8 @@ class DefenseAlchemyTest {
         assertEquals(15 + 15, first.goldEarned);
         assertEquals(5 + 15, second.goldEarned);
 
-        second.items.slots[3] = DefenseItems.Reward.ROADMAP;
-        game.moveItem(2, game.epoch, 3, 0, "ROADMAP", "");
+        second.items.slots[6] = DefenseItems.Reward.ROADMAP;
+        game.moveItem(2, game.epoch, 6, 0, "ROADMAP", "");
         var boosted = at(30, 10);
         DefenseAlchemy.mark(boosted, game.tick, 1, 2);
         game.hit(0, lane, 2, boosted.hp, Element.FIRE, 2);

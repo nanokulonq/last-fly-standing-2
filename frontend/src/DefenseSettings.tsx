@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
-  bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
+  contracts, mercenaries, itemArt, bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
   goldRates, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
   type EnemyGroup, type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
@@ -11,7 +11,7 @@ import { t } from './i18n.mjs';
 import { ItemSettings } from './DefenseItems';
 import { goldLabel } from './DefenseSkills';
 
-type Section = 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
+type Section = 'MERCENARIES' | 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
 
 function MentorSettings({ skills }: { skills: DefenseBalance['mentorSkills'] }) {
   const field = (name: keyof typeof skills, label: string, max: number) =>
@@ -323,7 +323,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
   const [selection, select] = useState<Selection>({ category: initial, id: initial });
   if (!allowed) return null;
 
-  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), WAVES: t('Waves') };
+  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), MERCENARIES: t('Mercenaries'), WAVES: t('Waves') };
   const selected = towers.find(tower => towerId(tower) === selection.id)!;
   function open() {
     setTooLarge(false);
@@ -376,6 +376,10 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.engineerSkills[key] = Number(data.get(key));
         for (const key of Object.keys(settings.items) as (keyof DefenseBalance['items'])[])
           settings.items[key] = Number(data.get('item.' + key));
+        for (const id of contracts) {
+          for (const key of ['speed', 'hpMultiplier'] as const)
+            settings.mercenaries[id][key] = Number(data.get(`merc.${id}.${key}`));
+        }
         settings.orbCosts = data.getAll('orbCost').map(Number);
         settings.armorPercent = Number(data.get('armorPercent'));
         for (const key of Object.keys(settings.mentorSkills) as (keyof DefenseBalance['mentorSkills'])[])
@@ -505,6 +509,16 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                   {element === 'NEUTRAL' && <MentorSettings skills={saved.mentorSkills}/>}
                 </section>;
               })}
+            </div>
+            <div data-section="MERCENARIES" hidden={section !== 'MERCENARIES'}>
+              {contracts.map(id => <section key={id} className="td-boss">
+                <strong><img width="36" height="40" src={itemArt(id)} alt=""/>{t(mercenaries[id].name)}</strong>
+                {(['hpMultiplier', 'speed'] as const).map(key => <label key={key}>
+                  {key === 'speed' ? t('Speed') : t('Wave HP multiplier')}
+                  <input type="number" name={`merc.${id}.${key}`} required min={Number.MIN_VALUE}
+                    max={key === 'speed' ? 5000 : 10000} step="any" defaultValue={saved.mercenaries[id][key]}/>
+                </label>)}
+              </section>)}
             </div>
             <div data-section="ITEMS" hidden={section !== 'ITEMS'}><ItemSettings saved={saved.items}/></div>
             <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
