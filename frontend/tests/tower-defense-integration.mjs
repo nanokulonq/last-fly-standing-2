@@ -619,8 +619,8 @@ async function checkSaid(editor, original) {
   const balance = structuredClone(original.balance);
   balance.enemyHp = 100;
   balance.floodPercent = 0;
-  Object.assign(balance.water[0], { damage: 60, range: 450, attacksPerSecond: 2 });
-  const waves = [{ ...original.waves[0], enemyType: 'SAID', element: 'NONE', countPerDoor: 2, spawnIntervalSeconds: 1, speed: 100 }];
+  Object.assign(balance.water[0], { damage: 40, range: 450, attacksPerSecond: 2 });
+  const waves = [{ ...original.waves[0], enemyType: 'SAID', element: 'NONE', countPerDoor: 2, spawnIntervalSeconds: 0.25, speed: 100 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
   const host = await open();
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
