@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="140" viewBox="0 0 160 140">
+<g stroke="#172030" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <linearGradient id="paint" x2="0" y2="1"><stop stop-color="#fffad5"/><stop offset=".52" stop-color="#ffbf3c"/><stop offset="1" stop-color="#db5725"/></linearGradient>
+  <linearGradient id="glass" x2=".4" y2="1"><stop stop-color="#bffbff"/><stop offset="1" stop-color="#32425c"/></linearGradient>
+  <g id="wheel"><circle r="19" fill="#303345"/><circle r="10" fill="#c2cedb"/><circle r="3" fill="#5b6679"/></g>
+</defs>
+<path fill="url(#paint)" d="M7 103V40Q7 23 23 23H108Q123 23 129 35L143 68Q152 70 152 85V103L143 110H14Z"/>
+<path fill="url(#glass)" d="M17 36H99V66H17ZM109 36H121L136 66H109Z"/>
+<path fill="none" d="M43 36V66M70 36V66M105 30V95M68 72V95M77 77H86"/>
+<path d="M16 87H148" stroke="#ad3726" stroke-width="8"/>
+<path d="M12 83H149" stroke="#fff1ce" stroke-width="3"/>
+<path d="M147 76L138 78V88H152V76Z" fill="#fffbb3"/>
+<path d="M140 95H155V105H140Z" fill="#a5bec7"/>
+<use href="#wheel" x="35" y="106"/><use href="#wheel" x="116" y="106"/>
+<rect x="28" y="13" width="61" height="10" rx="4" fill="#747e91"/>
+<path d="M22 60L34 44M48 58L57 45M77 59L89 43" stroke="#fff" opacity=".55"/>
+</g>
+</svg>

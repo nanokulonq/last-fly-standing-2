@@ -152,7 +152,7 @@ class DefenseFireTest {
                 defaults.electric(), defaults.frost(), defaults.floodPercent(), defaults.bouncePercent(), List.of(75, 0, 330, 400, 500), bosses,
                 defaults.dual(), defaults.triple(), defaults.tripleSkills(), defaults.synthesizer(), defaults.physical(),
                 2.5, defaults.neutral(), defaults.mentorSkills(), defaults.mintPool(), defaults.alchemyGold(), defaults.items(),
-                defaults.engineerSkills());
+                defaults.engineerSkills(), defaults.mercenaries());
         var settings = new DefenseSettings(balance, List.of(timurWave));
         try {
             var local = db.loginLocal(null).block().session();

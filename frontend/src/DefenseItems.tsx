@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties } from 'react';
-import { elements, elementals, formatAmount, isOrb, itemArt, itemKeys, passive, rewards, useDefense,
+import { elements, elementals, formatAmount, isMercenary, mercenaries, isOrb, itemArt, itemKeys, passive, rewards, useDefense,
   type DefenseBalance, type DefenseRoom, type Item, type ItemAim, type Reward } from './defense';
 import { t } from './i18n.mjs';
 import { send } from './store';
@@ -8,6 +8,7 @@ type Player = DefenseRoom['players'][number];
 type Settings = DefenseBalance['items'];
 
 export function itemName(item: Item) {
+  if (isMercenary(item)) return t(mercenaries[item].name);
   switch (item) {
     case 'HONEY': return t('Armavir honey jar');
     case 'COIN': return t('Mentor’s coin');
@@ -32,6 +33,7 @@ export function itemName(item: Item) {
 }
 
 export function itemDescription(item: Item, rules: DefenseRoom['rules']) {
+  if (isMercenary(item)) return t(mercenaries[item].skill);
   const s = rules.balance.items;
   switch (item) {
     case 'HONEY': return t`For ${s.honeyDuration}s, slow enemies by ${s.honeySlow}% and increase damage taken by ${s.honeyVulnerability}%. Radius ${s.honeyRadius}. Cooldown ${s.honeyCooldown}s.`;
@@ -58,13 +60,13 @@ export function itemDescription(item: Item, rules: DefenseRoom['rules']) {
 
 export function itemKind(item: Item) {
   if (item === 'ROADMAP') return t('Special item');
-  return passive(item) ? t('Passive item') : isOrb(item) || item === 'ORDER' || item === 'HANDS' || item === 'EXCHANGE'
+  return passive(item) ? t('Passive item') : isOrb(item) || isMercenary(item) || item === 'ORDER' || item === 'HANDS' || item === 'EXCHANGE'
     ? t('Single use') : t('Active item');
 }
 
 type Props = { room: DefenseRoom; me: Player; aim: ItemAim | null; cancel: () => void };
 function teamHasRoadmap(room: DefenseRoom, team: number) {
-  return room.players.some(p => p.team === team && p.inventory.slice(0, 3).includes('ROADMAP'));
+  return room.players.some(p => p.team === team && p.inventory.slice(0, itemKeys.length).includes('ROADMAP'));
 }
 
 export function Inventory({ room, me, steleCount, aim, cancel, activate }: Props & { steleCount: number; activate: (slot: number) => void }) {
@@ -79,17 +81,17 @@ export function Inventory({ room, me, steleCount, aim, cancel, activate }: Props
     // Keep the prize secret and in place until the reel stops.
     const secret = stored !== null && stored === spinning;
     const item = secret ? null : stored;
-    const fixed = secret || item === 'ROADMAP' && i < 3;
+    const fixed = secret || item === 'ROADMAP' && i < itemKeys.length;
     function canDrop(source: typeof drag.current) {
       if (!source || fixed || source.slot === i) return false;
-      return !roadmapActive || !(source.item === 'ROADMAP' && i < 3 || item === 'ROADMAP' && source.slot < 3);
+      return !roadmapActive || !(source.item === 'ROADMAP' && i < itemKeys.length || item === 'ROADMAP' && source.slot < itemKeys.length);
     }
     const key = itemKeys[i];
-    const locked = item && me.locked?.includes(item);
+    const locked = item && (me.locked?.includes(item) || me.lockedContracts?.includes(i));
     const atLimit = item === 'STELE' && steleCount >= room.rules.steleLimit;
     const cooldown = item ? Math.ceil(((me.cooldowns?.[item] ?? 0) - tick) / 60) : 0;
     const label = item ? itemName(item) : t('Empty slot');
-    return <button key={i} aria-label={(key || t('Backpack') + ' ' + (i - 2)) + ' · ' + label}
+    return <button key={i} aria-label={(key || t('Backpack') + ' ' + (i + 1 - itemKeys.length)) + ' · ' + label}
       aria-pressed={aim?.slot === i} data-over={over === i} data-locked={!!locked || atLimit} draggable={!!item && !fixed}
       onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)} onFocus={() => setHover(i)} onBlur={() => setHover(-1)}
       onDragStart={e => {
@@ -118,19 +120,19 @@ export function Inventory({ room, me, steleCount, aim, cancel, activate }: Props
     </button>;
   }
   return <div className="td-inventory">
-    <div className="td-equipped"><div role="group" aria-label={t('Inventory')}>{me.inventory.slice(0, 3).map(slotButton)}</div>
+    <div className="td-equipped"><div role="group" aria-label={t('Inventory')}>{me.inventory.slice(0, itemKeys.length).map(slotButton)}</div>
       <small>{t('Drag to swap · Ready next wave')}</small></div>
     <div className="td-pack">
-      <div role="group" aria-label={t('Backpack')}>{me.inventory.slice(3).map((item, i) => slotButton(item, i + 3))}</div>
+      <div role="group" aria-label={t('Backpack')}>{me.inventory.slice(itemKeys.length).map((item, i) => slotButton(item, i + itemKeys.length))}</div>
       <small>{t('Backpack')}</small>
     </div>
     {hovered && hovered !== spinning && !drag.current && <div role="tooltip" className="td-item-tip">
       <strong>{itemName(hovered)} · {itemKind(hovered)}</strong>
       {itemDescription(hovered, room.rules)}
-      {hovered === 'ROADMAP' ? hover >= 3 && <em>{roadmapActive ? t('Your team already has a 1C roadmap equipped.')
-        : t('Drag to Z, X or C to apply. This cannot be undone.')}</em>
-        : hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
-        : me.locked?.includes(hovered) && <em>{t('Available next wave')}</em>}
+      {hovered === 'ROADMAP' ? hover >= itemKeys.length && <em>{roadmapActive ? t('Your team already has a 1C roadmap equipped.')
+        : t('Drag to Z, X, C, 1, 2 or 3 to apply. This cannot be undone.')}</em>
+        : hover >= itemKeys.length ? <em>{t('In backpack · Equip to use next wave.')}</em>
+        : (me.locked?.includes(hovered) || me.lockedContracts?.includes(hover)) && <em>{t('Available next wave')}</em>}
     </div>}
   </div>;
 }
@@ -138,7 +140,7 @@ export function Inventory({ room, me, steleCount, aim, cancel, activate }: Props
 export function RewardPicker({ room, me }: Pick<Props, 'room' | 'me'>) {
   const [hidden, setHidden] = useState(false);
   const full = !me.inventory.includes(null);
-  const packed = !me.inventory.slice(3).includes(null);
+  const packed = !me.inventory.slice(itemKeys.length).includes(null);
   return <section className="td-rewards" data-folded={hidden}>
     <button className="td-reward-title" onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
       {t('Choose a reward')} {hidden ? '▾' : '▴'}

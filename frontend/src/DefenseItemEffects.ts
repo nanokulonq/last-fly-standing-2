@@ -1,7 +1,7 @@
 import { Container, Sprite, type Graphics } from 'pixi.js';
 import type { DefenseArt } from './DefenseArt';
 import { ink } from './DefenseArt';
-import type { DefenseRoom, ItemCast, Point } from './defense';
+import { itemKeys, type DefenseRoom, type ItemCast, type Point } from './defense';
 import type { AreaView } from './DefenseView';
 
 type Wall = NonNullable<DefenseRoom['areas'][number]['walls']>[number];
@@ -61,7 +61,7 @@ export function itemEffects(layer: AreaView, g: Graphics, room: DefenseRoom, tic
   const door = width / 2;
   const defenders = room.players.filter(p => p.team === layer.team);
   const equipped = (item: 'PLATING' | 'ROADMAP') =>
-    defenders.some(p => p.inventory.slice(0, 3).includes(item) && !p.locked?.includes(item));
+    defenders.some(p => p.inventory.slice(0, itemKeys.length).includes(item) && !p.locked?.includes(item));
   if (equipped('PLATING')) {
     const pulse = .5 + .5 * Math.sin(time * 2);
     for (const side of [-1, 1]) layer.symbol(effects.plating, door + side * 122, 118, .82, .9 + .1 * pulse, 0);

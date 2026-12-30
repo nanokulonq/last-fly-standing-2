@@ -290,6 +290,15 @@ public class GameServer implements WebSocketHandler {
                 game.sell(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), integer(m, "level"));
                 return;
             }
+            case "buyMercenary" -> {
+                game.buyMercenary(p.defenseId, integer(m, "epoch"), m.path("item").asText());
+                return;
+            }
+            case "sendMercenary" -> {
+                game.sendMercenary(p.defenseId, integer(m, "epoch"), integer(m, "slot"), m.path("item").asText(),
+                        integer(m, "team"), integer(m, "route"), integer(m, "wave"));
+                return;
+            }
             case "buyOrb" -> {
                 game.buyOrb(p.defenseId, integer(m, "epoch"), m.path("element").asText());
                 return;

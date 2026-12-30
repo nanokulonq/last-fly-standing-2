@@ -38,15 +38,44 @@ export const flies = {
   ALCHEMIST: { name: 'Alchemist', skin: 'alchemistfly', element: 'NEUTRAL' },
 } as const;
 export type FlyClass = keyof typeof flies;
-export const itemKeys = ['Z', 'X', 'C'];
+export const itemKeys = ['Z', 'X', 'C', '1', '2', '3'];
 export const rewards = ['HONEY', 'TORPEDO', 'INJECTION', 'ORDER', 'HANDS', 'COIN', 'MEDAL', 'ROD', 'DEPOSITS',
   'LOGIC', 'KEYCLOAK', 'STELE', 'GEYSERBEAM', 'CIGAR', 'WRENCH', 'EXCHANGE', 'PLATING', 'ROADMAP'] as const;
 export type Reward = typeof rewards[number];
-export type Item = Element | Reward;
+export const mercenaries = {
+  BODYGUARD: { cost: 75, model: 'TIMUR', art: 'timur/character_idle', name: 'Timur the Bodyguard',
+    skill: 'Takes half of the damage dealt to allies within 500.' },
+  DRUMMER: { cost: 75, model: 'NIKON', art: 'td/drummer', name: 'Nikon the Drummer',
+    skill: 'Every 5s removes slows and boosts movement speed by 50% for 3s within 600.' },
+  MEDIC: { cost: 100, model: 'ALEXANDER', art: 'alexander/character', name: 'Alexander the Medic',
+    skill: 'Every 2s restores 8% max HP to the five most wounded allies within 600, excluding medics.' },
+  QUEEN: { cost: 100, model: 'RITA', art: 'td/rita/character', name: 'Queen Rita',
+    skill: 'Spawns 3 mini Ritas every 4s and 8 on death. Each has 15% wave HP and double speed.' },
+  CHARMER: { cost: 125, model: 'KIRILL', art: 'kirill/character_idle', name: 'Charming Kirill',
+    skill: 'Every 6s taunts towers within 500 for 2s and takes half damage during the taunt.' },
+  ADMIN: { cost: 150, model: 'NIKON', art: 'td/nikon/head', name: 'Nikon the Sysadmin',
+    skill: 'Every 8s marks the most expensive working tower. After 2s it shuts down for 5s. Alternates targets when possible.' },
+  VAT: { cost: 150, model: 'VAT', art: 'td/vat', name: 'VAT 2027',
+    skill: 'Halves bounties within 700 and stores half the lost gold. Defenders get the stash on death, senders on arrival.' },
+  MIRROR: { cost: 175, model: 'KIRILL', art: 'kirill/hawaiian-shirt', name: 'Looking-Glass Timur',
+    skill: 'Five hits of one type grant 90% resistance to it for 5s. Includes physical and neutral hits.' },
+  INFECTOR: { cost: 175, model: 'VLAD', art: 'vlad/character', name: 'HIV-positive Vlad',
+    skill: 'Every 3s infects two nearest ordinary enemies. Vlad and infected hosts leave parasites with 35% HP and ×1.5 speed.' },
+  BUS: { cost: 250, model: 'BUS', art: 'td/bus', name: 'Minibus',
+    skill: 'Carries five enemies to the junction. No knockback. Caps hits at 2% max HP until half health, then sheds armor and doubles speed. Explodes at the doors for 1 damage.' },
+  GOMEL: { cost: 250, model: 'GOTH', art: 'vlad/goth/character', name: 'Grimy Girl from Gomel',
+    skill: 'Binds up to three allies once. They take no damage while she lives.' },
+  ZHUKOV: { cost: 500, model: 'MENTOR', art: 'mentor/character', name: 'Director Zhukov',
+    skill: 'Legendary. Summons a random mercenary costing under 150 every 10s. At 75%, 50% and 25% HP shields allies within 600 for 30% of their max HP. One per arena per wave.' },
+} as const;
+export type Mercenary = keyof typeof mercenaries;
+export const contracts = Object.keys(mercenaries) as Mercenary[];
+export const isMercenary = (item: Item): item is Mercenary => item in mercenaries;
+export type Item = Element | Reward | Mercenary;
 /** The wrench picks its tower first, then a free cell. */
 export type ItemAim = { slot: number; item: Item; from?: { cell: number; level: number } };
 export const isOrb = (item: Item): item is Element => item in elementals;
-export const itemArt = (item: Item) => '/assets/td/items/' + item.toLowerCase() + '.svg';
+export const itemArt = (item: Item) => isMercenary(item) ? '/assets/' + mercenaries[item].art + '.svg' : '/assets/td/items/' + item.toLowerCase() + '.svg';
 export const passive = (item: Item) => ['COIN', 'MEDAL', 'ROD', 'DEPOSITS', 'PLATING', 'ROADMAP'].includes(item);
 export const untargeted = (item: Item) => ['KEYCLOAK', 'CIGAR', 'EXCHANGE'].includes(item);
 export const towerPrice = (price: number, discount: number) => Math.round(price * (100 - discount) / 100 + 1e-9);
@@ -69,7 +98,7 @@ export const elementals = {
   NEUTRAL: { model: 'MENTOR', label: 'Greedy Mentor', element: 'NEUTRAL' },
 } as const;
 export const bossElements = Object.keys(elementals) as Element[];
-export type EnemyArt = EnemyType | typeof elementals[Element];
+export type EnemyArt = EnemyType | { model: 'VAT' | 'BUS' | 'PARASITE'; label: string; element: 'NONE' } | typeof elementals[Element];
 export const comboTowers = {
   THERMAL: { name: 'Thermal Shock', others: ['FIRE'] },
   SUPERCONDUCTOR: { name: 'Superconductor', others: ['FROST'] },
@@ -137,6 +166,7 @@ type Tier = { damage: number; cost: number; range: number; attacksPerSecond: num
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
+  mercenaries: Record<Mercenary, { speed: number; hpMultiplier: number }>;
   items: { honeyCooldown: number; honeyDuration: number; honeyRadius: number; honeySpeed: number;
     honeySlow: number; honeyVulnerability: number; coinMultiplier: number; medalSeconds: number;
     medalCap: number; rodChance: number; torpedoCooldown: number; torpedoRadius: number; torpedoSpeed: number;
@@ -204,7 +234,9 @@ export type DefenseFrame = {
   epoch: number; tick: number;
   actors: (Point & { id: number })[];
   enemies: (Point & { team: number; id: number; wave: number; group?: number; route: number; hp: number; burning?: boolean; napalm?: number; obsidian?: boolean; marked?: 1 | 2; golden?: boolean; gilding?: number; corrosion?: number; slowed?: boolean; frozen?: boolean; stunned?: boolean;
-    summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Affinity, number>>;
+    merc?: Mercenary | 'MINI_RITA' | 'PARASITE'; born?: number; protector?: number; infected?: boolean;
+    drumming?: boolean; unarmored?: boolean; taunting?: boolean;
+    summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
     general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
     driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
@@ -228,15 +260,16 @@ export type DefenseRoom = {
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
-    locked?: Item[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
+    locked?: Item[]; lockedContracts?: number[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
+  areas: { tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
+    hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
     walls?: (Point & { id: number; owner: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
-    injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
+    injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; updateAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */

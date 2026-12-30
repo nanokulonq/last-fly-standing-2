@@ -1,7 +1,7 @@
 import { Application } from 'pixi.js';
 import { loadDefenseArt } from '../src/DefenseArt';
 import { DefenseView } from '../src/DefenseView';
-import { receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
+import { contracts, receiveDefense, receiveFrame, type DefenseRoom, type DefenseFrame } from '../src/defense';
 
 const app = new Application();
 const query = new URLSearchParams(location.search);
@@ -15,12 +15,13 @@ const boss = { speed: 90, damage: 5, hpMultiplier: 12 };
 const room: DefenseRoom = {
   music: null, host: 0, enemy: null,
   code: 'DEMO', state: 'PLAYING', epoch: 1, training: false, bossWave: false, wave: 6, waveSize: 6, spawnAt: 0, waveEndsAt: 0, fishGold: 20, frame,
-  players: [], areas: [{ hp: 100, kills: 0, waveSize: 6, towers: [
+  players: [], areas: [{ hp: 100, tapes: 0, mercenaryOpen: true, kills: 0, waveSize: 6, towers: [
     { cell: 0, type: 'FIRE_BASIC', level: 1, owner: 1, refund: 140 },
   ] }],
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2, steleLimit: 3,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
-    balance: { enemyHp: 75, enemyHpMultiplier: 1, enemyGold: 2, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
+    balance: { mercenaries: Object.fromEntries(contracts.map(id => [id, { speed: 200, hpMultiplier: 3 }])) as DefenseRoom['rules']['balance']['mercenaries'],
+      enemyHp: 75, enemyHpMultiplier: 1, enemyGold: 2, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
       orbCosts: [100, 200, 300, 400, 500], armorPercent: 1, elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss, PHYSICAL: boss, NEUTRAL: boss },
       mentorSkills: { hits: 3, resistancePercent: 15, capPercent: 60, resistanceSeconds: 10,
         pulseRadius: 240, disableSeconds: 1, cooldownSeconds: 5, jumpTiles: 3, revivePercent: 15 },

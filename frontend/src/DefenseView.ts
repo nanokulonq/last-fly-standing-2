@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
+import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, mercenaries, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
@@ -23,15 +23,52 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
 const BOSS_SIZE = 2.25;
+
+function mercenaryEffects(g: Graphics, enemy: Enemy, walks: Map<number, DefenseWalk>, x: number, y: number,
+                          size: number, tick: number) {
+  const age = tick - (enemy.born ?? tick);
+  if (enemy.protector != null) {
+    const ally = walks.get(enemy.protector);
+    if (ally) g.moveTo(x, y).lineTo(ally.x, ally.y).stroke({ color: 0xe9a1ff, width: 5, alpha: .8 });
+    g.circle(x, y, 56 * size).stroke({ color: 0xe9a1ff, width: 4 });
+  }
+  if (enemy.infected) {
+    for (let i = 0; i < 3; i++) g.circle(x - 16 + 14 * i, y - 58 + i % 2 * 8, 8)
+      .fill(0xa6ec36).stroke({ width: 3, color: 0x445025 });
+  }
+  if (enemy.drumming) for (const side of [-1, 1]) {
+    const cx = x + 47 * size * side;
+    g.moveTo(cx - 10, y + 9).lineTo(cx, y - 8).lineTo(cx + 10, y + 9).stroke({ color: 0xffe676, width: 6 });
+  }
+  if (enemy.taunting) g.circle(x, y, 500).fill({ color: 0xff7cb6, alpha: .07 }).stroke({ color: 0xff85c9, width: 5 });
+  if (enemy.merc === 'ZHUKOV') {
+    g.poly([x - 37, y - 118, x - 16, y - 101, x, y - 128, x + 16, y - 101, x + 37, y - 118,
+      x + 28, y - 83, x - 28, y - 83]).fill(0xffcb38).stroke({ width: 4, color: 0x6b391c });
+  }
+  if (enemy.merc !== 'DRUMMER') return;
+  const beat = age % 300, playing = age >= 300 && beat < 40;
+  const cy = y + 18 + Math.sin(age / 15) * 5;
+  g.roundRect(x - 43, cy, 86, 47, 10).fill(0xb22a40).stroke({ width: 5, color: ink });
+  for (let i = -36; i < 36; i += 24)
+    g.moveTo(x + i, cy + 10).lineTo(x + i + 12, cy + 41).lineTo(x + i + 24, cy + 10).stroke({ color: 0xffcf53, width: 4 });
+  g.ellipse(x, cy, 43, 13).fill(0xffe2b2).stroke({ width: 5, color: ink });
+  for (const side of [-1, 1]) {
+    const sx = x + 19 * side, sy = cy - 6 - (playing ? 21 * (1 + side * Math.cos(beat * .54)) : 18);
+    g.moveTo(x + 54 * side, cy - 24).lineTo(sx, sy).stroke({ width: 7, color: 0xfbb36d });
+    g.circle(sx, sy, 8).fill(0xffeaaf).stroke({ width: 2, color: ink });
+  }
+  if (playing) g.circle(x, y, 600 * beat / 40).stroke({ color: 0xffdc5a, width: 9, alpha: 1 - beat / 40 });
+}
 // Each group has its own artwork. A drone needs a separate rig from its parent.
-const poolKey = (enemy: Enemy) => enemy.general ? 'general-' + enemy.wave : enemy.summon?.element ?? enemyKey(enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave, enemy.group);
+const poolKey = (enemy: Enemy) => enemy.merc ?? (enemy.general ? 'general-' + enemy.wave : enemy.summon?.element ?? enemyKey(enemy.unit === 'DRONE' ? -enemy.wave : enemy.wave, enemy.group));
 
 function nearestTarget(point: Point, enemies: Map<number, Enemy>, range: number) {
   let target: Enemy | undefined, nearest = Infinity;
   for (const enemy of enemies.values()) {
     if (enemy.hp <= 0 || enemy.phased || enemy.unit === 'EGG') continue;
-    if (target?.ghostUntil && !enemy.ghostUntil) continue;
     const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
+    if (enemy.taunting && distance <= 500) return enemy;
+    if (target?.ghostUntil && !enemy.ghostUntil) continue;
     const priority = enemy.ghostUntil && !target?.ghostUntil;
     if (distance > range || (!priority && distance >= nearest)) continue;
     target = enemy;
@@ -109,6 +146,9 @@ export class AreaView extends Container {
   readonly beerCells = new Set<number>();
   readonly prior = new Map<number, Enemy>();
   readonly walks = new Map<number, DefenseWalk>();
+  readonly formations = new Map<number, { index: number; members: Enemy[] }>();
+
+  private groupedTick = -1;
   readonly enemies = new Map<number, Enemy>();
   readonly knives = new Map<number, Knives>();
   private readonly pools = new Map<number | string, { wave: number; rigs: DefenseEnemy[]; used: number; live: number }>();
@@ -147,6 +187,21 @@ export class AreaView extends Container {
     this.refresh(room, null, 0);
   }
 
+  // Only separate overlapping portraits. Keep server positions for every gameplay decision.
+  groupMercenaries(tick: number) {
+    if (tick === this.groupedTick) return;
+    this.groupedTick = tick;
+    this.formations.clear();
+    const groups: Enemy[][] = [];
+    for (const enemy of this.enemies.values()) {
+      if (!enemy.merc || enemy.merc === 'MINI_RITA' || enemy.merc === 'PARASITE') continue;
+      let group = groups.find(([first]) => Math.hypot(first.x - enemy.x, first.y - enemy.y) < 140);
+      if (!group) groups.push(group = []);
+      this.formations.set(enemy.id, { index: group.length, members: group });
+      group.push(enemy);
+    }
+  }
+
   resetCrowd(activeWave: number) {
     for (const id of this.walks.keys()) if (!this.enemies.has(id)) this.walks.delete(id);
     for (const id of this.knives.keys()) if (!this.enemies.has(id)) this.knives.delete(id);
@@ -171,7 +226,7 @@ export class AreaView extends Container {
   enemyRig(enemy: Enemy, type: EnemyArt) {
     const wave = poolKey(enemy);
     const pool = this.pools.get(wave)!;
-    const parent = enemy.summon || enemy.general ? this.bosses : this.crowd;
+    const parent = enemy.summon || enemy.general || enemy.merc ? this.bosses : this.crowd;
     return pool.rigs[pool.used++] ??= parent.addChild(new DefenseEnemy(this.art, type, enemy.unit === 'DRONE'));
   }
 
@@ -311,7 +366,7 @@ export class AreaView extends Container {
       if (mount.direction !== undefined && !hasGhost) head.rotation = mount.direction;
       else if (now - fired >= BEAM_MS) {
         const enemy = nearestTarget(base, this.enemies, range);
-        if (mount.direction !== undefined && !enemy?.ghostUntil) head.rotation = mount.direction;
+        if (mount.direction !== undefined && !enemy?.ghostUntil && !enemy?.taunting) head.rotation = mount.direction;
         else if (enemy) head.rotation = turn(head.rotation, Math.atan2(enemy.y - base.y, enemy.x - base.x), dt);
       }
       base.scale.set(rise);
@@ -388,8 +443,9 @@ export class DefenseView {
       if (previous) for (const e of previous.enemies) if (e.team === team) layer.prior.set(e.id, e);
       let spawning = room.spawnAt > 0;
       let hasGhost = false;
-      for (const enemy of current.enemies) if (enemy.team === team) {
-        enemies.set(enemy.id, enemy);
+      for (const enemy of current.enemies) if (enemy.team === team) enemies.set(enemy.id, enemy);
+      layer.groupMercenaries(current.tick);
+      for (const enemy of enemies.values()) {
         if (enemy.ghostUntil) hasGhost = true;
         const path = paths[enemy.route], door = path[0];
         if (enemy.x === door.x && enemy.y < door.y + 120) spawning = true;
@@ -401,10 +457,12 @@ export class DefenseView {
           walk = new DefenseWalk(prior?.x ?? enemy.x, prior?.y ?? enemy.y, Math.sign(path[2].x - door.x) || 1);
           layer.walks.set(enemy.id, walk);
         }
-        walk.move(prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x,
+        const group = layer.formations.get(enemy.id);
+        const offset = group ? (group.index - (group.members.length - 1) / 2) * 150 : 0;
+        walk.move((prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x) + Math.max(-180, Math.min(180, offset)),
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
         if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
-        if (room.enemyTypes[enemyKey(enemy.wave, enemy.group)]?.model === 'NSVI_ZHABYCH' && prior) {
+        if (!enemy.merc && room.enemyTypes[enemyKey(enemy.wave, enemy.group)]?.model === 'NSVI_ZHABYCH' && prior) {
           const dx = enemy.x - prior.x, dy = enemy.y - prior.y;
           const lean = dx / (Math.hypot(dx, dy) || 1) * flightTilt;
           walk.rotation += (lean - walk.rotation) * (1 - Math.exp(-5 * dt));
@@ -667,6 +725,13 @@ export class DefenseView {
           const p = cells[tower.cell];
           this.label('⚡' + tower.empCharges + '/5', ox + p.x, oy + p.y - 62, 0x94dfff);
         }
+        if (tower.updateAt && tower.updateAt > visualTick) {
+          const { x, y } = cells[tower.cell];
+          g.circle(x, y - 64, 34).fill(0x096bbb).stroke({ width: 3, color: 0xb9edff });
+          for (const dx of [-16, 2]) for (const dy of [-16, 2]) g.rect(x + dx, y - 64 + dy, 14, 14).fill(0xffffff);
+          const angle = time * 4;
+          g.arc(x, y - 64, 27, angle, angle + 4.7).stroke({ width: 3, color: 0xffffff });
+        }
         if (!weakness && !disabledUntil && !beamAt && !phase && !resonance && !fireResonance) continue;
         const { x, y } = cells[tower.cell];
         if (phase && phaseUntil)
@@ -692,13 +757,18 @@ export class DefenseView {
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;
         const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
-        const wave = boss ? elementals[boss.element] : enemy.general
+        const merc = enemy.merc;
+        const wave: EnemyArt = merc ? {
+          model: merc === 'MINI_RITA' ? 'RITA' : merc === 'PARASITE' ? 'PARASITE' : mercenaries[merc].model,
+          label: merc === 'MINI_RITA' ? 'Mini Rita' : merc === 'PARASITE' ? 'Parasite' : mercenaries[merc].name,
+          element: 'NONE', hp: enemy.maxHp!,
+        } : boss ? elementals[boss.element] : enemy.general
           ? { ...type, model: 'MENTOR' as const, label: 'General Zhukov' } : type;
         if (!wave) continue;
         const path = paths[enemy.route], door = path[0], goal = path[path.length - 1];
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
-        const large = boss || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = !!merc || boss || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 || ox + x > left + w + 90 || oy + y < top - 100 || oy + y > top + h + 100)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
@@ -706,7 +776,7 @@ export class DefenseView {
           continue;
         }
         if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
-        else if (!enemy.ghostUntil && !enemy.general) layer.ability(enemy, type, x, y, visualTick, phase);
+        else if (!merc && !enemy.ghostUntil && !enemy.general) layer.ability(enemy, type, x, y, visualTick, phase);
         if (enemy.bond) this.label('∞ ' + enemy.bond, ox + x, oy + y - 64 * (large ? BOSS_SIZE : 1), 0xbfe0ff).scale.set(.8);
         if (enemy.linkUntil) {
           layer.symbol(layer.art.abilities.revive, x, y, .9, .8);
@@ -716,7 +786,9 @@ export class DefenseView {
         const rig = layer.enemyRig(enemy, wave);
         rig.visible = true;
         rig.position.set(x, y);
-        const size = (large ? BOSS_SIZE : 1) * (enemy.small ? .55 : 1);
+        const helper = merc === 'PARASITE' || merc === 'MINI_RITA';
+        const size = merc ? (helper ? .74 : 1.65) : (large ? BOSS_SIZE : 1) * (enemy.small ? .55 : 1);
+        mercenaryEffects(g, enemy, layer.walks, x, y, size, visualTick);
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
         const maxHp = boss?.maxHp ?? enemy.maxHp ?? type.hp * fraction;
         let knives: Knives | undefined, shown = enemy;
@@ -746,21 +818,28 @@ export class DefenseView {
         if (enemy.frozen) frozenShell(g, x, y, size);
         if (enemy.obsidian) obsidianShell(g, x, y, size);
         const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;
-        const color = wave.element === 'NONE' ? enemyElements.NONE.color : elements[wave.element].color;
-        const bars = boss || enemy.general ? g : layer.healthBars;
+        const color = merc ? 0xffb956 : wave.element === 'NONE' ? enemyElements.NONE.color : elements[wave.element].color;
+        const bars = boss || enemy.general || merc ? g : layer.healthBars;
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
         bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
         if (enemy.barrier) bars.rect(x - 40 * size, bar - 4, 80 * size * enemy.barrier / maxHp, 5).fill(0x84e7ff);
         if (enemy.napalm && (boss || this.root.scale.x > .55))
           this.label(`×${enemy.napalm}`, ox + x + 43 * size + 22, oy + bar + 6, 0xff903d).scale.set(.8);
-        if (boss || enemy.general) {
-          this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
+        if (boss || enemy.general || merc && !helper) {
+          const formation = layer.formations.get(enemy.id);
+          // Keep the full names legible as a list when the units walk side by side.
+          if (formation && formation.members.length > 1) {
+            const first = formation.members[0];
+            const line = this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + first.x,
+              oy + first.y + 140 + formation.index * 39, color);
+            line.scale.set(Math.min(1.25, line.scale.x));
+          } else this.label(`${t(wave.label)} · ${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 40, color);
         } else if (this.root.scale.x > .55) {
           const label = this.label(`${Math.ceil(enemy.hp)}`, ox + x, oy + bar + 27);
           if (enemy.small) label.scale.set(.75);
         }
-        if (enemy.resistance && (boss || this.root.scale.x > .55)) {
-          let offset = boss ? 74 : 56;
+        if (enemy.resistance && (boss || merc || this.root.scale.x > .55)) {
+          let offset = boss || merc ? 74 : 56;
           for (const key of Object.keys(enemy.resistance) as (keyof typeof enemy.resistance)[]) {
             const info = elements[key];
             this.label(`${t(info.name)} −${enemy.resistance[key]}%`, ox + x, oy + bar + offset, info.color);

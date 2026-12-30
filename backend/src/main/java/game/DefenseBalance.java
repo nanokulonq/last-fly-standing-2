@@ -13,7 +13,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       Map<Dual, List<ComboLevel>> dual, Map<Triple, List<ComboLevel>> triple,
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
                       double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool,
-                      AlchemyGold alchemyGold, DefenseItems.Settings items, EngineerSkills engineerSkills) {
+                      AlchemyGold alchemyGold, DefenseItems.Settings items, EngineerSkills engineerSkills,
+                      Map<DefenseMercenaries.Kind, DefenseMercenaries.Stats> mercenaries) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -70,7 +71,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                 new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10),
                 new AlchemyGold(List.of(50, 100, 150, 200), List.of(5, 5, 5, 5), List.of(50, 50, 50, 50),
                         List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT,
-                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3));
+                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3), DefenseMercenaries.defaults());
     }
 
     record EngineerSkills(List<Integer> napalmPercent, int napalmMaxStacks, int napalmSeconds, int pushDistance) {
@@ -198,6 +199,9 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
             throw new IllegalArgumentException("Invalid defense settings.");
         orbCosts = List.copyOf(orbCosts);
         if (orbCosts.size() != DefenseClass.values().length - 1 || orbCosts.stream().anyMatch(cost -> cost < 0 || cost > 1_000_000))
+            throw new IllegalArgumentException("Invalid defense settings.");
+        mercenaries = Map.copyOf(mercenaries);
+        if (!mercenaries.keySet().equals(DefenseMercenaries.defaults().keySet()))
             throw new IllegalArgumentException("Invalid defense settings.");
         elementals = Map.copyOf(elementals);
         if (elementals.size() != DefenseClass.values().length || elementals.containsKey(Element.NONE)

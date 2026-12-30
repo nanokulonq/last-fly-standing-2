@@ -19,7 +19,7 @@ const tier = { cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3
 const frame: DefenseFrame = { epoch: 1, tick: 0, actors: [], enemies: [], shots: [] };
 const cells = [{ x: 1300, y: 1000 }, { x: 1300, y: 1500 }, { x: 2600, y: 1500 }];
 const left = [{ x: 994, y: 274 }, { x: 994, y: 876 }, { x: 501, y: 876 }];
-const area: DefenseRoom['areas'][number] = { hp: 5, kills: 0, waveSize: 6, towers: [] };
+const area: DefenseRoom['areas'][number] = { hp: 5, tapes: 0, mercenaryOpen: true, kills: 0, waveSize: 6, towers: [] };
 const player = { id: 1, name: 'Fly', online: true, team: 0, gold: 0, interest: 0, flyClass: 'VOLT', charges: 0, orbPurchases: 0,
   unlocked: [], summoned: [], inventory: ['PLATING', 'ROADMAP', 'LOGIC'], interestStart: 0, interestTicks: 900,
   interestPercent: 2, discount: 0 } satisfies DefenseRoom['players'][number];
