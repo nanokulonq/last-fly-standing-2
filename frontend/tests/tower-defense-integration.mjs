@@ -874,7 +874,7 @@ try {
   assert.ok(spectator.room.frame.enemies.every(e => e.wave === 1));
   assert.deepEqual(spectator.room.enemyTypes[1], spectator.room.enemy);
   assert.equal(spectator.room.enemy.hp, 75);
-  assert.deepEqual(spectator.room.players.map(p => p.charges), [6, 6, 0]);
+  assert.deepEqual(spectator.room.players.map(p => p.charges), [3, 3, 0]);
   assert.equal(spectator.room.fishGold, 20);
   await rejected(spectator, { type: 'fishCast', epoch });
   host.send({ type: 'fishCast', epoch });
@@ -885,7 +885,7 @@ try {
   const miss = await host.wait(c => c.messages.find(m => m.type === 'fishingResult'));
   assert.deepEqual([miss.attempt, miss.caught, miss.gold], [offer.attempt, false, 0]);
   await rejected(host, { type: 'fishHook', attempt: offer.attempt, elapsed: 0 });
-  await spectator.wait(c => c.room.players[0].charges === 5);
+  await spectator.wait(c => c.room.players[0].charges === 2);
   assert.equal(spectator.messages.find(m => m.type === 'defense' && m.shots.length).enemies[0].hp, 40);
   const flood = await spectator.wait(c => c.messages.find(m => m.type === 'defense' && m.shots.some(s => s.floodRadius)));
   assert.equal(flood.enemies[0].hp, 22.5);
@@ -928,7 +928,7 @@ try {
   assert.equal(restored.team, 0);
   assert.equal(restored.flyClass, 'AQUARIUS');
   assert.ok(restored.gold >= spectator.room.players[0].gold);
-  assert.equal(restored.charges, 5);
+  assert.equal(restored.charges, 2);
   assert.equal(host.room.frame.actors[0].x, 1200);
   host.send({ type: 'move', epoch, seq: 1, x: 1300, y: 600 });
   await host.wait(c => c.messages.some(m => m.type === 'defense' && m.actors[0].x > 1200));
@@ -940,7 +940,7 @@ try {
   await spectator.wait(c => c.room.state === 'DEFEAT');
   const matchResults = spectator.room.matchResults;
   assert.deepEqual(matchResults.map(p => p.id), [originalId, guest.id]);
-  assert.ok(matchResults.every(p => p.damageDealt > 0 && p.goldEarned > 0 && p.catches === 0 && p.fishingChances === 6));
+  assert.ok(matchResults.every(p => p.damageDealt > 0 && p.goldEarned > 0 && p.catches === 0 && p.fishingChances === 3));
   spectator.send({ type: 'class', class: 'AQUARIUS' });
   await guest.wait(c => c.room.state === 'DEFEAT' && c.room.players.find(p => p.id === spectator.id)?.flyClass === 'AQUARIUS');
   assert.deepEqual(guest.room.matchResults, matchResults);

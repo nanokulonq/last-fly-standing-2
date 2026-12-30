@@ -615,7 +615,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}
     {talents && active && !ended && <TalentTree room={room} me={me} close={() => setTalents(false)}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
-    {fishing && active && !ended && <FishingGame room={room} bonus={p?.branch === 'ADVENTURE' ? s.fishBonus : 0} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
+    {fishing && active && !ended && <FishingGame room={room} solo={room.players.filter(q => q.team === me.team).length === 1} bonus={p?.branch === 'ADVENTURE' ? s.fishBonus : 0} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}
