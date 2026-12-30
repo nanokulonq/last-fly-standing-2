@@ -208,6 +208,8 @@ final class TowerDefense {
 
     static final class Creep {
         private static final int SHIELD_DURATION = 3 * 60, SHIELD_COOLDOWN = 10 * 60;
+        private static final int DASH_TICKS = 18;
+        private int dashUntil; // Zero before the first trigger, -1 if interrupted or already spent on the original.
         private int shieldReadyAt, shieldUntil;
         DefenseMercenaries.Unit merc;
         Creep protectedBy;
@@ -348,6 +350,7 @@ final class TowerDefense {
             copy.hp = copy.maxHp() * DefenseElementals.ECHO_HP;
             copy.reviveAt = reviveAt;
             copy.bottleUntil = bottleUntil;
+            if (dashUntil != 0) copy.dashUntil = -1;
             copy.screamUntil = screamUntil;
             copy.knives = knives;
             return copy;
@@ -398,6 +401,7 @@ final class TowerDefense {
         boolean stun(int tick, int duration) {
             if (controlImmune(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
             stunUntil = tick + duration;
+            if (tick < dashUntil) dashUntil = -1;
             return true;
         }
 
@@ -406,7 +410,8 @@ final class TowerDefense {
         }
 
         boolean invulnerable(int tick) {
-            return protectedBy != null || ghostUntil != 0 || phased(this, tick) || tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
+            return protectedBy != null || ghostUntil != 0 || phased(this, tick) || tick < dashUntil
+                    || tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
         }
 
         boolean driving(int tick) {
@@ -432,6 +437,15 @@ final class TowerDefense {
                 return;
             }
             if (model == EnemyType.GOTH) hp = Math.min(maxHp(), hp + maxHp() * .07 * Engine.DT);
+            // Damage follows movement. Hold for 60 steps, then travel a fixed route distance over 18 steps.
+            if (tick <= dashUntil && dashUntil > 0) {
+                if (dashUntil - tick >= DASH_TICKS) return;
+                if (attackAt != 0) { dashUntil = -1; return; }
+                if (tick <= frozenUntil) { dashUntil++; return; }
+                forward(tick, 5.0 * TILE / DASH_TICKS / stride(), walls);
+                if (attackAt != 0) dashUntil = -1;
+                return;
+            }
             boolean fleeing = !carried && tick <= fearUntil;
             if (attackAt != 0 && !fleeing || !carried && (tick <= stunUntil || tick <= frozenUntil)) return;
             double step = 15;
@@ -447,13 +461,16 @@ final class TowerDefense {
             if (tick <= drumUntil) step *= 1.5;
             if (unarmored) step *= 2;
             retreating = fleeing;
-            Stele blocked = null;
-            if (fleeing) flee(step, walls);
-            else {
-                double from = distance();
-                travelTenths += step;
-                if (!walls.isEmpty() && unit != VadimUnit.DRONE) blocked = block(from, walls);
-            }
+            if (fleeing) {
+                flee(step, walls);
+                locate(tick);
+            } else forward(tick, step, walls);
+        }
+
+        private void forward(int tick, double step, List<Stele> walls) {
+            double from = distance();
+            travelTenths += step;
+            Stele blocked = walls.isEmpty() || unit == VadimUnit.DRONE ? null : block(from, walls);
             locate(tick);
             if (blocked != null) {
                 wall = blocked;
@@ -484,7 +501,7 @@ final class TowerDefense {
         }
 
         void pushBack(int tick, int distance) {
-            if (mutation == HEAVYWEIGHT || is(BUS)) return;
+            if (mutation == HEAVYWEIGHT || is(BUS) || tick < dashUntil) return;
             double progress = Math.min(route.getLast().distance(), travelTenths / 10.0 * Engine.DT * type.speed());
             travelTenths = Math.round(Math.max(0, progress - distance) * 10 / (Engine.DT * type.speed()));
             segment = 0;
@@ -565,6 +582,10 @@ final class TowerDefense {
         boolean loseHealth(double damage, int tick, Member attacker) {
             if (attacker != null) attacker.damageDealt += Math.min(hp, damage);
             hp -= damage;
+            if (model == EnemyType.YURA && dashUntil == 0 && damage > 0 && hp > 0 && hp < maxHp() * .3) {
+                // Electric hits can apply their stun before resolving damage.
+                dashUntil = tick < stunUntil ? -1 : tick + 60 + DASH_TICKS;
+            }
             if (boss(Element.PHYSICAL)) {
                 // Repeated fractional hits can leave a rounding residue after a full health bar.
                 if (hp < summon.maxHp * 1e-12) hp = 0;
@@ -2393,6 +2414,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean invulnerable,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean driving,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int bottleUntil,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) int dashUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int screamUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int ghostUntil,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean scared,
@@ -2478,6 +2500,7 @@ final class TowerDefense {
                         DefenseAlchemy.markCount(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
+                        tick < c.dashUntil ? c.dashUntil : 0,
                         tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.echo,
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }

@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+For [Nerdy Yura](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/src/test/java/game/DefenseAbilitiesTest.java) covers the strict threshold, lethal hits, protection through the five-tile dash, bends, steles and stun timing. The isolated TD socket suite checks wave editing, live protection and a spectator joining during preparation for the dash. Open the [ability scene](../frontend/tests/defense-abilities.html) with `?yura` to compare mirrored walking, the shield and an interrupted dash. Append `&tick=165` for the brace or `&tick=189` for the dash and stun.
+
 [DefenseMutationTest](../backend/src/test/java/game/DefenseMutationTest.java) checks [TD mutation](td-mutations.md) draws, eligibility, mixed waves, combat, clocks, rewards and lingering area effects. The TD socket suite validates wave flags and spectator forecasts. In a browser, reorder a mixed wave, save and reopen the editor, and check both forecast rows in preparation and combat at desktop and mobile widths.
 
 [DefenseRitaTest](../backend/src/test/java/game/DefenseRitaTest.java) covers cooldowns, tower selection, sale, overlap, expiry, random targeting, misses, manual aim, damage credit, Boolean logic, smoke and fear during the one-time speed and protection window. The isolated TD socket suite checks wave editing and a spectator joining during the boost and puddle. In a temporary Rita wave check the boss-sized walk in both directions, the bottle arc, foam, missed shots and two seconds of sound waves followed by the remaining gold guard.

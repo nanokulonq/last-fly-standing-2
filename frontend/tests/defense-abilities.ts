@@ -6,7 +6,8 @@ import { contracts, receiveDefense, receiveFrame, type DefenseRoom, type Defense
 const app = new Application();
 const query = new URLSearchParams(location.search);
 const zhabych = query.has('zhabych');
-await app.init({ width: 1080, height: zhabych ? 690 : 1260, antialias: true });
+const yura = query.has('yura');
+await app.init({ width: 1080, height: zhabych || yura ? 690 : 1260, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'NIKON', 'ARTHUR'] as const;
@@ -48,7 +49,10 @@ const room: DefenseRoom = {
   enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
     { model, label: model, element: model === 'YARIK' ? 'ELECTRIC' : 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
 };
-if (zhabych) {
+if (yura) {
+  document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
+  room.enemyTypes[1] = { model: 'YURA', label: 'Nerdy Yura', element: 'NONE', hp: 100 };
+} else if (zhabych) {
   document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
   room.enemyTypes[1] = { model: 'NSVI_ZHABYCH', label: 'NSVI Zhabych', element: 'NONE', hp: 750 };
   room.rules.cells = [{ x: 1780, y: 1570 }, { x: 2140, y: 1570 }];
@@ -68,7 +72,23 @@ app.ticker.add(clock => {
   if (tick !== last) {
     const enemies: DefenseFrame['enemies'] = [];
     const shots: DefenseFrame['shots'] = [];
-    if (zhabych) {
+    if (yura) {
+      const dir = left.checked ? -1 : 1;
+      const actor = { team: 0, route: 0, wave: 1, hp: 100 };
+      for (const side of [1, -1]) {
+        enemies.push({ ...actor, id: 2 + side, x: 1960 + side * dir * (phase - 180) * 2, y: 1260 + side * 85 });
+      }
+      const age = phase - 120;
+      for (const id of [4, 5]) {
+        const stop = id === 4 ? 78 : 66;
+        const dashUntil = age >= 0 && age < stop ? start + 198 : undefined;
+        const stunned = id === 5 && age >= stop && age < stop + 30;
+        const travel = Math.min(0, age) * 2 + Math.max(0, Math.min(age, stop) - 60) * 1200 / 18;
+        const resume = Math.max(0, age - stop - (id === 5 ? 30 : 0));
+        enemies.push({ ...actor, id, x: 1960 + dir * (travel - 240 + resume * 2), y: id === 4 ? 1500 : 1660,
+          hp: age < 0 ? 100 : 25, invulnerable: !!dashUntil, dashUntil, stunned });
+      }
+    } else if (zhabych) {
       const age = tick % 720, beamAt = tick - age + 300;
       const dir = left.checked ? -1 : 1;
       const actor = { team: 0, route: 0, wave: 1, id: 1, x: 1960 + dir * (age - 360), y: 1250, hp: 750 };
@@ -132,5 +152,6 @@ app.ticker.add(clock => {
   }
   view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, null);
 });
-document.querySelector('#status')!.textContent = zhabych ? 'NSVI Zhabych / ghost / golden beams.' :
+document.querySelector('#status')!.textContent = yura ? 'Yura / mirrored walk / dash / interrupted dash.' :
+  zhabych ? 'NSVI Zhabych / ghost / golden beams.' :
   'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik / Nikon.';
