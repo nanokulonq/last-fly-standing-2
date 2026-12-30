@@ -1,3 +1,4 @@
+import { towerRange, type Talents, type TalentValues } from './defenseTalents';
 import { create } from 'zustand';
 import type { MusicState } from './store';
 import { getLanguage } from './i18n.mjs';
@@ -71,7 +72,7 @@ export const mercenaries = {
 export type Mercenary = keyof typeof mercenaries;
 export const contracts = Object.keys(mercenaries) as Mercenary[];
 export const isMercenary = (item: Item): item is Mercenary => item in mercenaries;
-export type Item = Element | Reward | Mercenary;
+export type Item = 'BAIT' | Element | Reward | Mercenary;
 /** The wrench picks its tower first, then a free cell. */
 export type ItemAim = { slot: number; item: Item; from?: { cell: number; level: number } };
 export const isOrb = (item: Item): item is Element => item in elementals;
@@ -153,7 +154,7 @@ export function overlapsThermal(room: DefenseRoom, team: number, cell: number, r
   return room.areas[team].towers.some(b => {
     if (b.cell === cell || b.cell === from || b.type !== 'THERMAL') return false;
     const q = cells[b.cell];
-    return Math.hypot(p.x - q.x, p.y - q.y) <= range + balance.dual.THERMAL[b.level - 1].range;
+    return Math.hypot(p.x - q.x, p.y - q.y) <= range + towerRange(room, b.owner, balance.dual.THERMAL[b.level - 1].range);
   });
 }
 
@@ -166,6 +167,7 @@ type Tier = { damage: number; cost: number; range: number; attacksPerSecond: num
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
 export type DefenseBalance = {
+  talents: TalentValues;
   mercenaries: Record<Mercenary, { speed: number; hpMultiplier: number }>;
   items: { honeyCooldown: number; honeyDuration: number; honeyRadius: number; honeySpeed: number;
     honeySlow: number; honeyVulnerability: number; coinMultiplier: number; medalSeconds: number;
@@ -257,24 +259,25 @@ export type DefenseRoom = {
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; steleLimit: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
-  players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
+  players: { talents?: Talents; id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
     locked?: Item[]; lockedContracts?: number[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
+  areas: { maxHp?: number; shieldHp?: number; shieldUntil?: number; boostUntil?: number; savesUsed?: number;
+    baits?: (Point & { hp: number; until: number })[]; tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
     hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
     walls?: (Point & { id: number; owner: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
-    metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
+    favorite?: boolean; legendary?: boolean; talentPower?: number; talentSpeed?: number; metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; updateAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
 export type FishingOffer = { epoch: number; attempt: number; biteMs: number; zone: number; width: number; segmentMs: number; speeds: number[] };
-export type FishingResult = { attempt: number; caught: boolean; gold: number };
+export type FishingResult = { attempt: number; caught: boolean; gold: number; prize?: 'GOLD' | 'REPAIR' | 'HASTE' | 'BAIT' | 'ORDER' | 'EXCHANGE' };
 export const useFishing = create<{ offer: FishingOffer | null; received: number; result: FishingResult | null; pending: boolean }>(
   () => ({ offer: null, received: 0, result: null, pending: false }));
 export const fishingDuration = (offer: FishingOffer) => offer.speeds.length * offer.segmentMs;

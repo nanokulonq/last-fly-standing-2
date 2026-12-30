@@ -1,3 +1,4 @@
+import { talentSpot, towerRange, needsChoice } from './defenseTalents';
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, mercenaries, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
@@ -241,10 +242,12 @@ export class AreaView extends Container {
     this.highlighted = highlighted;
     this.pads.clear();
     const remaining = new Set(this.mounts.keys());
-    for (const { cell, type, level, direction } of buildings) {
+    for (const { cell, type, level, direction, owner } of buildings) {
       const current = this.mounts.get(cell);
       if (current?.type === type && current.level === level) {
         current.direction = direction;
+        const tier = levelsFor(room.rules.balance, towers.find(t => t.id === type)!)[level - 1];
+        current.range = towerRange(room, owner, tier.range);
         remaining.delete(cell);
         continue;
       }
@@ -257,7 +260,7 @@ export class AreaView extends Container {
       base.position.copyFrom(p);
       head.position.copyFrom(p);
       head.rotation = direction ?? current?.head.rotation ?? idleAim(p, paths);
-      this.mounts.set(cell, { type, combo: comboId(tower), level, base, head, element, direction, range: tier.range,
+      this.mounts.set(cell, { type, combo: comboId(tower), level, base, head, element, direction, range: towerRange(room, owner, tier.range),
         color: elements[element].color, born: now, fired: -Infinity });
       if (current) this.removeMount(current);
       remaining.delete(cell);
@@ -426,7 +429,7 @@ export class DefenseView {
 
   draw(room: DefenseRoom, id: number, left: number, top: number, w: number, h: number,
        selected: Placement | null, hover: number, dt: number, inspected: Inspection | null,
-       target?: { point: Point; center: Point; valid: boolean; radius: number } | null) {
+       target?: { point: Point; center: Point; valid: boolean; radius: number } | null, seen = false) {
     const { current, previous, received, beams, pulses, bounties } = defenseWorld;
     if (!current) return;
     const now = performance.now(), time = now / 1000;
@@ -500,11 +503,26 @@ export class DefenseView {
         this.label(occupied ? t('Goal destroyed') : t('Empty area'), ox + width / 2, oy + height / 2);
         continue;
       }
-      health(g, width / 2, 186, area.hp / goalHp, color);
-      this.label(`${area.hp} / ${goalHp}`, ox + width / 2, oy + 151);
+      health(g, width / 2, 186, area.hp / (area.maxHp ?? goalHp), color);
+      this.label(`${area.hp} / ${area.maxHp ?? goalHp}`, ox + width / 2, oy + 151);
       const charges = mine === team && room.state === 'PLAYING' ? room.players.find(p => p.id === id)!.charges : -1;
       if (charges >= 0) {
         layer.shop.visible = layer.fishing.visible = true;
+        const me = room.players.find(p => p.id === id)!;
+        const tree = talentSpot(room.rules), tx = tree.x, ty = tree.y;
+        const glow = needsChoice(room, me) || me.talents?.ultimate && !seen;
+        const gold = glow ? 0xffe997 : 0xe9bf67;
+        if (glow) for (let i = 1; i <= 4; i++)
+          g.circle(tx, ty, 85 + i * (8 + 4 * Math.sin(time * 5))).fill({ color: gold, alpha: .14 });
+        g.circle(tx, ty, 81).fill(0x10201e).stroke({ color: ink, width: 12 })
+          .circle(tx, ty, 78).stroke({ color: gold, width: 7 });
+        for (const dx of [-41, 0, 41]) {
+          const y = ty - (dx ? 14 : 43);
+          g.moveTo(tx, ty + 18).lineTo(tx + dx, y).stroke({ color: gold, width: 7 });
+          g.circle(tx + dx, y, 13).fill(dx ? 0xb8e6a2 : gold);
+        }
+        g.circle(tx, ty + 15, 11).fill(gold);
+        this.label('TAB', ox + tx, oy + ty + 47, gold);
         const shop = shopSpot(room.rules);
         layer.shop.position.set(shop.x, shop.y + 4 * Math.sin(time * 2.5));
         layer.shop.scale.set(1 + .04 * Math.sin(time * 4));
@@ -541,6 +559,15 @@ export class DefenseView {
 
       layer.resetShots();
       const visualTick = current.tick + mix * 3;
+      for (const bait of area.baits ?? []) {
+        if (visualTick >= bait.until) continue;
+        g.circle(bait.x, bait.y, room.rules.balance.talents.baitRadius).fill({ color: 0xffbf55, alpha: .07 })
+          .stroke({ color: 0xffbf55, width: 3, alpha: .7 });
+        g.circle(bait.x, bait.y, 47).fill(0x123830).stroke({ color: 0xffbf55, width: 5 });
+        this.label('⚓ ' + bait.hp, ox + bait.x, oy + bait.y, 0xffdd85);
+        this.label(Math.ceil((bait.until - visualTick) / 60).toString(), ox + bait.x, oy + bait.y - 65);
+      }
+      const hunt = room.players.find(p => p.team === team && (p.talents?.huntUntil ?? 0) > visualTick)?.talents;
       drawPortals(layer.fields, area.portals ?? [], visualTick);
       drawSurges(layer.fields, team, current, previous, mix);
       drawSwords(layer, g, area.swords ?? [], cells, visualTick);
@@ -714,10 +741,15 @@ export class DefenseView {
         if (!mount || (mount.combo !== 'FLAMETHROWER' && mount.combo !== 'HYDROCANNON')) continue;
         mount.head.rotation = jet.direction;
         const tier = room.rules.balance.dual[mount.combo][mount.level - 1];
-        drawJet(g, cells[jet.cell], jet, tier.range, tier.effectRadius, mount.combo === 'FLAMETHROWER', time);
+        drawJet(g, cells[jet.cell], jet, mount.range, tier.effectRadius, mount.combo === 'FLAMETHROWER', time);
       }
       for (const tower of area.towers) {
         const { weakness, disabledUntil, beamAt, phase, phaseUntil, resonance, fireResonance } = tower;
+        if (tower.favorite) {
+          const p = cells[tower.cell], color = tower.legendary ? 0xffce52 : 0x7decff;
+          g.circle(p.x, p.y, 54).stroke({ color, width: tower.legendary ? 8 : 4 });
+          this.label(tower.legendary ? '♛' : '★', ox + p.x + 36, oy + p.y - 42, color);
+        }
         if (tower.type === 'MINT') metalGauge(g, cells[tower.cell].x, cells[tower.cell].y, tower.metal ?? 0);
         if (tower.injectionUntil && tower.injectionUntil > current.tick) {
           const p = cells[tower.cell];
@@ -814,6 +846,10 @@ export class DefenseView {
         rig.update(phase, feast ? { distance: feast.distance, facing: walk.facing, rotation: 0 } : walk, !enemy.invulnerable && !knives?.blocking(time) && hits.has(enemy.id), large || enemy.unit ? 90 : Math.hypot(x - door.x, y - door.y),
           !enemy.ghostUntil && (enemy.atGoal || (x === goal.x && y === goal.y)), flash, enemy.ghostUntil ? undefined : shown, visualTick);
         if (size !== 1) rig.scale.set(rig.scale.x * size);
+        if (hunt?.huntTarget === enemy.id) {
+          g.circle(x, y, 66 * size).stroke({ color: 0xff615b, width: 8 });
+          this.label('▼ ' + Math.ceil((hunt.huntUntil! - visualTick) / 60), ox + x, oy + y - 114 * size, 0xff8a66);
+        }
         rig.alpha = enemy.phased ? .32 : 1;
         if (enemy.ghostUntil) {
           const fade = Math.max(0, Math.min(1, (enemy.ghostUntil - visualTick) / 18));

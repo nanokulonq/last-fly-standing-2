@@ -21,11 +21,15 @@ final class DefenseFishing {
     /** Needle speeds are in bar widths per second, one per segment. The needle starts at the left edge. */
     record Attempt(int id, int epoch, long castNanos, int wave, int biteMs, double zone, double width, double[] speeds) {
         static Attempt roll(int id, int epoch, long nanos, int wave, RandomGenerator random) {
+            return roll(id, epoch, nanos, wave, random, ZONE_WIDTH);
+        }
+
+        static Attempt roll(int id, int epoch, long nanos, int wave, RandomGenerator random, double width) {
             double[] speeds = new double[SEGMENTS];
             for (int i = 0; i < SEGMENTS; i++)
                 speeds[i] = Math.round(random.nextDouble(MIN_SPEED, MAX_SPEED) * 100) / 100.0;
-            double zone = Math.round(random.nextDouble(.3, .95 - ZONE_WIDTH) * 1000) / 1000.0;
-            return new Attempt(id, epoch, nanos, wave, random.nextInt(MIN_BITE_MS, MAX_BITE_MS + 1), zone, ZONE_WIDTH, speeds);
+            double zone = Math.round(random.nextDouble(.3, .95 - width) * 1000) / 1000.0;
+            return new Attempt(id, epoch, nanos, wave, random.nextInt(MIN_BITE_MS, MAX_BITE_MS + 1), zone, width, speeds);
         }
 
         /** Triangle wave over the travelled distance, mirrored by the client renderer. */
@@ -58,7 +62,17 @@ final class DefenseFishing {
         Offer(Attempt a) { this("fishing", a.epoch, a.id, a.biteMs, a.zone, a.width, SEGMENT_MS, a.speeds); }
     }
 
-    record Result(String type, int attempt, boolean caught, double gold) {
-        Result(int attempt, double gold) { this("fishingResult", attempt, gold > 0, gold); }
+    enum Prize { GOLD, REPAIR, HASTE, BAIT, ORDER, EXCHANGE }
+
+    static Prize prize(DefenseTalentSettings s, int roll) {
+        if ((roll -= s.goldChance()) < 0) return Prize.GOLD;
+        if ((roll -= s.repairChance()) < 0) return Prize.REPAIR;
+        if ((roll -= s.hasteChance()) < 0) return Prize.HASTE;
+        if ((roll -= s.baitChance()) < 0) return Prize.BAIT;
+        return roll < s.orderChance() ? Prize.ORDER : Prize.EXCHANGE;
+    }
+
+    record Result(String type, int attempt, boolean caught, double gold, Prize prize) {
+        Result(int attempt, double gold, Prize prize) { this("fishingResult", attempt, gold > 0, gold, prize); }
     }
 }

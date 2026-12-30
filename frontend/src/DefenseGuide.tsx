@@ -16,6 +16,7 @@ function Basics({ rules }: { rules: Rules }) {
     [t('Upgrade and aim'), t('Select your tower. Q upgrades it up to level 4, E sells it for 80% of your investment. T switches most towers between shooting the nearest enemy and sticking to the first target in range. Right-click to aim a Railgun or Hydrocannon.')],
     [t('Survive each wave'), t('Waves are endless. Once all enemies have spawned, the next countdown begins when any team clears its wave or 15 seconds pass. Survivors stay on the map.')],
     [t('Economy'), t('Solo defenders keep the full bounty. Teammates split each bounty equally, whoever lands the final hit. Each player earns 2% interest on their own savings and starts training with 100,000 gold.')],
+    [t('Talents'), t('Press Tab or click the tree by the shop. Choose different branches from your teammate, then choose a specialization. The final talent unlocks automatically. Use Q with nothing selected for active talents and Shift+Q for electricity.')],
     [t('Fishing'), t('Click the fishing spot to the right of the exit. Press Space to cast, wait for a bite, then press Space again when the needle is in the target zone. A catch earns gold. Waves keep moving.')],
     [t('Movement and camera'), t('With nothing selected, right-click to fly or hold to steer. Drag with the middle mouse button to pan, scroll to zoom and use the numbered buttons to watch other teams.')],
   ];

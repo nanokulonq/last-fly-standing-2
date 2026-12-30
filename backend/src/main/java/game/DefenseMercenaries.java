@@ -209,7 +209,7 @@ final class DefenseMercenaries {
                     for (int i = 0; i < lane.size; i++) {
                         Creep a = lane.enemies[i];
                         if ((a != c && !ally(a, c)) || !near(a, c, 600)) continue;
-                        a.slowUntil = a.iceTicks = a.gilding = 0;
+                        a.strongSlowUntil = a.slowUntil = a.iceTicks = a.gilding = 0;
                         for (var credit = a.credit; credit != null; credit = credit.next) credit.layers = 0;
                         a.drumUntil = tick + 180;
                     }
