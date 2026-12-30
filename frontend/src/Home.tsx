@@ -6,12 +6,17 @@ import { connect, useGame } from './store';
 import { t } from './i18n.mjs';
 import { releaseNotes } from './releaseNotes.mjs';
 import { formatStatistic, parseRoomCode, statisticValue } from './statistics.mjs';
-import type { Statistics, StatisticMetric } from './statistics.mjs';
+import type { DefenseStatistics, Statistics, StatisticMetric } from './statistics.mjs';
 import { cleanUsername, USERNAME_MAX, usernameLength, validUsername } from './username.mjs';
 
 type Screen = 'home' | 'play' | 'statistics' | 'leaderboard' | 'arsenal' | 'releases';
-type Leader = { id: number; username: string; statistics: Statistics };
-const metrics: StatisticMetric[] = ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd'];
+type GameMode = 'CLASSIC' | 'TOWER_DEFENSE';
+type PlayerStatistics = Statistics | DefenseStatistics;
+type Leader = { id: number; username: string; statistics: PlayerStatistics };
+const modeMetrics: Record<GameMode, StatisticMetric[]> = {
+  CLASSIC: ['maxWave', 'totalWaves', 'damage', 'deaths', 'kills', 'kd'],
+  TOWER_DEFENSE: ['maxWave', 'totalWaves', 'damage', 'gold', 'catches', 'matches'],
+};
 function metricLabel(metric: StatisticMetric) {
   switch (metric) {
     case 'maxWave': return t('Best wave');
@@ -20,6 +25,22 @@ function metricLabel(metric: StatisticMetric) {
     case 'deaths': return t('Deaths');
     case 'kills': return t('Kills');
     case 'kd': return t('K/D');
+    case 'gold': return t('Lifetime gold');
+    case 'catches': return t('Fish caught');
+    case 'matches': return t('Matches played');
+  }
+}
+function metricHint(metric: StatisticMetric, defense: boolean) {
+  switch (metric) {
+    case 'maxWave': return defense ? t('Most waves survived in one match') : t('Highest wave cleared');
+    case 'totalWaves': return defense ? t('Survived across all matches') : t('All cleared waves');
+    case 'damage': return defense ? t('Damage dealt to enemies') : t('Damage dealt to bosses');
+    case 'deaths': return t('All recorded deaths');
+    case 'kills': return t('Waves cleared while alive');
+    case 'kd': return t('Kills per death');
+    case 'gold': return t('Kills, interest and fishing');
+    case 'catches': return t('Successful catches across all matches');
+    case 'matches': return t('Completed matches without training');
   }
 }
 
@@ -45,37 +66,48 @@ function useResource<T>(path: string) {
   return { data: result.path === path ? result.data : undefined, failed: result.path === path && result.failed, retry: () => retry(value => value + 1) };
 }
 
-function MetricNumber({ stats, metric }: { stats: Statistics; metric: StatisticMetric }) {
+function MetricNumber({ stats, metric }: { stats: PlayerStatistics; metric: StatisticMetric }) {
   const value = statisticValue(stats, metric);
   const full = formatStatistic(value, metric, false);
   return <span className="metric-number" title={full} aria-label={full}>{formatStatistic(value, metric)}</span>;
 }
 
 export function StatisticsView({ leaderboard, userId }: { leaderboard: boolean; userId: number }) {
+  const [mode, setMode] = useState<GameMode>('CLASSIC');
   const [metric, setMetric] = useState<StatisticMetric>('maxWave');
-  const path = leaderboard ? `/api/leaderboard?metric=${metric}` : '/api/statistics/me';
-  const { data, failed, retry } = useResource<Statistics | { entries: Leader[] }>(path);
+  const defense = mode === 'TOWER_DEFENSE';
+  const metrics = modeMetrics[mode];
+  const path = leaderboard ? `/api/leaderboard?game=${mode}&metric=${metric}` : `/api/statistics/me?game=${mode}`;
+  const { data, failed, retry } = useResource<PlayerStatistics | { entries: Leader[] }>(path);
   const entries = data && 'entries' in data ? data.entries : undefined;
   const columns = [metric, ...metrics.filter(key => key !== metric)];
+  function selectMode(next: GameMode) {
+    setMode(next);
+    if (!modeMetrics[next].includes(metric)) setMetric('maxWave');
+  }
   return <>
+    <div className="statistics-modes" role="group" aria-label={t('Game mode')}>
+      <button aria-pressed={!defense} onClick={() => selectMode('CLASSIC')}>Classic</button>
+      <button aria-pressed={defense} onClick={() => selectMode('TOWER_DEFENSE')}>Tower Defense</button>
+    </div>
     <div className="statistics-intro"><p>{leaderboard ? t('Top 100 players · Choose a ranking') : t('Your lifetime results across all completed matches.')}</p></div>
     {leaderboard && <div className="ranking-filters" role="group" aria-label={t('Rank by')}>{metrics.map(key => <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>{metricLabel(key)}</button>)}</div>}
-    <p className="statistics-note">{t('Statistics update after a match ends. K/D = kills / max(deaths, 1).')}</p>
+    <p className="statistics-note">{defense ? t('Statistics update after a match ends. Training does not count.') : t('Statistics update after a match ends. K/D = kills / max(deaths, 1).')}</p>
     {failed ? <div className="home-status panel" role="alert"><p>{t('Could not load statistics. Please try again.')}</p><button className="secondary" onClick={retry}>{t('Try again')}</button></div> : !data ? <div className="home-status panel" role="status">{t('Loading statistics…')}</div> : entries ? entries.length === 0 ?
       <div className="home-status panel"><MenuIcon kind="leaderboard"/><h2>{t('The leaderboard is waiting for its first players')}</h2><p>{t('Complete a match to appear here.')}</p></div> :
-      <div className="leaderboard-scroll panel" tabIndex={0} role="region" aria-label={t('Leaderboard')}><table className="leaderboard-table"><caption>{t('Top 100 players')} · {metricLabel(metric)}</caption><thead><tr><th scope="col">{t('Rank')}</th><th scope="col">{t('Player')}</th>{columns.map(key => <th scope="col" key={key} aria-sort={key === metric ? 'descending' : undefined} className={key === metric ? 'sorted' : ''}>{metricLabel(key)}</th>)}</tr></thead><tbody>{entries.map(entry => {
+      <div className="leaderboard-scroll panel" tabIndex={0} role="region" aria-label={t('Leaderboard')}><table className="leaderboard-table"><caption>{t('Top 100 players')} · {defense ? 'Tower Defense' : 'Classic'} · {metricLabel(metric)}</caption><thead><tr><th scope="col">{t('Rank')}</th><th scope="col">{t('Player')}</th>{columns.map(key => <th scope="col" key={key} aria-sort={key === metric ? 'descending' : undefined} className={key === metric ? 'sorted' : ''}>{metricLabel(key)}</th>)}</tr></thead><tbody>{entries.map(entry => {
         // Competition ranks share a place for equal values; the server orders ties by account ID.
         const value = statisticValue(entry.statistics, metric);
         const rank = entries.findIndex(item => statisticValue(item.statistics, metric) === value) + 1;
         return <tr key={entry.id} className={entry.id === userId ? 'is-you' : ''}><td><span className={`rank-place${rank <= 3 ? ' podium' : ''}`}>{rank}</span></td><th scope="row"><span className="rank-name"><span title={entry.username}>{entry.username}</span>{entry.id === userId && <small>{t('(you)')}</small>}</span></th>{columns.map(key => <td key={key} className={key === metric ? 'sorted' : ''}><MetricNumber stats={entry.statistics} metric={key}/></td>)}</tr>;
       })}</tbody></table></div> :
-      <div className="personal-stats">{metrics.map(key => <article className={`stat-card panel stat-card--${key}`} key={key}><span>{metricLabel(key)}</span><strong><MetricNumber stats={data as Statistics} metric={key}/></strong><small>{key === 'maxWave' ? t('Highest wave cleared') : key === 'totalWaves' ? t('All cleared waves') : key === 'damage' ? t('Damage dealt to bosses') : key === 'deaths' ? t('All recorded deaths') : key === 'kills' ? t('Waves cleared while alive') : t('Kills per death')}</small>{key === 'damage' && (data as Statistics).damage >= 1_000_000 && <small className="exact-stat">{formatStatistic((data as Statistics).damage, 'damage', false)}</small>}</article>)}</div>}
+      <div className="personal-stats">{metrics.map(key => <article className={`stat-card panel stat-card--${key}`} key={key}><span>{metricLabel(key)}</span><strong><MetricNumber stats={data as PlayerStatistics} metric={key}/></strong><small>{metricHint(key, defense)}</small>{key === 'damage' && (data as PlayerStatistics).damage >= 1_000_000 && <small className="exact-stat">{formatStatistic((data as PlayerStatistics).damage, 'damage', false)}</small>}</article>)}</div>}
   </>;
 }
 
 function PlayView({ invite }: { invite: string }) {
   const [input, setInput] = useState(invite);
-  const [game, setGame] = useState<'CLASSIC' | 'TOWER_DEFENSE'>('CLASSIC');
+  const [game, setGame] = useState<GameMode>('CLASSIC');
   const connecting = useGame(s => s.connecting || s.connected);
   const code = parseRoomCode(input);
   function enter(roomCode?: string) { if (!connecting) void connect(roomCode, game); }
@@ -150,7 +182,7 @@ function Dashboard({ username, userId, invite }: { username: string; userId: num
       <button className="menu-card menu-card--locked" onClick={() => navigate('arsenal')}><span className="menu-icon"><MenuIcon kind="arsenal"/></span><h2>{t('Arsenal')}</h2><span aria-hidden="true">→</span></button>
       <button className="menu-card menu-card--locked" disabled><span className="menu-icon"><MenuIcon kind="shop"/></span><h2>{t('Shop')}</h2><span className="coming-soon">{t('Coming soon')}</span></button>
       <button className="menu-card menu-card--stats" onClick={() => navigate('statistics')}><span className="menu-icon"><MenuIcon kind="statistics"/></span><div><h2>{t('Statistics')}</h2><p>{t('Your waves, damage and victories')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
-      <button className="menu-card menu-card--leaders" onClick={() => navigate('leaderboard')}><span className="menu-icon"><MenuIcon kind="leaderboard"/></span><div><h2>{t('Leaderboard')}</h2><p>{t('Top players across six rankings')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
+      <button className="menu-card menu-card--leaders" onClick={() => navigate('leaderboard')}><span className="menu-icon"><MenuIcon kind="leaderboard"/></span><div><h2>{t('Leaderboard')}</h2><p>{t('Top players in Classic and Tower Defense')}</p></div><span className="card-arrow" aria-hidden="true">↗</span></button>
     </nav> : screen === 'releases' ? <ReleaseNotesView/> : screen === 'play' ? <PlayView invite={invite}/> : screen === 'arsenal' ? <Arsenal/> : <StatisticsView key={screen} leaderboard={screen === 'leaderboard'} userId={userId}/>}
   </main>;
 }

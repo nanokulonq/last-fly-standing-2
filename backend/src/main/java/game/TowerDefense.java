@@ -3,6 +3,7 @@ package game;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 
 import static game.DefenseContent.*;
@@ -21,7 +22,7 @@ final class TowerDefense {
         boolean online = true;
         int team = -1, gold, waveStartGold, sequence, charges, orbPurchases;
         double damageDealt, goldEarned;
-        int catches, fishingChances;
+        int catches, fishingChances, survivedWaves;
         DefenseFishing.Attempt fishing;
         boolean doubleCatch;
         Inventory items = new Inventory();
@@ -881,8 +882,14 @@ final class TowerDefense {
     List<MatchStats> results() { return matchResults; }
     RandomGenerator random = new SplittableRandom();
     private int attempts;
-    TowerDefense(DefenseContent content) {
+    private final Consumer<List<AccountResult>> completed;
+
+    TowerDefense(DefenseContent content) { this(content, results -> {}); }
+
+    /** The callback receives one immutable batch per finished regular match. It must not block. */
+    TowerDefense(DefenseContent content, Consumer<List<AccountResult>> completed) {
         this.content = content;
+        this.completed = completed;
         Arrays.setAll(lanes, i -> new Lane());
     }
 
@@ -1010,7 +1017,7 @@ final class TowerDefense {
             m.waveStartGold = m.gold;
             m.fractionalGold = 0;
             m.damageDealt = m.goldEarned = 0;
-            m.catches = m.fishingChances = 0;
+            m.catches = m.fishingChances = m.survivedWaves = 0;
             m.sequence = m.charges = m.orbPurchases = 0;
             m.fishing = null;
             m.items = new Inventory();
@@ -1038,9 +1045,35 @@ final class TowerDefense {
                 .sorted(Comparator.comparingInt(m -> m.team))
                 .map(m -> new MatchStats(m.id, m.name, m.team, m.damageDealt, m.goldEarned, m.catches, m.fishingChances))
                 .toList();
+        // Training starts with extra gold, so its results never reach lifetime statistics.
+        if (!training) completed.accept(members.values().stream().filter(m -> m.team >= 0)
+                .map(m -> new AccountResult(m.userId, m.survivedWaves, m.damageDealt, m.goldEarned, m.catches)).toList());
         members.values().removeIf(m -> !m.online);
         shots.clear();
         dirty = true;
+    }
+
+    /** Ends a running match when its last connected member leaves and the room is discarded. */
+    void abandon() {
+        if (state == Engine.State.PLAYING) defeat();
+    }
+
+    /** Checks one chat line for relaying. Nothing is stored. Returns null once the match it was written for is over. */
+    Chat chat(int id, int epoch, String scope, String text) {
+        Member m = members.get(id);
+        if (state != Engine.State.PLAYING || this.epoch != epoch || m == null) return null;
+        // Control and bidirectional override characters could disguise the sender or break the line.
+        String line = text.replaceAll("[\\p{Cc}\\s\\u202A-\\u202E\\u2066-\\u2069]+", " ").strip();
+        boolean team = scope.equals("TEAM");
+        if (line.isEmpty() || line.length() > CHAT_LENGTH || !team && !scope.equals("ALL") || team && m.team < 0)
+            throw new IllegalArgumentException("Invalid message or settings.");
+        return new Chat("chat", epoch, m.id, m.name, m.team, scope, line);
+    }
+
+    /** Whether a member receives the line. Eliminated defenders keep their team channel. */
+    boolean hears(int id, Chat line) {
+        Member m = members.get(id);
+        return m != null && (line.scope.equals("ALL") || m.team == line.team);
     }
 
     boolean active(Member m) {
@@ -2356,6 +2389,7 @@ final class TowerDefense {
                 var bank = lane.mercs;
                 bank.tapes = Math.min(500, bank.tapes + 50 + (firstClear == lane ? 20 : 0) + (bank.damaged ? 0 : 10));
             }
+            for (Member m : members.values()) if (active(m)) m.survivedWaves = wave;
             firstClear = null;
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
@@ -2486,6 +2520,9 @@ final class TowerDefense {
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseFields.Zone> zones,
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Jet> jets,
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseElementals.Surge> surges) {}
+    static final int CHAT_LENGTH = 200;
+    record Chat(String type, int epoch, int id, String name, int team, String scope, String text) {}
+    record AccountResult(long userId, int waves, double damage, double gold, int catches) {}
     record MatchStats(int id, String name, int team, double damageDealt, double goldEarned, int catches, int fishingChances) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
                     int wave, int waveSize, int spawnAt, int waveEndsAt, boolean bossWave, double fishGold, Enemy enemy,

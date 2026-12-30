@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Configuration
 public class GameServer implements WebSocketHandler {
+    static final long CHAT_INTERVAL = 500_000_000L;
     final AuthDatabase authDatabase;
     final ObjectMapper json = new ObjectMapper();
     final Map<String, Room> rooms = new HashMap<>();
@@ -47,6 +48,7 @@ public class GameServer implements WebSocketHandler {
         PendingDefenseSettings settings;
         int defenseId; // Stable across reconnects. Both peer maps remain keyed by socket ID.
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
+        long nextChat = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
         void send(Object value) {
@@ -332,6 +334,17 @@ public class GameServer implements WebSocketHandler {
                 p.send(json.writeValueAsString(game.hook(p.defenseId, integer(m, "attempt"), m.path("elapsed").doubleValue(), System.nanoTime())));
                 return;
             }
+            case "chat" -> {
+                TowerDefense.Chat line = game.chat(p.defenseId, integer(m, "epoch"), m.path("scope").asText(), m.path("text").asText());
+                if (line == null) return;
+                // Every line fans out to the room, so the pace keeps the bounded output queues clear.
+                long now = System.nanoTime();
+                if (now - p.nextChat < 0) throw new IllegalArgumentException("You are sending messages too quickly.");
+                p.nextChat = now + CHAT_INTERVAL;
+                String text = json.writeValueAsString(line);
+                for (Peer peer : p.room.peers.values()) if (game.hears(peer.defenseId, line)) peer.send(text);
+                return;
+            }
             case "move" -> {
                 if (m.path("x").isNumber() && m.path("y").isNumber())
                     game.move(p.defenseId, integer(m, "epoch"), integer(m, "seq"), m.path("x").doubleValue(), m.path("y").doubleValue());
@@ -505,6 +518,7 @@ public class GameServer implements WebSocketHandler {
             if (room.defense != null) room.defense.leave(p.defenseId); else room.engine.leave(p.id);
             if (room.peers.isEmpty()) {
                 rooms.remove(room.code);
+                if (room.defense != null) room.defense.abandon();
                 if (room.feed != null) room.feed.close();
             } else broadcast(room);
         }
@@ -513,7 +527,10 @@ public class GameServer implements WebSocketHandler {
         Room room = switch (game) {
             case "CLASSIC" -> new Room(new Engine(results -> authDatabase.recordMatch(results)
                     .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
-            case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent));
+            case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent, results -> {
+                if (authDatabase != null) authDatabase.recordDefense(results)
+                        .subscribe(null, error -> System.err.println("Could not save completed Tower Defense statistics: " + error));
+            }));
             default -> throw new IllegalArgumentException("Unknown match mode.");
         };
         var musicRandom = new Random(random.nextLong());

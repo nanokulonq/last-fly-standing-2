@@ -27,13 +27,21 @@ final class AuthDatabase {
     record User(long id, String username, String role) {}
     record Login(String token, AuthSession session) {}
     record Statistics(int maxWave, long totalWaves, double damage, long deaths, long kills) {}
-    record LeaderboardEntry(long id, String username, Statistics statistics) {}
+    record DefenseStatistics(int maxWave, long totalWaves, double damage, double gold, long catches, long matches) {}
+    record LeaderboardEntry<T>(long id, String username, T statistics) {}
+    private interface RowReader<T> { T read(ResultSet r) throws SQLException; }
 
     enum StatisticMetric {
         maxWave("s.max_wave"), totalWaves("s.total_waves"), damage("s.damage"),
         deaths("s.deaths"), kills("s.kills"), kd("CAST(s.kills AS REAL) / MAX(s.deaths, 1)");
         final String order;
         StatisticMetric(String order) { this.order = order; }
+    }
+    enum DefenseMetric {
+        maxWave("s.max_wave"), totalWaves("s.total_waves"), damage("s.damage"),
+        gold("s.gold"), catches("s.catches"), matches("s.matches");
+        final String order;
+        DefenseMetric(String order) { this.order = order; }
     }
     private final String url;
     final DefenseSettings initialDefenseSettings;
@@ -302,17 +310,35 @@ final class AuthDatabase {
             }
         });
     }
-    Mono<List<LeaderboardEntry>> leaderboard(StatisticMetric metric) {
+    private DefenseStatistics defenseStatistics(ResultSet r) throws SQLException {
+        return new DefenseStatistics(r.getInt("max_wave"), r.getLong("total_waves"), r.getDouble("damage"),
+                r.getDouble("gold"), r.getLong("catches"), r.getLong("matches"));
+    }
+    Mono<DefenseStatistics> defenseStatistics(long userId) {
         return execute(() -> {
-            List<LeaderboardEntry> entries = new ArrayList<>();
-            // Only enum-owned expressions enter SQL; requests cannot supply a column or limit.
+            try (Connection c = connection(); PreparedStatement p = c.prepareStatement("SELECT * FROM defense_statistics WHERE user_id=?")) {
+                p.setLong(1, userId);
+                try (ResultSet r = p.executeQuery()) { return r.next() ? defenseStatistics(r) : new DefenseStatistics(0, 0, 0, 0, 0, 0); }
+            }
+        });
+    }
+    Mono<List<LeaderboardEntry<Statistics>>> leaderboard(StatisticMetric metric) {
+        return leaderboard("player_statistics", metric.order, this::statistics);
+    }
+    Mono<List<LeaderboardEntry<DefenseStatistics>>> defenseLeaderboard(DefenseMetric metric) {
+        return leaderboard("defense_statistics", metric.order, this::defenseStatistics);
+    }
+    private <T> Mono<List<LeaderboardEntry<T>>> leaderboard(String table, String order, RowReader<T> reader) {
+        return execute(() -> {
+            List<LeaderboardEntry<T>> entries = new ArrayList<>();
+            // Only fixed tables and enum-owned expressions enter SQL; requests cannot supply a column or limit.
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
-                    SELECT u.id,u.username,s.max_wave,s.total_waves,s.damage,s.deaths,s.kills
-                    FROM player_statistics s JOIN users u ON u.id=s.user_id
+                    SELECT u.id,u.username,s.*
+                    FROM %s s JOIN users u ON u.id=s.user_id
                     WHERE u.username IS NOT NULL
                     ORDER BY %s DESC,u.id ASC LIMIT 100
-                    """.formatted(metric.order)); ResultSet r = p.executeQuery()) {
-                while (r.next()) entries.add(new LeaderboardEntry(r.getLong("id"), r.getString("username"), statistics(r)));
+                    """.formatted(table, order)); ResultSet r = p.executeQuery()) {
+                while (r.next()) entries.add(new LeaderboardEntry<>(r.getLong("id"), r.getString("username"), reader.read(r)));
             }
             return List.copyOf(entries);
         });
@@ -369,6 +395,34 @@ final class AuthDatabase {
                 } catch (Exception ex) { c.rollback(); throw ex; }
             }
         });
+    }
+    Mono<Void> recordDefense(List<TowerDefense.AccountResult> results) {
+        if (results.isEmpty()) return Mono.empty();
+        return execute(() -> {
+            try (Connection c = connection()) {
+                c.setAutoCommit(false);
+                try (PreparedStatement p = c.prepareStatement("""
+                        INSERT INTO defense_statistics(user_id,max_wave,total_waves,damage,gold,catches,matches)
+                        VALUES(?,?,?,ROUND(?,1),ROUND(?,1),?,1)
+                        ON CONFLICT(user_id) DO UPDATE SET
+                            max_wave=MAX(max_wave,excluded.max_wave),
+                            total_waves=total_waves+excluded.total_waves,
+                            damage=ROUND(damage+excluded.damage,1),
+                            gold=ROUND(gold+excluded.gold,1),
+                            catches=catches+excluded.catches,
+                            matches=matches+1
+                        """)) {
+                    for (var result : results) {
+                        p.setLong(1, result.userId()); p.setInt(2, result.waves()); p.setLong(3, result.waves());
+                        p.setDouble(4, result.damage()); p.setDouble(5, result.gold()); p.setInt(6, result.catches());
+                        p.addBatch();
+                    }
+                    p.executeBatch();
+                    c.commit();
+                } catch (Exception ex) { c.rollback(); throw ex; }
+            }
+            return true;
+        }).then();
     }
     Mono<Void> recordStatistics(List<MatchStatistics.AccountResult> results) { return recordMatch(results).then(); }
     Mono<List<MetaProgress.Commit>> recordMatch(List<MatchStatistics.AccountResult> results) {

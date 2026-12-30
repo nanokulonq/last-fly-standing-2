@@ -46,6 +46,30 @@ class StatisticsQueryTest {
         } finally { db.close(); }
     }
 
+    @Test void defenseResultsAccumulateSeparatelyAndRankEveryMetric() {
+        AuthDatabase db = new AuthDatabase(temp.resolve("defense.sqlite"));
+        try {
+            long first = account(db, "First"), second = account(db, "Second");
+            long pending = db.login("issuer", "pending", null).block().session().userId;
+            assertEquals(new AuthDatabase.DefenseStatistics(0, 0, 0, 0, 0, 0), db.defenseStatistics(first).block());
+            db.recordDefense(List.of(
+                    new TowerDefense.AccountResult(first, 7, 10.26, 300.5, 1),
+                    new TowerDefense.AccountResult(second, 8, 5, 900, 4),
+                    new TowerDefense.AccountResult(pending, 99, 99, 9999, 99))).block();
+            db.recordDefense(List.of(new TowerDefense.AccountResult(first, 3, 1.5, 100, 0))).block();
+            assertEquals(new AuthDatabase.DefenseStatistics(7, 10, 11.8, 400.5, 1, 2), db.defenseStatistics(first).block());
+            assertEquals(new AuthDatabase.Statistics(0, 0, 0, 0, 0), db.statistics(first).block());
+            assertTrue(db.leaderboard(AuthDatabase.StatisticMetric.maxWave).block().isEmpty());
+            for (var metric : AuthDatabase.DefenseMetric.values()) {
+                List<Long> expected = switch (metric) {
+                    case maxWave, gold, catches -> List.of(second, first);
+                    case totalWaves, damage, matches -> List.of(first, second);
+                };
+                assertEquals(expected, db.defenseLeaderboard(metric).block().stream().map(AuthDatabase.LeaderboardEntry::id).toList(), metric.name());
+            }
+        } finally { db.close(); }
+    }
+
     @Test void leaderboardIsBoundedToOneHundredAndOrdersEqualTotalsByAccountId() {
         AuthDatabase db = new AuthDatabase(temp.resolve("bounded.sqlite"));
         try {
