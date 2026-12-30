@@ -132,7 +132,7 @@ class DefenseMercenariesTest {
         assertEquals(550, left.getLast().hp);
         run(179);
         var target = left.getFirst();
-        target.slow(game.tick, 200);
+        target.slow(game.tick, 200, 30);
         game.step();
         assertEquals(0, target.slowUntil);
         double start = target.distance();

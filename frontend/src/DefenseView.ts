@@ -1,6 +1,6 @@
 import { talentSpot, towerRange, needsChoice } from './defenseTalents';
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, mercenaries, elementals, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
+import { enemyKey, PROJECTILE_MS, BOUNTY_MS, FLOOD_MS, defenseWorld, fishingSpot, shopSpot, mercenaries, elementals, elementalOf, type EnemyArt, categories, elements, enemyElements, comboIds, comboId, levelsFor, overlapsThermal, type Combo, type Element, type FlyClass, type DefenseRoom, type Inspection, type Placement, type Point } from './defense';
 import { colors, type DefenseArt, ink, pad, turn, pedestal, shopIcon, Ward } from './DefenseArt';
 import { alchemyShot, alchemyStatus, ionArc, metalGauge } from './DefenseAlchemy';
 import { engineerShot, drawJet, firingLane, frozenShell } from './DefenseEngineer';
@@ -25,6 +25,21 @@ function health(g: Graphics, x: number, y: number, fraction: number, color: numb
 type Enemy = DefenseRoom['frame']['enemies'][number];
 const BEAM_MS = 190;
 const BOSS_SIZE = 2.25;
+
+function cleanseEffects(g: Graphics, enemy: Enemy, x: number, y: number, size: number, time: number) {
+  if (enemy.warded) {
+    const r = 62 * size;
+    g.circle(x, y, r).fill({ color: 0xd9fff1, alpha: .1 }).stroke({ color: 0xd9fff1, width: 5, alpha: .85 });
+    for (let i = 0; i < 6; i++) {
+      const a = time * 2 + i * Math.PI / 3;
+      g.star(x + Math.cos(a) * r, y + Math.sin(a) * r, 4, 12, 4, a).fill(0xffffff);
+    }
+  }
+  if (enemy.rushing) for (const side of [-1, 1]) for (let i = 0; i < 2; i++) {
+    const cx = x + 47 * size * side, cy = y + 24 - 15 * i - 6 * (time * 3 % 1);
+    g.moveTo(cx - 10, cy + 9).lineTo(cx, cy - 6).lineTo(cx + 10, cy + 9).stroke({ color: 0x7dffcf, width: 6 });
+  }
+}
 
 function mercenaryEffects(g: Graphics, enemy: Enemy, walks: Map<number, DefenseWalk>, x: number, y: number,
                           size: number, tick: number) {
@@ -301,7 +316,7 @@ export class AreaView extends Container {
     sprite.rotation = rotation;
   }
 
-  bossAbility(enemy: Enemy, x: number, y: number, time: number, cells: Point[], tick: number) {
+  bossAbility(enemy: Enemy, element: Element, x: number, y: number, time: number, cells: Point[], tick: number) {
     const g = this.overlay;
     if (enemy.rewind) {
       const age = Math.min(1, (tick - enemy.rewind.tick) / 60);
@@ -310,7 +325,7 @@ export class AreaView extends Container {
       g.circle(x, y, 65 + 100 * age).stroke({ color, width: 9, alpha: 1 - age });
     }
     if (enemy.invulnerable) this.symbol(this.art.abilities.guard, x, y, BOSS_SIZE * .87, .94);
-    if (enemy.summon?.element === 'FROST') {
+    if (element === 'FROST') {
       g.circle(x, y, 480).fill({ color: 0x76daff, alpha: .09 })
         .stroke({ color: 0x9feaff, width: 5, alpha: .58 + Math.sin(time * 4) * .17 });
     }
@@ -467,8 +482,9 @@ export class DefenseView {
         const offset = group ? (group.index - (group.members.length - 1) / 2) * 150 : 0;
         walk.move((prior ? prior.x + (enemy.x - prior.x) * mix : enemy.x) + Math.max(-180, Math.min(180, offset)),
           prior ? prior.y + (enemy.y - prior.y) * mix : enemy.y);
-        if (enemy.summon?.element === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
-        if (!enemy.merc && room.enemyTypes[enemyKey(enemy.wave, enemy.group)]?.model === 'NSVI_ZHABYCH' && prior) {
+        const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
+        if (elementalOf(room, enemy) === 'PHYSICAL') walk.rotation = combineRotation(path, walk.x, walk.y);
+        if (!enemy.merc && type?.model === 'NSVI_ZHABYCH' && prior) {
           const dx = enemy.x - prior.x, dy = enemy.y - prior.y;
           const lean = dx / (Math.hypot(dx, dy) || 1) * flightTilt;
           walk.rotation += (lean - walk.rotation) * (1 - Math.exp(-5 * dt));
@@ -792,7 +808,7 @@ export class DefenseView {
       for (const enemy of enemies.values()) {
         const boss = enemy.summon;
         const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
-        const merc = enemy.merc;
+        const merc = enemy.merc, elemental = elementalOf(room, enemy);
         const wave: EnemyArt = merc ? {
           model: merc === 'MINI_RITA' ? 'RITA' : merc === 'PARASITE' ? 'PARASITE' : mercenaries[merc].model,
           label: merc === 'MINI_RITA' ? 'Mini Rita' : merc === 'PARASITE' ? 'Parasite' : mercenaries[merc].name,
@@ -804,14 +820,14 @@ export class DefenseView {
         const walk = layer.walks.get(enemy.id)!;
         const { x, y } = walk;
         const growth = saidSize(enemy.absorbed);
-        const large = !!merc || boss || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
+        const large = !!merc || elemental || enemy.general || wave.model === 'RITA' || wave.model === 'NSVI_ZHABYCH' || (wave.model === 'VADIM_UA' && !enemy.unit);
         if (!large && !enemy.rewind && (ox + x < left - 90 * growth || ox + x > left + w + 90 * growth || oy + y < top - 100 * growth || oy + y > top + h + 100 * growth)) continue;
         const phase = time + enemy.id * .37;
         if (enemy.unit === 'EGG') {
           vadimEgg(g, x, y, phase);
           continue;
         }
-        if (boss) layer.bossAbility(enemy, x, y, phase, cells, visualTick);
+        if (elemental) layer.bossAbility(enemy, elemental, x, y, phase, cells, visualTick);
         else if (!merc && !enemy.ghostUntil && !enemy.general) layer.ability(enemy, type, x, y, visualTick, phase);
         if (enemy.bond) this.label('∞ ' + enemy.bond, ox + x, oy + y - 64 * (large ? BOSS_SIZE : growth), 0xbfe0ff).scale.set(.8);
         if (enemy.linkUntil) {
@@ -832,6 +848,7 @@ export class DefenseView {
         }
         const size = merc ? (helper ? .74 : 1.65) : (large ? BOSS_SIZE : feast?.size ?? 1) * (enemy.small ? .55 : 1);
         mercenaryEffects(g, enemy, layer.walks, x, y, size, visualTick);
+        cleanseEffects(g, enemy, x, y, size, time);
         const fraction = enemy.unit === 'DRONE' ? .01 : enemy.unit === 'MINI' ? .1 : enemy.small ? .5 : 1;
         const maxHp = boss?.maxHp ?? enemy.maxHp ?? type.hp * fraction;
         let knives: Knives | undefined, shown = enemy;

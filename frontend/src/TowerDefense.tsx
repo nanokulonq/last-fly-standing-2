@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
-import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
+import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, slowLevels, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, slowLabel, stoneInfo } from './DefenseSkills';
 import { DefenseGuide } from './DefenseGuide';
 import { Incoming, MercenaryList, MercenaryPicker, Tapes } from './DefenseMercenaries';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
@@ -329,6 +329,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const current = building && levels?.[building.level - 1];
   const next = building && levels?.[building.level];
   const gold = tower && goldRates(balance, combo ?? tower.element);
+  const slow = tower && slowLevels(balance, combo ?? tower.element);
   const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
     ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, towerRange(room, id, next.range))
       ? t('Thermal Shock ranges must not overlap.') : null);
@@ -501,6 +502,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 : tower.element === 'WATER' ? t`Flood · ${legendary ? s.floodDamage : floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
                 : legendary ? t('Map-wide lightning') : t`Thunderstrike · 30% bounce damage · ${current.effectRadius} bounce radius · 0.5s stun`}</small>}
+              {!combo && !legendary && slow && <small>{slowLabel(tower.element)} · {slow[building.level - 1]}</small>}
               {legendary && <small>{t('Superweapon')} · {tower.element === 'FIRE' ?
                 t`Death blast · ${s.deathBlast}% max HP · ${s.deathRadius} radius` :
                 tower.element === 'FROST' ? t`${s.frostBounces} bounces · ${s.frostSlow}% slow` :
@@ -527,6 +529,8 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {combo === 'CRUCIBLE' && 'skillDamage' in next && <small>{t('Pool DPS')} · {stat(next.skillDamage * multiplier)}</small>}
                 {gold && <small>{goldLabel(combo ?? tower.element)} · {legendary ? gold[3] * s.markPower : gold[building.level]}%</small>}
                 {!legendary && !combo && tower.element === 'ELECTRIC' && 'effectRadius' in next && <small>{t('Bounce radius')} {next.effectRadius}</small>}
+                {slow && !legendary && <small>{slowLabel(combo ?? tower.element)} · {slow[building.level]}</small>}
+                {combo === 'HYDROCANNON' && <small>{t('Push distance (map units)')} · {balance.engineerSkills.pushDistance[building.level]}</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {combo === 'FLAMETHROWER' && <small>{t`Napalm · +${balance.engineerSkills.napalmPercent[building.level]}% fire damage per stack`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
   contracts, mercenaries, itemArt, bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
-  goldRates, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
+  goldRates, nativeElement, slowLevels, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
   type EnemyGroup, type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
 import { FlyPortrait } from './Classes';
@@ -10,7 +10,7 @@ import { send, useGame } from './store';
 import { t } from './i18n.mjs';
 import { TalentSettings, validateTalents } from './DefenseTalentSettings';
 import { ItemSettings } from './DefenseItems';
-import { goldLabel } from './DefenseSkills';
+import { goldLabel, slowLabel } from './DefenseSkills';
 
 type Section = 'TALENTS' | 'MERCENARIES' | 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
 
@@ -78,8 +78,8 @@ function TowerPicker({ towers, selection, select }: {
   </>;
 }
 
-function TowerLevels({ element, prefix, tiers, gold, napalm }: {
-  element: TowerId; prefix: string; tiers: TowerLevel[]; gold?: number[]; napalm?: number[];
+function TowerLevels({ element, prefix, tiers, gold, napalm, slow, push }: {
+  element: TowerId; prefix: string; tiers: TowerLevel[]; gold?: number[]; napalm?: number[]; slow?: number[]; push?: number[];
 }) {
   // All tiers of one tower share the same fields.
   const level = tiers[0];
@@ -121,6 +121,8 @@ function TowerLevels({ element, prefix, tiers, gold, napalm }: {
     </>}
     {gold && field('goldPercent', goldLabel(element) + ' (%)', 0, 1000, 1, gold)}
     {napalm && field('napalmPercent', t('Fire damage per stack (%)'), 0, 100, 1, napalm)}
+    {slow && field('slowPercent', slowLabel(element), 0, 100, 1, slow)}
+    {push && field('pushDistance', t('Push distance (map units)'), 0, 5000, 1, push)}
     {field('cost', t('Gold cost'))}
   </div>;
 }
@@ -271,7 +273,12 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
         </div>
         {groups.map(({ enemy, key }, j) => <div key={key} className="td-wave-enemy" role="group" aria-label={t`Enemy ${j + 1}`}>
           <label><span>{headings[0]}</span>
-            <select name="enemyType" aria-label={headings[0]} defaultValue={enemy.enemyType} autoFocus={key >= maxPerDoor || (id >= initial.length && j === 0)}>
+            <select name="enemyType" aria-label={headings[0]} defaultValue={enemy.enemyType} autoFocus={key >= maxPerDoor || (id >= initial.length && j === 0)}
+              onChange={event => {
+                const element = nativeElement(event.target.value as EnemyGroup['enemyType']);
+                const matchup = event.target.closest('.td-wave-enemy')!.querySelector<HTMLSelectElement>('select[name=element]')!;
+                if (element) matchup.value = element;
+              }}>
               {Object.entries(enemyModels).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
             </select>
           </label>
@@ -299,7 +306,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
             const remaining = maxPerDoor - current.reduce((sum, group) => sum + group.countPerDoor, 0);
             const enemyType = (Object.keys(enemyModels) as EnemyGroup['enemyType'][]).find(
               model => !current.some(group => group.enemyType === model)) ?? last.enemyType;
-            const enemy = { ...last, enemyType, countPerDoor: Math.max(1, Math.min(remaining, last.countPerDoor)) };
+            const enemy = { ...last, enemyType, element: nativeElement(enemyType) ?? last.element, countPerDoor: Math.max(1, Math.min(remaining, last.countPerDoor)) };
             const added = { key: nextGroup.current++, enemy };
             setRows(rows.map(row => row.id === id ? { ...row, groups: [...groups, added] } : row));
             onEdit();
@@ -374,7 +381,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           settings.tripleSkills[key] = Number(data.get(key));
         settings.mintPool.intervalSeconds = Number(data.get('mintInterval'));
         settings.mintPool.durationSeconds = Number(data.get('mintDuration'));
-        for (const key of ['napalmMaxStacks', 'napalmSeconds', 'pushDistance'] as const)
+        for (const key of ['napalmMaxStacks', 'napalmSeconds'] as const)
           settings.engineerSkills[key] = Number(data.get(key));
         for (const key of Object.keys(settings.talents) as (keyof DefenseBalance['talents'])[])
           settings.talents[key] = Number(data.get('talent.' + key));
@@ -395,8 +402,11 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
         }
         for (const { element, key, tiers } of towerTabs(settings)) {
           const gold = goldRates(settings, element);
+          const slow = slowLevels(settings, element);
           tiers.forEach((level, i) => {
             if (gold) gold[i] = Number(data.get(`${key}.${i}.goldPercent`));
+            if (slow) slow[i] = Number(data.get(`${key}.${i}.slowPercent`));
+            if (element === 'HYDROCANNON') settings.engineerSkills.pushDistance[i] = Number(data.get(`${key}.${i}.pushDistance`));
             if (element === 'FLAMETHROWER') settings.engineerSkills.napalmPercent[i] = Number(data.get(`${key}.${i}.napalmPercent`));
             for (const field of Object.keys(level)) {
               const input = data.get(`${key}.${i}.${field}`);
@@ -465,6 +475,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                 {towerTabs(saved).map(({ element, key, tiers }) =>
                   <div key={element} hidden={selection.id !== element} data-element={element}>
                     <TowerLevels element={element} prefix={key} tiers={tiers} gold={goldRates(saved, element)}
+                      slow={slowLevels(saved, element)} push={element === 'HYDROCANNON' ? saved.engineerSkills.pushDistance : undefined}
                       napalm={element === 'FLAMETHROWER' ? saved.engineerSkills.napalmPercent : undefined}/>
                   </div>)}
                 <div className="td-globals">
@@ -472,7 +483,6 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                   <label hidden={selection.id !== 'WATER'} data-element="WATER">{t('Flood damage (%)')}<input type="number" name="floodPercent" required min={0} max={100} defaultValue={saved.floodPercent}/></label>
                   <label hidden={selection.id !== 'FROST'} data-element="FROST">{t('Bounce damage (%)')}<input type="number" name="bouncePercent" required min={0} max={100} defaultValue={saved.bouncePercent}/></label>
                   <label hidden={selection.id !== 'CYCLONE'} data-element="CYCLONE">{t('Max strikes/s')}<input type="number" name="cycloneMaxRate" required min={1} max={20} defaultValue={saved.tripleSkills.cycloneMaxRate}/></label>
-                  <label hidden={selection.id !== 'HYDROCANNON'} data-element="HYDROCANNON">{t('Push distance (map units)')}<input type="number" name="pushDistance" required min={0} max={5000} defaultValue={saved.engineerSkills.pushDistance}/></label>
                 </div>
                 <div className="td-globals" hidden={selection.id !== 'FLAMETHROWER'} data-element="FLAMETHROWER">
                   <label>{t('Max napalm stacks')}<input type="number" name="napalmMaxStacks" required min={1} max={100} defaultValue={saved.engineerSkills.napalmMaxStacks}/></label>

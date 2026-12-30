@@ -17,7 +17,7 @@ final class DefenseChaos {
     record Event(Creep source, double x, double y, Element element, int owner, double damage) {}
 
     static void register(TowerDefense game, Lane lane, Creep c, Member owner, Element element, double damage) {
-        if (element == null || element == Element.NONE || damage <= 0) return;
+        if (element == null || element == Element.NONE || damage <= 0 || c.warded(game.tick)) return;
         var s = owner.talents.s;
         if (c.combo == null) c.combo = new Combo();
         Combo combo = c.combo;
@@ -58,7 +58,7 @@ final class DefenseChaos {
                     game.effectHit(team, lane, i, c.maxHp() * s.chaosFire() / 100, Element.FIRE, event.owner, x, y);
                 }
                 case FROST -> {
-                    if (!c.controlImmune(tick)) c.frozenUntil = Math.max(c.frozenUntil, tick + s.chaosFreeze() * 60);
+                    if (!c.controlImmune(tick)) c.freeze(tick, s.chaosFreeze() * 60);
                 }
                 case WATER -> c.pushBack(tick, s.chaosPush());
                 case ELECTRIC -> {

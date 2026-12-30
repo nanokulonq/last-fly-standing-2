@@ -62,6 +62,15 @@ final class AuthDatabase {
                 p.setString(1, seed);
                 p.executeUpdate();
             }
+            // Older saves share one Hydrocannon push distance between all levels.
+            try (Connection c = connection(); Statement s = c.createStatement()) {
+                s.executeUpdate("""
+                        UPDATE defense_balance SET settings=json_set(settings, '$.engineerSkills.pushDistance', json_array(
+                            json_extract(settings,'$.engineerSkills.pushDistance'), json_extract(settings,'$.engineerSkills.pushDistance'),
+                            json_extract(settings,'$.engineerSkills.pushDistance'), json_extract(settings,'$.engineerSkills.pushDistance')))
+                        WHERE id=1 AND json_type(settings,'$.engineerSkills.pushDistance')='integer'
+                        """);
+            }
             // Fill missing balance fields in legacy saves without replacing edits.
             try (Connection c = connection(); PreparedStatement p = c.prepareStatement("""
                     UPDATE defense_balance SET settings=json_patch(?, CASE
@@ -96,6 +105,7 @@ final class AuthDatabase {
                            json_type(settings,'$.engineerSkills') IS NULL OR
                            json_type(settings,'$.mercenaries') IS NULL OR
                            json_type(settings,'$.talents') IS NULL OR
+                           json_type(settings,'$.slowPercent') IS NULL OR
                            json_type(settings,'$.items') IS NULL OR
                            json_type(settings,'$.items.logicCooldown') IS NULL OR
                            json_type(settings,'$.armorPercent') IS NULL OR

@@ -8,7 +8,8 @@ const query = new URLSearchParams(location.search);
 const zhabych = query.has('zhabych');
 const yura = query.has('yura');
 const said = query.has('said');
-await app.init({ width: 1080, height: zhabych || yura || said ? 690 : 1260, antialias: true });
+const control = query.has('control');
+await app.init({ width: 1080, height: zhabych || yura || said || control ? 690 : 1260, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'NIKON', 'ARTHUR'] as const;
@@ -29,7 +30,8 @@ const room: DefenseRoom = {
         pulseRadius: 240, disableSeconds: 1, cooldownSeconds: 5, jumpTiles: 3, revivePercent: 15 },
       fire: [{ cost: 175, range: 360, damage: 10, burnRadius: 180, burnDamage: 3, attacksPerSecond: 3.2 }],
       neutral: [], physical: [], synthesizer: [],
-      engineerSkills: { napalmPercent: [2, 4, 6, 8], napalmMaxStacks: 20, napalmSeconds: 5, pushDistance: 80 },
+      engineerSkills: { napalmPercent: [2, 4, 6, 8], napalmMaxStacks: 20, napalmSeconds: 5, pushDistance: [80, 80, 80, 80] },
+      slowPercent: { FROST: [], SUPERCONDUCTOR: [], TIDE: [], CRYOCANNON: [], STATUE: [], INSTABILITY: [], CYCLONE: [], SYNTHESIZER: [] },
       alchemyGold: { neutral: [], crucible: [], statue: [], electrolysis: [], mint: [] },
       triple: { INSTABILITY: [], CYCLONE: [], GEYSER: [], ION: [] },
       items: { honeyCooldown: 30, honeyDuration: 10, honeyRadius: 360, honeySpeed: 1400, honeySlow: 60,
@@ -50,7 +52,11 @@ const room: DefenseRoom = {
   enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
     { model, label: model, element: model === 'YARIK' ? 'ELECTRIC' : 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
 };
-if (yura) {
+if (control) {
+  document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
+  for (const [i, model] of (['RAGING_VLAD', 'BRUNO', 'FROST_ALEXANDER', 'WATER_TIMUR', 'COMBINE', 'GREEDY_MENTOR', 'NSVI_ZHABYCH', 'VADIM_UA'] as const).entries())
+    room.enemyTypes[i + 1] = { model, label: model, element: 'NONE', hp: 100 };
+} else if (yura) {
   document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
   room.enemyTypes[1] = { model: 'YURA', label: 'Nerdy Yura', element: 'NONE', hp: 100 };
 } else if (said) {
@@ -77,7 +83,11 @@ app.ticker.add(clock => {
   if (tick !== last) {
     const enemies: DefenseFrame['enemies'] = [];
     const shots: DefenseFrame['shots'] = [];
-    if (yura) {
+    if (control) {
+      const dir = left.checked ? -1 : 1;
+      for (let i = 0; i < 8; i++) enemies.push({ team: 0, route: 0, wave: i + 1, id: i + 1, hp: 80,
+        x: 1555 + i % 4 * 265 + dir * (phase - 180) * .3, y: i < 4 ? 1240 : 1570, warded: i === 6 && phase < 180, rushing: i > 5 && phase < 180 });
+    } else if (yura) {
       const dir = left.checked ? -1 : 1;
       const actor = { team: 0, route: 0, wave: 1, hp: 100 };
       for (const side of [1, -1]) {
@@ -166,7 +176,7 @@ app.ticker.add(clock => {
   }
   view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, null);
 });
-document.querySelector('#status')!.textContent = said ? 'Said / absorption up to ten / ordinary walk.' :
+document.querySelector('#status')!.textContent = control ? 'Wave elementals / Zhabych ward and boost / Vadim boost.' : said ? 'Said / absorption up to ten / ordinary walk.' :
   yura ? 'Yura / mirrored walk / dash / interrupted dash.' :
   zhabych ? 'NSVI Zhabych / ghost / golden beams.' :
   'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik / Nikon.';
