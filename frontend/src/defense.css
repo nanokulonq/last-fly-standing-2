@@ -87,9 +87,9 @@
 .td-editor [role=alert] { color: #ff9784; }
 
 .td-sections, .td-class-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.td-sections { grid-template-columns: repeat(6, minmax(0, 1fr)); background: #131a14; padding-inline: 16px; border-bottom: 1px solid #394536; }
+.td-sections { grid-template-columns: repeat(7, minmax(0, 1fr)); background: #131a14; padding-inline: 16px; border-bottom: 1px solid #394536; }
 .td-sections button, .td-class-filter button, .td-tower-list button { background: none; border: 1px solid transparent; color: #c1ceb8; font-weight: 600; }
-.td-sections button { font-size: 16px; padding: 11px 0; border: 0; border-bottom: 3px solid transparent; }
+.td-sections button { font-size: clamp(12px, 1.5vw, 16px); padding: 11px 0; border: 0; border-bottom: 3px solid transparent; }
 .td-sections button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: linear-gradient(transparent, #c8ed8312); }
 .td-editor button[aria-pressed]:hover { background-color: #293729; color: white; }
 .td-towers { display: grid; grid-template-columns: 242px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px 22px; }
@@ -363,9 +363,10 @@
 .td-rewards { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(720px, 94vw); z-index: 3; text-align: center; max-height: 75dvh; overflow: auto; }
 .td-rewards[data-folded=true] { width: max-content; }
 .td-reward-title, .td-rewards > div button, .td-rewards p { border: 1px solid #90ab75; color: var(--lime); border-radius: 13px; background: #10211bfa; padding: 10px 20px; font-weight: 700; }
-.td-rewards > div { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+.td-rewards > div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
 .td-rewards > div button { background: linear-gradient(160deg, #324831, #11201d 65%); display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px; flex: 1; max-width: 240px; }
 .td-rewards > div button:enabled:hover { background: #314b31; border-color: var(--lime); }
+.td-rewards > div button { min-width: 136px; }
 .td-rewards img { width: 78px; }
 .td-rewards span { font-size: 12px; color: #ffda78; }
 .td-rewards small { color: #d3ddce; line-height: 1.38; font-weight: 500; }

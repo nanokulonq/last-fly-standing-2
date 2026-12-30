@@ -173,7 +173,7 @@ class DefenseEngineerTest {
     private DefenseContent customEngineer() throws Exception {
         ObjectNode json = DefenseSettings.JSON.valueToTree(content.balance());
         json.set("engineerSkills", DefenseSettings.JSON.valueToTree(
-                new DefenseBalance.EngineerSkills(List.of(3, 7, 11, 15), 2, 1, 125)));
+                new DefenseBalance.EngineerSkills(List.of(3, 7, 11, 15), 2, 1, List.of(125, 125, 125, 125))));
         return content.withBalance(DefenseSettings.JSON.treeToValue(json, DefenseBalance.class));
     }
 
@@ -257,7 +257,15 @@ class DefenseEngineerTest {
         assertEquals(181, c.frozenUntil);
         assertEquals(301, t.readyAt);
         game.step();
-        assertEquals(481, c.frozenUntil);
+        assertEquals(351, t.readyAt);
+        assertEquals(181, c.frozenUntil, "A shot within 3s after thawing cannot freeze again");
+        c.stunUntil = 10000;
+        c.x = CELLS.get(CELL).x() + 100;
+        c.y = CELLS.get(CELL).y();
+        steps(99);
+        assertEquals(181, c.frozenUntil);
+        game.step();
+        assertEquals(581, c.frozenUntil);
     }
 
     @Test void interruptedJetRequiresFreshExposureAndPushBackCancelsGoalAttack() {
@@ -271,7 +279,7 @@ class DefenseEngineerTest {
         c.travelTenths = (long) Math.ceil(c.route.getLast().distance() * 10);
         c.segment = c.route.size() - 2;
         c.attackAt = game.tick + 1;
-        c.pushBack(game.tick, content.balance().engineerSkills().pushDistance());
+        c.pushBack(game.tick, content.balance().engineerSkills().pushDistance().getFirst());
         assertEquals(0, c.attackAt);
         assertEquals(c.route.getLast().y() + 80, c.y, .1);
     }

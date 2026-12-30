@@ -7,11 +7,13 @@ const BAR_X = 70, BAR_W = 380, BOBBER = { x: 330, y: 176 };
 type Phase = 'ready' | 'casting' | 'waiting' | 'hook' | 'reeling' | 'caught' | 'escaped';
 
 /** Presentation only: the server rolls every sweep and decides whether the press caught the fish. */
-export function FishingGame({ room, charges, onClose, doubleCatch }: { room: DefenseRoom; doubleCatch?: boolean; charges: number; onClose: () => void }) {
+export function FishingGame({ room, charges, onClose, doubleCatch, bonus }: { bonus: number; room: DefenseRoom; doubleCatch?: boolean; charges: number; onClose: () => void }) {
   const { offer, received, result, pending } = useFishing();
   const [bitten, setBitten] = useState(false);
   const [sent, setSent] = useState(false);
-  const reward = room.fishGold * (doubleCatch ? 2 : 1);
+  const reward = room.fishGold * (1 + bonus / 100) * (doubleCatch ? 2 : 1);
+  const prize = result?.prize && { GOLD: t('Bonus gold'), REPAIR: t('Door repair'), HASTE: t('Attack speed'),
+    BAIT: t('Combat bait'), ORDER: t('Teahouse order'), EXCHANGE: t('IMOEX exchange') }[result.prize];
   const castReward = useRef(reward);
   const needle = useRef<SVGRectElement>(null);
   const phase: Phase = result ? result.caught ? 'caught' : 'escaped'
@@ -80,7 +82,7 @@ export function FishingGame({ room, charges, onClose, doubleCatch }: { room: Def
     waiting: t('Waiting for a bite…'),
     hook: t('Hook it! Press Space in the green zone'),
     reeling: t('Reeling in…'),
-    caught: t`Caught! +${formatAmount(result?.gold ?? 0)} gold`,
+    caught: t`Caught! +${formatAmount(result?.gold ?? 0)} gold` + (prize ? ' · ' + prize : ''),
     escaped: t('The fish got away'),
   }[phase];
   const busy = phase === 'casting' || phase === 'waiting' || phase === 'hook' || phase === 'reeling';

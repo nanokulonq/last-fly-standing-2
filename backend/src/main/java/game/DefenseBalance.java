@@ -14,7 +14,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
                       double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool,
                       AlchemyGold alchemyGold, DefenseItems.Settings items, EngineerSkills engineerSkills,
-                      Map<DefenseMercenaries.Kind, DefenseMercenaries.Stats> mercenaries) {
+                      Map<DefenseMercenaries.Kind, DefenseMercenaries.Stats> mercenaries, DefenseTalentSettings talents,
+                      Map<Slowing, List<Integer>> slowPercent) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -71,15 +72,25 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                 new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10),
                 new AlchemyGold(List.of(50, 100, 150, 200), List.of(5, 5, 5, 5), List.of(50, 50, 50, 50),
                         List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT,
-                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3), DefenseMercenaries.defaults());
+                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, java.util.Collections.nCopies(4, DefenseMap.TILE / 3)), DefenseMercenaries.defaults(),
+                DefenseTalentSettings.DEFAULT, slows());
     }
 
-    record EngineerSkills(List<Integer> napalmPercent, int napalmMaxStacks, int napalmSeconds, int pushDistance) {
+    // Ice Tide stores its cap and Golden Statue the share of one layer. Every other tower applies its value at once.
+    private static Map<Slowing, List<Integer>> slows() {
+        var slows = new EnumMap<Slowing, List<Integer>>(Slowing.class);
+        for (Slowing tower : Slowing.values())
+            slows.put(tower, java.util.Collections.nCopies(4, tower == Slowing.TIDE ? 60 : tower == Slowing.STATUE ? 5 : 30));
+        return slows;
+    }
+
+    record EngineerSkills(List<Integer> napalmPercent, int napalmMaxStacks, int napalmSeconds, List<Integer> pushDistance) {
         EngineerSkills {
             napalmPercent = List.copyOf(napalmPercent);
+            pushDistance = List.copyOf(pushDistance);
             if (napalmPercent.size() != 4 || napalmPercent.stream().anyMatch(value -> value < 0 || value > 100)
                     || napalmMaxStacks < 1 || napalmMaxStacks > 100 || napalmSeconds < 1 || napalmSeconds > 60
-                    || pushDistance < 0 || pushDistance > 5000)
+                    || pushDistance.size() != 4 || pushDistance.stream().anyMatch(value -> value < 0 || value > 5000))
                 throw new IllegalArgumentException("Invalid defense settings.");
         }
     }
@@ -216,6 +227,15 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
         java.util.Objects.requireNonNull(alchemyGold);
         java.util.Objects.requireNonNull(items);
         java.util.Objects.requireNonNull(engineerSkills);
+        java.util.Objects.requireNonNull(talents);
+        var slows = new EnumMap<Slowing, List<Integer>>(Slowing.class);
+        for (Slowing tower : Slowing.values()) {
+            var levels = slowPercent.get(tower);
+            if (levels == null || levels.size() != 4 || levels.stream().anyMatch(value -> value < 0 || value > 100))
+                throw new IllegalArgumentException("Invalid defense settings.");
+            slows.put(tower, List.copyOf(levels));
+        }
+        slowPercent = Map.copyOf(slows);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);

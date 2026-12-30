@@ -50,8 +50,8 @@ final class DefenseEngineer {
         int level = t.level - 1;
         if (t.type.basic()) {
             var gun = balance.physical().get(level);
-            boolean critical = game.random.nextInt(100) < gun.critChance();
-            double damage = t.type.damage() * t.damagePower() * (critical ? gun.critPercent() / 100.0 : 1);
+            boolean critical = game.random.nextInt(100) < (t.talents.primary == Element.PHYSICAL ? t.talents.s.physicalCrit() : gun.critChance());
+            double damage = t.direct(balance) * t.damagePower() * t.talents.affinity(Element.PHYSICAL, 1) * (critical ? gun.critPercent() / 100.0 : 1);
             double x = aim.x, y = aim.y;
             double bounty = game.hit(team, lane, target, damage, Element.PHYSICAL, t.owner, origin.x(), origin.y());
             if (game.shots.size() < TEAMS * CELLS.size())
@@ -61,12 +61,11 @@ final class DefenseEngineer {
         }
         if (type == Dual.CRYOCANNON) {
             double x = aim.x, y = aim.y;
-            aim.slow(game.tick, 180);
-            double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower(), Element.PHYSICAL, t.owner,
+            aim.slow(game.tick, t.talents.slow(180), game.slowPercent(Slowing.CRYOCANNON, t.level));
+            double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower() * t.talents.affinity(Element.PHYSICAL, 1), Element.PHYSICAL, t.owner,
                     origin.x(), origin.y());
-            if (aim.hp > 0 && !aim.controlImmune(game.tick) && (aim.frozenUntil == 0 || game.tick >= aim.frozenUntil + 120)
-                    && game.random.nextInt(100) < FREEZE_CHANCE[level])
-                aim.frozenUntil = game.tick + 180;
+            if (aim.hp > 0 && aim.freezable(game.tick) && game.random.nextInt(100) < FREEZE_CHANCE[level])
+                aim.freeze(game.tick, 180);
             if (game.shots.size() < TEAMS * CELLS.size())
                 game.shots.add(new Shot(team, cell, aim.id, x, y, game.tick, bounty, List.of(), null, null));
             return;
@@ -88,8 +87,8 @@ final class DefenseEngineer {
             Creep c = lane.enemies[slot];
             if (c == null || !c.targetable(tick)) continue;
             double x = c.x - origin.x(), y = c.y - origin.y(), along = x * ux + y * uy;
-            if (along < 0 || x * x + y * y > tier.range() * tier.range()) continue;
-            double width = tier.effectRadius() * along / tier.range();
+            if (along < 0 || x * x + y * y > t.range() * t.range()) continue;
+            double width = tier.effectRadius() * along / t.range();
             if (Math.abs(x * uy - y * ux) > width + 1e-8) continue;
             game.burn(c, tier.burnDamage() * power, t.owner, Element.FIRE);
             game.secondaryHit(team, lane, slot, tier.damage() * power, t.type.element(), t.owner,
@@ -101,7 +100,7 @@ final class DefenseEngineer {
     static void fireLine(TowerDefense game, int team, Lane lane, int cell, Turret t,
                          DefenseBalance.ComboLevel tier, boolean ready, int pushDistance) {
         Cell origin = CELLS.get(cell);
-        int tick = game.tick, range = tier.range();
+        int tick = game.tick, range = t.range();
         boolean rail = t.type.dual() == Dual.RAILGUN;
         double ux = Math.cos(t.streamDirection), uy = Math.sin(t.streamDirection);
         double damage = t.type.damage() * t.damagePower();
@@ -117,9 +116,11 @@ final class DefenseEngineer {
                 lane.piercing[count++] = (Math.round(along * 1_000_000) << 16) | slot;
                 continue;
             }
-            if (c.jetTick != tick) {
-                if (c.jetTick != tick - 1) c.wetSince = tick;
+            if (c.warded(tick)) c.jetTick = -1;
+            else {
+                if (c.jetTick < tick - 1) c.wetSince = tick;
                 c.jetTick = tick;
+                // A stream with disabled pushback must not hide a stronger one.
                 if (pushDistance > 0 && tick - c.wetSince >= 180 && tick >= c.pushReady) {
                     c.pushBack(tick, pushDistance);
                     c.pushReady = tick + 300;

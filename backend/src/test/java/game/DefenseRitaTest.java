@@ -140,7 +140,7 @@ class DefenseRitaTest {
         assertEquals(450, rita.hp);
         assertEquals(550, owner.damageDealt);
         assertEquals(game.tick + 900, game.frame(true).enemies().getFirst().screamUntil());
-        rita.slow(game.tick, 1);
+        rita.slow(game.tick, 1, 30);
         game.step();
         assertEquals(10.5, rita.travelTenths);
         advance(898);

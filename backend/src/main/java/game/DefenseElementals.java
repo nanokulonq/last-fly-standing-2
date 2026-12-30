@@ -9,12 +9,14 @@ import static game.DefenseContent.*;
 import static game.DefenseMap.*;
 import static game.TowerDefense.*;
 
-/** One area's swords, portals and surges cast by summoned Vlad, Alexander and Timur. All of them outlive the caster. */
+/** One area's swords, portals and surges cast by elemental Vlad, Alexander and Timur. All of them outlive the caster. */
 final class DefenseElementals {
     static final int SWORD_PERIOD = 10 * 60, SWORDS = 2, SWORD_HITS = 10, SWORD_OFFSET = 72;
     static final int PORTAL_PERIOD = 8 * 60, PORTAL_TICKS = 6 * 60, PORTAL_RADIUS = 200;
     static final double ECHO_HP = .4;
     static final int SURGE_PERIOD = 7 * 60, SURGE_TICKS = 3 * 60, SURGE_RADIUS = 200, SURGE_SPEED = 500;
+    // Whole groups of elementals can cast together. Bound contact checks and frame size per area.
+    static final int MAX_PORTALS = 32, MAX_SURGES = 32;
 
     /** Stands between a plot and the closest road. It stays in the ground when the tower is sold or moved. */
     record Sword(int cell, double x, double y, int hits, int start) {}
@@ -75,11 +77,11 @@ final class DefenseElementals {
             for (int i = 0; i < SWORDS; i++) planted |= plant(lane, tick, random);
             return planted;
         }
-        if (boss.boss(Element.FROST) && age % PORTAL_PERIOD == 0) {
+        if (boss.boss(Element.FROST) && age % PORTAL_PERIOD == 0 && rifts.size() < MAX_PORTALS) {
             rifts.add(new Rift(along(boss.route, boss.distance() + PORTAL_RADIUS), tick));
             return true;
         }
-        if (boss.boss(Element.WATER) && age % SURGE_PERIOD == 0) flows.add(new Flow(nextSurge++, boss, tick));
+        if (boss.boss(Element.WATER) && age % SURGE_PERIOD == 0 && flows.size() < MAX_SURGES) flows.add(new Flow(nextSurge++, boss, tick));
         return false;
     }
 

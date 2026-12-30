@@ -217,6 +217,7 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
     case 'NSVI_ZHABYCH': return zhabychFlight(root, art.zhabych);
     case 'SAID': return saidWalk(root, art.said);
     case 'COMBINE': return combine(root, art);
+    case 'WATER_TIMUR':
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
     case 'KIRILL': return walker(root, art.kirill, art.arm);
@@ -305,12 +306,14 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
       head.addChild(new Sprite(g.head), new Sprite(g.eyes));
       return gait(root, [front, back], 65, .35, 15, [hand, arm], head, hair);
     }
+    case 'GREEDY_MENTOR':
     case 'MENTOR': {
       const mentor = root.addChild(new MentorRig(art.mentor));
       const state = { facing: 1 };
       root.scale.set(.6);
       return (distance: number, moving: boolean) => mentor.pose(state, distance * .94 / 72, moving ? 1 : 0);
     }
+    case 'FROST_ALEXANDER':
     case 'ALEXANDER': {
       const craft = root.addChild(new AlexanderRig(art.mentor));
       root.scale.set(.36);
@@ -372,7 +375,7 @@ export class DefenseEnemy extends Container {
     }
     this.addChild(this.body);
     this.pose = drone ? quadcopter(this.body) : character(this.body, enemy.model, art);
-    this.walking = !vehicle && enemy.model !== 'ALEXANDER' && enemy.model !== 'NSVI_ZHABYCH';
+    this.walking = !vehicle && enemy.model !== 'ALEXANDER' && enemy.model !== 'FROST_ALEXANDER' && enemy.model !== 'NSVI_ZHABYCH';
     if (!vehicle && enemy.element !== 'NONE') this.particles = this.addChild(motes(enemy.element));
     this.flames = this.addChild(new Sprite(art.burn));
     this.flames.anchor.set(.5, 1);

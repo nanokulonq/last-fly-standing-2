@@ -9,7 +9,7 @@ final class DefenseAlchemy {
     static final class Credit {
         final int owner;
         final Credit next;
-        int markUntil, markLevel, extracted, layers, feverStart, feverUntil, burnedTicks;
+        int markMultiplier, markUntil, markLevel, extracted, layers, gildSlow, feverStart, feverUntil, burnedTicks;
         int crucibleLevel, burnPercent, statueLevel;
         Turret mint;
         double mintDistance;
@@ -23,7 +23,7 @@ final class DefenseAlchemy {
         }
 
         void clearTransient() {
-            markUntil = layers = feverUntil = burnedTicks = burnPercent = 0;
+            markUntil = layers = gildSlow = feverUntil = burnedTicks = burnPercent = 0;
             statue = null;
             tier = null;
             // Extraction is a lifetime limit, even across a revival.
@@ -45,7 +45,13 @@ final class DefenseAlchemy {
     }
 
     static void mark(Creep c, int tick, int owner, int level) {
+        mark(c, tick, owner, level, 1);
+    }
+
+    static void mark(Creep c, int tick, int owner, int level, int multiplier) {
+        if (c.warded(tick)) return;
         Credit e = credit(c, owner);
+        e.markMultiplier = tick < e.markUntil ? Math.max(e.markMultiplier, multiplier) : multiplier;
         e.markLevel = tick < e.markUntil ? Math.max(e.markLevel, level) : level;
         e.markUntil = tick + 300;
     }
@@ -87,7 +93,7 @@ final class DefenseAlchemy {
     }
 
     static void ignite(TowerDefense game, Creep c, DefenseBalance.ComboLevel tier, int owner, double power, int level, double dps) {
-        if (dps <= 0) return;
+        if (dps <= 0 || c.warded(game.tick)) return;
         game.burn(c, dps, owner, Element.FIRE);
         Credit e = credit(c, owner);
         // The shared strongest burn decides lethal damage. Gold has its own clock for each caster.
@@ -99,11 +105,12 @@ final class DefenseAlchemy {
         e.power = power;
     }
 
-    static void gild(Creep c, int tick, int owner, DefenseBalance.ComboLevel tier, double power, int level) {
+    static void gild(Creep c, int tick, int owner, DefenseBalance.ComboLevel tier, double power, int level, int slow) {
         if (c.controlImmune(tick)) return;
         Credit e = credit(c, owner);
+        e.gildSlow = Math.min(100, e.gildSlow + slow);
         if (++e.layers == 5) {
-            e.layers = 0;
+            e.layers = e.gildSlow = 0;
             if (c.stun(tick, 90)) {
                 c.statueUntil = c.stunUntil;
                 for (Credit entry = c.credit; entry != null; entry = entry.next) entry.statue = null;
@@ -114,16 +121,18 @@ final class DefenseAlchemy {
                 e.statueLevel = level;
             }
         }
-        c.gilding = 0;
-        for (Credit entry = c.credit; entry != null; entry = entry.next)
+        c.gilding = c.gildSlow = 0;
+        for (Credit entry = c.credit; entry != null; entry = entry.next) {
             c.gilding = Math.max(c.gilding, entry.layers);
+            c.gildSlow = Math.max(c.gildSlow, entry.gildSlow);
+        }
     }
 
     static void death(TowerDefense game, int team, Lane lane, Creep c) {
         int tick = game.tick;
         var rates = game.alchemyGold();
         for (Credit e = c.credit; e != null; e = e.next) {
-            int percent = tick < e.markUntil ? rates.neutral().get(e.markLevel - 1) : 0;
+            int percent = tick < e.markUntil ? rates.neutral().get(e.markLevel - 1) * e.markMultiplier : 0;
             if (e.tier != null) {
                 e.accrueBurn(game);
                 percent += e.burnPercent;
@@ -142,7 +151,7 @@ final class DefenseAlchemy {
             Cell cell = CELLS.get(i);
             double dx = c.x - cell.x(), dy = c.y - cell.y();
             double d2 = dx * dx + dy * dy;
-            if (d2 > t.type.range() * t.type.range()) continue;
+            if (d2 > t.range() * t.range()) continue;
             Credit e = credit(c, t.owner);
             if (e.mint == null || d2 < e.mintDistance) {
                 e.mint = t;

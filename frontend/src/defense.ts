@@ -1,4 +1,5 @@
 import { appendChat, type ChatScope } from './chatLines.mjs';
+import { towerRange, type Talents, type TalentValues } from './defenseTalents';
 import { create } from 'zustand';
 import type { MusicState } from './store';
 import { getLanguage } from './i18n.mjs';
@@ -72,7 +73,7 @@ export const mercenaries = {
 export type Mercenary = keyof typeof mercenaries;
 export const contracts = Object.keys(mercenaries) as Mercenary[];
 export const isMercenary = (item: Item): item is Mercenary => item in mercenaries;
-export type Item = Element | Reward | Mercenary;
+export type Item = 'BAIT' | Element | Reward | Mercenary;
 /** The wrench picks its tower first, then a free cell. */
 export type ItemAim = { slot: number; item: Item; from?: { cell: number; level: number } };
 export const isOrb = (item: Item): item is Element => item in elementals;
@@ -154,7 +155,7 @@ export function overlapsThermal(room: DefenseRoom, team: number, cell: number, r
   return room.areas[team].towers.some(b => {
     if (b.cell === cell || b.cell === from || b.type !== 'THERMAL') return false;
     const q = cells[b.cell];
-    return Math.hypot(p.x - q.x, p.y - q.y) <= range + balance.dual.THERMAL[b.level - 1].range;
+    return Math.hypot(p.x - q.x, p.y - q.y) <= range + towerRange(room, b.owner, balance.dual.THERMAL[b.level - 1].range);
   });
 }
 
@@ -166,7 +167,12 @@ export function isInspection(choice: Choice): choice is Inspection {
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
+/** Towers whose slow strength is configured per level. */
+export type Slowing = 'FROST' | 'SUPERCONDUCTOR' | 'TIDE' | 'CRYOCANNON' | 'STATUE' | 'INSTABILITY' | 'CYCLONE' | 'SYNTHESIZER';
+export const slowLevels = (balance: DefenseBalance, tower: Element | Combo): number[] | undefined =>
+  balance.slowPercent[tower as Slowing];
 export type DefenseBalance = {
+  talents: TalentValues;
   mercenaries: Record<Mercenary, { speed: number; hpMultiplier: number }>;
   items: { honeyCooldown: number; honeyDuration: number; honeyRadius: number; honeySpeed: number;
     honeySlow: number; honeyVulnerability: number; coinMultiplier: number; medalSeconds: number;
@@ -183,7 +189,8 @@ export type DefenseBalance = {
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
   triple: Record<Triple, ComboLevel[]>;
   mintPool: { intervalSeconds: number; durationSeconds: number };
-  engineerSkills: { napalmPercent: number[]; napalmMaxStacks: number; napalmSeconds: number; pushDistance: number };
+  engineerSkills: { napalmPercent: number[]; napalmMaxStacks: number; napalmSeconds: number; pushDistance: number[] };
+  slowPercent: Record<Slowing, number[]>;
   tripleSkills: { cycloneMaxRate: number; ionBonusPercent: number; ionMaxStacks: number; ionPulseTicks: number };
   dual: Record<Dual, ComboLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; enemyGold: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
@@ -215,7 +222,19 @@ export const enemyModels: Record<WaveDefinition['enemyType'], string> = {
   DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
   VADIM_UA: 'Vadim UA', RITA: 'Rita the Chicken', NIKON_CHEPUKH: 'Nikon Chepukh', ILYA: 'Convict Ilya',
   NSVI_ZHABYCH: 'NSVI Zhabych', YURA: 'Nerdy Yura', SAID: 'Said',
+  RAGING_VLAD: 'Raging Vlad', BRUNO: 'Bruno', FROST_ALEXANDER: 'Frostbitten Alexander',
+  WATER_TIMUR: 'Timur the Water Carrier', COMBINE: 'Gomselmash Combine', GREEDY_MENTOR: 'Greedy Mentor',
 };
+/** Wave models that share the art and abilities of a summoned elemental. */
+export const waveElementals: { [K in EnemyType['model']]?: Element } = {
+  RAGING_VLAD: 'FIRE', BRUNO: 'ELECTRIC', FROST_ALEXANDER: 'FROST',
+  WATER_TIMUR: 'WATER', COMBINE: 'PHYSICAL', GREEDY_MENTOR: 'NEUTRAL',
+};
+/** The suggested damage matchup. Waves have no physical or neutral enemies. */
+export function nativeElement(model: EnemyType['model']): EnemyType['element'] | undefined {
+  const element = waveElementals[model];
+  return element && (element in affinities ? element as Affinity : 'NONE');
+}
 
 export type EnemyGroup = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
@@ -240,11 +259,12 @@ export type DefenseFrame = {
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
     general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
-    driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
+    driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rushing?: boolean; warded?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
-type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH' | 'YURA' | 'SAID';
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH' | 'YURA' | 'SAID'
+    | 'RAGING_VLAD' | 'BRUNO' | 'FROST_ALEXANDER' | 'WATER_TIMUR' | 'COMBINE' | 'GREEDY_MENTOR';
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
@@ -258,24 +278,32 @@ export type DefenseRoom = {
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
     goalHp: number; teamSize: number; steleLimit: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
-  players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
+  players: { talents?: Talents; id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
     locked?: Item[]; lockedContracts?: number[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
+  areas: { maxHp?: number; shieldHp?: number; shieldUntil?: number; boostUntil?: number; savesUsed?: number;
+    baits?: (Point & { hp: number; until: number })[]; tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
     hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
     walls?: (Point & { id: number; owner: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
-    metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
+    favorite?: boolean; legendary?: boolean; talentPower?: number; talentSpeed?: number; metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; updateAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
 
+/** Set for a summoned boss and for the same elemental released with a wave. */
+export function elementalOf(room: DefenseRoom, enemy: DefenseFrame['enemies'][number]): Element | undefined {
+  if (enemy.summon) return enemy.summon.element;
+  const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
+  return enemy.merc || enemy.general || !type ? undefined : waveElementals[type.model];
+}
+
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
 export type FishingOffer = { epoch: number; attempt: number; biteMs: number; zone: number; width: number; segmentMs: number; speeds: number[] };
-export type FishingResult = { attempt: number; caught: boolean; gold: number };
+export type FishingResult = { attempt: number; caught: boolean; gold: number; prize?: 'GOLD' | 'REPAIR' | 'HASTE' | 'BAIT' | 'ORDER' | 'EXCHANGE' };
 export const useFishing = create<{ offer: FishingOffer | null; received: number; result: FishingResult | null; pending: boolean }>(
   () => ({ offer: null, received: 0, result: null, pending: false }));
 export const fishingDuration = (offer: FishingOffer) => offer.speeds.length * offer.segmentMs;

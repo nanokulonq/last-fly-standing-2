@@ -6,7 +6,9 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -132,6 +134,22 @@ class TelegramRoomsTest {
         server.disconnect(peer);
         assertTrue(feed.closed());
         assertEquals(RoomCard.Phase.DEFEAT, feed.latest().phase());
+    }
+
+    @Test void everyClassAndEquippableItemHasAnEmoji() throws Exception {
+        var keys = new HashSet<String>();
+        try (var catalog = RoomCard.class.getResourceAsStream("/lfs-emoji.tsv")) {
+            for (String line : new String(catalog.readAllBytes(), StandardCharsets.UTF_8).lines().toList())
+                keys.addAll(List.of(line.split("\t")[1].split(",")));
+        }
+        for (var type : DefenseItems.Item.class.getPermittedSubclasses())
+            for (Object item : type.getEnumConstants()) {
+                // Free mercenaries are summoned units. They have no contract to equip.
+                if (item == DefenseContent.Element.NONE || item instanceof DefenseMercenaries.Kind unit && unit.cost == 0) continue;
+                assertTrue(keys.contains(((DefenseItems.Item) item).name()), item.toString());
+            }
+        for (var kind : Classes.ALL) assertTrue(keys.contains("CLASS_" + kind.name()), kind.name());
+        for (var kind : DefenseContent.DefenseClass.values()) assertTrue(keys.contains("CLASS_" + kind.name()), kind.name());
     }
 
     @Test void cleanupAddressesAreScopedToTheBotAndSurviveRestart(@TempDir Path temp) {

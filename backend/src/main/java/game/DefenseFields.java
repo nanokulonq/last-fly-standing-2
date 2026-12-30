@@ -25,7 +25,7 @@ final class DefenseFields {
         final Combination type;
         final List<DefenseMap.Knot> route;
         double x, y, distance;
-        int segment, until, stacks, progress, crucibleLevel;
+        int segment, until, stacks, progress, crucibleLevel, slow;
         boolean changed = true;
 
         Field(int team, int id, Combination type, Creep target, DefenseBalance.ComboLevel tier,
@@ -131,12 +131,13 @@ final class DefenseFields {
         for (int i = 0; i < lane.size; i++) {
             Creep c = lane.enemies[i];
             if (c == null || !c.targetable(tick)) continue;
-            boolean ice = false, acid = false;
+            boolean acid = false;
+            int ice = -1;
             Field steam = null;
             for (int j = 0; j < contact.size(); j++) {
                 Field field = contact.get(j);
                 if (field.type == Dual.TIDE) {
-                    if (!ice && field.contains(c)) ice = true;
+                    if (field.slow > ice && field.contains(c)) ice = field.slow;
                 } else if (field.type == Dual.ACID) {
                     if (!acid && field.contains(c)) acid = true;
                 } else if (field.type == Dual.CRUCIBLE) {
@@ -146,7 +147,7 @@ final class DefenseFields {
                     steam = field;
                 }
             }
-            if (acid) {
+            if (acid && !c.warded(tick)) {
                 // The last contact is followed by 180 full ticks of lingering corrosion.
                 if (tick >= c.acidUntil) c.corrosion = 0;
                 if (tick > c.acidUntil - 180) c.acidTicks = 0;
@@ -156,8 +157,10 @@ final class DefenseFields {
                     c.corrosion = Math.min(6, c.corrosion + 1);
                 }
             } else c.acidTicks = 0;
-            if (!ice || c.controlImmune(tick)) c.iceTicks = 0;
-            else if (++c.iceTicks == 101) c.stun(tick, 45);
+            c.iceSlow = Math.max(0, ice);
+            if (ice < 0 || c.controlImmune(tick)) c.iceTicks = 0;
+            else if (++c.iceTicks == 101 && c.freezable(tick) && c.stun(tick, 45))
+                c.freezeReadyAt = c.stunUntil + FREEZE_COOLDOWN_TICKS;
             if (c.steam != null && steam == null) game.burn(c, c.steam.burn, c.steam.owner, Element.FIRE);
             c.steam = steam;
         }
@@ -191,7 +194,7 @@ final class DefenseFields {
         for (int i = 0; i < lane.size; i++) {
             Creep c = lane.enemies[i];
             if (c == null || !c.targetable(game.tick) || !field.contains(c)) continue;
-            c.slow(game.tick, 2);
+            c.slow(game.tick, game.members.get(field.owner).talents.slow(2), field.slow);
             count++;
             double dx = c.x - field.x, dy = c.y - field.y;
             double distance = dx * dx + dy * dy;

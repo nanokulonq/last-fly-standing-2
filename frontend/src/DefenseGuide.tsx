@@ -16,6 +16,7 @@ function Basics({ rules }: { rules: Rules }) {
     [t('Upgrade and aim'), t('Select your tower. Q upgrades it up to level 4, E sells it for 80% of your investment. T switches most towers between shooting the nearest enemy and sticking to the first target in range. Right-click to aim a Railgun or Hydrocannon.')],
     [t('Survive each wave'), t('Waves are endless. Once all enemies have spawned, the next countdown begins when any team clears its wave or 15 seconds pass. Survivors stay on the map.')],
     [t('Economy'), t('Solo defenders keep the full bounty. Teammates split each bounty equally, whoever lands the final hit. Each player earns 2% interest on their own savings and starts training with 100,000 gold.')],
+    [t('Talents'), t('Press Tab or click the tree by the shop. Choose different branches from your teammate, then choose a specialization. The final talent unlocks automatically. Use Q with nothing selected for active talents and Shift+Q for electricity.')],
     [t('Fishing'), t('Click the fishing spot to the right of the exit. Press Space to cast, wait for a bite, then press Space again when the needle is in the target zone. A catch earns gold. Waves keep moving.')],
     [t('Movement and camera'), t('With nothing selected, right-click to fly or hold to steer. Drag with the middle mouse button to pan, scroll to zoom and use the numbered buttons to watch other teams.')],
     [t('Chat'), t('Press Enter to open the chat and Enter again to send. Tab switches between everyone and your team, Esc closes the field and keeps your draft. The history disappears after the match.')],
@@ -84,7 +85,8 @@ function Towers({ rules: { towers, balance } }: { rules: Rules }) {
 
 function Enemies({ rules }: { rules: Rules }) {
   type Model = WaveDefinition['enemyType'];
-  const enemies: Record<Model, [string, string]> = {
+  // Elementals have their own section.
+  const enemies: { [K in Model]?: [string, string] } = {
     ANDREY: ['kirill/andrey-head', t('Walks to the exit and attacks it. No special ability.')],
     TIMUR: ['timur/character_idle', t('Has twice the normal HP for his wave.')],
     MENTOR: ['mentor/character', t('On death, heals allies within one tile for 20% of their maximum HP.')],
@@ -100,9 +102,9 @@ function Enemies({ rules }: { rules: Rules }) {
     RITA: ['td/rita/character', t('Every 10s she throws a beer bottle at the nearest tower. For 5s, towers within 300 units of the splash aim at random enemies and miss 50% of shots. At half HP she screams once for 2s. From that moment she takes half damage and moves 50% faster for 15s.')],
     NIKON_CHEPUKH: ['td/chepukh/character', t('Takes full damage from the front, 35% less from the sides and 75% less from behind. Burning ignores the shell.')],
     ILYA: ['td/ilya/character', t('Three knives circle him. Each blocks one projectile or lightning strike and disappears. Knives do not stop puddles, burning, area damage, the Flamethrower or the Hydrocannon.')],
-    NSVI_ZHABYCH: ['td/zhabych/monk', t('Every 20s he marks the two most expensive towers he has never marked. He skips active marks and their effects. After 5s a beam disables each tower for 6s. Every 10s an invulnerable ghost flies straight to the exit for 3s. All towers in range prioritize it. It deals no damage.')],
+    NSVI_ZHABYCH: ['td/zhabych/monk', t('Every 20s he marks the two most expensive towers he has never marked. He skips active marks and their effects. After 5s a beam disables each tower for 6s. Every 10s an invulnerable ghost flies straight to the exit for 3s. All towers in range prioritize it. It deals no damage. Each launch clears all his debuffs. For 3s he ignores new ones and moves 30% faster.')],
     SAID: ['td/said/character', t('Absorbs the remains of enemies that die within 500 units. Each gives him +10% max HP, heals the same amount and adds 10% damage to the exit and 10% size. Up to 10 times.')],
-    VADIM_UA: ['td/vadim/head', t('Every 3s he launches a drone that flies straight to the exit and deals 1 damage on impact. Every 5s he lays an untargetable egg. After 3s a small Vadim hatches and runs at double speed. Neither gives gold or counts toward the wave.')],
+    VADIM_UA: ['td/vadim/head', t('Every 3s he launches a drone that flies straight to the exit and deals 1 damage on impact. Every 5s he lays an untargetable egg. After 3s a small Vadim hatches and runs at double speed. Neither gives gold or counts toward the wave. Each 10% of max HP he loses clears all his debuffs and speeds him up by 30% for 3s.')],
   };
   return <>
     <p>{t('The enemy’s name tells you its ability. Its element changes the damage it takes. Each arrow means double damage in that direction and half in reverse.')}</p>
@@ -113,8 +115,8 @@ function Enemies({ rules }: { rules: Rules }) {
     </div>
     <p>{t('Other pairs deal normal damage. Physical damage always deals ×1 and neutral damage always deals ×0.5.')}</p>
     <div className="td-guide-grid">
-      {(Object.keys(enemies) as Model[]).map(model =>
-        <Entry key={model} art={'/assets/' + enemies[model][0] + '.svg'} name={t(enemyModels[model])}>{enemies[model][1]}</Entry>)}
+      {(Object.entries(enemies) as [Model, [string, string]][]).map(([model, [art, skill]]) =>
+        <Entry key={model} art={'/assets/' + art + '.svg'} name={t(enemyModels[model])}>{skill}</Entry>)}
     </div>
   </>;
 }
@@ -123,6 +125,7 @@ function Elementals({ rules }: { rules: Rules }) {
   return <>
     <p>{t('Buy an orb from the shop left of the exit. Press Z, X, C, 1, 2 or 3 and click near the door you want the boss to enter through. Only the summoner unlocks the branch, even if a teammate lands the final hit.')}</p>
     <p>{t('Orb prices depend on purchase order. Boss HP scales with the current wave. Summons give no gold and do not count toward clearing the wave.')}</p>
+    <p>{t('Waves can also bring elementals with the same abilities. They give gold like ordinary enemies and must be killed to clear the wave, but do not unlock branches.')}</p>
     <div className="td-guide-grid">
       {categories.map(element => <Entry key={element} name={t(elementals[element].label)}
         art={itemArt(element)} detail={branchName(element)}>

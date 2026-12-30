@@ -30,7 +30,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int TEAMS = 6, TEAM_SIZE = 2, COLUMNS = 3;
     static final int GOAL_HP = 100;
     static final int START_GOLD = 250, TRAINING_GOLD = 100_000;
-    static final int STUN_TICKS = 30, STUN_COOLDOWN_TICKS = 2 * 60;
+    static final int STUN_TICKS = 30, STUN_COOLDOWN_TICKS = 2 * 60, FREEZE_COOLDOWN_TICKS = 3 * 60;
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_PERCENT = 2;
 
@@ -102,6 +102,9 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         }
     }
 
+    /** Towers with a movement slow. Names match the tower IDs used by the editor. */
+    enum Slowing { FROST, SUPERCONDUCTOR, TIDE, CRYOCANNON, STATUE, INSTABILITY, CYCLONE, SYNTHESIZER }
+
     record Tower(String id, String label, Element element, int cost, int range, int damage, double reloadTicks,
                  @JsonInclude(JsonInclude.Include.NON_NULL) Dual dual,
                  @JsonInclude(JsonInclude.Include.NON_NULL) Triple triple) {
@@ -141,12 +144,20 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
         VLAD("Vlad Levchik"), DIMA("Dima"), ANDREY("Andrey"), YARIK("Yarik"), GOTH("Goth girl"),
         ARTHUR("Arthur"), NIKON("Nikon"), VADIM_UA("Vadim UA"), RITA("Rita the Chicken"),
         NIKON_CHEPUKH("Nikon Chepukh"), ILYA("Convict Ilya"), NSVI_ZHABYCH("NSVI Zhabych"),
-        YURA("Nerdy Yura"), SAID("Said");
+        YURA("Nerdy Yura"), SAID("Said"),
+        RAGING_VLAD("Raging Vlad", Element.FIRE), BRUNO("Bruno", Element.ELECTRIC),
+        FROST_ALEXANDER("Frostbitten Alexander", Element.FROST), WATER_TIMUR("Timur the Water Carrier", Element.WATER),
+        COMBINE("Gomselmash Combine", Element.PHYSICAL), GREEDY_MENTOR("Greedy Mentor", Element.NEUTRAL);
 
         private final String baseName;
+        /** The summoned boss whose abilities this model shares. The wave still sets its own damage matchup. */
+        final Element elemental;
 
-        EnemyType(String baseName) {
+        EnemyType(String baseName) { this(baseName, null); }
+
+        EnemyType(String baseName, Element elemental) {
             this.baseName = baseName;
+            this.elemental = elemental;
         }
 
         Enemy enemy(Element element, int number, double speed) {
@@ -164,7 +175,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
                 case FIRE -> "Hot " + baseName;
                 case WATER -> baseName + " the Diver";
             };
-            return new Enemy(name(), label, element, hp, speed, 1, 60);
+            return new Enemy(name(), elemental == null ? label : baseName, element, hp, speed, 1, 60);
         }
     }
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
-import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, towerPrice, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
-import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, stoneInfo } from './DefenseSkills';
+import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, slowLevels, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
+import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, slowLabel, stoneInfo } from './DefenseSkills';
 import { DefenseChat } from './DefenseChat';
 import { DefenseGuide } from './DefenseGuide';
 import { Incoming, MercenaryList, MercenaryPicker, Tapes } from './DefenseMercenaries';
@@ -14,6 +14,8 @@ import { FlyPortrait } from './Classes';
 import { MutationInfo } from './DefenseMutations';
 import { FishingGame } from './FishingGame';
 import './defense.css';
+import { TalentTree, TalentAction } from './DefenseTalentTree';
+import { priceFor, towerRange } from './defenseTalents';
 
 function unlockHint(element: Element) {
   return t`Use the ${branchName(element)} orb and defeat ${t(elementals[element].label)}`;
@@ -206,7 +208,9 @@ function Orb({ element }: { element: Element }) {
 function OrbShop({ room, me, close }: { room: DefenseRoom; me: DefenseRoom['players'][number]; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [contracts, setContracts] = useState(false);
-  const prices = room.rules.balance.orbCosts;
+  const s = room.rules.balance.talents;
+  const discount = me.talents?.branch === 'ECONOMY' ? s.economyOrb : me.talents?.branch === 'MAGIC' ? s.magicOrb : 0;
+  const prices = room.rules.balance.orbCosts.map(cost => Math.round(cost * (100 - discount) / 100));
   const cost = prices[me.orbPurchases];
   useEffect(() => { dialog.current?.showModal(); }, []);
   return <dialog ref={dialog} className="td-shop panel" aria-labelledby="td-shop-title" onCancel={close}
@@ -265,7 +269,23 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const countdown = useDefense(s => s.countdown);
   const [choice, setChoice] = useState<Choice>(null);
   const [aim, setAim] = useState<ItemAim | null>(null);
-  function select(choice: Choice) { setAim(null); setChoice(choice); }
+  const [talents, setTalents] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [hunting, setHunting] = useState(false);
+  const [copy, setCopy] = useState(false);
+  function select(choice: Choice) {
+    setAim(null);
+    setHunting(false);
+    if (!choice || isInspection(choice)) setCopy(false);
+    if (choice && typeof choice === 'object' && !isInspection(choice)) {
+      const live = useDefense.getState().room!;
+      const me = live.players.find(p => p.id === id)!;
+      const stats = live.rules.balance;
+      const range = levelsFor(stats, choice)[me.talents?.freeLevel ? stats.talents.freeLevels : 0].range;
+      choice = { ...choice, range: towerRange(live, id, range) };
+    }
+    setChoice(choice);
+  }
   const [hovered, setHovered] = useState<Combo>();
   const category = typeof choice === 'string' ? choice : null;
   const options = category ? catalog(room.rules.towers, category) : [];
@@ -290,14 +310,29 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const previewId = preview && comboId(preview);
   const selectedId = selected && comboId(selected);
   const balance = room.rules.balance;
+  const s = balance.talents, p = me.talents;
+  const free = copy && !!p?.freeBuilds;
+  const hasSkill = !!p?.ultimate && (p.path === 'CHRONOMANCER' || p.path === 'HUNTER');
+  function skill() {
+    if (!active || !hasSkill || (p?.readyAt ?? 0) > useDefense.getState().tick) return;
+    if (p?.path === 'HUNTER') setHunting(!hunting);
+    else send({ type: 'talent', action: 'activate', epoch: room.epoch });
+  }
+  useEffect(() => { if (p?.ultimate && talents) setSeen(true); }, [p?.ultimate, talents]);
   const describe = (id: Combo) => skillInfo(id, comboLevels(balance, id)[0], balance);
-  const { burnSeconds, floodPercent, bouncePercent } = balance;
+  const { floodPercent, bouncePercent } = balance;
+  const owner = room.players.find(player => player.id === building?.owner)?.talents;
+  const burnSeconds = balance.burnSeconds * (owner?.branch === 'MAGIC' ? 1 + s.burnDuration / 100 : 1);
+  const legendary = building?.legendary;
+  const legendFactor = tower && legendary ? { FIRE: s.firePower, WATER: s.waterPower, ELECTRIC: s.electricPower,
+    FROST: s.frostPower, PHYSICAL: s.gunPower, NEUTRAL: 1 }[tower.element] : 1;
   const levels = tower && levelsFor(balance, tower);
   const current = building && levels?.[building.level - 1];
   const next = building && levels?.[building.level];
   const gold = tower && goldRates(balance, combo ?? tower.element);
+  const slow = tower && slowLevels(balance, combo ?? tower.element);
   const blockedUpgrade = active && tower && next && building && (missingElement(tower, me.unlocked)
-    ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, next.range)
+    ? t('Element locked.') : tower.dual === 'THERMAL' && overlapsThermal(room, me.team, building.cell, towerRange(room, id, next.range))
       ? t('Thermal Shock ranges must not overlap.') : null);
   const viewedArea = active ? area : room.areas.find(a => a.hp > 0);
   const group = viewedArea?.group ?? 0;
@@ -307,15 +342,25 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const waveNumber = room.spawnAt ? room.wave + 1 : room.wave;
   const currentEnemy = group ? room.enemyTypes[enemyKey(waveNumber, group)] : room.enemy;
   const enemy = currentEnemy?.element;
-  const matchup = (element: Element) => element === 'NEUTRAL' ? .5 : !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
+  const baseMatchup = (element: Element) => element === 'NEUTRAL' ? .5 : !enemy || enemy === 'NONE' || element === 'PHYSICAL' ? 1 :
     strongAgainst[element] === enemy ? 2 : strongAgainst[enemy] === element ? .5 : 1;
+  const matchup = (element: Element) => {
+    const base = baseMatchup(element);
+    const factor = owner?.branch === 'MAGIC' && base === 2 ? s.advantage / 100 : base;
+    if (owner?.primary !== element) return factor;
+    return element === 'NEUTRAL' ? s.neutralFactor / 100 : Math.max(1, factor) * (1 + s.primaryPower / 100);
+  };
   const multiplier = tower ? matchup(building?.phase ?? tower.element) : 1;
-  const price = (cost: number) => towerPrice(cost, me.discount);
-  const speed = (building?.weakness?.factor ?? 1) * (building?.injectionUntil ? balance.items.injectionMultiplier : 1);
-  const power = speed * (1 + (building?.resonance ?? 0) / 100);
-  const hotPower = speed * (1 + (building?.fireResonance ?? 0) / 100);
+  const price = (cost: number) => tower && building ? priceFor(s, me, tower, cost, building.level + 1) : cost;
+  const basePower = (building?.weakness?.factor ?? 1) * (building?.injectionUntil ? balance.items.injectionMultiplier : 1);
+  const speed = basePower * (building?.talentSpeed ?? 1);
+  const damage = basePower * (building?.talentPower ?? 1);
+  const power = damage * (1 + (building?.resonance ?? 0) / 100);
+  const hotPower = damage * (1 + (building?.fireResonance ?? 0) / 100);
   const stat = (base: number, factor = power) => base > 0 && base * factor < .01
     ? '<' + formatAmount(.01) : formatAmount(base * factor);
+  const nextPower = owner?.ultimate && owner.path === 'PRODUCTION' && building?.level === s.lowLevel
+    ? power / (1 + s.lowPower / 100) : power;
   const owned = active && building?.owner === id;
   const aiming = owned && building?.direction !== undefined;
   function action(key: 'Q' | 'E' | 'T') {
@@ -336,7 +381,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     if (!item || slot >= itemKeys.length || passive(item) || !active || ended || confirm || fishing || shop || !connected
         || (item === 'STELE' && steleCount >= room.rules.steleLimit)
         || me.lockedContracts?.includes(slot) || me.locked?.includes(item) || (me.cooldowns?.[item] ?? 0) > useDefense.getState().tick) return;
-    setChoice(null);
+    select(null);
     if (untargeted(item)) {
       setAim(null);
       send({ type: 'useItem', epoch: room.epoch, slot, item, team: me.team });
@@ -345,14 +390,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     setAim({ item, slot });
   }
   const controls = useRef({ blocked: false, choice, aim, focus: -1, action, useSlot: activate,
-    setAim, fish: () => setFishing(true), shop: () => setShop(true) });
+    setAim, talents: () => setTalents(true), hunting, skill, hasSkill, free, seen, fish: () => setFishing(true), shop: () => setShop(true) });
+  Object.assign(controls.current, { hunting, skill, hasSkill, free, seen });
   controls.current.useSlot = activate;
   controls.current.aim = aim;
   useEffect(() => {
     if (aim && (me.inventory[aim.slot] !== aim.item || me.lockedContracts?.includes(aim.slot) || me.locked?.includes(aim.item))) setAim(null);
   }, [aim, me]);
   controls.current.action = action;
-  controls.current.blocked = !!(aim && isMercenary(aim.item)) || confirm || shop || fishing || ended || !connected;
+  controls.current.blocked = !!(aim && isMercenary(aim.item)) || confirm || shop || talents || fishing || ended || !connected;
   controls.current.choice = active ? choice : inspected;
   function focus(team: number) {
     if (!active && inspected && inspected.team !== team) select(null);
@@ -361,7 +407,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   useEffect(() => {
     if (confirm || ended || (inspected ? !building : !active)) select(null);
     if (!host || ended) setConfirm(false);
-    if (!active || ended || confirm) { setFishing(false); setShop(false); }
+    if (!active || ended || confirm) { setFishing(false); setShop(false); setTalents(false); }
   }, [active, confirm, ended, host, inspected, building]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
@@ -373,7 +419,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           <div className="td-stat">
             <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s`
               : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
-            {area && <span className="td-life">♥ {area.hp}/{room.rules.goalHp}</span>}
+            {area && <span className="td-life">♥ {area.hp}/{area.maxHp ?? room.rules.goalHp}{!!area.shieldHp && ' 🛡 ' + area.shieldHp}</span>}
           </div>
           {currentEnemy && <span className="td-wave" style={{ color: badgeColor(currentEnemy.element) }}>
             {currentEnemy.element !== 'NONE' && <Emblem element={currentEnemy.element}/>}
@@ -410,16 +456,17 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       <div className="td-left"><nav className="td-map" aria-label={t('Team areas')}>
         {room.areas.map((a, i) => <button key={i} className={i === me.team ? 'mine' : ''} data-alive={a.hp > 0}
           title={t`Team ${i + 1} · ${a.hp} HP`} onClick={() => focus(i)}>
-          {i + 1}<span style={{ width: `${100 * a.hp / room.rules.goalHp}%` }}/>
+          {i + 1}<span style={{ width: `${100 * a.hp / (a.maxHp ?? room.rules.goalHp)}%` }}/>
         </button>)}
       </nav><DefenseChat room={room} id={id} controls={controls}/></div>
       {active || building ? <div className="td-tools">
+        {active && hasSkill && !choice && !aim && <TalentAction me={me} activate={skill} aiming={hunting}/>}
         {active && <GoldMeter player={me}/>}
         {active && <Inventory room={room} me={me} steleCount={steleCount} aim={aim} activate={activate} cancel={() => setAim(null)}/>}
         {building && tower && <div className="td-options td-inspect">
           <div className="td-built">
             <img src={towerArt(combo ?? tower.element, building.level)} alt=""/>
-            <div><strong>{t(tower.label)} · {t`Level ${building.level}`}</strong>
+            <div><strong>{building.legendary ? '♛ ' : building.favorite ? '★ ' : ''}{t(tower.label)} · {t`Level ${building.level}`}</strong>
               {!active && inspected && <small>{t`Team ${inspected.team + 1}`} · {room.players.find(p => p.id === building.owner)?.name}</small>}
               {combo && <small>{requiredElements(tower).map(branchName).join(' + ')}</small>}
               {(tower.triple || requiredElements(tower).some(e => e === 'PHYSICAL' || e === 'NEUTRAL')) && <small style={{ color: badgeColor(tower.element) }}>{t('Damage type')} · {t(elements[tower.element].name)}</small>}
@@ -442,35 +489,49 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 {t('Max pools/s')} {stat(current.attacksPerSecond, speed)}
               </small> : tower.dual === 'THERMAL' && current ? <small>
                 {t('Frost')} {stat(current.damage * multiplier)} · {t('Fire')} {stat(current.damage * matchup('FIRE'), hotPower)} · {t`${stat(current.attacksPerSecond, speed)} attacks/s`}
-              </small> : <small>{t`${stat((current ?? tower).damage * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
-              <small>{t('Attack range')} {(current ?? tower).range}</small>
+              </small> : <small>{t`${stat((legendary && tower.element !== 'NEUTRAL' ? levels![3].damage * legendFactor : (current ?? tower).damage) * multiplier)} damage · ${stat(current?.attacksPerSecond ?? 60 / tower.reloadTicks, speed)} attacks/s`}</small>}
+              <small>{t('Attack range')} {towerRange(room, building.owner, (current ?? tower).range)}</small>
               {combo === 'MINT' && <small>{t`Metal · ${building.metal ?? 0}/10`}</small>}
               {current && 'skillDamage' in current && combo && <>
                 <small>{skillInfo(combo, current, balance, combo === 'SYNTHESIZER' ? speed : power * (combo === 'THERMAL' ? 1 : multiplier), building.level)}</small>
                 {'auraRadius' in current && <small>{auraInfo(current)}</small>}
                 {current.effectRadius > 0 && <small>{t('Effect radius')} {current.effectRadius}</small>}
               </>}
-              {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo(current) : 'burnDamage' in current
-                ? t`${stat(current.burnDamage * multiplier)} burn/s · ${current.burnRadius} radius · ${burnSeconds}s`
-                : !('effectRadius' in current) ? stoneInfo(balance.alchemyGold.neutral[building.level - 1])
-                : tower.element === 'WATER' ? t`Flood · ${floodPercent}% damage · ${current.effectRadius} radius`
+              {current && !('skillDamage' in current) && <small>{'critChance' in current ? gunInfo({ ...current, critChance: owner?.primary === 'PHYSICAL' ? s.physicalCrit : current.critChance }) : 'burnDamage' in current
+                ? t`${stat((legendary ? balance.fire[3].burnDamage * s.burnPower : current.burnDamage) * multiplier)} burn/s · ${legendary ? balance.fire[3].burnRadius : current.burnRadius} radius · ${burnSeconds}s`
+                : !('effectRadius' in current) ? stoneInfo(legendary ? balance.alchemyGold.neutral[3] * s.markPower : balance.alchemyGold.neutral[building.level - 1])
+                : tower.element === 'WATER' ? t`Flood · ${legendary ? s.floodDamage : floodPercent}% damage · ${current.effectRadius} radius`
                 : tower.element === 'FROST' ? t`Frost · ${bouncePercent}% bounce · ${current.effectRadius} radius`
-                : t`Thunderstrike · 30% bounce damage · ${current.effectRadius} bounce radius · 0.5s stun`}</small>}
+                : legendary ? t('Map-wide lightning') : t`Thunderstrike · 30% bounce damage · ${current.effectRadius} bounce radius · 0.5s stun`}</small>}
+              {!combo && !legendary && slow && <small>{slowLabel(tower.element)} · {slow[building.level - 1]}</small>}
+              {legendary && <small>{t('Superweapon')} · {tower.element === 'FIRE' ?
+                t`Death blast · ${s.deathBlast}% max HP · ${s.deathRadius} radius` :
+                tower.element === 'FROST' ? t`${s.frostBounces} bounces · ${s.frostSlow}% slow` :
+                tower.element === 'WATER' ? t`Floods · ${s.floodCount}` :
+                t`Targets · ${tower.element === 'ELECTRIC' ? s.electricTargets : tower.element === 'PHYSICAL' ? s.gunTargets : s.markTargets}`}</small>}
             </div>
             <button aria-label={t('Close')} onClick={() => select(null)}>✕</button>
           </div>
           {owned ? <>
+            {p?.path === 'GUNSMITH' && !building.favorite && <button className="td-designate"
+              onClick={() => send({ type: 'talent', action: 'favorite', target: building.cell, epoch: room.epoch })}>★ {t('Make favorite')}</button>}
+            {p?.path === 'GUNSMITH' && p.ultimate && building.favorite && !combo && !legendary &&
+              <button className="td-designate" disabled={(p.assignments ?? 0) >= s.legendLimit}
+                onClick={() => send({ type: 'talent', action: 'legendary', target: building.cell, epoch: room.epoch })}>♛ {t('Make legendary')}</button>}
+            {p?.coupon && <small>{t('Coupon discount %')} · {s.couponDiscount}%</small>}
             {blockedUpgrade && <small>{blockedUpgrade}</small>}
             {next ? <button disabled={!!blockedUpgrade || me.gold < price(next.cost)} onClick={() => action('Q')}>
               <kbd>Q</kbd><img src={towerArt(combo ?? tower.element, building.level + 1)} alt=""/>
               <span>{t`Upgrade to level ${building.level + 1}`}<small>{'burnRadius' in next
-                ? t`${stat(next.damage * multiplier)} damage · ${stat(next.burnDamage * multiplier)} burn/s`
-                : t`${stat(next.damage * (tower.dual === 'THERMAL' ? 1 : multiplier))} damage · ${next.range} range`}</small>
+                ? t`${stat((legendary ? levels![3].damage * legendFactor : next.damage) * multiplier, nextPower)} damage · ${stat((legendary ? balance.fire[3].burnDamage * s.burnPower : next.burnDamage) * multiplier, nextPower)} burn/s`
+                : t`${stat((legendary && tower.element !== 'NEUTRAL' ? levels![3].damage * legendFactor : next.damage) * (tower.dual === 'THERMAL' ? 1 : multiplier), nextPower)} damage · ${towerRange(room, id, next.range)} range`}</small>
                 <small>{combo === 'MINT' ? t('Max pools/s') + ' ' + stat(next.attacksPerSecond, speed) : t`${stat(next.attacksPerSecond, speed)} attacks/s`}</small>
-                {'critChance' in next && <small>{t`Crit ${next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
+                {'critChance' in next && <small>{t`Crit ${owner?.primary === 'PHYSICAL' ? s.physicalCrit : next.critChance}% ×${formatAmount(next.critPercent / 100)}`}</small>}
                 {combo === 'CRUCIBLE' && 'skillDamage' in next && <small>{t('Pool DPS')} · {stat(next.skillDamage * multiplier)}</small>}
-                {gold && <small>{goldLabel(combo ?? tower.element)} · {gold[building.level]}%</small>}
-                {!combo && tower.element === 'ELECTRIC' && 'effectRadius' in next && <small>{t('Bounce radius')} {next.effectRadius}</small>}
+                {gold && <small>{goldLabel(combo ?? tower.element)} · {legendary ? gold[3] * s.markPower : gold[building.level]}%</small>}
+                {!legendary && !combo && tower.element === 'ELECTRIC' && 'effectRadius' in next && <small>{t('Bounce radius')} {next.effectRadius}</small>}
+                {slow && !legendary && <small>{slowLabel(combo ?? tower.element)} · {slow[building.level]}</small>}
+                {combo === 'HYDROCANNON' && <small>{t('Push distance (map units)')} · {balance.engineerSkills.pushDistance[building.level]}</small>}
                 {combo === 'CRYOCANNON' && <small>{t`Freeze chance · ${freezeChance[building.level]}%`}</small>}
                 {combo === 'FLAMETHROWER' && <small>{t`Napalm · +${balance.engineerSkills.napalmPercent[building.level]}% fire damage per stack`}</small>}
                 {'auraRadius' in next && <small>{t('Elemental Resonance')} +{next.bonusPercent}% · {t('Aura radius')} {next.auraRadius}</small>}</span>
@@ -481,12 +542,15 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                 ? t('First target · until it leaves range') : t('Nearest enemy')}</small></span>
             </button>}
             <button className="td-sell" onClick={() => action('E')}>
-              <kbd>E</kbd><span>{area.fullRefund ? t('Sell (100%)') : t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
+              <kbd>E</kbd><span>{area.fullRefund ? t('Sell (100%)') : p?.branch === 'ECONOMY' ? t`Sell (${s.refund}%)` : t('Sell (80%)')}</span><b>+{t`${formatAmount(building.refund)} gold`}</b>
             </button>
           </> : active ? <small>{t('Only the owner can change this tower.')}</small> :
             building.direction === undefined && combo !== 'MINT' && <small>{t('Targeting')} · {building.targeting === 'FIRST'
               ? t('First target · until it leaves range') : t('Nearest enemy')}</small>}
         </div>}
+        {category && !!p?.freeBuilds && <button className="td-copy" aria-pressed={free} onClick={() => setCopy(!free)}>
+          {t('Use free build')} · {p.freeBuilds} {free && '✓'}</button>}
+        {category && p?.freeLevel && <small>{t('Free levels on first build')} +{s.freeLevels}</small>}
         {category && <div className="td-options td-catalog">
           <div className="td-catalog-list">{options.map((tower, i) => {
             const locked = missingElement(tower, me.unlocked);
@@ -495,7 +559,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             const skill = id && describe(id);
             return <div key={tower.id} onPointerEnter={() => setHovered(id)} onPointerLeave={() => setHovered(undefined)}
               title={locked ? unlockHint(locked) : undefined}>
-              <button disabled={!!locked || me.gold < price(tower.cost)} onClick={() => select(tower)}
+              <button disabled={!!locked || me.gold < (free ? 0 : priceFor(s, me, tower))} onClick={() => select(tower)}
                 onFocus={() => setHovered(id)} onBlur={() => setHovered(undefined)} aria-description={skill}>
                 <kbd>{purchaseKeys[i]}</kbd><img src={towerArt(id ?? category, 1)} alt=""/>
                 <span>{t(tower.label)}
@@ -504,7 +568,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
                   {id && <small>{others.map(e => <span key={e} style={{ color: badgeColor(e) }}>
                     {me.unlocked.includes(e) ? '+ ' : '🔒 '}{branchName(e)} </span>)}</small>}
                 </span>
-                <b>{t`${price(tower.cost)} gold`}</b>
+                <b>{t`${(free ? 0 : priceFor(s, me, tower))} gold`}</b>
               </button>
             </div>;
           })}</div>
@@ -514,16 +578,17 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
               {auraInfo(balance.synthesizer[0])}
             </small> : <small style={{ color: badgeColor(preview.element) }}>
               {t('Damage type')} · {t(elements[preview.element].name)}
-              {preview.element === 'NEUTRAL' && ' ×0.5'}
+              {preview.element === 'NEUTRAL' && ' ×' + (p?.primary === 'NEUTRAL' ? s.neutralFactor / 100 : .5)}
               {preview.dual === 'THERMAL' && ' / ' + t('Fire')}
               {['ACID', 'CRUCIBLE', 'STEAM', 'TIDE', 'STORM', 'CYCLONE', 'ION'].includes(previewId) &&
                 ' · ' + t`${comboLevels(balance, previewId)[0].effectRadius} radius · 3s`}
             </small>}
           </div> : <div className="td-skill-preview">
             <small>{basicInfo(category, balance)}</small>
-            {category === 'NEUTRAL' ? <small>{t('Neutral damage · ×0.5 against all enemies')}</small> :
+            {p?.primary === category ? <small>{t('Absolute Element')} · ×{category === 'NEUTRAL' ? s.neutralFactor / 100 : 1 + s.primaryPower / 100}</small> :
+              category === 'NEUTRAL' ? <small>{t('Neutral damage · ×0.5 against all enemies')}</small> :
               category === 'PHYSICAL' ? <small>{t('Physical damage · ×1 against every element')}</small> :
-              <small>×2 {t(elements[strongAgainst[category]].name)} · ×0.5 {t(elements[categories.find(e => e !== 'PHYSICAL' && e !== 'NEUTRAL' && strongAgainst[e] === category)!].name)}</small>}
+              <small>×{p?.branch === 'MAGIC' ? s.advantage / 100 : 2} {t(elements[strongAgainst[category]].name)} · ×{p?.primary === category ? 1 : .5} {t(elements[categories.find(e => e !== 'PHYSICAL' && e !== 'NEUTRAL' && strongAgainst[e] === category)!].name)}</small>}
           </div>}
         </div>}
         {selected && selectedId && <small>{t(selected.label)} · {describe(selectedId)}</small>}
@@ -532,25 +597,26 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
             title={me.unlocked.includes(e) ? branchName(e) : unlockHint(e)}
             aria-pressed={category === e || !!selected && requiredElements(selected).includes(e)}
             style={{ color: badgeColor(e) }} onClick={() => select(category === e ? null : e)}>
-            {me.unlocked.includes(e) ? !category && <kbd>{elements[e].key}</kbd> :
+            {me.unlocked.includes(e) ? !category && <kbd>{hasSkill && e === 'ELECTRIC' ? '⇧Q' : elements[e].key}</kbd> :
               <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 0 1 8 0v3M8 11v3"/>
               </svg>}<Emblem element={e}/><span>{branchName(e)}</span>
           </button>)}
         </div>}
-        <small>{aim ? itemName(aim.item) + ' · ' + (aim.from ? t('Choose a free cell · RMB to cancel') : aim.item === 'WRENCH' ? t('Choose your tower · RMB to cancel')
+        <small>{hunting ? t('Select an enemy · RMB to cancel') : aim ? itemName(aim.item) + ' · ' + (aim.from ? t('Choose a free cell · RMB to cancel') : aim.item === 'WRENCH' ? t('Choose your tower · RMB to cancel')
           : t('LMB to use · RMB to cancel')) : aiming ? t('Right-click to aim · Esc to deselect') : building ? t('Esc or right-click to deselect') : selected ? t('Click a free cell · Esc or right-click to cancel') : category ? t('Choose a tower · Esc or right-click to cancel') : t('Click a tower to select · Hold RMB to move · Middle-drag to pan · Scroll to zoom')}</small>
       </div> : <div className="td-watch"><strong>{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>
         <small>{t('Click a tower to see its stats')}</small></div>}
     </div></>}
-    {active && !ended && !confirm && !shop && !fishing && (aim && isMercenary(aim.item)
+    {active && !ended && !confirm && !talents && !shop && !fishing && (aim && isMercenary(aim.item)
       ? <MercenaryPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
       : aim?.item === 'HANDS'
       ? <ArenaPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
       : me.offer?.length && !aim && !spinning && <RewardPicker key={me.offer.join()} room={room} me={me}/>)}
     {spinning && me.spin && active && !ended && <ExchangeReel key={me.spin.until} spin={me.spin}/>}
+    {talents && active && !ended && <TalentTree room={room} me={me} close={() => setTalents(false)}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
-    {fishing && active && !ended && <FishingGame room={room} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
+    {fishing && active && !ended && <FishingGame room={room} bonus={p?.branch === 'ADVENTURE' ? s.fishBonus : 0} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}

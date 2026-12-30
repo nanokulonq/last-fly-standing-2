@@ -7,6 +7,7 @@ These documents describe the current agreed behavior and architectural contracts
 | Specification | Scope and when to read |
 | --- | --- |
 | [Tower Defense](tower-defense.md) | Team areas, building, economy, enemy waves, observation, camera and mode-specific protocol. |
+| [TD talents](td-talents.md) | Match progression, specializations, active skills and talent settings. |
 | [TD mercenaries](td-mercenaries.md) | Team fly tapes, contracts, enemy dispatch and mercenary abilities. |
 | [TD wave mutations](td-mutations.md) | Wave-wide draws, enemy effects, area bonuses, forecasts and sparse samples. |
 | [Game loop](game-loop.md) | Room states, round boundaries, outcomes, cutscene clocks and reset obligations. |

@@ -50,6 +50,10 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, items: { ...draft.items, honeyRadius: 0 } })).failed);
   for (const bad of [{ logicChance: 101 }, { steleHp: 0 }, { roadmapHp: 101 }, { cigarSlow: 30.5 }, { wrenchCooldown: null }])
     assert.ok((await save({ ...draft, items: { ...draft.items, ...bad } })).failed);
+  assert.deepEqual([draft.talents.branchWave, draft.talents.pathWave, draft.talents.ultimateWave], [10, 20, 35]);
+  for (const patch of [{ branchWave: 20 }, { goldChance: 51 }, { favoriteLimit: 0 }, { rewindSeconds: 100 }])
+    assert.ok((await save({ ...draft, talents: { ...draft.talents, ...patch } })).failed);
+  draft.talents.branchWave = 1;
   assert.equal(Object.keys(draft.mercenaries).length, 12);
   for (const bad of [{ hpMultiplier: 0 }, { speed: -1 }]) {
     const invalid = structuredClone(draft);
@@ -62,9 +66,12 @@ async function checkTowerBalance() {
   draft.physical[0].range = 412;
   draft.dual.RAILGUN[3].damage = 310000;
   for (const patch of [{ napalmPercent: [1, 2, 3] }, { napalmPercent: [1, 2, 3, 101] }, { napalmMaxStacks: 0 },
-    { napalmSeconds: 61 }, { pushDistance: -1 }, { pushDistance: 1.5 }])
+    { napalmSeconds: 61 }, { pushDistance: 80 }, { pushDistance: [1, 2, 3] }, { pushDistance: [0, 0, 0, -1] }, { pushDistance: [1.5, 2, 3, 4] }])
     assert.ok((await save({ ...draft, engineerSkills: { ...draft.engineerSkills, ...patch } })).failed);
-  draft.engineerSkills = { napalmPercent: [3, 5, 7, 9], napalmMaxStacks: 12, napalmSeconds: 4, pushDistance: 135 };
+  draft.engineerSkills = { napalmPercent: [3, 5, 7, 9], napalmMaxStacks: 12, napalmSeconds: 4, pushDistance: [0, 90, 135, 200] };
+  for (const FROST of [[30, 30, 30], [30, 30, 30, 101], [-1, 30, 30, 30], [30, 30, 30.5, 30], 30, undefined])
+    assert.ok((await save({ ...draft, slowPercent: { ...draft.slowPercent, FROST } })).failed);
+  Object.assign(draft.slowPercent, { FROST: [10, 20, 30, 40], TIDE: [40, 50, 60, 70], STATUE: [0, 5, 10, 15] });
   const invalidGun = structuredClone(draft);
   invalidGun.physical[1].critChance = 101;
   assert.ok((await save(invalidGun)).failed);
@@ -246,11 +253,20 @@ async function checkTowerBalance() {
     admin.send({ type: 'useOrb', epoch: cell.epoch, element: 'PHYSICAL', slot: 0 });
     const combine = await host.wait(c => c.room.frame.enemies.find(e => e.summon?.element === 'PHYSICAL'));
     assert.deepEqual(combine.summon, { owner: admin.id, element: 'PHYSICAL', maxHp: 310 * 4.5 });
+    const talent = { type: 'talent', epoch: cell.epoch, action: 'choose', value: 'DEFENSE' };
+    await rejected(host, talent);
+    await host.wait(c => c.room.wave === 1, 10000);
+    host.send(talent);
+    await admin.wait(c => c.room.players[0].talents?.branch === 'DEFENSE');
+    assert.equal(admin.room.areas[0].maxHp, 125);
+    await rejected(admin, talent);
+    await rejected(host, { ...talent, value: 'GUARDIAN' });
     host.send({ type: 'surrender' });
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
     await host.wait(c => c.room.epoch > cell.epoch);
     assert.equal(host.room.players[0].orbPurchases, 0);
+    assert.equal(host.room.players[0].talents, undefined);
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
@@ -267,6 +283,7 @@ async function checkTowerBalance() {
     await checkAlchemy(editor, original);
     await checkGreedyMentor(editor, original);
     await checkElementalSkills(editor, original);
+    await checkElementalWave(editor, original);
   } finally {
     await balanceRequest(editor, original);
   }
@@ -348,6 +365,42 @@ async function checkElementalSkills(editor, original) {
     return prior && Math.abs(Math.hypot(e.x - prior.x, e.y - prior.y) - 25) < .01;
   })));
   host.send({ type: 'surrender' });
+}
+
+async function checkElementalWave(editor, original) {
+  const models = ['RAGING_VLAD', 'BRUNO', 'FROST_ALEXANDER', 'WATER_TIMUR', 'COMBINE', 'GREEDY_MENTOR'];
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 10000;
+  Object.assign(balance.frost[0], { damage: 1, range: 3000, attacksPerSecond: 5 });
+  balance.slowPercent.FROST = [100, 100, 100, 100];
+  const [first, ...additionalEnemies] = models.map(enemyType => ({ enemyType, element: 'NONE', countPerDoor: 1,
+    speed: 40, spawnIntervalSeconds: 1, hpMultiplier: 1, goldMultiplier: 1 }));
+  const waves = [{ ...first, boss: false, additionalEnemies }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings, { balance, waves });
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'CRYO' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  host.send({ type: 'build', tower: 'FROST_BASIC', team: 0, cell: 2, epoch: host.room.epoch });
+  await host.wait(c => c.room.frame.enemies.length === 12, 20000);
+  assert.deepEqual(models.map((_, i) => host.room.enemyTypes[i ? '1:' + i : 1].model), models);
+  assert.equal(host.room.areas[0].waveSize, 12);
+  const { enemies } = host.room.frame;
+  assert.ok(enemies.every(e => !e.summon && e.wave === 1));
+  const frames = c => c.messages.filter(m => m.type === 'defense');
+  await host.wait(c => c.room.areas[0].swords?.length && c.room.areas[0].portals?.length, 15000);
+  await host.wait(c => frames(c).some(m => m.surges?.length), 15000);
+  await host.wait(c => frames(c).some(m => m.enemies.some(e => e.laserCell === 2)), 15000);
+  // A full slow holds the target in place while it lasts.
+  const samples = frames(host);
+  assert.ok(samples.some((m, i) => i && m.enemies.some(e => {
+    const prior = e.slowed && !e.stunned && !e.frozen && samples[i - 1].enemies.find(p => p.id === e.id && p.slowed);
+    return prior && prior.x === e.x && prior.y === e.y;
+  })));
+  assert.deepEqual(host.room.players[0].unlocked, ['FROST']);
+  await host.close();
 }
 
 async function checkGreedyMentor(editor, original) {
@@ -659,11 +712,13 @@ async function checkZhabych(editor, original) {
   const ghosts = spectator.room.frame.enemies.filter(e => e.ghostUntil);
   assert.equal(ghosts.length, 2);
   assert.ok(ghosts.every(e => e.invulnerable && e.ghostUntil === beamAt - 120));
+  const casters = spectator.room.frame.enemies.filter(e => e.wave === 1 && !e.ghostUntil);
+  assert.ok(casters.length === 2 && casters.every(e => e.warded && e.rushing));
   await spectator.wait(c => c.messages.some(m => m.type === 'defense' &&
     m.shots.some(s => s.cell >= 0 && s.target === ghosts[0].id)));
   await spectator.wait(c => towers(c)[0].disabledUntil);
   assert.deepEqual(towers(spectator).map(t => t.disabledUntil), [beamAt + 360, beamAt + 360]);
-  assert.ok(!spectator.room.frame.enemies.some(e => e.ghostUntil));
+  assert.ok(!spectator.room.frame.enemies.some(e => e.ghostUntil || e.warded || e.rushing));
   await host.close();
   await spectator.close();
 }
@@ -725,15 +780,17 @@ async function checkArthur(editor, original) {
   const { epoch } = host.room;
   const { offer } = host.room.players[0];
   assert.equal(new Set(offer).size, 3);
-  // The roadmap is the one reward that skips the active slots.
-  const item = offer.find(option => option !== 'ROADMAP');
+  // The roadmap skips the active slots. Moved orders and exchanges lock by slot instead of by item.
+  const item = offer.find(option => !['ROADMAP', 'ORDER', 'EXCHANGE'].includes(option)) ?? 'ORDER';
   await rejected(host, { type: 'chooseItem', epoch, item: 'FIRE' });
   host.send({ type: 'chooseItem', epoch, item });
   await host.wait(c => c.room.players[0].inventory[0] === item);
   await rejected(host, { type: 'chooseItem', epoch, item });
   host.send({ type: 'moveItem', epoch, slot: 0, to: 23, item, other: '' });
   await host.wait(c => c.room.players[0].inventory[23] === item);
-  assert.deepEqual(host.room.players[0].locked, [item]);
+  const { locked, lockedContracts } = host.room.players[0];
+  if (item === 'ORDER') assert.deepEqual(lockedContracts, [23]);
+  else assert.deepEqual(locked, [item]);
   await rejected(host, { type: 'useItem', epoch, team: 0, slot: 23, item, x: 100, y: 100 });
   assert.ok(host.room.spawnAt > 0);
   assert.equal(host.room.players[0].gold, 500 - 2 * tower.cost + 40);

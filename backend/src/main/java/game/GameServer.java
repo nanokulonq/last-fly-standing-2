@@ -267,8 +267,13 @@ public class GameServer implements WebSocketHandler {
                 game.reset(p.defenseId, false);
             }
             case "surrender" -> game.surrender(p.defenseId);
+            case "talent" -> {
+                game.talent(p.defenseId, integer(m, "epoch"), m.path("action").asText(),
+                        m.path("value").asText(), m.has("target") ? integer(m, "target") : -1);
+                return;
+            }
             case "build" -> {
-                game.build(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText());
+                game.build(p.defenseId, integer(m, "epoch"), integer(m, "team"), integer(m, "cell"), m.path("tower").asText(), m.path("free").asBoolean(false));
                 return;
             }
             case "upgradeTower" -> {
