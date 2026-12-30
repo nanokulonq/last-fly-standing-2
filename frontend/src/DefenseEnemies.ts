@@ -12,6 +12,7 @@ import { chepukhWalk } from './DefenseChepukh';
 import { ilyaWalk } from './DefenseIlya';
 import { zhabychFlight } from './DefenseZhabych';
 import { yuraWalk } from './DefenseYura';
+import { saidWalk } from './DefenseSaid';
 import type { DefenseWalk } from './defenseWalk.mjs';
 
 type Effects = Pick<DefenseRoom['frame']['enemies'][number],
@@ -214,6 +215,7 @@ function character(root: Container, model: EnemyArt['model'], art: DefenseArt) {
     case 'ILYA': return ilyaWalk(root, art.ilya);
     case 'YURA': return yuraWalk(root, art.yura);
     case 'NSVI_ZHABYCH': return zhabychFlight(root, art.zhabych);
+    case 'SAID': return saidWalk(root, art.said);
     case 'COMBINE': return combine(root, art);
     case 'TIMUR': return walker(root, art.timur);
     case 'NIKON': return nikonFlight(root, art.nikon);
@@ -384,7 +386,7 @@ export class DefenseEnemy extends Container {
     this.stars.scale.set(.77);
   }
 
-  update(time: number, walk: DefenseWalk, hit: boolean, arrival: number, attacking: boolean, flash: number,
+  update(time: number, walk: Pick<DefenseWalk, 'distance' | 'facing' | 'rotation'>, hit: boolean, arrival: number, attacking: boolean, flash: number,
          effects: Effects = {}, tick = 0) {
     const { burning = false, slowed = false, stunned = false } = effects;
     this.frost.visible = slowed;
