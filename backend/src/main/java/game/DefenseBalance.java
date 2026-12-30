@@ -14,7 +14,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                       TripleSkills tripleSkills, List<SynthLevel> synthesizer, List<GunLevel> physical,
                       double armorPercent, List<BasicLevel> neutral, MentorSkills mentorSkills, MintPool mintPool,
                       AlchemyGold alchemyGold, DefenseItems.Settings items, EngineerSkills engineerSkills,
-                      Map<DefenseMercenaries.Kind, DefenseMercenaries.Stats> mercenaries) {
+                      Map<DefenseMercenaries.Kind, DefenseMercenaries.Stats> mercenaries, DefenseTalentSettings talents) {
     static final DefenseBalance DEFAULT = defaults(1.214);
 
     static DefenseBalance defaults(double enemyHpMultiplier) {
@@ -71,7 +71,8 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
                 new MentorSkills(3, 15, 60, 10, DefenseMap.TILE, 1, 5, 3, 15), new MintPool(.5, 10),
                 new AlchemyGold(List.of(50, 100, 150, 200), List.of(5, 5, 5, 5), List.of(50, 50, 50, 50),
                         List.of(10, 10, 10, 10), List.of(20, 20, 20, 20)), DefenseItems.Settings.DEFAULT,
-                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3), DefenseMercenaries.defaults());
+                new EngineerSkills(List.of(2, 4, 6, 8), 20, 5, DefenseMap.TILE / 3), DefenseMercenaries.defaults(),
+                DefenseTalentSettings.DEFAULT);
     }
 
     record EngineerSkills(List<Integer> napalmPercent, int napalmMaxStacks, int napalmSeconds, int pushDistance) {
@@ -216,6 +217,7 @@ record DefenseBalance(int enemyHp, double enemyHpMultiplier, double enemyGold, i
         java.util.Objects.requireNonNull(alchemyGold);
         java.util.Objects.requireNonNull(items);
         java.util.Objects.requireNonNull(engineerSkills);
+        java.util.Objects.requireNonNull(talents);
         physical = List.copyOf(physical);
         neutral = List.copyOf(neutral);
         synthesizer = List.copyOf(synthesizer);

@@ -8,10 +8,11 @@ import {
 import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
 import { t } from './i18n.mjs';
+import { TalentSettings, validateTalents } from './DefenseTalentSettings';
 import { ItemSettings } from './DefenseItems';
 import { goldLabel } from './DefenseSkills';
 
-type Section = 'MERCENARIES' | 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
+type Section = 'TALENTS' | 'MERCENARIES' | 'ITEMS' | 'GENERAL' | 'TOWERS' | 'BOSSES' | 'WAVES';
 
 function MentorSettings({ skills }: { skills: DefenseBalance['mentorSkills'] }) {
   const field = (name: keyof typeof skills, label: string, max: number) =>
@@ -323,7 +324,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
   const [selection, select] = useState<Selection>({ category: initial, id: initial });
   if (!allowed) return null;
 
-  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), MERCENARIES: t('Mercenaries'), WAVES: t('Waves') };
+  const sections = { GENERAL: t('General'), TOWERS: t('Towers'), BOSSES: t('Elementals'), ITEMS: t('Items'), MERCENARIES: t('Mercenaries'), TALENTS: t('Talents'), WAVES: t('Waves') };
   const selected = towers.find(tower => towerId(tower) === selection.id)!;
   function open() {
     setTooLarge(false);
@@ -362,6 +363,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
           const total = Array.from(counts).reduce((sum, input) => sum + input.valueAsNumber, 0);
           counts[0].setCustomValidity(total > maxPerDoor ? t`Maximum ${maxPerDoor} enemies per door across all groups.` : '');
         }
+        validateTalents(event.currentTarget);
         const invalid = event.currentTarget.querySelector<HTMLInputElement>('input:invalid');
         if (invalid) return reveal(invalid);
         const data = new FormData(event.currentTarget);
@@ -374,6 +376,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
         settings.mintPool.durationSeconds = Number(data.get('mintDuration'));
         for (const key of ['napalmMaxStacks', 'napalmSeconds', 'pushDistance'] as const)
           settings.engineerSkills[key] = Number(data.get(key));
+        for (const key of Object.keys(settings.talents) as (keyof DefenseBalance['talents'])[])
+          settings.talents[key] = Number(data.get('talent.' + key));
         for (const key of Object.keys(settings.items) as (keyof DefenseBalance['items'])[])
           settings.items[key] = Number(data.get('item.' + key));
         for (const id of contracts) {
@@ -520,6 +524,7 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
                 </label>)}
               </section>)}
             </div>
+            <div data-section="TALENTS" hidden={section !== 'TALENTS'}><TalentSettings saved={saved.talents}/></div>
             <div data-section="ITEMS" hidden={section !== 'ITEMS'}><ItemSettings saved={saved.items}/></div>
             <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
               <WaveEditor initial={snapshot.waves} onEdit={() => { setSubmitted(false); setTooLarge(false); }}/>

@@ -25,6 +25,12 @@ final class DefenseMap {
 
     static final List<List<Cell>> PATHS = paths();
     static final List<List<Knot>> ROUTES = PATHS.stream().map(DefenseMap::roundTurns).toList();
+    // Last straight section of the shared corridor, after the rounded bend.
+    static double corridor(int route) {
+        List<Knot> knots = ROUTES.get(route);
+        return knots.get(knots.size() - 2).distance();
+    }
+
     static final List<Cell> CELLS = buildCells();
 
     /** Closest point on a route with its distance from the entrance and its gap to the sampled point. */

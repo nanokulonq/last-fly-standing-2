@@ -191,7 +191,7 @@ final class DefenseFields {
         for (int i = 0; i < lane.size; i++) {
             Creep c = lane.enemies[i];
             if (c == null || !c.targetable(game.tick) || !field.contains(c)) continue;
-            c.slow(game.tick, 2);
+            c.slow(game.tick, game.members.get(field.owner).talents.slow(2));
             count++;
             double dx = c.x - field.x, dy = c.y - field.y;
             double distance = dx * dx + dy * dy;

@@ -50,6 +50,10 @@ async function checkTowerBalance() {
   assert.ok((await save({ ...draft, items: { ...draft.items, honeyRadius: 0 } })).failed);
   for (const bad of [{ logicChance: 101 }, { steleHp: 0 }, { roadmapHp: 101 }, { cigarSlow: 30.5 }, { wrenchCooldown: null }])
     assert.ok((await save({ ...draft, items: { ...draft.items, ...bad } })).failed);
+  assert.deepEqual([draft.talents.branchWave, draft.talents.pathWave, draft.talents.ultimateWave], [10, 20, 35]);
+  for (const patch of [{ branchWave: 20 }, { goldChance: 51 }, { favoriteLimit: 0 }, { rewindSeconds: 100 }])
+    assert.ok((await save({ ...draft, talents: { ...draft.talents, ...patch } })).failed);
+  draft.talents.branchWave = 1;
   assert.equal(Object.keys(draft.mercenaries).length, 12);
   for (const bad of [{ hpMultiplier: 0 }, { speed: -1 }]) {
     const invalid = structuredClone(draft);
@@ -246,11 +250,20 @@ async function checkTowerBalance() {
     admin.send({ type: 'useOrb', epoch: cell.epoch, element: 'PHYSICAL', slot: 0 });
     const combine = await host.wait(c => c.room.frame.enemies.find(e => e.summon?.element === 'PHYSICAL'));
     assert.deepEqual(combine.summon, { owner: admin.id, element: 'PHYSICAL', maxHp: 310 * 4.5 });
+    const talent = { type: 'talent', epoch: cell.epoch, action: 'choose', value: 'DEFENSE' };
+    await rejected(host, talent);
+    await host.wait(c => c.room.wave === 1, 10000);
+    host.send(talent);
+    await admin.wait(c => c.room.players[0].talents?.branch === 'DEFENSE');
+    assert.equal(admin.room.areas[0].maxHp, 125);
+    await rejected(admin, talent);
+    await rejected(host, { ...talent, value: 'GUARDIAN' });
     host.send({ type: 'surrender' });
     await host.wait(c => c.room.state === 'DEFEAT');
     host.send({ type: 'start' });
     await host.wait(c => c.room.epoch > cell.epoch);
     assert.equal(host.room.players[0].orbPurchases, 0);
+    assert.equal(host.room.players[0].talents, undefined);
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);

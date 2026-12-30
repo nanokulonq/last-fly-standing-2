@@ -22,7 +22,7 @@ const room: DefenseRoom = {
   ] }],
   rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2, steleLimit: 3,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
-    balance: { mercenaries: Object.fromEntries(contracts.map(id => [id, { speed: 200, hpMultiplier: 3 }])) as DefenseRoom['rules']['balance']['mercenaries'],
+    balance: { talents: {} as DefenseRoom['rules']['balance']['talents'], mercenaries: Object.fromEntries(contracts.map(id => [id, { speed: 200, hpMultiplier: 3 }])) as DefenseRoom['rules']['balance']['mercenaries'],
       enemyHp: 75, enemyHpMultiplier: 1, enemyGold: 2, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
       orbCosts: [100, 200, 300, 400, 500], armorPercent: 1, elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss, PHYSICAL: boss, NEUTRAL: boss },
       mentorSkills: { hits: 3, resistancePercent: 15, capPercent: 60, resistanceSeconds: 10,

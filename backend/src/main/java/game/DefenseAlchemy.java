@@ -9,7 +9,7 @@ final class DefenseAlchemy {
     static final class Credit {
         final int owner;
         final Credit next;
-        int markUntil, markLevel, extracted, layers, feverStart, feverUntil, burnedTicks;
+        int markMultiplier, markUntil, markLevel, extracted, layers, feverStart, feverUntil, burnedTicks;
         int crucibleLevel, burnPercent, statueLevel;
         Turret mint;
         double mintDistance;
@@ -45,7 +45,12 @@ final class DefenseAlchemy {
     }
 
     static void mark(Creep c, int tick, int owner, int level) {
+        mark(c, tick, owner, level, 1);
+    }
+
+    static void mark(Creep c, int tick, int owner, int level, int multiplier) {
         Credit e = credit(c, owner);
+        e.markMultiplier = tick < e.markUntil ? Math.max(e.markMultiplier, multiplier) : multiplier;
         e.markLevel = tick < e.markUntil ? Math.max(e.markLevel, level) : level;
         e.markUntil = tick + 300;
     }
@@ -123,7 +128,7 @@ final class DefenseAlchemy {
         int tick = game.tick;
         var rates = game.alchemyGold();
         for (Credit e = c.credit; e != null; e = e.next) {
-            int percent = tick < e.markUntil ? rates.neutral().get(e.markLevel - 1) : 0;
+            int percent = tick < e.markUntil ? rates.neutral().get(e.markLevel - 1) * e.markMultiplier : 0;
             if (e.tier != null) {
                 e.accrueBurn(game);
                 percent += e.burnPercent;
@@ -142,7 +147,7 @@ final class DefenseAlchemy {
             Cell cell = CELLS.get(i);
             double dx = c.x - cell.x(), dy = c.y - cell.y();
             double d2 = dx * dx + dy * dy;
-            if (d2 > t.type.range() * t.type.range()) continue;
+            if (d2 > t.range() * t.range()) continue;
             Credit e = credit(c, t.owner);
             if (e.mint == null || d2 < e.mintDistance) {
                 e.mint = t;

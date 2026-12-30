@@ -8,7 +8,7 @@ import static game.TowerDefense.*;
 /** Personal equipment and team-local item effects. All deadlines use simulation ticks. */
 final class DefenseItems {
     static final int EQUIPPED = 6;
-    sealed interface Item permits DefenseContent.Element, Reward, DefenseMercenaries.Kind { String name(); }
+    sealed interface Item permits DefenseContent.Element, Reward, DefenseBait.Item, DefenseMercenaries.Kind { String name(); }
     enum Reward implements Item {
         HONEY, COIN, MEDAL, ROD, TORPEDO, HANDS, ORDER, INJECTION, DEPOSITS,
         LOGIC, KEYCLOAK, STELE, ROADMAP, EXCHANGE, PLATING, CIGAR, WRENCH, GEYSERBEAM
@@ -71,6 +71,7 @@ final class DefenseItems {
         final EnumMap<Reward, Integer> cooldowns = new EnumMap<>(Reward.class);
         private final EnumSet<Reward> available = EnumSet.allOf(Reward.class);
         private int pending;
+        int extraChoices;
         List<Reward> offer = List.of();
         Spin spin;
         int platingTicks;
@@ -88,7 +89,8 @@ final class DefenseItems {
 
         // Contracts can have duplicates. Moving one must not lock the others.
         private void lockMoved(int from, int to) {
-            if (slots[from] instanceof DefenseMercenaries.Kind) lockedContracts.add(to);
+            if (slots[from] instanceof DefenseMercenaries.Kind || slots[from] == DefenseBait.Item.BAIT ||
+                    slots[from] == Reward.ORDER || slots[from] == Reward.EXCHANGE) lockedContracts.add(to);
             else {
                 lockedContracts.remove(to);
                 if (slots[from] != null && slots[from] != Reward.ROADMAP) locked.add(slots[from]);
@@ -116,6 +118,23 @@ final class DefenseItems {
         private int free(int start) {
             for (int i = start; i < slots.length; i++) if (slots[i] == null) return i;
             return -1;
+        }
+
+        // Full storage defers delivery without expanding the inventory.
+        final Map<Item, Integer> pendingCatches = new LinkedHashMap<>();
+
+        void deliver() {
+            var entries = pendingCatches.entrySet().iterator();
+            while (entries.hasNext()) {
+                var e = entries.next();
+                int slot;
+                while (e.getValue() > 0 && (slot = free(0)) >= 0) {
+                    slots[slot] = e.getKey();
+                    e.setValue(e.getValue() - 1);
+                }
+                if (e.getValue() > 0) break;
+                entries.remove();
+            }
         }
 
         void exchange(int slot, int tick, int duration, RandomGenerator random) {
@@ -153,7 +172,7 @@ final class DefenseItems {
             if (pending == 0) { offer = List.of(); return; }
             var options = new ArrayList<>(available);
             Collections.shuffle(options, random);
-            offer = List.copyOf(options.subList(0, Math.min(3, options.size())));
+            offer = List.copyOf(options.subList(0, Math.min(3 + extraChoices, options.size())));
         }
     }
 
@@ -172,7 +191,7 @@ final class DefenseItems {
         int speed = honey ? s.honeySpeed : s.torpedoSpeed;
         int impact = tick + Math.max(1, (int) Math.ceil(Math.hypot(m.x - x, m.y - y) * 60 / speed));
         lane.casts.add(new Cast(item, m.id, m.x, m.y, x, y, honey ? s.honeyRadius : s.torpedoRadius,
-                tick, impact, impact + (honey ? s.honeyDuration * 60 : 24)));
+                tick, impact, impact + (honey ? m.talents.slow(s.honeyDuration * 60) : 24)));
         m.items.cooldowns.put(item, tick + (honey ? s.honeyCooldown : s.torpedoCooldown) * 60);
     }
 
@@ -257,7 +276,7 @@ final class DefenseItems {
             for (int i = 0; i < lane.size; i++) {
                 Creep c = lane.enemies[i];
                 if (c != null && c.targetable(game.tick) && cast.covers(c))
-                    game.secondaryHit(team, lane, i, c.maxHp() * s.torpedoDamage / 100, DefenseContent.Element.PHYSICAL, cast.owner,
+                    game.effectHit(team, lane, i, c.maxHp() * s.torpedoDamage / 100, DefenseContent.Element.PHYSICAL, cast.owner,
                             cast.x, cast.y);
             }
             game.resolveShards(team, lane);

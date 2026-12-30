@@ -125,8 +125,8 @@ enum DefenseMutation {
         if (tick < tower.empReadyAt) return;
         if (++tower.charges == 5) {
             tower.charges = 0;
-            tower.disabledUntil = Math.max(tower.disabledUntil, tick + 180);
-            tower.empReadyAt = tick + 480;
+            tower.disable(tick, 180);
+            tower.empReadyAt = tower.disabledUntil + 300;
         }
     }
 

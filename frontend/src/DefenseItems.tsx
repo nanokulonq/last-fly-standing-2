@@ -10,6 +10,7 @@ type Settings = DefenseBalance['items'];
 export function itemName(item: Item) {
   if (isMercenary(item)) return t(mercenaries[item].name);
   switch (item) {
+    case 'BAIT': return t('Combat bait');
     case 'HONEY': return t('Armavir honey jar');
     case 'COIN': return t('Mentor’s coin');
     case 'MEDAL': return t('Goy+ medal');
@@ -34,6 +35,8 @@ export function itemName(item: Item) {
 
 export function itemDescription(item: Item, rules: DefenseRoom['rules']) {
   if (isMercenary(item)) return t(mercenaries[item].skill);
+  const v = rules.balance.talents;
+  if (item === 'BAIT') return t`Draw enemies within ${v.baitRadius} to the bait. ${v.baitHp} HP, lasts ${v.baitSeconds}s.`;
   const s = rules.balance.items;
   switch (item) {
     case 'HONEY': return t`For ${s.honeyDuration}s, slow enemies by ${s.honeySlow}% and increase damage taken by ${s.honeyVulnerability}%. Radius ${s.honeyRadius}. Cooldown ${s.honeyCooldown}s.`;
@@ -60,7 +63,7 @@ export function itemDescription(item: Item, rules: DefenseRoom['rules']) {
 
 export function itemKind(item: Item) {
   if (item === 'ROADMAP') return t('Special item');
-  return passive(item) ? t('Passive item') : isOrb(item) || isMercenary(item) || item === 'ORDER' || item === 'HANDS' || item === 'EXCHANGE'
+  return passive(item) ? t('Passive item') : isOrb(item) || isMercenary(item) || item === 'BAIT' || item === 'ORDER' || item === 'HANDS' || item === 'EXCHANGE'
     ? t('Single use') : t('Active item');
 }
 

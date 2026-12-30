@@ -54,7 +54,7 @@ final class DefenseResonance {
                 double dx = c.x - x, dy = c.y - y;
                 if (dx * dx + dy * dy > radius * radius) continue;
                 switch (phase) {
-                    case FROST -> c.slow(game.tick, 180);
+                    case FROST -> c.slow(game.tick, turret.talents.slow(180));
                     case FIRE -> game.burn(c, tier.burnDamage() * power, turret.owner, phase);
                     case WATER -> {
                         if (c == center) damage += tier.skillDamage() * power;
@@ -64,7 +64,7 @@ final class DefenseResonance {
             }
         }
         Cell origin = CELLS.get(cell);
-        double paid = game.hit(team, lane, target, damage * lane.multiplier(phase, center.type.element()), phase, turret.owner,
+        double paid = game.hit(team, lane, target, damage * turret.talents.affinity(phase, lane.multiplier(phase, center.type.element())), phase, turret.owner,
                 origin.x(), origin.y());
         if (game.shots.size() < TEAMS * CELLS.size())
             game.shots.add(new Shot(team, cell, center.id, x, y, game.tick, paid, links,
