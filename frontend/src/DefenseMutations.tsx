@@ -37,6 +37,46 @@ const mutations = {
 
 export type Mutation = keyof typeof mutations;
 
+// Rules that do not fit the in-match panel.
+const notes: { [K in Mutation]?: () => string } = {
+  KINSHIP: () => t('The bonus lasts until the enemy dies.'),
+  MATRYOSHKA: () => t('Kill the copies to clear the wave. Never appears on waves with Arthur.'),
+  LINK: () => t('Partners enter together through opposite doors. A revival breaks the bond.'),
+  ADAPTATION: () => t('Physical and neutral hits ignore this resistance and break the streak.'),
+  INVERSION: () => t('Physical and neutral damage do not change.'),
+  ESCORT: () => t('One general comes through each door with the first enemies. Kill both to clear the wave. They give no gold.'),
+  WEALTH_TAX: () => t('The step grows to 5,000 gold from wave 20, 10,000 from wave 40 and 25,000 from wave 61.'),
+  FISHING: () => t('Applies to casts made before this wave is cleared.'),
+  SALE: () => t('Multiplies with your personal discount.'),
+  EMPLOYER: () => t('Never appears on boss waves.'),
+};
+
+export function MutationGuide() {
+  const groups = [
+    ['common', t('Common mutations'), 50], ['rare', t('Rare mutations'), 30],
+    ['legendary', t('Legendary mutations'), 10], ['positive', t('Positive mutations'), 10],
+  ] as const;
+  return <>
+    <p>{t('A mutation changes a whole wave and is the same for every team. Waves that can mutate are marked in Defense settings. Each marked wave gets one random mutation, including boss waves.')}</p>
+    <p>{t('The panel in the upper-left corner shows the mutations of the current and next waves, so you can prepare in advance.')}</p>
+    <p>{t('Survivors keep their mutation on later waves. Upside Down, Fishing Day, Sale and Black Friday work on your map from the start of the wave until your team kills all its enemies. Mercenaries and summoned elementals do not mutate.')}</p>
+    <p>{t('First the category is drawn with the chance shown below, then a mutation from it. All mutations in a category are equally likely.')}</p>
+    {groups.map(([kind, title, chance]) => <section key={kind}>
+      <h3>{title} · {chance}%</h3>
+      <div className="td-guide-grid">
+        {(Object.keys(mutations) as Mutation[]).filter(id => mutations[id][0] === kind).map(id => {
+          const [, name, description] = mutations[id];
+          return <article key={id} className="td-guide-mutation" data-kind={kind}>
+            <h4>{name()}</h4>
+            <p>{description(1)}</p>
+            {notes[id] && <p>{notes[id]()}</p>}
+          </article>;
+        })}
+      </div>
+    </section>)}
+  </>;
+}
+
 export function MutationInfo({ id, wave }: { id?: Mutation; wave: number }) {
   const details = id && mutations[id];
   if (!details) return <div className="td-mutation">{t`Wave ${wave}`} · {t('No mutation')}</div>;
