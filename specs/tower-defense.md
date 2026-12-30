@@ -1,6 +1,6 @@
 # Tower Defense
 
-Tower Defense is a separate room type. [GameServer](../backend/src/main/java/game/GameServer.java) shares the authenticated socket, invite codes, connection budgets, host migration, explicit leave and simulation thread with [Classic](multiplayer.md). [TowerDefense](../backend/src/main/java/game/TowerDefense.java) owns the fixed-step simulation. Classic class mechanics, settings, bosses, countdown pauses, binary frames, account statistics and achievements do not apply.
+Tower Defense is a separate room type. [GameServer](../backend/src/main/java/game/GameServer.java) shares the authenticated socket, invite codes, connection budgets, host migration, explicit leave and simulation thread with [Classic](multiplayer.md). [TowerDefense](../backend/src/main/java/game/TowerDefense.java) owns the fixed-step simulation. Classic class mechanics, settings, bosses, countdown pauses, binary frames, account counters and achievements do not apply. Finished regular matches feed separate [Tower Defense lifetime statistics](player-statistics.md#tower-defense-counters).
 
 ## Membership and outcomes
 
@@ -20,7 +20,7 @@ Host restart or lobby entry preserves existing team assignments and seats waitin
 
 ### Match statistics
 
-On defeat or surrender in either mode, freeze one row per defender before releasing offline seats. Everyone in the room can see the table, including spectators who join during results. Preserve eliminated and disconnected defenders, exclude waiting spectators and keep the original results through departures and class changes. The server orders rows by team, then join order. Highlight the local defender and display damage and earnings to at most two decimal places. Clear the table and counters on replay or return to the lobby.
+On defeat or surrender in either mode, freeze one row per defender before releasing offline seats. Everyone in the room can see the table, including spectators who join during results. Preserve eliminated and disconnected defenders, exclude waiting spectators and keep the original results through departures and class changes. The server orders rows by team, then join order. Highlight the local defender and display damage and earnings to at most two decimal places. Clear the table and counters on replay or return to the lobby. [Lifetime statistics](player-statistics.md#tower-defense-counters) are saved separately.
 
 Open the table sorted by damage descending. Clicking **Damage** or **Gold earned** switches to that column in descending order or reverses the current column. Indicate the active direction in the header. Sort locally by unrounded values, preserving server order for ties.
 

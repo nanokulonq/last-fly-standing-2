@@ -59,6 +59,13 @@ try {
     assert.ok(Array.isArray((await response.json()).entries));
   }
   assert.equal((await api('/api/leaderboard?metric=damage%20DESC', again)).status, 400);
+  const defenseBefore = await api('/api/statistics/me?game=TOWER_DEFENSE', again);
+  assert.equal(defenseBefore.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await defenseBefore.json(), { maxWave: 0, totalWaves: 0, damage: 0, gold: 0, catches: 0, matches: 0 });
+  for (const metric of ['maxWave', 'totalWaves', 'damage', 'gold', 'catches', 'matches'])
+    assert.equal((await api(`/api/leaderboard?game=TOWER_DEFENSE&metric=${metric}`, again)).status, 200);
+  for (const path of ['/api/leaderboard?game=TOWER_DEFENSE&metric=deaths', '/api/leaderboard?metric=gold', '/api/leaderboard?game=OTHER', '/api/statistics/me?game=OTHER'])
+    assert.equal((await api(path, again)).status, 400, path);
   for (const fault of ['issuer', 'audience', 'expiry', 'nonce', 'subject', 'signature']) {
     const invalid = await login(`fault-${suffix}`, { pending: '1', fault }); assert.equal(invalid.authenticated, false, fault); assert.match(invalid.location, /authError=telegram/);
   }
@@ -90,6 +97,20 @@ try {
   const ranked = leaders.find(entry => entry.id === again.user.id);
   assert.equal(ranked.username, name); assert.deepEqual(ranked.statistics, saved);
   assert.deepEqual(Object.keys(ranked).sort(), ['id', 'statistics', 'username']);
+  // Leaving alone discards the room, so the running match must be saved first.
+  const defender = new Client(); defender.cookie = again.cookie; await defender.open(); clients.push(defender);
+  defender.send({ type: 'create', game: 'TOWER_DEFENSE' }); await defender.wait(c => c.room);
+  defender.send({ type: 'start' }); await defender.wait(c => c.room.state === 'PLAYING');
+  defender.send({ type: 'leave' });
+  let defense;
+  for (let i = 0; i < 50; i++) {
+    defense = await (await api('/api/statistics/me?game=TOWER_DEFENSE', again)).json();
+    if (defense.matches) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(defense.matches, 1, 'Leaving a solo Tower Defense match saves its result');
+  const defenders = (await (await api('/api/leaderboard?game=TOWER_DEFENSE&metric=matches', again)).json()).entries;
+  assert.deepEqual(defenders.find(entry => entry.id === again.user.id), { id: again.user.id, username: name, statistics: defense });
   const closed = Promise.all([host, duplicate].map(c => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Logout did not close the active session socket')), 5000);
     c.ws.once('close', () => { clearTimeout(timer); resolve(); });

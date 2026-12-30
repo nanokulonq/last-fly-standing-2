@@ -6,7 +6,7 @@ export const statisticValue = (stats, metric) => metric === 'kd' ? killDeathRati
 export function formatStatistic(value, metric, compact = true) {
   return new Intl.NumberFormat(getLanguage() === 'ru' ? 'ru-RU' : 'en-US', {
     notation: compact && value >= 1_000_000 ? 'compact' : 'standard',
-    maximumFractionDigits: metric === 'kd' ? 2 : metric === 'damage' || compact && value >= 1_000_000 ? 1 : 0,
+    maximumFractionDigits: metric === 'kd' ? 2 : metric === 'damage' || metric === 'gold' || compact && value >= 1_000_000 ? 1 : 0,
     minimumFractionDigits: metric === 'kd' ? 2 : 0,
   }).format(value);
 }

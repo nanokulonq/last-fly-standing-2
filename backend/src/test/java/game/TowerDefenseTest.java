@@ -576,6 +576,41 @@ class TowerDefenseTest {
         assertTrue(game.snapshot("ABCDEF").matchResults().isEmpty());
     }
 
+    @Test void completedMatchesReportSurvivedWavesOnceAndSkipTraining() {
+        var saved = new java.util.ArrayList<java.util.List<TowerDefense.AccountResult>>();
+        var content = new DefenseContent(TOWERS, n -> new Wave(FIRST, 1, SPAWN_INTERVAL));
+        var match = new TowerDefense(content, saved::add);
+        for (int i = 1; i <= 3; i++) match.join(i, "Player " + i, 100 + i);
+        match.reset(1, true);
+        match.join(4, "Watching", 104);
+        while (match.wave < 2) match.step();
+        // The third player's area falls during the second wave, the offline seat keeps defending.
+        match.leave(2);
+        match.lanes[1].eliminate();
+        while (match.wave < 3) match.step();
+        assertTrue(saved.isEmpty());
+        match.surrender(1);
+        match.abandon();
+        assertEquals(1, saved.size());
+        var results = saved.getFirst();
+        assertEquals(java.util.List.of(101L, 102L, 103L), results.stream().map(TowerDefense.AccountResult::userId).toList());
+        assertEquals(java.util.List.of(2, 2, 1), results.stream().map(TowerDefense.AccountResult::waves).toList());
+        assertThrows(UnsupportedOperationException.class, results::clear);
+
+        match.reset(1, true);
+        match.leave(1); match.leave(3); match.leave(4);
+        match.abandon();
+        assertEquals(2, saved.size());
+        assertTrue(saved.getLast().stream().allMatch(r -> r.waves() == 0));
+
+        var practice = new TowerDefense(content, saved::add);
+        practice.join(1, "Player", 101);
+        practice.start(1, content, true);
+        practice.surrender(1);
+        assertEquals(1, practice.results().size());
+        assertEquals(2, saved.size());
+    }
+
     @Test void fishingChargesAccumulatePerWaveAndDoubleForSoloPlayers() {
         var quick = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(FIRST, 1, SPAWN_INTERVAL)));
         for (int i = 1; i <= 3; i++) quick.join(i, "Player " + i);

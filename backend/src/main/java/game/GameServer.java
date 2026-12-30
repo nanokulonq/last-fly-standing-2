@@ -505,6 +505,7 @@ public class GameServer implements WebSocketHandler {
             if (room.defense != null) room.defense.leave(p.defenseId); else room.engine.leave(p.id);
             if (room.peers.isEmpty()) {
                 rooms.remove(room.code);
+                if (room.defense != null) room.defense.abandon();
                 if (room.feed != null) room.feed.close();
             } else broadcast(room);
         }
@@ -513,7 +514,10 @@ public class GameServer implements WebSocketHandler {
         Room room = switch (game) {
             case "CLASSIC" -> new Room(new Engine(results -> authDatabase.recordMatch(results)
                     .subscribe(this::progressCommitted, error -> System.err.println("Could not save completed match statistics: " + error))));
-            case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent));
+            case "TOWER_DEFENSE" -> new Room(new TowerDefense(defenseContent, results -> {
+                if (authDatabase != null) authDatabase.recordDefense(results)
+                        .subscribe(null, error -> System.err.println("Could not save completed Tower Defense statistics: " + error));
+            }));
             default -> throw new IllegalArgumentException("Unknown match mode.");
         };
         var musicRandom = new Random(random.nextLong());

@@ -46,6 +46,13 @@ class AuthWeb {
                 && List.of(settings.localAuthority).equals(headers.get(HttpHeaders.HOST)) && !headers.containsHeader("Forwarded")
                 && (forwardedFor == null || forwardedFor.size() == 1 && LOOPBACK_PEERS.contains(forwardedFor.getFirst()));
     }
+    private static boolean defense(ServerRequest request) {
+        return switch (request.queryParam("game").orElse("CLASSIC")) {
+            case "CLASSIC" -> false;
+            case "TOWER_DEFENSE" -> true;
+            default -> throw new AuthFailure(400, "Unknown match mode.");
+        };
+    }
     private Map<String, Object> profile(AuthSession auth, boolean localLoginAvailable) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("user", auth == null ? null : new AuthDatabase.User(auth.userId, auth.username, auth.role));
@@ -68,14 +75,21 @@ class AuthWeb {
                     return database.selectProgress(((AuthSession) request.attributes().get(ATTRIBUTE)).userId, node.path("selected").asText())
                             .flatMap(progress -> ServerResponse.ok().bodyValue(progress));
                 }))
-                .GET("/api/statistics/me", request -> database.statistics(((AuthSession) request.attributes().get(ATTRIBUTE)).userId)
-                        .flatMap(stats -> ServerResponse.ok().bodyValue(stats)))
-                .GET("/api/leaderboard", request -> {
-                    AuthDatabase.StatisticMetric metric;
-                    try { metric = AuthDatabase.StatisticMetric.valueOf(request.queryParam("metric").orElse("maxWave")); }
-                    catch (IllegalArgumentException ex) { return Mono.error(new AuthFailure(400, "Unknown leaderboard metric.")); }
-                    return database.leaderboard(metric).flatMap(entries -> ServerResponse.ok().bodyValue(Map.of("entries", entries)));
-                })
+                .GET("/api/statistics/me", request -> Mono.defer(() -> {
+                    long userId = ((AuthSession) request.attributes().get(ATTRIBUTE)).userId;
+                    Mono<?> statistics = defense(request) ? database.defenseStatistics(userId) : database.statistics(userId);
+                    return statistics.flatMap(stats -> ServerResponse.ok().bodyValue(stats));
+                }))
+                .GET("/api/leaderboard", request -> Mono.defer(() -> {
+                    boolean defense = defense(request);
+                    String metric = request.queryParam("metric").orElse("maxWave");
+                    Mono<? extends List<?>> leaders;
+                    try {
+                        leaders = defense ? database.defenseLeaderboard(AuthDatabase.DefenseMetric.valueOf(metric))
+                                : database.leaderboard(AuthDatabase.StatisticMetric.valueOf(metric));
+                    } catch (IllegalArgumentException ex) { return Mono.error(new AuthFailure(400, "Unknown leaderboard metric.")); }
+                    return leaders.flatMap(entries -> ServerResponse.ok().bodyValue(Map.of("entries", entries)));
+                }))
                 .GET("/api/auth/telegram", request -> Mono.defer(() -> {
                     TelegramLogin.Start start = telegram.start(request.queryParam("room").orElse(null), cookie(request, settings.flowCookieName()),
                             request.queryParam("view").orElse(""), request.queryParam("from").orElse("").equals("telegram"));
