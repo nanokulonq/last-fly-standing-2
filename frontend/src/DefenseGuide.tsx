@@ -18,6 +18,7 @@ function Basics({ rules }: { rules: Rules }) {
     [t('Economy'), t('Solo defenders keep the full bounty. Teammates split each bounty equally, whoever lands the final hit. Each player earns 2% interest on their own savings and starts training with 100,000 gold.')],
     [t('Fishing'), t('Click the fishing spot to the right of the exit. Press Space to cast, wait for a bite, then press Space again when the needle is in the target zone. A catch earns gold. Waves keep moving.')],
     [t('Movement and camera'), t('With nothing selected, right-click to fly or hold to steer. Drag with the middle mouse button to pan, scroll to zoom and use the numbered buttons to watch other teams.')],
+    [t('Chat'), t('Press Enter to open the chat and Enter again to send. Tab switches between everyone and your team, Esc closes the field and keeps your draft. The history disappears after the match.')],
   ];
   return <>
     <div className="td-guide-intro">

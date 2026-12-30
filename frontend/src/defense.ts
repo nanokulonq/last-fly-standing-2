@@ -1,3 +1,4 @@
+import { appendChat, type ChatScope } from './chatLines.mjs';
 import { create } from 'zustand';
 import type { MusicState } from './store';
 import { getLanguage } from './i18n.mjs';
@@ -308,6 +309,15 @@ export const defenseWorld = {
   bounties: [] as (Point & { team: number; label: string; color?: number; until: number })[],
 };
 
+export type ChatLine = { id: number; name: string; team: number; scope: ChatScope; text: string; key: number; at: number };
+/** Lines of the running match only. They live in memory and never outlast it. */
+export const useChat = create<{ lines: ChatLine[] }>(() => ({ lines: [] }));
+export function receiveChat({ epoch, id, name, team, scope, text }: Omit<ChatLine, 'key' | 'at'> & { epoch: number }) {
+  const room = useDefense.getState().room;
+  if (room?.state !== 'PLAYING' || room.epoch !== epoch) return;
+  useChat.setState(s => ({ lines: appendChat(s.lines, { id, name, team, scope, text }, performance.now()) }));
+}
+
 export function receiveDefense(room: DefenseRoom | null) {
   const prior = useDefense.getState().room;
   if (!room || prior?.code !== room.code || room.state === 'PLAYING' && prior?.state !== 'PLAYING')
@@ -319,6 +329,7 @@ export function receiveDefense(room: DefenseRoom | null) {
     defenseWorld.pulses.length = 0;
     defenseWorld.bounties.length = 0;
     useFishing.setState({ offer: null, result: null, pending: false });
+    if (useChat.getState().lines.length) useChat.setState({ lines: [] });
   }
   defenseWorld.zones.clear();
   useDefense.setState({ room, countdown: 0 });

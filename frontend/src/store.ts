@@ -4,7 +4,7 @@ export type { Settings } from './generated/settings.mjs';
 import { create } from 'zustand';
 import { notifyAchievements } from './metaNotices';
 import { leaveConnection } from './leaveConnection.mjs';
-import { receiveDefense, receiveFrame, useBalance, useDefense, useFishing } from './defense';
+import { receiveChat, receiveDefense, receiveFrame, useBalance, useDefense, useFishing } from './defense';
 import { refreshAuth } from './auth';
 import { receiveGameSounds, resetGameSounds } from './gameSounds';
 import { BRUNO_Y, BrunoPhase, FightPhase, decodeFrame, idleFrost, idleKit, idlePickups, idleQueen, idleSymbiote, idleTimurAttacks } from './protocol.mjs';
@@ -208,6 +208,7 @@ export async function connect(code?: string, game: 'CLASSIC' | 'TOWER_DEFENSE' =
     }
     if (message.type === 'music') receiveMusic(message.music);
     if (message.type === 'defense') receiveFrame(message);
+    if (message.type === 'chat') receiveChat(message);
     if (message.type === 'fishing' && message.epoch === useDefense.getState().room?.epoch)
       useFishing.setState({ offer: message, received: performance.now(), result: null, pending: false });
     if (message.type === 'fishingResult' && message.attempt === useFishing.getState().offer?.attempt)

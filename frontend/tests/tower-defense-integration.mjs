@@ -791,6 +791,13 @@ try {
   await rejected(spectator, { ...build, cell: 2 });
   await rejected(spectator, { type: 'team', team: 1 });
   await rejected(host, { type: 'shuffle' });
+  const heard = (client, text) => client.messages.some(m => m.type === 'chat' && m.text === text);
+  host.send({ type: 'chat', epoch, scope: 'TEAM', text: 'team only' });
+  await host.wait(c => heard(c, 'team only'));
+  spectator.send({ type: 'chat', epoch, scope: 'ALL', text: 'to everyone' });
+  await Promise.all([host, guest, spectator].map(c => c.wait(v => heard(v, 'to everyone'))));
+  assert.ok(!heard(guest, 'team only') && !heard(spectator, 'team only'));
+  await rejected(spectator, { type: 'chat', epoch, scope: 'TEAM', text: 'no team' });
   const camera = new DefenseCamera(host.room.rules, host.room.areas.length, 0);
   camera.update({ width: 1600, height: 900 }, .016);
   const movement = new DefenseMovement(camera, 0, epoch, order => host.send(order));
