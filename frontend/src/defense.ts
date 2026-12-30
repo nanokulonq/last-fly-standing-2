@@ -166,6 +166,10 @@ export function isInspection(choice: Choice): choice is Inspection {
 type Tier = { damage: number; cost: number; range: number; attacksPerSecond: number };
 type SkillLevel = Tier & { effectRadius: number };
 export type ComboLevel = SkillLevel & { skillDamage: number; burnDamage: number };
+/** Towers whose slow strength is configured per level. */
+export type Slowing = 'FROST' | 'SUPERCONDUCTOR' | 'TIDE' | 'CRYOCANNON' | 'STATUE' | 'INSTABILITY' | 'CYCLONE' | 'SYNTHESIZER';
+export const slowLevels = (balance: DefenseBalance, tower: Element | Combo): number[] | undefined =>
+  balance.slowPercent[tower as Slowing];
 export type DefenseBalance = {
   talents: TalentValues;
   mercenaries: Record<Mercenary, { speed: number; hpMultiplier: number }>;
@@ -184,7 +188,8 @@ export type DefenseBalance = {
   synthesizer: (ComboLevel & { auraRadius: number; bonusPercent: number })[];
   triple: Record<Triple, ComboLevel[]>;
   mintPool: { intervalSeconds: number; durationSeconds: number };
-  engineerSkills: { napalmPercent: number[]; napalmMaxStacks: number; napalmSeconds: number; pushDistance: number };
+  engineerSkills: { napalmPercent: number[]; napalmMaxStacks: number; napalmSeconds: number; pushDistance: number[] };
+  slowPercent: Record<Slowing, number[]>;
   tripleSkills: { cycloneMaxRate: number; ionBonusPercent: number; ionMaxStacks: number; ionPulseTicks: number };
   dual: Record<Dual, ComboLevel[]>;
   enemyHp: number; enemyHpMultiplier: number; enemyGold: number; interestSeconds: number; burnSeconds: number; floodPercent: number; bouncePercent: number;
@@ -216,7 +221,19 @@ export const enemyModels: Record<WaveDefinition['enemyType'], string> = {
   DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
   VADIM_UA: 'Vadim UA', RITA: 'Rita the Chicken', NIKON_CHEPUKH: 'Nikon Chepukh', ILYA: 'Convict Ilya',
   NSVI_ZHABYCH: 'NSVI Zhabych', YURA: 'Nerdy Yura', SAID: 'Said',
+  RAGING_VLAD: 'Raging Vlad', BRUNO: 'Bruno', FROST_ALEXANDER: 'Frostbitten Alexander',
+  WATER_TIMUR: 'Timur the Water Carrier', COMBINE: 'Gomselmash Combine', GREEDY_MENTOR: 'Greedy Mentor',
 };
+/** Wave models that share the art and abilities of a summoned elemental. */
+export const waveElementals: { [K in EnemyType['model']]?: Element } = {
+  RAGING_VLAD: 'FIRE', BRUNO: 'ELECTRIC', FROST_ALEXANDER: 'FROST',
+  WATER_TIMUR: 'WATER', COMBINE: 'PHYSICAL', GREEDY_MENTOR: 'NEUTRAL',
+};
+/** The suggested damage matchup. Waves have no physical or neutral enemies. */
+export function nativeElement(model: EnemyType['model']): EnemyType['element'] | undefined {
+  const element = waveElementals[model];
+  return element && (element in affinities ? element as Affinity : 'NONE');
+}
 
 export type EnemyGroup = {
   enemyType: EnemyType['model']; element: EnemyType['element'];
@@ -241,11 +258,12 @@ export type DefenseFrame = {
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
     general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
-    driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
+    driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rushing?: boolean; warded?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
-type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH' | 'YURA' | 'SAID';
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH' | 'YURA' | 'SAID'
+    | 'RAGING_VLAD' | 'BRUNO' | 'FROST_ALEXANDER' | 'WATER_TIMUR' | 'COMBINE' | 'GREEDY_MENTOR';
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;
@@ -274,6 +292,13 @@ export type DefenseRoom = {
     favorite?: boolean; legendary?: boolean; talentPower?: number; talentSpeed?: number; metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; updateAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };
+
+/** Set for a summoned boss and for the same elemental released with a wave. */
+export function elementalOf(room: DefenseRoom, enemy: DefenseFrame['enemies'][number]): Element | undefined {
+  if (enemy.summon) return enemy.summon.element;
+  const type = room.enemyTypes[enemyKey(enemy.wave, enemy.group)];
+  return enemy.merc || enemy.general || !type ? undefined : waveElementals[type.model];
+}
 
 /** A server-rolled sweep. Speeds are bar widths per second, one per segment; the needle starts at the left. */
 export type FishingOffer = { epoch: number; attempt: number; biteMs: number; zone: number; width: number; segmentMs: number; speeds: number[] };

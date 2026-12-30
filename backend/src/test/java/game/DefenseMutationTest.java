@@ -86,7 +86,7 @@ class DefenseMutationTest {
         c = lane.enemies[0];
         assertEquals(1500, c.hp);
         assertFalse(c.stun(game.tick, 90));
-        c.slow(game.tick, 120);
+        c.slow(game.tick, 120, 30);
         lane.smokeUntil = game.tick + 120;
         steps(60);
         c.pushBack(game.tick, 10);
@@ -99,7 +99,8 @@ class DefenseMutationTest {
         assertEquals(200, c.hp);
         hit(0, 1);
         assertEquals(399, c.hp);
-        assertEquals(0, c.stunUntil + c.nextBurn);
+        assertEquals(0, c.nextBurn);
+        assertEquals(game.tick, c.stunUntil);
         hit(0, 200);
         assertEquals(199, c.hp);
         start(THICK_HIDE, "ANDREY", 1);

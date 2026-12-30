@@ -3,7 +3,7 @@ import { Application } from 'pixi.js';
 import { DefenseCamera } from './defenseCamera.mjs';
 import { DefenseMovement } from './defenseMovement.mjs';
 import { send, useGame } from './store';
-import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isMercenary, isOrb, defenseWorld, levelsFor, type ItemAim, useDefense, isInspection, type Choice, type DefenseRoom, type Placement, type Point } from './defense';
+import { catalog, missingElement, overlapsThermal, purchaseKeys, categories, elements, fishingSpot, shopSpot, itemKeys, isMercenary, isOrb, defenseWorld, elementalOf, levelsFor, type ItemAim, useDefense, isInspection, type Choice, type DefenseRoom, type Placement, type Point } from './defense';
 import { roadSpot } from './defenseRoad.mjs';
 import { DefenseView } from './DefenseView';
 import { loadDefenseArt, PAD } from './DefenseArt';
@@ -99,11 +99,12 @@ export function mountDefense(host: HTMLDivElement, id: number, controls: Control
     captured = null;
   }
   function hunt(point: Point) {
+    const room = useDefense.getState().room!;
     let target = -1, best = Infinity, center = point;
     for (const e of defenseWorld.current?.enemies ?? []) {
       if (e.team !== team || e.ghostUntil || e.unit === 'EGG' || e.phased || e.hp <= 0) continue;
       const d = Math.hypot(e.x - point.x, e.y - point.y);
-      if (d < best && d <= (e.summon || e.general ? 140 : 80)) {
+      if (d < best && d <= (e.general || elementalOf(room, e) ? 140 : 80)) {
         best = d;
         center = e;
         target = e.id;

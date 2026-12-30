@@ -41,7 +41,7 @@ class DefenseAbilitiesTest {
         assertEquals(end, game.snapshot("ABCDEF").frame().enemies().getFirst().dashUntil());
         game.hit(0, lane, 0, 999, Element.FIRE, 1, 0, 0);
         assertEquals(hp, yura.hp);
-        yura.slow(game.tick, 180);
+        yura.slow(game.tick, 180, 30);
         advance(60);
         assertEquals(start, yura.distance());
         for (int step = 1; step <= 18; step++) {
@@ -108,7 +108,7 @@ class DefenseAbilitiesTest {
         burn(d, d.maxHp() / 2);
         assertEquals(0, game.frame(true).enemies().getFirst().bottleUntil());
         d.stun(game.tick);
-        d.slow(game.tick, 180);
+        d.slow(game.tick, 180, 30);
         d.frozenUntil = game.tick + 180;
         d.acidUntil = game.tick + 180;
         d.corrosion = 2;
@@ -148,8 +148,8 @@ class DefenseAbilitiesTest {
         lane.fields.place(0, 0, Dual.TIDE, d, tiers.get(Dual.TIDE).getFirst(), 1, 1, game.tick);
         for (int i = 0; i < 180; i++) {
             assertFalse(d.stun(game.tick, 90));
-            d.slow(game.tick, 180);
-            DefenseAlchemy.gild(d, game.tick, 1, tiers.get(Dual.STATUE).getFirst(), 1, 1);
+            d.slow(game.tick, 180, 30);
+            DefenseAlchemy.gild(d, game.tick, 1, tiers.get(Dual.STATUE).getFirst(), 1, 1, 5);
             var sample = game.frame(true).enemies().getFirst();
             assertFalse(sample.slowed() || sample.stunned());
             assertEquals(0, sample.gilding());
@@ -168,7 +168,7 @@ class DefenseAbilitiesTest {
         var a = spawn(ARTHUR, 120);
         advance(15);
         a.hp = 1;
-        a.slowUntil = game.tick + 100;
+        a.slow(game.tick, 100, 30);
         burn(a, 200);
         assertEquals(502, game.members.get(1).gold);
         assertEquals(2, game.shots.getLast().bounty());
@@ -265,7 +265,7 @@ class DefenseAbilitiesTest {
 
     @Test void gravePausesTravelAndCannotBeHitOrPaidTwice() {
         var k = spawn(KIRILL, 60);
-        k.slowUntil = game.tick + 100;
+        k.slow(game.tick, 100, 30);
         burn(k, k.hp);
         var grave = game.frame(true).enemies().getFirst();
         assertEquals(0, grave.hp());
@@ -378,7 +378,7 @@ class DefenseAbilitiesTest {
         advance(599);
         double before = y.y;
         y.stunUntil = game.tick + 60;
-        y.slowUntil = game.tick + 120;
+        y.slow(game.tick, 120, 30);
         advance(60);
         assertEquals(before, y.y);
         assertTrue(game.frame(true).enemies().getFirst().driving());

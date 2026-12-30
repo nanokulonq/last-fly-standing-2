@@ -1,6 +1,5 @@
 package game;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
 import java.util.random.RandomGenerator;
@@ -197,7 +196,7 @@ final class TowerDefense {
         }
     }
 
-    record Summon(int owner, Element element, double maxHp, @JsonIgnore double hitLimit) {}
+    record Summon(int owner, Element element, double maxHp) {}
 
     static class Adaptation {
         private final int[] resistance = new int[Element.values().length];
@@ -275,7 +274,11 @@ final class TowerDefense {
         DefenseTalents.Travel travelHistory;
         Rewind timeJump;
         boolean bossWave;
-        int strongSlowUntil, strongSlow, vulnerableUntil, vulnerablePercent, blastUntil, blastOwner;
+        // Any unique owner of these skills: a summoned boss or the same elemental in a wave.
+        final Element elemental;
+        private Slow slows;
+        private int tenthsLost, rushUntil, wardUntil;
+        int vulnerableUntil, vulnerablePercent, blastUntil, blastOwner;
         DefenseChaos.Combo combo;
         DefenseBait bait;
         int baitStrike;
@@ -296,7 +299,7 @@ final class TowerDefense {
         final double bounty;
         double hp;
         int attackAt, segment;
-        int stunUntil, slowUntil, iceTicks, frozenUntil;
+        int stunUntil, slowUntil, iceTicks, iceSlow, frozenUntil, freezeReadyAt;
         private int bottleUntil, screamUntil, fearUntil;
         private boolean retreating;
         private int knives;
@@ -316,7 +319,7 @@ final class TowerDefense {
         // A portal copy pays nothing, never splits, never counts and cannot be copied again.
         boolean echo, carried;
         DefenseAlchemy.Credit credit;
-        int gilding, statueUntil, corrosion, acidTicks, acidUntil;
+        int gilding, gildSlow, statueUntil, corrosion, acidTicks, acidUntil;
         int burnUntil, nextBurn, burnOwner;
         DefenseEngineer.Napalm napalm;
         double burnDamage;
@@ -347,6 +350,7 @@ final class TowerDefense {
             y = route.getFirst().y();
             this.type = type;
             model = abilities && summon == null ? EnemyType.valueOf(type.model()) : null;
+            elemental = summon != null ? summon.element : model == null ? null : model.elemental;
             if (model == EnemyType.VLAD || boss(Element.FIRE)) shieldReadyAt = tick + SHIELD_COOLDOWN;
             if (model == EnemyType.ILYA) knives = 3;
             history = model == EnemyType.ALEXANDER ? new History(tick) : null;
@@ -428,13 +432,15 @@ final class TowerDefense {
             copy.reviveAt = reviveAt;
             copy.bottleUntil = bottleUntil;
             if (dashUntil != 0) copy.dashUntil = -1;
+            // The missing health of a copy is not a loss it can react to.
+            copy.tenthsLost = Math.max(tenthsLost, copy.missingTenths());
             copy.screamUntil = screamUntil;
             copy.knives = knives;
             return copy;
         }
 
-        /** A wave enemy or Arthur's child, but not a summoned boss, Vadim's creation or Zhabych's ghost. */
-        boolean ordinary() { return merc == null && summon == null && unit == null && ghostUntil == 0 && !general; }
+        /** A wave enemy or Arthur's child, but not an elemental, Vadim's creation or Zhabych's ghost. */
+        boolean ordinary() { return merc == null && elemental == null && unit == null && ghostUntil == 0 && !general; }
 
         boolean targetable(int tick) {
             if (ghostUntil != 0) return tick < ghostUntil;
@@ -458,10 +464,30 @@ final class TowerDefense {
             return true;
         }
 
-        boolean controlImmune(int tick) { return mutation == HEAVYWEIGHT || ghostUntil != 0 || tick < bottleUntil; }
+        boolean controlImmune(int tick) {
+            return mutation == HEAVYWEIGHT || ghostUntil != 0 || tick < bottleUntil || warded(tick);
+        }
+
+        /** Rejects every new negative effect, not only control. Damage still applies. */
+        boolean warded(int tick) { return tick < wardUntil; }
+
+        boolean rushing(int tick) { return tick < rushUntil; }
+
+        // Damage follows movement, so the last protected step is on the expiry tick.
+        boolean ignoresAreaSlow(int tick) {
+            return tick <= bottleUntil || tick <= wardUntil || mutation == HEAVYWEIGHT;
+        }
+
+        /** Zhabych sheds everything whenever he releases a ghost. */
+        private void ward(int tick) {
+            clearEffects(tick);
+            wardUntil = rushUntil = tick + 3 * 60;
+        }
+
+        private int missingTenths() { return (int) Math.floor((1 - hp / maxHp()) * 10 + 1e-9); }
 
         void scare(int tick, int duration) {
-            if (ghostUntil == 0 && tick >= bottleUntil) fearUntil = tick + duration;
+            if (ghostUntil == 0 && tick >= bottleUntil && !warded(tick)) fearUntil = tick + duration;
         }
 
         /** Distance walked from the entrance, never beyond the exit. */
@@ -469,8 +495,50 @@ final class TowerDefense {
 
         private double stride() { return Engine.DT * type.speed() / 10; }
 
-        void slow(int tick, int duration) {
-            if (!controlImmune(tick)) slowUntil = Math.max(slowUntil, tick + duration);
+        /** Every strength keeps its own deadline. The strongest active one applies. */
+        void slow(int tick, int duration, int percent) {
+            if (controlImmune(tick)) return;
+            int until = tick + duration;
+            // Combos follow the timer even when the slow itself is disabled in settings.
+            slowUntil = Math.max(slowUntil, until);
+            if (percent == 0) return;
+            // Weaker entries always last longer, so expired ones come first.
+            while (slows != null && slows.until < tick) slows = slows.next;
+            Slow stronger = null, entry = slows;
+            while (entry != null && entry.percent > percent) {
+                if (entry.until >= until) return;
+                stronger = entry;
+                entry = entry.next;
+            }
+            if (entry != null && entry.percent == percent) entry.until = Math.max(entry.until, until);
+            else {
+                entry = new Slow(percent, until, entry);
+                if (stronger == null) slows = entry;
+                else stronger.next = entry;
+            }
+            while (entry.next != null && entry.next.until <= entry.until) entry.next = entry.next.next;
+        }
+
+        /** Percentage of movement speed removed by the strongest personal slow. */
+        double slowPercent(int tick) {
+            Slow entry = slows;
+            while (entry != null && entry.until < tick) entry = entry.next;
+            double ice = iceSlow * Math.min(60, (iceTicks + 19) / 20 * 10) / 60.0;
+            return Math.max(entry == null ? 0 : entry.percent, Math.max(ice, gildSlow));
+        }
+
+        void clearSlows() {
+            slows = null;
+            slowUntil = iceTicks = gilding = gildSlow = 0;
+            for (var entry = credit; entry != null; entry = entry.next) entry.layers = entry.gildSlow = 0;
+        }
+
+        boolean freezable(int tick) { return !controlImmune(tick) && tick >= freezeReadyAt; }
+
+        /** Callers check {@link #freezable}. Elemental Chaos deliberately ignores the cooldown. */
+        void freeze(int tick, int duration) {
+            frozenUntil = Math.max(frozenUntil, tick + duration);
+            freezeReadyAt = Math.max(freezeReadyAt, frozenUntil + FREEZE_COOLDOWN_TICKS);
         }
 
         void stun(int tick) { stun(tick, STUN_TICKS); }
@@ -483,7 +551,7 @@ final class TowerDefense {
         }
 
         boolean boss(Element element) {
-            return summon != null && type.element() == element;
+            return elemental == element;
         }
 
         boolean invulnerable(int tick) {
@@ -529,14 +597,13 @@ final class TowerDefense {
             if (carried) step = DefenseElementals.SURGE_SPEED * Engine.DT / stride();
             // Damage follows movement, so the last boosted step is on the expiry tick.
             else if (tick > bottleUntil) {
-                double speed = Math.min(tick <= slowUntil ? 7 : 10, 10 - Math.min(6, (iceTicks + 19) / 20));
-                speed = Math.min(speed, 10 - .5 * gilding);
-                if (tick <= strongSlowUntil) speed = Math.min(speed, 10 - strongSlow / 10.0);
+                double speed = 10 - slowPercent(tick) / 10;
                 double multiplier = unit != null || driving(tick) ? 2 : tick <= screamUntil ? 1.5 : 1;
                 step = speed * honeySpeed * multiplier;
             }
             if (!carried) step *= doll ? 1.5 : speedFactor;
             if (tick <= drumUntil) step *= 1.5;
+            if (!carried && tick <= rushUntil) step *= 1.3;
             if (unarmored) step *= 2;
             if (diverted && DefenseBait.walk(this, step * stride(), tick)) return;
             retreating = fleeing;
@@ -580,7 +647,7 @@ final class TowerDefense {
         }
 
         void pushBack(int tick, int distance) {
-            if (mutation == HEAVYWEIGHT || is(BUS) || tick < dashUntil) return;
+            if (mutation == HEAVYWEIGHT || is(BUS) || tick < dashUntil || warded(tick)) return;
             double progress = Math.min(route.getLast().distance(), travelTenths / 10.0 * Engine.DT * type.speed());
             travelTenths = Math.round(Math.max(0, progress - distance) * 10 / (Engine.DT * type.speed()));
             segment = 0;
@@ -647,8 +714,6 @@ final class TowerDefense {
             if (tick < frozenUntil) damage *= 2;
             if (tick < acidUntil) damage *= 1 + .05 * corrosion;
             if (tick < screamUntil) damage *= .5;
-            // Each projectile or effect resolves once per victim, after all damage bonuses.
-            if (boss(Element.PHYSICAL)) damage = Math.min(damage, summon.hitLimit);
             return damage;
         }
 
@@ -665,20 +730,22 @@ final class TowerDefense {
                 // Electric hits can apply their stun before resolving damage.
                 dashUntil = tick < stunUntil ? -1 : tick + 60 + DASH_TICKS;
             }
-            if (boss(Element.PHYSICAL)) {
-                // Repeated fractional hits can leave a rounding residue after a full health bar.
-                if (hp < summon.maxHp * 1e-12) hp = 0;
-                return hp <= 0;
-            }
+            // Repeated fractional hits on armor can leave a rounding residue after a full health bar.
+            if (boss(Element.PHYSICAL) && hp < maxHp() * 1e-12) hp = 0;
             if (mutation == SECOND_WIND && !secondWind && hp > 0 && hp < maxHp() * .2) {
                 secondWind = true;
-                clearEffects();
+                clearEffects(tick);
                 hp += maxHp() * .2;
             }
             if (model == EnemyType.RITA && screamUntil == 0 && damage > 0 && hp > 0 && hp <= maxHp() * .5)
                 screamUntil = tick + 15 * 60;
+            if (model == EnemyType.VADIM_UA && unit == null && hp > 0 && missingTenths() > tenthsLost) {
+                tenthsLost = missingTenths();
+                clearEffects(tick);
+                rushUntil = tick + 3 * 60;
+            }
             if (model == EnemyType.DIMA && bottleUntil == 0 && damage > 0 && hp > 0 && hp < maxHp() * .5) {
-                clearEffects();
+                clearEffects(tick);
                 bottleUntil = tick + 3 * 60;
             }
             // A hit in the last second of cooldown schedules the shield for the first ready tick.
@@ -693,23 +760,39 @@ final class TowerDefense {
             hp = 0;
             reviveAt = tick + 3 * 60;
             pushReady = 0;
-            clearEffects();
+            clearEffects(tick);
             return false;
         }
 
-        private void clearEffects() {
+        private void clearEffects(int tick) {
             napalm = null;
             jetTick = -1;
             honeySpeed = 1;
-            gilding = statueUntil = corrosion = acidTicks = acidUntil = 0;
+            statueUntil = corrosion = acidTicks = acidUntil = 0;
             for (var entry = credit; entry != null; entry = entry.next) entry.clearTransient();
-            strongSlowUntil = vulnerableUntil = blastUntil = 0;
+            clearSlows();
+            vulnerableUntil = blastUntil = 0;
             if (combo != null) Arrays.fill(combo.until, 0);
-            fearUntil = frozenUntil = stunUntil = slowUntil = nextBurn = burnUntil = iceTicks = 0;
+            // Cleansing ends control early. The ban on repeating it still runs from that moment.
+            stunUntil = Math.min(stunUntil, tick);
+            freezeReadyAt = Math.min(freezeReadyAt, tick + FREEZE_COOLDOWN_TICKS);
+            fearUntil = frozenUntil = nextBurn = burnUntil = 0;
             thermalUntil = shifts = charge = plasma = cascade = 0;
             shell = null;
             temperature = null;
             steam = null;
+        }
+    }
+
+    private static final class Slow {
+        final int percent;
+        int until;
+        Slow next;
+
+        Slow(int percent, int until, Slow next) {
+            this.percent = percent;
+            this.until = until;
+            this.next = next;
         }
     }
 
@@ -750,6 +833,8 @@ final class TowerDefense {
         final DefenseBeer beer = new DefenseBeer();
         final DefenseElementals elementals = new DefenseElementals();
         final List<Creep> bosses = new ArrayList<>();
+        // Every living frost elemental, summoned or released with a wave.
+        final List<Creep> chillers = new ArrayList<>();
         final List<Creep> splits = new ArrayList<>();
         final List<Creep> launches = new ArrayList<>();
         Creep[] enemies = new Creep[0];
@@ -828,6 +913,7 @@ final class TowerDefense {
                 turret.markedBy = null;
             }
             bosses.clear();
+            chillers.clear();
             mercs.clear();
             casts.clear();
             beer.clear();
@@ -866,6 +952,7 @@ final class TowerDefense {
         // Summons use separate capacity so they can never delay releases or splits.
         void summon(Creep boss) {
             bosses.add(boss);
+            if (boss.boss(Element.FROST)) chillers.add(boss);
             // Preserve all slots already reserved for this wave, including future releases.
             enemies = Arrays.copyOf(enemies, enemies.length + 1);
             enemies[size++] = boss;
@@ -937,6 +1024,7 @@ final class TowerDefense {
                 var creep = new Creep(batch.enemy(), tick, ROUTES.get(route), nextId++, wave, group, bounty, 0, null, route);
                 creep.extra = extra;
                 creep.bossWave = definition.boss();
+                if (creep.boss(Element.FROST)) chillers.add(creep);
                 assign(creep, mutation, random, gold);
                 if (mutation == LINK && route == 1) pair(enemies[size - 1], creep);
                 enemies[size++] = creep;
@@ -986,6 +1074,8 @@ final class TowerDefense {
         this.content = content;
         Arrays.setAll(lanes, i -> new Lane());
     }
+
+    int slowPercent(Slowing tower, int level) { return content.balance().slowPercent().get(tower).get(level - 1); }
 
     DefenseBalance.AlchemyGold alchemyGold() { return content.balance().alchemyGold(); }
 
@@ -1388,7 +1478,7 @@ final class TowerDefense {
         var type = new Enemy(element.name(), element.name(), element, hp, stats.speed(), stats.damage(), 60);
         var route = ROUTES.stream().min(Comparator.comparingDouble(path ->
                 Math.hypot(path.getFirst().x() - x, path.getFirst().y() - y))).orElseThrow();
-        var summon = new Summon(id, element, hp, hp * content.balance().armorPercent() / 100);
+        var summon = new Summon(id, element, hp);
         lane.summon(new Creep(type, tick, route, lane.nextId++, 0, 0, 0, 0, summon, ROUTES.indexOf(route)));
         m.items.slots[slot] = null;
         m.summoned.add(element);
@@ -1725,9 +1815,9 @@ final class TowerDefense {
     }
 
     private static boolean chilled(Lane lane, Cell cell) {
-        for (int i = 0; i < lane.bosses.size(); i++) {
-            Creep c = lane.bosses.get(i);
-            if (!c.boss(Element.FROST)) continue;
+        for (int i = 0; i < lane.chillers.size(); i++) {
+            Creep c = lane.chillers.get(i);
+            if (c.linkUntil != 0) continue;
             double dx = c.x - cell.x(), dy = c.y - cell.y();
             if (dx * dx + dy * dy <= 480 * 480) return true;
         }
@@ -1802,23 +1892,24 @@ final class TowerDefense {
             }
             if (creep.mutation != null) creep.speedFactor = speed(creep, lane, tick);
             if (creep.napalm != null) creep.napalm.expire(tick);
-            creep.honeySpeed = lane.casts.isEmpty() || tick <= creep.bottleUntil || creep.mutation == HEAVYWEIGHT ? 1 :
+            creep.honeySpeed = lane.casts.isEmpty() || creep.ignoresAreaSlow(tick) ? 1 :
                     honeyFactor(lane, creep, tick, 1 - content.balance().items().honeySlow() / 100.0);
-            if (tick <= lane.smokeUntil && tick > creep.bottleUntil && creep.mutation != HEAVYWEIGHT)
+            if (tick <= lane.smokeUntil && !creep.ignoresAreaSlow(tick))
                 creep.honeySpeed *= 1 - content.balance().items().cigarSlow() / 100.0;
             creep.carried = creep.attackAt == 0 && lane.elementals.carries(creep, tick);
-            if (lane.chrono() && !creep.controlImmune(tick) && creep.unit != VadimUnit.DRONE
+            if (lane.chrono() && !creep.controlImmune(tick) && !creep.ignoresAreaSlow(tick) && creep.unit != VadimUnit.DRONE
                     && creep.distance() >= corridor(creep.routeIndex))
                 creep.honeySpeed *= reduce(lane.defender.s.corridorSlow());
             if (!lane.baits.isEmpty() || creep.diverted) DefenseBait.attract(creep, lane, tick);
             creep.advance(tick, lane.walls);
-            if (creep.summon != null) dirty |= lane.elementals.cast(creep, lane, tick, random);
+            if (creep.elemental != null) dirty |= lane.elementals.cast(creep, lane, tick, random);
             if (creep.model == EnemyType.NSVI_ZHABYCH) {
                 int age = tick - creep.spawnedAt;
                 if (age % (20 * 60) == 0) markTowers(lane, creep.id);
                 if (age % (10 * 60) == 0 && lane.occupiedSlots < Lane.CAPACITY) {
                     lane.occupiedSlots++;
                     lane.launches.add(creep.ghost(tick, lane.nextId++));
+                    creep.ward(tick);
                 }
             }
             if (creep.model == EnemyType.RITA && (tick - creep.spawnedAt) % 600 == 0) {
@@ -1968,7 +2059,7 @@ final class TowerDefense {
                 return;
             }
             if (ready) dirty |= lane.elementals.pierce(i, turret.streamDirection, turret.range(), tier.effectRadius());
-            DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready, (int) Math.round(content.balance().engineerSkills().pushDistance()
+            DefenseEngineer.fireLine(this, team, lane, i, turret, tier, ready, (int) Math.round(content.balance().engineerSkills().pushDistance().get(turret.level - 1)
                     * (turret.talents.path == CHRONOMANCER ? boost(turret.talents.s.pushPower()) : 1)));
             resolveShards(team, lane);
             return;
@@ -2135,10 +2226,11 @@ final class TowerDefense {
         List<Link> links = List.of();
         if (triple != null) switch (triple) {
             case INSTABILITY -> {
+                if (creep.warded(tick)) break;
                 if (creep.slowUntil <= tick) creep.cascade = 0;
                 if (creep.cascade == 2 && creep.nextBurn == 0) creep.cascade = 1;
                 stage = ++creep.cascade;
-                if (stage == 1) creep.slow(tick, turret.talents.slow(180));
+                if (stage == 1) creep.slow(tick, turret.talents.slow(180), slowPercent(Slowing.INSTABILITY, turret.level));
                 else if (stage == 2) burn(creep, tier.burnDamage() * power, turret.owner, element);
                 else {
                     creep.cascade = 0;
@@ -2147,21 +2239,26 @@ final class TowerDefense {
                     explode(team, lane, creep, tier, turret.owner, power, true);
                 }
             }
-            case GEYSER -> creep.shell = new Shell(tier.effectRadius(), tier.skillDamage() * power, turret.owner, element);
-            case CYCLONE, ION -> lane.fields.place(team, cell, triple, creep, tier, turret.owner, power, tick);
+            case GEYSER -> {
+                if (!creep.warded(tick))
+                    creep.shell = new Shell(tier.effectRadius(), tier.skillDamage() * power, turret.owner, element);
+            }
+            case CYCLONE -> lane.fields.place(team, cell, triple, creep, tier, turret.owner, power, tick)
+                    .slow = slowPercent(Slowing.CYCLONE, turret.level);
+            case ION -> lane.fields.place(team, cell, triple, creep, tier, turret.owner, power, tick);
         }
         else switch (type) {
             case THERMAL -> {
                 element = turret.hot ? Element.FIRE : Element.FROST;
                 turret.hot = !turret.hot;
-                if (creep.thermalHit(tick, element)) {
+                if (!creep.warded(tick) && creep.thermalHit(tick, element)) {
                     maxHpDamage = creep.maxHp() * tier.skillDamage() / 100;
                     burst = 90;
                 }
             }
             case SUPERCONDUCTOR -> {
-                creep.slow(tick, turret.talents.slow(180));
-                if (++creep.charge == 4) {
+                creep.slow(tick, turret.talents.slow(180), slowPercent(Slowing.SUPERCONDUCTOR, turret.level));
+                if (!creep.warded(tick) && ++creep.charge == 4) {
                     creep.charge = 0;
                     creep.stun(tick, 90);
                     damage += tier.skillDamage();
@@ -2169,7 +2266,7 @@ final class TowerDefense {
                 }
             }
             case PLASMA -> {
-                if (++creep.plasma == 5) {
+                if (!creep.warded(tick) && ++creep.plasma == 5) {
                     creep.plasma = 0;
                     damage += tier.skillDamage();
                     burst = tier.effectRadius();
@@ -2180,7 +2277,8 @@ final class TowerDefense {
                 burst = tier.effectRadius();
                 DefenseAlchemy.igniteArea(this, lane, creep, tier, turret, power);
             }
-            case STATUE -> DefenseAlchemy.gild(creep, tick, turret.owner, tier, power, turret.level);
+            case STATUE -> DefenseAlchemy.gild(creep, tick, turret.owner, tier, power, turret.level,
+                    slowPercent(Slowing.STATUE, turret.level));
             case ELECTROLYSIS -> links = DefenseResonance.chain(this, team, lane, creep, tier.effectRadius(),
                     damage * power, turret);
             case MINT -> {
@@ -2192,7 +2290,9 @@ final class TowerDefense {
                     shots.add(new Shot(team, cell, -1, x, y, tick, 0, List.of(), null, null));
                 return;
             }
-            case TIDE, STORM, STEAM, ACID -> lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick);
+            case TIDE -> lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick)
+                    .slow = slowPercent(Slowing.TIDE, turret.level);
+            case STORM, STEAM, ACID -> lane.fields.place(team, cell, type, creep, tier, turret.owner, power, tick);
         }
         double total = power * (damage * turret.talents.affinity(element, lane.multiplier(element, creep.type.element()))
                 + maxHpDamage / turret.capital);
@@ -2263,11 +2363,8 @@ final class TowerDefense {
     }
 
     private void chill(Creep c, Turret t) {
-        if (!t.legendary()) c.slow(tick, t.talents.slow(180));
-        else if (!c.controlImmune(tick)) {
-            c.strongSlow = t.talents.s.frostSlow();
-            c.strongSlowUntil = tick + 180;
-        }
+        if (t.legendary()) c.slow(tick, 180, t.talents.s.frostSlow());
+        else c.slow(tick, t.talents.slow(180), slowPercent(Slowing.FROST, t.level));
     }
 
     // Stable insertion keeps spawn order on ties without sorting the entire lane.
@@ -2371,16 +2468,18 @@ final class TowerDefense {
                     skills.capPercent(), skills.resistanceSeconds());
             if (damage > 0 && tick >= c.mentor.pulseReadyAt) mentorPulse(team, lane, c, skills);
         }
-        if (!lane.casts.isEmpty())
+        if (!lane.casts.isEmpty() && !c.warded(tick))
             damage *= honeyFactor(lane, c, tick, 1 + content.balance().items().honeyVulnerability() / 100.0);
         if (element == Element.FIRE && c.napalm != null) damage *= 1 + c.napalm.totalPercent / 100.0;
         // The triggering hit uses the previous stacks. Damage reactions may immediately cleanse the new one.
-        if (napalmPercent > 0 && damage > 0) {
+        if (napalmPercent > 0 && damage > 0 && !c.warded(tick)) {
             var skills = content.balance().engineerSkills();
             if (c.napalm == null) c.napalm = new DefenseEngineer.Napalm(skills.napalmMaxStacks());
             c.napalm.add(tick + skills.napalmSeconds() * 60, napalmPercent);
         }
         damage = c.incoming(damage, tick);
+        // Armor resolves each projectile or effect once per victim, after the damage bonuses above.
+        if (c.boss(Element.PHYSICAL)) damage = Math.min(damage, c.maxHp() * content.balance().armorPercent() / 100);
         if (c.mutation != null && damage > 0) {
             damage = mitigate(c, lane, damage, element, tick);
             if (c.mutation == ONE_FOR_ALL) damage = shareDamage(team, lane, c, damage, attacker);
@@ -2404,19 +2503,22 @@ final class TowerDefense {
         boolean dead = c.loseHealth(c.absorb(damage), tick, attacker);
         if (c.is(BUS) && c.hp <= c.maxHp() * .5 + c.maxHp() * 1e-12) c.unarmored = true;
         if (c.is(ZHUKOV)) lane.mercs.shield(lane, c);
-        if (dead && c.mentor != null && c.mentor.jump == null) {
-            var skills = content.balance().mentorSkills();
-            c.mentor.jump = new Rewind(tick, x, y);
-            c.hp = c.maxHp() * skills.revivePercent() / 100;
-            c.travelTenths += skills.jumpTiles() * TILE * 10 / (Engine.DT * c.type.speed());
-            c.locate(tick);
-            dead = false;
-        }
+        if (dead && futureMentees(c)) dead = false;
         if (shell != null && (dead || shatter)) {
             c.shell = null;
             lane.shards.addLast(new Shatter(c, x, y, shell));
         }
         return dead ? kill(team, lane, slot) : 0;
+    }
+
+    private boolean futureMentees(Creep c) {
+        if (c.mentor == null || c.mentor.jump != null) return false;
+        var skills = content.balance().mentorSkills();
+        c.mentor.jump = new Rewind(tick, c.x, c.y);
+        c.hp = c.maxHp() * skills.revivePercent() / 100;
+        c.travelTenths += skills.jumpTiles() * TILE * 10 / (Engine.DT * c.type.speed());
+        c.locate(tick);
+        return true;
     }
 
     // Transfer resolved HP damage once. This isn't another elemental or directional hit.
@@ -2429,7 +2531,7 @@ final class TowerDefense {
             Creep other = lane.enemies[i];
             if (!shares(source, other)) continue;
             Shell shell = other.shell;
-            if (!other.loseHealth(other.absorb(amount), tick, attacker)) continue;
+            if (!other.loseHealth(other.absorb(amount), tick, attacker) || futureMentees(other)) continue;
             if (shell != null) lane.shards.addLast(new Shatter(other, other.x, other.y, shell));
             double paid = kill(team, lane, i);
             if (paid > 0) recordShot(team, other, paid);
@@ -2476,7 +2578,7 @@ final class TowerDefense {
             if (dx * dx + dy * dy > radiusSquared) continue;
             double power = turret.damagePower() * (turret.legendary() ? turret.talents.s.burnPower() : 1);
             burn(c, level.burnDamage() * power, turret.owner, Element.FIRE);
-            if (turret.legendary() && power > 0) {
+            if (turret.legendary() && power > 0 && !c.warded(tick)) {
                 c.blastOwner = turret.owner;
                 c.blastUntil = tick + content.balance().burnSeconds() * 60;
             }
@@ -2494,7 +2596,7 @@ final class TowerDefense {
     }
 
     void burn(Creep c, double base, int owner, Element element) {
-        if (base <= 0) return;
+        if (base <= 0 || c.warded(tick)) return;
         double damage = base * element.multiplier(c.type.element());
         if (c.nextBurn == 0 || damage > c.burnDamage) {
             c.burnOwner = owner;
@@ -2514,7 +2616,7 @@ final class TowerDefense {
             if (partner.linkUntil == 0) {
                 // Keep the reservation and defer rewards and death effects until the pair resolves.
                 creep.hp = 0;
-                creep.clearEffects();
+                creep.clearEffects(tick);
                 creep.linkUntil = tick + 360;
                 return 0;
             }
@@ -2527,6 +2629,7 @@ final class TowerDefense {
             }
         }
         lane.enemies[slot] = null;
+        if (creep.boss(Element.FROST)) lane.chillers.remove(creep);
         if (creep.blastUntil != 0 && creep.blastUntil >= tick) {
             var s = content.balance().talents();
             lane.shards.addLast(new Shatter(creep, creep.x, creep.y,
@@ -2754,6 +2857,8 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int knives,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int absorbed,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean echo,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean rushing,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean warded,
                   @JsonInclude(JsonInclude.Include.NON_NULL) Rewind rewind) {}
     record Link(int target, double x, double y) {}
     record Shot(int team, int cell, int target, double x, double y, int tick,
@@ -2830,12 +2935,13 @@ final class TowerDefense {
                         c.laserCell >= 0 && (tick - c.spawnedAt) % 600 < 30 ? c.laserCell : null,
                         c.unit, c.child != 0, c.wall != null || c.child != 0 && c.attackAt != 0, c.nextBurn != 0,
                         c.napalm == null ? 0 : c.napalm.count,
-                        c.stunUntil > tick, c.strongSlowUntil > tick || c.slowUntil > tick || c.iceTicks > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
+                        c.stunUntil > tick, c.slowPercent(tick + 1) > 0 || c.honeySpeed < 1, c.frozenUntil > tick, c.shell != null,
                         DefenseAlchemy.markCount(c, tick), c.statueUntil > tick, c.gilding, tick < c.acidUntil ? c.corrosion : 0,
                         c.reviveAt, c.invulnerable(tick), c.driving(tick),
                         c.controlImmune(tick) ? c.bottleUntil : 0,
                         tick < c.dashUntil ? c.dashUntil : 0,
                         tick < c.screamUntil ? c.screamUntil : 0, c.ghostUntil, tick < c.fearUntil, c.knives, c.absorbed, c.echo,
+                        c.rushing(tick), c.warded(tick),
                         rewind != null && tick - rewind.tick < 60 ? rewind : null));
             }
         }

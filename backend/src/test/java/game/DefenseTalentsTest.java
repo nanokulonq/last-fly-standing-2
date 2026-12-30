@@ -275,7 +275,7 @@ class DefenseTalentsTest {
         double distance = c.distance();
         steps(360);
         c.hp = 42;
-        c.slow(game.tick, 100);
+        c.slow(game.tick, 100, 30);
         designate(-1, "activate");
         assertEquals(distance, c.distance(), .001);
         assertEquals(42, c.hp);

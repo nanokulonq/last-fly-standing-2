@@ -61,12 +61,11 @@ final class DefenseEngineer {
         }
         if (type == Dual.CRYOCANNON) {
             double x = aim.x, y = aim.y;
-            aim.slow(game.tick, t.talents.slow(180));
+            aim.slow(game.tick, t.talents.slow(180), game.slowPercent(Slowing.CRYOCANNON, t.level));
             double bounty = game.hit(team, lane, target, t.type.damage() * t.damagePower() * t.talents.affinity(Element.PHYSICAL, 1), Element.PHYSICAL, t.owner,
                     origin.x(), origin.y());
-            if (aim.hp > 0 && !aim.controlImmune(game.tick) && (aim.frozenUntil == 0 || game.tick >= aim.frozenUntil + 120)
-                    && game.random.nextInt(100) < FREEZE_CHANCE[level])
-                aim.frozenUntil = game.tick + 180;
+            if (aim.hp > 0 && aim.freezable(game.tick) && game.random.nextInt(100) < FREEZE_CHANCE[level])
+                aim.freeze(game.tick, 180);
             if (game.shots.size() < TEAMS * CELLS.size())
                 game.shots.add(new Shot(team, cell, aim.id, x, y, game.tick, bounty, List.of(), null, null));
             return;
@@ -117,9 +116,11 @@ final class DefenseEngineer {
                 lane.piercing[count++] = (Math.round(along * 1_000_000) << 16) | slot;
                 continue;
             }
-            if (c.jetTick != tick) {
-                if (c.jetTick != tick - 1) c.wetSince = tick;
+            if (c.warded(tick)) c.jetTick = -1;
+            else {
+                if (c.jetTick < tick - 1) c.wetSince = tick;
                 c.jetTick = tick;
+                // A stream with disabled pushback must not hide a stronger one.
                 if (pushDistance > 0 && tick - c.wetSince >= 180 && tick >= c.pushReady) {
                     c.pushBack(tick, pushDistance);
                     c.pushReady = tick + 300;

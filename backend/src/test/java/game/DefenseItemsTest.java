@@ -129,7 +129,7 @@ class DefenseItemsTest {
         player.x = player.targetX = c.x;
         player.y = player.targetY = c.y;
         cast(0, "HONEY", 0, -1, 0);
-        c.slowUntil = game.tick + 180;
+        c.slow(game.tick, 180, 30);
         double before = c.y;
         game.step();
         assertEquals(.28, c.y - before, 1e-8);

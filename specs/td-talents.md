@@ -40,7 +40,7 @@ Magic Academy discounts orbs, extends burns and timed slows and improves favorab
 - **Element Lord → Elemental Chaos.** Each unlocked element adds damage. Discount dual towers. [Chaos](../backend/src/main/java/game/DefenseChaos.java) tracks recent damage types from this owner's towers separately on each enemy. When enough distinct elements qualify, the last hit triggers a reaction and starts that victim's cooldown. Reaction hits do not build further reactions.
 - **Specialist → Absolute Element.** Each locked element adds damage. Single-element towers shoot faster. The owner permanently selects one unlocked primary. Matching elemental damage loses its disadvantage and gains a multiplier. Physical gains the damage multiplier and a Machine Gun critical chance override. Neutral replaces its usual damage factor.
 
-Fire ignites the blast area with the saved fourth-tier fire burn and deals a fraction of each victim's own maximum HP. Water pushes enemies back along their routes. Frost freezes nearby enemies. Electricity chains across the area for a multiple of the triggering hit. Physical temporarily increases all incoming damage. Neutral pays an immediate personal bonus based on the enemy's bounty once per reaction.
+Fire ignites the blast area with the saved fourth-tier fire burn and deals a fraction of each victim's own maximum HP. Water pushes enemies back along their routes. Frost freezes nearby enemies, ignoring the [freeze ban](tower-defense.md#control-effects). Electricity chains across the area for a multiple of the triggering hit. Physical temporarily increases all incoming damage. Neutral pays an immediate personal bonus based on the enemy's bounty once per reaction.
 
 ## Defense
 
