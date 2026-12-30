@@ -258,6 +258,7 @@ async function checkTowerBalance() {
     await checkArthur(editor, original);
     await checkVadim(editor, original);
     await checkRita(editor, original);
+    await checkYura(editor, original);
     await checkZhabych(editor, original);
     await checkNikon(editor, original);
     await checkTriples(editor, original);
@@ -579,6 +580,38 @@ async function checkRita(editor, original) {
   assert.equal(spectator.room.frame.enemies[0].screamUntil, cry);
   await host.close();
   await spectator.close();
+}
+
+async function checkYura(editor, original) {
+  const balance = structuredClone(original.balance);
+  balance.enemyHp = 100;
+  balance.floodPercent = 0;
+  Object.assign(balance.water[0], { damage: 75, range: 450, attacksPerSecond: 4 });
+  const waves = [{ ...original.waves[0], enemyType: 'YURA', element: 'NONE', countPerDoor: 1, speed: 120 }];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const host = await open();
+  host.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await host.wait(c => c.room);
+  host.send({ type: 'class', class: 'AQUARIUS' });
+  host.send({ type: 'start', training: true });
+  await host.wait(c => c.room.state === 'PLAYING');
+  const { cells, paths } = host.room.rules;
+  const door = paths[0][0];
+  const cell = cells.findIndex(p => Math.hypot(p.x - door.x, p.y - door.y) < 300);
+  host.send({ type: 'build', tower: 'WATER_BASIC', team: 0, cell, epoch: host.room.epoch });
+  const sample = m => m.type === 'defense' && m.enemies.find(e => e.route === 0);
+  const held = await host.wait(c => c.messages.map(sample).find(e => e?.dashUntil));
+  assert.equal(held.hp, 25);
+  const spectator = await join(host);
+  const joined = spectator.room.frame.enemies.find(e => e.route === 0);
+  assert.equal(joined.dashUntil, held.dashUntil);
+  assert.ok(joined.invulnerable);
+  const dash = await host.wait(c => c.messages.map(sample).find(e => e?.dashUntil && e.y > held.y + 100));
+  assert.ok(dash.invulnerable);
+  assert.equal(dash.hp, 25);
+  await host.wait(c => c.messages.some(m => m.tick >= held.dashUntil && sample(m) && !sample(m).invulnerable && !sample(m).dashUntil));
+  await spectator.close();
+  await host.close();
 }
 
 async function checkZhabych(editor, original) {

@@ -213,7 +213,7 @@ export const enemyModels: Record<WaveDefinition['enemyType'], string> = {
   ANDREY: 'Andrey', MENTOR: 'Mentor', ALEXANDER: 'Alexander', KIRILL: 'Kirill', VLAD: 'Vlad Levchik',
   DIMA: 'Dima', TIMUR: 'Timur', YARIK: 'Yarik', GOTH: 'Goth girl', ARTHUR: 'Arthur', NIKON: 'Nikon',
   VADIM_UA: 'Vadim UA', RITA: 'Rita the Chicken', NIKON_CHEPUKH: 'Nikon Chepukh', ILYA: 'Convict Ilya',
-  NSVI_ZHABYCH: 'NSVI Zhabych',
+  NSVI_ZHABYCH: 'NSVI Zhabych', YURA: 'Nerdy Yura',
 };
 
 export type EnemyGroup = {
@@ -239,11 +239,11 @@ export type DefenseFrame = {
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
     general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
-    driving?: boolean; scared?: boolean; bottleUntil?: number; screamUntil?: number; knives?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
+    driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; ghostUntil?: number; echo?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
     critical?: boolean; phase?: Element; shardRadius?: number; stage?: number; hot?: boolean; burst?: number; links?: (Point & { target: number })[]; floodRadius?: number; healRadius?: number })[];
 };
-type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH';
+type EnemyType = { model: 'TIMUR' | 'MENTOR' | 'ALEXANDER' | 'KIRILL' | 'VLAD' | 'DIMA' | 'ANDREY' | 'YARIK' | 'GOTH' | 'ARTHUR' | 'NIKON' | 'VADIM_UA' | 'RITA' | 'NIKON_CHEPUKH' | 'ILYA' | 'NSVI_ZHABYCH' | 'YURA';
   label: string; element: keyof typeof enemyElements; hp: number };
 export type DefenseRoom = {
   music: MusicState | null;

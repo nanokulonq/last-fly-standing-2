@@ -91,6 +91,7 @@ function Enemies({ rules }: { rules: Rules }) {
     ALEXANDER: ['alexander/character', t('At 10% HP or less, rewinds his position and HP by 5s if he had more HP then. Can undo a lethal hit. Takes 20s to charge, including at spawn.')],
     VLAD: ['vlad/character', t(elementals.FIRE.skill)],
     DIMA: ['kirill/dima-head', t('The first time he survives a hit below half HP, he clears all debuffs. For 3s he moves 50% faster and ignores stuns, freezes and slows.')],
+    YURA: ['td/yura/character', t('The first time a hit leaves him alive below 30% HP, he stops for 1s, then dashes 5 tiles forward. He takes no damage until the dash ends. A stun cancels both the dash and the protection.')],
     YARIK: ['kirill/yaroslav-driver', t('Every 10s he drives at double speed for 3s. Slows and stuns still work.')],
     GOTH: ['vlad/goth/character', t('Regenerates 7% of her maximum HP every second.')],
     ARTHUR: ['td/arthur/head', t('Splits into three small Arthurs on death. Each has half his max HP. Kill all three to clear the wave. They give no gold.')],

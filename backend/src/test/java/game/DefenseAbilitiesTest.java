@@ -31,6 +31,78 @@ class DefenseAbilitiesTest {
         game.step();
     }
 
+    @Test void yuraHoldsForASecondThenDashesFiveTilesThroughTurnsUnderProtection() {
+        var yura = spawn(YURA, 137);
+        burn(yura, yura.maxHp() * .7);
+        assertFalse(yura.invulnerable(game.tick));
+        burn(yura, 1);
+        double start = yura.distance(), hp = yura.hp;
+        int end = game.tick + 78;
+        assertEquals(end, game.snapshot("ABCDEF").frame().enemies().getFirst().dashUntil());
+        game.hit(0, lane, 0, 999, Element.FIRE, 1, 0, 0);
+        assertEquals(hp, yura.hp);
+        yura.slow(game.tick, 180);
+        advance(60);
+        assertEquals(start, yura.distance());
+        for (int step = 1; step <= 18; step++) {
+            assertTrue(yura.invulnerable(game.tick));
+            // Damage on the arrival tick resolves after the final movement step.
+            if (step < 18) burn(yura, 999);
+            else game.step();
+            assertEquals(start + 5.0 * DefenseMap.TILE * step / 18, yura.distance(), 1e-8);
+        }
+        var point = DefenseMap.along(yura.route, start + 5 * DefenseMap.TILE);
+        assertEquals(point.x(), yura.x, 1e-8);
+        assertEquals(point.y(), yura.y, 1e-8);
+        assertEquals(hp, yura.hp);
+        assertEquals(yura.maxHp() - hp, game.members.get(1).damageDealt, 1e-8);
+        var sample = game.frame(true).enemies().getFirst();
+        assertFalse(sample.invulnerable());
+        assertEquals(0, sample.dashUntil());
+        assertEquals(end, game.tick);
+        assertTrue(yura.applyDamage(hp, game.tick));
+    }
+
+    @Test void stunSpendsYurasAbilityDuringEitherPhaseOrOnTheTriggeringHit() {
+        for (int elapsed : new int[]{0, 30, 69}) {
+            var yura = spawn(YURA, 60);
+            if (elapsed == 0) yura.stun(game.tick);
+            yura.applyDamage(yura.maxHp() * .8, game.tick);
+            advance(elapsed);
+            if (elapsed > 0) {
+                assertTrue(yura.invulnerable(game.tick));
+                yura.stun(game.tick);
+            }
+            double stop = yura.distance(), hp = yura.hp;
+            var sample = game.frame(false).enemies().getFirst();
+            assertTrue(sample.stunned());
+            assertFalse(sample.invulnerable());
+            assertEquals(0, sample.dashUntil());
+            yura.applyDamage(1, game.tick);
+            assertEquals(hp - 1, yura.hp);
+            advance(STUN_TICKS);
+            assertEquals(stop, yura.distance());
+            advance(80);
+            assertEquals(stop + 80, yura.distance(), 1e-8);
+            yura.hp = yura.maxHp();
+            yura.applyDamage(yura.maxHp() * .8, game.tick);
+            assertFalse(yura.invulnerable(game.tick));
+        }
+    }
+
+    @Test void lethalHitSkipsYurasAbilityAndStelesStopTheDash() {
+        var yura = spawn(YURA, 120);
+        var other = lane.enemies[1];
+        assertTrue(other.applyDamage(other.hp, game.tick));
+        assertFalse(other.invulnerable(game.tick));
+        var wall = DefenseItems.Stele.place(lane, 1, yura.x, yura.y + 400, 10);
+        burn(yura, yura.maxHp() * .8);
+        advance(66);
+        assertSame(wall, yura.wall);
+        assertEquals(400 - DefenseItems.Stele.STANDOFF, yura.distance(), 1e-8);
+        assertFalse(yura.invulnerable(game.tick));
+    }
+
     @Test void dimaCleansesOnceOnlyBelowHalfHealthEvenWhenBurnTriggersIt() {
         var d = spawn(DIMA, 60);
         burn(d, d.maxHp() / 2);
