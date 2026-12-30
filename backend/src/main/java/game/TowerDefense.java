@@ -1058,6 +1058,24 @@ final class TowerDefense {
         if (state == Engine.State.PLAYING) defeat();
     }
 
+    /** Checks one chat line for relaying. Nothing is stored. Returns null once the match it was written for is over. */
+    Chat chat(int id, int epoch, String scope, String text) {
+        Member m = members.get(id);
+        if (state != Engine.State.PLAYING || this.epoch != epoch || m == null) return null;
+        // Control and bidirectional override characters could disguise the sender or break the line.
+        String line = text.replaceAll("[\\p{Cc}\\s\\u202A-\\u202E\\u2066-\\u2069]+", " ").strip();
+        boolean team = scope.equals("TEAM");
+        if (line.isEmpty() || line.length() > CHAT_LENGTH || !team && !scope.equals("ALL") || team && m.team < 0)
+            throw new IllegalArgumentException("Invalid message or settings.");
+        return new Chat("chat", epoch, m.id, m.name, m.team, scope, line);
+    }
+
+    /** Whether a member receives the line. Eliminated defenders keep their team channel. */
+    boolean hears(int id, Chat line) {
+        Member m = members.get(id);
+        return m != null && (line.scope.equals("ALL") || m.team == line.team);
+    }
+
     boolean active(Member m) {
         return m != null && m.team >= 0 && lanes[m.team].hp > 0;
     }
@@ -2502,6 +2520,8 @@ final class TowerDefense {
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseFields.Zone> zones,
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Jet> jets,
                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseElementals.Surge> surges) {}
+    static final int CHAT_LENGTH = 200;
+    record Chat(String type, int epoch, int id, String name, int team, String scope, String text) {}
     record AccountResult(long userId, int waves, double damage, double gold, int catches) {}
     record MatchStats(int id, String name, int team, double damageDealt, double goldEarned, int catches, int fishingChances) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,

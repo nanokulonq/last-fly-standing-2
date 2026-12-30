@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Configuration
 public class GameServer implements WebSocketHandler {
+    static final long CHAT_INTERVAL = 500_000_000L;
     final AuthDatabase authDatabase;
     final ObjectMapper json = new ObjectMapper();
     final Map<String, Room> rooms = new HashMap<>();
@@ -47,6 +48,7 @@ public class GameServer implements WebSocketHandler {
         PendingDefenseSettings settings;
         int defenseId; // Stable across reconnects. Both peer maps remain keyed by socket ID.
         int id, messages, binaryVersion = 1; long window = System.nanoTime(), connected = System.nanoTime(), lastSeen = connected;
+        long nextChat = connected;
         Room room; Sinks.Many<Object> output = Sinks.many().unicast().onBackpressureBuffer(new ArrayBlockingQueue<>(32));
         volatile boolean closed;
         void send(Object value) {
@@ -330,6 +332,17 @@ public class GameServer implements WebSocketHandler {
             case "fishHook" -> {
                 if (!m.path("elapsed").isNumber()) throw new IllegalArgumentException("Invalid message or settings.");
                 p.send(json.writeValueAsString(game.hook(p.defenseId, integer(m, "attempt"), m.path("elapsed").doubleValue(), System.nanoTime())));
+                return;
+            }
+            case "chat" -> {
+                TowerDefense.Chat line = game.chat(p.defenseId, integer(m, "epoch"), m.path("scope").asText(), m.path("text").asText());
+                if (line == null) return;
+                // Every line fans out to the room, so the pace keeps the bounded output queues clear.
+                long now = System.nanoTime();
+                if (now - p.nextChat < 0) throw new IllegalArgumentException("You are sending messages too quickly.");
+                p.nextChat = now + CHAT_INTERVAL;
+                String text = json.writeValueAsString(line);
+                for (Peer peer : p.room.peers.values()) if (game.hears(peer.defenseId, line)) peer.send(text);
                 return;
             }
             case "move" -> {
