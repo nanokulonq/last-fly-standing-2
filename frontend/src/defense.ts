@@ -224,7 +224,7 @@ export type DefenseRoom = {
   matchResults?: { id: number; name: string; team: number; damageDealt: number; goldEarned: number;
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
-    goalHp: number; teamSize: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
+    goalHp: number; teamSize: number; steleLimit: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
@@ -234,7 +234,7 @@ export type DefenseRoom = {
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];
     swords?: (Point & { cell: number; hits: number; start: number })[];
     portals?: (Point & { radius: number; start: number; until: number; souls?: number })[];
-    walls?: (Point & { id: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
+    walls?: (Point & { id: number; owner: number; hp: number; maxHp: number })[]; towers: { cell: number; type: string; level: number; owner: number; refund: number;
     metal?: number; targeting?: 'FIRST'; direction?: number; phase?: Element; phaseUntil?: number; resonance?: number; fireResonance?: number;
     injectionUntil?: number; logicUntil?: number; movedAt?: number; disabledUntil?: number; empCharges?: number; beamAt?: number; weakness?: { stacks: number; factor: number; until: number } }[] }[];
 };

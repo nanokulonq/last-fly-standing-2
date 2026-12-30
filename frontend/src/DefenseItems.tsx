@@ -31,7 +31,8 @@ export function itemName(item: Item) {
   }
 }
 
-export function itemDescription(item: Item, s: Settings) {
+export function itemDescription(item: Item, rules: DefenseRoom['rules']) {
+  const s = rules.balance.items;
   switch (item) {
     case 'HONEY': return t`For ${s.honeyDuration}s, slow enemies by ${s.honeySlow}% and increase damage taken by ${s.honeyVulnerability}%. Radius ${s.honeyRadius}. Cooldown ${s.honeyCooldown}s.`;
     case 'COIN': return t`Multiply interest payments by ${s.coinMultiplier}.`;
@@ -44,10 +45,10 @@ export function itemDescription(item: Item, s: Settings) {
     case 'DEPOSITS': return t`Pause interest payments. Towers and upgrades cost ${s.discount}% less.`;
     case 'LOGIC': return t`For ${s.logicDuration}s, each shot of your tower deals ×${s.logicMultiplier} damage with a ${s.logicChance}% chance and none otherwise. Cooldown ${s.logicCooldown}s.`;
     case 'KEYCLOAK': return t`Lock the shared doors. They take no damage for ${s.keycloakDuration}s. Cooldown ${s.keycloakCooldown}s.`;
-    case 'STELE': return t`Block an empty stretch of road. Enemies must destroy the stele to pass. ${s.steleHp} HP. Cooldown ${s.steleCooldown}s.`;
-    case 'ROADMAP': return t`Only one player per team can equip this for the rest of the match. Caps door HP at ${s.roadmapHp} once and multiplies the team's kill rewards by ${s.roadmapMultiplier}.`;
+    case 'STELE': return t`Block the road until enemies destroy the stele. Up to ${rules.steleLimit} per player at a time. ${s.steleHp} HP. Cooldown ${s.steleCooldown}s.`;
+    case 'ROADMAP': return t`Only one player per team can equip this for the rest of the match. Caps door HP at ${s.roadmapHp} even after repairs and multiplies the team's kill rewards by ${s.roadmapMultiplier}.`;
     case 'EXCHANGE': return t('Spin the reel and swap this item for a random unclaimed reward in your backpack.');
-    case 'PLATING': return t`Restore ${s.platingHp} HP to the shared doors every ${s.platingInterval}s.`;
+    case 'PLATING': return t`Restore ${s.platingHp} HP to the shared doors every ${s.platingInterval}s. With a 1C roadmap equipped, repairs stop at ${s.roadmapHp} HP.`;
     case 'CIGAR': return t`Fill your map with smoke. All enemies on it are slowed by ${s.cigarSlow}% for ${s.cigarDuration}s. Cooldown ${s.cigarCooldown}s.`;
     case 'WRENCH': return t`Move your tower to a free cell with all its upgrades. Cooldown ${s.wrenchCooldown}s.`;
     case 'GEYSERBEAM': return t`Scare enemies within ${s.geyserbeamRadius}. They run back for ${s.geyserbeamDuration}s. Cooldown ${s.geyserbeamCooldown}s.`;
@@ -66,7 +67,7 @@ function teamHasRoadmap(room: DefenseRoom, team: number) {
   return room.players.some(p => p.team === team && p.inventory.slice(0, 3).includes('ROADMAP'));
 }
 
-export function Inventory({ room, me, aim, cancel, activate }: Props & { activate: (slot: number) => void }) {
+export function Inventory({ room, me, steleCount, aim, cancel, activate }: Props & { steleCount: number; activate: (slot: number) => void }) {
   const drag = useRef<{ slot: number; item: Item } | null>(null);
   const [over, setOver] = useState(-1);
   const [hover, setHover] = useState(-1);
@@ -85,10 +86,11 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
     }
     const key = itemKeys[i];
     const locked = item && me.locked?.includes(item);
+    const atLimit = item === 'STELE' && steleCount >= room.rules.steleLimit;
     const cooldown = item ? Math.ceil(((me.cooldowns?.[item] ?? 0) - tick) / 60) : 0;
     const label = item ? itemName(item) : t('Empty slot');
     return <button key={i} aria-label={(key || t('Backpack') + ' ' + (i - 2)) + ' · ' + label}
-      aria-pressed={aim?.slot === i} data-over={over === i} data-locked={!!locked} draggable={!!item && !fixed}
+      aria-pressed={aim?.slot === i} data-over={over === i} data-locked={!!locked || atLimit} draggable={!!item && !fixed}
       onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)} onFocus={() => setHover(i)} onBlur={() => setHover(-1)}
       onDragStart={e => {
         if (!item || fixed) return;
@@ -111,7 +113,8 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
       onClick={() => { if (key) activate(i); }}>
       {item ? <img draggable={false} src={itemArt(item)} alt=""/> : secret ? <i>?</i> : <span/>}
       {key && <kbd>{key}</kbd>}
-      {key && (locked || cooldown > 0) && <b>{locked ? '⌛' : cooldown}</b>}
+      {key && (locked || cooldown > 0 ? <b>{locked ? '⌛' : cooldown}</b>
+        : item === 'STELE' && <b>{steleCount}/{room.rules.steleLimit}</b>)}
     </button>;
   }
   return <div className="td-inventory">
@@ -123,7 +126,7 @@ export function Inventory({ room, me, aim, cancel, activate }: Props & { activat
     </div>
     {hovered && hovered !== spinning && !drag.current && <div role="tooltip" className="td-item-tip">
       <strong>{itemName(hovered)} · {itemKind(hovered)}</strong>
-      {itemDescription(hovered, room.rules.balance.items)}
+      {itemDescription(hovered, room.rules)}
       {hovered === 'ROADMAP' ? hover >= 3 && <em>{roadmapActive ? t('Your team already has a 1C roadmap equipped.')
         : t('Drag to Z, X or C to apply. This cannot be undone.')}</em>
         : hover >= 3 ? <em>{t('In backpack · Equip to use next wave.')}</em>
@@ -146,7 +149,7 @@ export function RewardPicker({ room, me }: Pick<Props, 'room' | 'me'>) {
         onClick={() => send({ type: 'chooseItem', item, epoch: room.epoch })}>
         <img src={itemArt(item)} alt=""/><span>{itemKind(item)}</span><strong>{itemName(item)}</strong>
         <small>{item === 'ROADMAP' && teamHasRoadmap(room, me.team) ? t('Your team already has a 1C roadmap equipped.')
-          : itemDescription(item, room.rules.balance.items)}</small>
+          : itemDescription(item, room.rules)}</small>
       </button>)}</div>
     </>}
   </section>;

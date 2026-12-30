@@ -1,6 +1,8 @@
 package game;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static game.DefenseContent.*;
 import static game.DefenseMap.*;
@@ -80,6 +82,39 @@ class DefenseVadimTest {
         assertEquals(2, lane.occupiedSlots);
         assertEquals(0, lane.kills);
         assertEquals(gold, game.members.get(1).gold);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void lightningBouncingFromADronePaysForVadimOncePerDefender(int defenders) {
+        game.surrender(1);
+        if (defenders == 2) game.join(2, "Ally");
+        game.start(1, new DefenseContent(TOWERS, n -> new Wave(
+                EnemyType.VADIM_UA.enemy(Element.NONE, n, 120), 1, 60, 5, true)));
+        advance(OPENING_TICKS + 210);
+        var area = game.lanes[0];
+        var boss = area.enemies[0];
+        var drone = area.enemies[2];
+        boss.hp = 1;
+        int cell = CELLS.indexOf(new Cell(1173, 596));
+        game.build(1, game.epoch, 0, cell, "ELECTRIC_BASIC");
+        int before = game.members.get(1).gold;
+        game.step();
+
+        var shots = game.frame(false).shots();
+        var strike = shots.stream().filter(s -> s.cell() == cell).findFirst().orElseThrow();
+        assertEquals(drone.id, strike.target());
+        assertTrue(strike.links().stream().anyMatch(link -> link.target() == boss.id));
+        assertEquals(1, area.kills);
+        double share = DefenseBalance.DEFAULT.enemyGold() * 5 / defenders;
+        var payouts = shots.stream().filter(s -> s.bounty() > 0).toList();
+        assertEquals(1, payouts.size());
+        assertEquals(boss.id, payouts.getFirst().target());
+        assertEquals(share, payouts.getFirst().bounty());
+        for (var player : game.snapshot("ABCDEF").players()) {
+            assertEquals((player.id() == 1 ? before : START_GOLD) + share, player.gold());
+            assertEquals(share, game.members.get(player.id()).goldEarned);
+        }
     }
 
     @Test void dronesLaunchedAtTheExitHitImmediatelyEvenDuringStun() {

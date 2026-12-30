@@ -18,7 +18,7 @@ const room: DefenseRoom = {
   players: [], areas: [{ hp: 100, kills: 0, waveSize: 6, towers: [
     { cell: 0, type: 'FIRE_BASIC', level: 1, owner: 1, refund: 140 },
   ] }],
-  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2,
+  rules: { columns: 1, width: 3920, height: 3144, goalHp: 100, interestTicks: 900, interestPercent: 2, tile: 240, teamSize: 2, steleLimit: 3,
     strongAgainst: { FIRE: 'FROST', FROST: 'ELECTRIC', ELECTRIC: 'WATER', WATER: 'FIRE' },
     balance: { enemyHp: 75, enemyHpMultiplier: 1, enemyGold: 2, interestSeconds: 15, burnSeconds: 1, floodPercent: 0, bouncePercent: 0,
       orbCosts: [100, 200, 300, 400, 500], armorPercent: 1, elementals: { FIRE: boss, ELECTRIC: boss, WATER: boss, FROST: boss, PHYSICAL: boss, NEUTRAL: boss },
