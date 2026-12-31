@@ -33,7 +33,7 @@ try {
   host.send({ type: 'lobby' }); await host.wait(c => c.messages.some(m => /Wait until/.test(m.message ?? '')));
   const observer = await open(); observer.send({ type: 'join', code, name: 'Wave observer' });
   const snapshot = await observer.wait(c => c.frame);
-  assert.equal(observer.messages[0].snapshot, true);
+  assert.equal(observer.welcome.snapshot, true);
   assert.equal(observer.room.wave, 1); assert.equal(observer.room.settings.damage.coconut, 9); assert.equal(observer.room.bossMaxHp, 2); assert.equal(member(observer, observer).inRound, false);
   assert.equal(snapshot.actors.length, 2); assert.deepEqual(snapshot.impacts, []);
   const extraPeers = [];

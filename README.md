@@ -99,7 +99,7 @@ To keep assignments stable across later reordering, run `node scripts/telegram-e
 ```sh
 ./gradlew :backend:test
 npm --prefix frontend test
-# Running application required:
+# Built frontend and JAR required; starts its own servers:
 npm --prefix frontend run test:integration
 ```
 

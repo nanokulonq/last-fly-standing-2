@@ -16,6 +16,8 @@ final class AuthSettings {
     final boolean secure;
     final String localAuthority;
     final Path database;
+    /** Fixture-only multiplier for the simulation clock. Always 1 outside loopback HTTP. */
+    final int testTimeScale;
 
     AuthSettings(Environment env) {
         publicOrigin = env.getProperty("game.public-url", "http://localhost:" + env.getProperty("server.port", "8090"));
@@ -29,6 +31,10 @@ final class AuthSettings {
         if (!secure && !loopback)
             throw new IllegalArgumentException("Telegram login requires HTTPS outside localhost.");
         localAuthority = !secure && loopback ? origin.getRawAuthority() : null;
+        testTimeScale = env.getProperty("game.test.time-scale", Integer.class, 1);
+        if (testTimeScale < 1 || testTimeScale > 8) throw new IllegalArgumentException("GAME_TEST_TIME_SCALE must be between 1 and 8.");
+        if (testTimeScale != 1 && localAuthority == null)
+            throw new IllegalArgumentException("GAME_TEST_TIME_SCALE is allowed only with a loopback HTTP GAME_PUBLIC_URL.");
         clientId = env.getProperty("game.telegram.client-id", "");
         clientSecret = env.getProperty("game.telegram.client-secret", "");
         issuer = env.getProperty("game.telegram.issuer", "https://oauth.telegram.org");

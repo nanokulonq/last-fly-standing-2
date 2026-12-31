@@ -37,6 +37,8 @@ try {
     x: CENTER_X, y: CENTER_Y, fire: false, dash: true });
   await host.wait(c => actor(c, c.id).dashUntil > c.frame.motionTick);
   const end = actor(host, host.id).dashUntil;
+  // Release movement now: held input keeps walking after the dash until the wall-clock input timeout.
+  host.input(0, 0, CENTER_X, CENTER_Y, false);
   await Promise.all(clients.map(c => c.wait(p => p.frame.motionTick >= end + 3)));
   for (const c of clients) {
     assert.ok(Math.abs(actor(c, host.id).x - (ARENA_WIDTH - 20 - 400)) < .001);
@@ -45,7 +47,7 @@ try {
   await clients[9].close(); await host.wait(c => c.room.players.length === 9);
   const late = await new Client().open(); clients.push(late);
   late.send({ type: 'join', name: 'Arena observer', code: host.room.code }); await late.wait(c => c.frame);
-  assert.equal(late.messages[0].snapshot, true); assert.equal(late.frame.actors.length, 9);
+  assert.equal(late.welcome.snapshot, true); assert.equal(late.frame.actors.length, 9);
   assert.ok(actor(late, host.id).x > 3000 && actor(late, host.id).y > 1800);
   assert.equal(actor(late, late.id), undefined); assert.deepEqual(late.frame.volt.effects, []);
   host.send({ type: 'surrender' }); await host.wait(c => c.room.state === 'DEFEAT');
