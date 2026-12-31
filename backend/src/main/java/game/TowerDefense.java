@@ -2311,6 +2311,7 @@ final class TowerDefense {
                 turret.hot = !turret.hot;
                 if (!creep.warded(tick) && creep.thermalHit(tick, element)) {
                     maxHpDamage = creep.maxHp() * tier.skillDamage() / 100;
+                    if (creep.bossWave || creep.elemental != null) maxHpDamage *= 0.5;
                     burst = 90;
                 }
             }
