@@ -83,7 +83,7 @@ npm --prefix frontend run test:integration
 npm --prefix frontend run test:load
 ```
 
-Integration/load checks require a running application; `GAME_URL` selects it and `LOAD_SECONDS` sets load duration. Use the [verification guide](specs/verification.md) to select relevant checks.
+Integration suites run in parallel on their own temporary servers with a faster clock; build the frontend and JAR first and pass suite names after `--` to run only some of them. See the [integration runner](specs/verification.md#integration-runner) instead of writing a fixture script. Load checks require a running application; `GAME_URL` selects it and `LOAD_SECONDS` sets load duration. Use the [verification guide](specs/verification.md) to select relevant checks.
 
 After functionality changes, run relevant tests, add meaningful coverage when needed, build affected components and check the resulting game in the browser. Do not add tests that merely mirror low-impact reversible edits, including documentation changes. Performance claims require measurements; separate simulation, transport and renderer results cannot establish a combined end-to-end workload.
 

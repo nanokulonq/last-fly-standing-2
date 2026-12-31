@@ -112,7 +112,7 @@ For [Tower Defense reconnects](tower-defense.md#membership-and-outcomes), [Leave
 | Graphics loading | [Shared-load tests](../frontend/tests/shared-load.test.mjs) cover concurrent preload/arena calls, retained successful resources, retry after failures and successful sibling reuse. The [view harness](../frontend/tests/views.html) loads production graphics before renderer creation and reuses them across two mounts. Browser checks cover loading in the lobby, starting before completion and returning to the lobby. |
 | Player hit stagger | [hit-stagger tests](../frontend/tests/hit-stagger.test.mjs), [PlayerHitTest](../backend/src/test/java/game/PlayerHitTest.java): direction, bounded repeated hits, settling, frame-rate-independent wing boost, validated multiple events, actual fractional/lethal damage, Rewind, snapshot exclusion and lifecycle reset. |
 
-`npm --prefix frontend test` runs Node test files and `npm --prefix frontend run test:integration` runs the WebSocket suites listed in [package.json](../frontend/package.json). Integration/load require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`. Use Gradle's `--tests` filter for individual suites. Build frontend before embedded JAR verification.
+`npm --prefix frontend test` runs Node test files. WebSocket suites use the [integration runner](#integration-runner). Load checks require a running application, selected with `GAME_URL`. Backend tests use `./gradlew :backend:test`. Use Gradle's `--tests` filter for individual suites. Build frontend before embedded JAR verification.
 
 Queen regressions in [ClassesTest](../backend/src/test/java/game/ClassesTest.java), [CombatTargetsTest](../backend/src/test/java/game/CombatTargetsTest.java), [ClassSettingsTest](../backend/src/test/java/game/ClassSettingsTest.java), [PlayerHitTest](../backend/src/test/java/game/PlayerHitTest.java) and [TimurDisplacementTest](../backend/src/test/java/game/TimurDisplacementTest.java) cover automatic target selection and reservation, exact poison pulses and slowdown, multiplicative Swarm Strike and Symbiosis Mark effects on projectiles and poison, stage invalidation, brood consumption, weapon boosts, protection and shell targeting, damage and lifetime. The class WebSocket suite verifies live and late-join shell state and the complete poison timeline.
 
@@ -121,6 +121,23 @@ WebSocket fixtures send partial settings patches, matching the [production setti
 [CryoSlowTest](../backend/src/test/java/game/CryoSlowTest.java) compares every shipped enemy's movement and action clock under Frost, mist, partial Deep Freeze and Ice Trail, both alone and with team Slow Time, including actual Mentor volley deadlines. [Boss time tests](../frontend/tests/boss-time.test.mjs) check matching attack-pose extrapolation without partial-cold scaling. Existing class/stun suites retain full-freeze interruption and expiry checks.
 
 [TimurSpecialAttacksTest](../backend/src/test/java/game/TimurSpecialAttacksTest.java) covers all-player capture/exclusions, five-second eligibility, shared volley damage, target loss, parallel untargeted circular beams in both lives at 300 degrees per second, the two-turn cap and final swept collision, mutually exclusive attack modes, queued specials, full-retraction recovery and half-second gaps in both directions, including team slowing, stun deadlines and non-consuming snapshots in both formats. Protocol and sound suites additionally cover bounded multiple tongues, spin state, reordered sections, malformed/truncated records, once-per-volley audio and snapshot suppression.
+
+### Integration runner
+
+After building the frontend and JAR, [run-integration.mjs](../frontend/tests/run-integration.mjs) runs every `*-integration.mjs` suite. It starts several [isolated fixtures](#authentication-checks), distributes the suites between them and stops them at the end, so no server or environment variables are needed. New suites are picked up by file name.
+
+```sh
+npm --prefix frontend run test:integration
+npm --prefix frontend run test:integration -- tower-defense kirill
+npm --prefix frontend run test:integration -- mentor --repeat=10
+npm --prefix frontend run test:integration -- --scale=1
+```
+
+`--scale` sets the [simulation clock multiplier](architecture.md#runtime-model) and defaults to 4. `--jobs` sets the number of servers and `--repeat` helps to find unstable suites. Full output is saved under ignored `test-results/integration/`. A `wait` timeout prints the match state as its `cause`.
+
+Use the default speed while working. Run `--scale=1` before a release and after changing clocks, input timeouts, prediction, networking cadence or the runner itself: accelerated runs shift the ratio between simulation ticks and wall-clock timers.
+
+Suites must pass at both speeds. Sign late observers in before the moment they need to catch, check join snapshots through `initialFrame`, use the frame returned by `wait` instead of rereading `client.frame`, and give stationary participants enough HP to survive random attacks.
 
 ## Telegram room bot
 
@@ -144,7 +161,7 @@ For a browser smoke test run a local Bot API fixture listening on IPv4 loopback.
 
 [PlayerStatisticsTest](../backend/src/test/java/game/PlayerStatisticsTest.java) covers won-wave counters, surviving-player kills, death/revival/disconnect/surrender, waiting/reconnected identities, boss victory and once-only immutable completion batches. [AuthDatabaseTest](../backend/src/test/java/game/AuthDatabaseTest.java) additionally verifies transactional lifetime accumulation, rollback, concurrent account updates and persistence across reopen. Lifetime counting rules belong to [player statistics](player-statistics.md).
 
-Build the frontend/JAR, then start `npm --prefix frontend run test:auth-server` with JDK 25 selected. It launches the production JAR with isolated SQLite under ignored `.tools/` and a test-only loopback OIDC provider. The fixture seeds Tower Defense from the test-owned [td-waves.json](../frontend/tests/fixtures/td-waves.json), so `test:td` expectations do not depend on edits to the live rotation. Read `AUTH_FIXTURE_READY` for its random URLs; set `GAME_URL` to `base` and `GAME_TEST_AUTH_URL` to `provider` when running `npm --prefix frontend run test:auth`, `test:integration` or `test:load`. Ctrl+C stops the fixture and its Java child. Provider/fixture routes are never packaged into the game JAR.
+Build the frontend/JAR, then start `npm --prefix frontend run test:auth-server`. It prefers the project JDK 25 in `.tools/` over `JAVA_HOME`. It launches the production JAR with isolated SQLite under ignored `.tools/` and a test-only loopback OIDC provider. The fixture seeds Tower Defense from the test-owned [td-waves.json](../frontend/tests/fixtures/td-waves.json), so `test:td` expectations do not depend on edits to the live rotation. Read `AUTH_FIXTURE_READY` for its random URLs; set `GAME_URL` to `base` and `GAME_TEST_AUTH_URL` to `provider` when running `npm --prefix frontend run test:auth`, `test:integration` or `test:load`. Ctrl+C stops the fixture and its Java child. Provider/fixture routes are never packaged into the game JAR.
 
 [auth-integration.mjs](../frontend/tests/auth-integration.mjs) covers actual code exchange/PKCE/signatures/claim validation, nonce/state/browser binding/replay, unfinished-profile admission, Unicode names, renames, unique names, protected roles, CSRF, full Origin checks, server-selected room names, repeat identity and live logout revocation. The [test provider](../frontend/tests/oidc-provider.mjs) serves gzip-compressed JWKS even without an explicit compression request, so the first login exercises decompression before signature verification. Gameplay suites authenticate each client through OIDC. Their fixture clients request admin accounts by default so they can configure balance; permission regressions explicitly request user accounts. The external test provider assigns requested roles by direct SQL in its isolated database, mirroring manual role management; the production application still has no role-editing API. Against a separately configured server, `GAME_SESSION_COOKIES` may instead contain a JSON array of existing session Cookie-header values, one per client/account; keep it private and out of logs/Git.
 

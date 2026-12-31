@@ -30,7 +30,7 @@ try {
   await observer.open();
   observer.send({ type: 'join', name: 'Bruno Observer', code: host.room.code });
   const snapshot = await waitPhase(observer, BrunoPhase.intro);
-  assert.equal(observer.messages[0].snapshot, true);
+  assert.equal(observer.welcome.snapshot, true);
   assert.equal(snapshot.bossHp, intro.bossHp);
   assert.equal(snapshot.motionTick, intro.motionTick);
   assert.equal(snapshot.actors.length, 2);
@@ -53,7 +53,11 @@ try {
   const firing = await waitPhase(tracked, BrunoPhase.firing);
   assert.equal(firing.bruno.locked, true);
   assert.ok(firing.tick - warning.tick >= 32 && firing.tick - warning.tick <= 38);
-  assert.ok(Math.abs(firing.bruno.leftAngle - Math.atan2(lock.bruno.strikeY - (firing.bruno.y - 43*180/512), lock.bruno.strikeX - (firing.bruno.x - 68*180/512))) < .02);
+  // The first 20 Hz firing frame can already include up to two ticks of beam travel toward the target.
+  const eyeX = firing.bruno.x - 68*180/512, eyeY = firing.bruno.y - 43*180/512;
+  const strikeDx = lock.bruno.strikeX - eyeX, strikeDy = lock.bruno.strikeY - eyeY;
+  const turned = host.room.settings.brunoLaserSpeed * firing.bruno.time / Math.hypot(strikeDx, strikeDy);
+  assert.ok(Math.abs(firing.bruno.leftAngle - Math.atan2(strikeDy, strikeDx)) < .02 + turned);
   const cooldown = await waitPhase(tracked, BrunoPhase.cooldown);
   assert.ok(cooldown.tick - firing.tick >= 178 && cooldown.tick - firing.tick <= 182);
   await tracked.wait(c => c.frame.timurAttacks.spin.phase === 1);
