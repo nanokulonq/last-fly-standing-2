@@ -41,7 +41,9 @@ final class TelegramLogin {
                 .restOperations(new RestTemplate(http)).build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(settings.issuer));
     }
-    synchronized Start start(String room, String previousCookie) {
+    Start start(String room, String previousCookie) { return start(room, previousCookie, "", false); }
+
+    synchronized Start start(String room, String previousCookie, String view, boolean autoJoin) {
         if (!settings.configured()) throw new AuthFailure(503, "Telegram login is not configured.");
         pending.values().removeIf(flow -> flow.expiresAt() <= Instant.now().getEpochSecond());
         if (previousCookie != null) {
@@ -53,7 +55,9 @@ final class TelegramLogin {
         }
         if (pending.size() >= 256) throw new AuthFailure(429, "Too many login attempts. Please try again later.");
         String state = database.randomToken(), binding = database.randomToken(), verifier = database.randomToken(), nonce = database.randomToken();
-        String returnTo = room != null && room.matches("[A-Z2-9]{6}") ? "/?room=" + room : "/";
+        String returnTo = "/";
+        if (room != null && room.matches("[A-Z2-9]{6}")) returnTo = "/?room=" + room + (autoJoin ? "&from=telegram" : "");
+        else if ("statistics".equals(view) || "leaderboard".equals(view)) returnTo = "/?view=" + view;
         pending.put(state, new Flow(AuthDatabase.hash(binding), nonce, verifier, returnTo, Instant.now().getEpochSecond() + AuthSettings.LOGIN_SECONDS));
         String challenge = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.HexFormat.of().parseHex(AuthDatabase.hash(verifier)));
         String location = UriComponentsBuilder.fromUriString(settings.authorizationUri)

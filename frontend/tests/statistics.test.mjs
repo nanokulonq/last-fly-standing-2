@@ -22,6 +22,7 @@ test('large lifetime totals are localized, compact and available in full without
     assert.equal(formatStatistic(12345, 'kills').replace(/[^0-9]/g, ''), '12345');
     assert.match(formatStatistic(5 / 2, 'kd'), language === 'ru' ? /2,50/ : /2\.50/);
     assert.equal(formatStatistic(0, 'damage'), '0');
+    assert.match(formatStatistic(12.5, 'gold'), /^12[.,]5$/);
   }
 });
 

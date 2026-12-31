@@ -16,6 +16,7 @@ React owns menus/HUD, Zustand owns UI/connection state, and a mutable render sta
 | --- | --- |
 | Team defense rooms | [Tower Defense](tower-defense.md) uses the same fixed-step loop and socket service with its own simulation, protocol and Pixi view. The encounter, settings and combat registry contracts apply to Classic. |
 | Startup and socket service | [Application.java](../backend/src/main/java/game/Application.java), [GameServer.java](../backend/src/main/java/game/GameServer.java) |
+| Optional room bot | [Telegram room bot](telegram-bot.md) owns long polling and chat messages in the same process. |
 | OIDC, profiles, sessions and migrations | [Authentication ownership](authentication.md#socket-lifecycle-and-ownership) |
 | Encounter registry factories, room-owned fight state and wave sequencing | [BossEncounter.java](../backend/src/main/java/game/BossEncounter.java), [Encounters.java](../backend/src/main/java/game/Encounters.java), [Waves.java](../backend/src/main/java/game/Waves.java); ownership and extension contract in [waves](waves.md#adding-a-boss) |
 | Room rules, fixed steps, damage, encoding | [Engine.java](../backend/src/main/java/game/Engine.java) |
@@ -53,7 +54,7 @@ When changing settings, inspect canonical definitions, generated output, test cl
 | Active projectiles and hazards | Shared 10,000 cap per room; individual hazard limits belong to [hazards](hazards.md#bounds-and-lifecycle). |
 | Player projectile lifetime | 12 seconds, with arena-boundary expiry. |
 | Drops / bombs / Rewind history | Bounded independently under [items](items.md). |
-| Rooms / connections | 64 rooms, 128 connections. |
+| Rooms / connections | 64 rooms including [reserved codes](telegram-bot.md#ownership-and-limits), 128 connections. |
 | Command queue / work per pulse | 8,192 queued commands; at most 2,048 drained per pulse. |
 | Incoming application messages | 150 per second per connection. Messages are limited to 4,096 bytes except for an admin’s [Tower Defense save](tower-defense.md#saved-balance), which allows 48 KiB. |
 | Outgoing queue | 32 messages per connection; disconnect a slow peer rather than buffering indefinitely. |

@@ -16,6 +16,7 @@ COPY --from=client /usr/local/bin/node /usr/local/bin/node
 COPY gradlew settings.gradle ./
 COPY gradle/ ./gradle/
 COPY backend/ ./backend/
+COPY telegram-bot/ ./telegram-bot/
 COPY content/ ./content/
 COPY scripts/generate-settings.mjs scripts/settings-compatibility.json ./scripts/
 COPY --from=client /game/frontend/dist ./frontend/dist

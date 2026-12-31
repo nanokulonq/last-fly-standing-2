@@ -52,6 +52,7 @@ Start with [the specification index](specs/README.md) when ownership is unclear.
 | Arsenal, persistent achievements, class passive branches | [Meta progression](specs/meta-progression.md) |
 | Drops, round upgrades, temporary effects, revival | [Items](specs/items.md) |
 | Rooms, host, membership, late joins | [Multiplayer](specs/multiplayer.md) |
+| Telegram room bot, invitations, message updates, emoji | [Telegram room bot](specs/telegram-bot.md) |
 | Telegram login, profiles, roles, sessions, SQLite/migrations | [Authentication](specs/authentication.md) |
 | Subsystem boundaries, clocks, settings, resource ownership | [Architecture](specs/architecture.md) |
 | Messages, binary frames, snapshots, prediction synchronization | [Networking](specs/networking.md) |

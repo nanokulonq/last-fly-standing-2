@@ -3,6 +3,7 @@ import { t } from './i18n.mjs';
 import { disconnect, send, useGame } from './store';
 import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, slowLevels, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, slowLabel, stoneInfo } from './DefenseSkills';
+import { DefenseChat } from './DefenseChat';
 import { DefenseGuide } from './DefenseGuide';
 import { Incoming, MercenaryList, MercenaryPicker, Tapes } from './DefenseMercenaries';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
@@ -452,12 +453,12 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </div>
     </div>
     <div className="td-bottom">
-      <nav className="td-map" aria-label={t('Team areas')}>
+      <div className="td-left"><nav className="td-map" aria-label={t('Team areas')}>
         {room.areas.map((a, i) => <button key={i} className={i === me.team ? 'mine' : ''} data-alive={a.hp > 0}
           title={t`Team ${i + 1} · ${a.hp} HP`} onClick={() => focus(i)}>
           {i + 1}<span style={{ width: `${100 * a.hp / (a.maxHp ?? room.rules.goalHp)}%` }}/>
         </button>)}
-      </nav>
+      </nav><DefenseChat room={room} id={id} controls={controls}/></div>
       {active || building ? <div className="td-tools">
         {active && hasSkill && !choice && !aim && <TalentAction me={me} activate={skill} aiming={hunting}/>}
         {active && <GoldMeter player={me}/>}

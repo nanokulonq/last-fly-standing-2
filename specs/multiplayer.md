@@ -4,6 +4,8 @@ Owns invitations, room membership, host authority and joining/disconnecting. Imp
 
 ## Membership and host
 
+[Telegram invitations](telegram-bot.md#one-message-per-room) can reserve a code and mode before a room exists. The first successful join creates the actual room. Thereafter the same rules apply to all invitations.
+
 Private rooms use six-character invite codes. Classic accepts up to ten connected members (`Engine.MAX_PLAYERS`). [Tower Defense](tower-defense.md#membership-and-outcomes) defines its own capacity, team assignments, late joins and outcomes. Require a completed [authenticated profile](authentication.md) and use its username, never a name from `create`/`join`. Reject missing/full rooms and another connection of the same account in one room. The first member is host; disconnect transfers host to the next connected member, including a waiting member. Delete empty rooms. Server replacement loses rooms. Rejoining creates a new game member unless the account has a [reserved Tower Defense seat](tower-defense.md#membership-and-outcomes).
 
 Only the host may start/restart, [surrender a running match](game-loop.md#states-and-outcomes) or return results to the lobby. In Classic, a host of either account role chooses [waves or a specific boss](game-loop.md#states-and-outcomes) in the lobby. Shared balance editing requires the [settings permission](authentication.md#roles). In endless mode the server chooses each encounter through [endless waves](waves.md); the lobby exposes settings for all encounters. All players share one player settings record. Personal [class selection](classes.md#selection-and-casting) is independent of host authority.

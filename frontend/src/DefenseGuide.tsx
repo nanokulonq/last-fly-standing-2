@@ -20,6 +20,7 @@ function Basics({ rules }: { rules: Rules }) {
     [t('Talents'), t('Press Tab or click the tree by the shop. Choose different branches from your teammate, then choose a specialization. The final talent unlocks automatically. Use Q with nothing selected for active talents and Shift+Q for electricity.')],
     [t('Fishing'), t('Click the fishing spot to the right of the exit. Press Space to cast, wait for a bite, then press Space again when the needle is in the target zone. A catch earns gold. Waves keep moving.')],
     [t('Movement and camera'), t('With nothing selected, right-click to fly or hold to steer. Drag with the middle mouse button to pan, scroll to zoom and use the numbered buttons to watch other teams.')],
+    [t('Chat'), t('Press Enter to open the chat and Enter again to send. Tab switches between everyone and your team, Esc closes the field and keeps your draft. The history disappears after the match.')],
   ];
   return <>
     <div className="td-guide-intro">

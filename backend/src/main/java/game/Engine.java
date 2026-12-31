@@ -93,6 +93,7 @@ public final class Engine {
     private final Waves waves;
     public int wave;
     boolean waveCleared;
+    int clearedWaves;
     private int startCountdownTicks;
     int startCountdown() { return startCountdownTicks > 0 ? (startCountdownTicks - 1) / 60 : -1; }
     private long completedTicks;
@@ -205,7 +206,7 @@ public final class Engine {
     public void start(int id) {
         authorize(id);
         if (state == State.PLAYING) throw new IllegalArgumentException("The match is already running.");
-        upgrades.reset(this); waves.reset(); wave = 0; completedTicks = 0; elapsed = 0;
+        upgrades.reset(this); waves.reset(); wave = 0; clearedWaves = 0; completedTicks = 0; elapsed = 0;
         matchPlayers = Math.max(1, players.size());
         statistics.start(players.values());
         for (Player p : players.values()) { p.inRound = true; p.equipped = p.progress.selectedFor(p.kit.kind); }
@@ -427,6 +428,7 @@ public final class Engine {
         if (state != State.PLAYING || waveCleared || !encounter.defeated(this)) return;
         if (players.values().stream().noneMatch(Player::alive)) { finish(State.DEFEAT); return; }
         statistics.clearWave(players.values(), wave);
+        clearedWaves = wave;
         if (mode == MatchMode.BOSS) { finish(State.VICTORY); return; }
         waveCleared = true;
         hazards.endEncounter(this);

@@ -26,8 +26,9 @@ These documents describe the current agreed behavior and architectural contracts
 | [Account meta progression](meta-progression.md) | Arsenal, persistent class achievements, freely switchable loadouts and Cryofly/Symbiote passive trees. |
 | [Items](items.md) | Collection, round upgrades, temporary effects, decoys, nukes and revival. |
 | [Multiplayer](multiplayer.md) | Membership, host powers, late joins, disconnect and invitations. |
+| [Telegram room bot](telegram-bot.md) | Chat menus, reserved invitations, live room messages, results and emoji. |
 | [Authentication](authentication.md) | Telegram OIDC, unique profiles, roles, cookie sessions, SQLite and migrations. |
-| [Player statistics](player-statistics.md) | Lifetime counters, match-end persistence, authenticated personal statistics and six leaderboard categories. |
+| [Player statistics](player-statistics.md) | Lifetime counters, match-end persistence, authenticated personal statistics and leaderboards for Classic and Tower Defense. |
 | [Content settings](content-settings.md) | Canonical class/boss/attack parameters, build generation, validation and adding content. |
 | [Architecture](architecture.md) | Subsystem ownership, implementation map, settings and bounded resources. |
 | [Networking](networking.md) | JSON/binary contracts, delta lifecycle, clocks and client synchronization. |

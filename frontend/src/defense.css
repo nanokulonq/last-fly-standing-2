@@ -611,3 +611,28 @@
   .td-contracts article :is(button,b) { min-width: 0; font-size: 13px; flex-direction: column; padding: 5px 0; }
   .td-shop-tabs button { flex-basis: 100%; }
 }
+.td-left { position: relative; display: flex; align-items: end; gap: 6px; flex: none; }
+.td-chat-open { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid #51685b; border-radius: 10px; background: #0d1b19ed; color: #dce7da; font-weight: 600; font-size: 13px; }
+.td-chat-open:hover, .td-chat-open[aria-expanded=true] { border-color: var(--lime); color: var(--lime); }
+.td-chat-open kbd { margin: 0; color: inherit; background: #10211b; }
+/* The log lets clicks through to the map. Only the input row is interactive. */
+.td-chat { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(360px, calc(100vw - 470px)); display: grid; gap: 6px; pointer-events: none; font-size: 14px; }
+.td-chat-log { max-height: 26dvh; overflow: hidden; display: flex; flex-direction: column-reverse; border-radius: 10px; }
+.td-chat[data-open=true] .td-chat-log { background: #0a1614b8; }
+.td-chat-log ul { list-style: none; margin: 0; padding: 6px; display: grid; gap: 3px; }
+.td-chat-log li { width: fit-content; padding: 1px 6px; border-radius: 6px; background: #0a161499; overflow-wrap: anywhere; line-height: 1.35; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.td-chat li[data-scope=ALL], .td-chat-form[data-scope=ALL] button { color: #a9dcff; }
+.td-chat li[data-scope=TEAM], .td-chat-form[data-scope=TEAM] button { color: #c8ed83; }
+.td-chat-form { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid #a9dcff; border-radius: 10px; background: #0d1b19f5; overflow: hidden; pointer-events: auto; }
+.td-chat-form[data-scope=TEAM] { border-color: #c8ed83; }
+.td-chat-form button { border: 0; border-right: 1px solid #415348; background: #192c26; font-weight: 700; font-size: 13px; padding: 0 10px; }
+.td-chat-form button:disabled { opacity: 1; }
+.td-chat-form input { min-width: 0; border: 0; outline: 0; padding: 9px 10px; background: transparent; color: white; }
+.td-chat-form small { grid-column: 1 / -1; padding: 4px 10px 6px; color: #bed0bd; font-size: 11px; }
+@media (max-width: 760px) {
+  /* Too narrow to sit beside the toolbar, so the chat goes above the whole bottom row. */
+  .td-left { position: static; }
+  .td-chat { width: min(360px, 100%); bottom: calc(100% + 6px); font-size: 13px; }
+  .td-chat-log { max-height: 18dvh; }
+  .td-chat-open { padding: 4px 7px; font-size: 12px; }
+}
