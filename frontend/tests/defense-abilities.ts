@@ -9,7 +9,8 @@ const zhabych = query.has('zhabych');
 const yura = query.has('yura');
 const said = query.has('said');
 const control = query.has('control');
-await app.init({ width: 1080, height: zhabych || yura || said || control ? 690 : 1260, antialias: true });
+const elite = query.has('elite');
+await app.init({ width: 1080, height: zhabych || yura || said || control || elite ? 690 : 1260, antialias: true });
 document.body.appendChild(app.canvas);
 const art = await loadDefenseArt();
 const models = ['KIRILL', 'VLAD', 'GOTH', 'ALEXANDER', 'MENTOR', 'TIMUR', 'YARIK', 'NIKON', 'ARTHUR'] as const;
@@ -52,7 +53,11 @@ const room: DefenseRoom = {
   enemyTypes: Object.fromEntries(models.map((model, i) => [i + 1,
     { model, label: model, element: model === 'YARIK' ? 'ELECTRIC' : 'NONE', hp: model === 'TIMUR' ? 150 : 75 }])),
 };
-if (control) {
+if (elite) {
+  document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
+  room.enemyTypes[26] = { model: 'ANDREY', label: 'Andrey', element: 'NONE', hp: 100 };
+  room.enemyTypes[27] = { model: 'YARIK', label: 'AI Yarik', element: 'ELECTRIC', hp: 100 };
+} else if (control) {
   document.querySelector<HTMLButtonElement>('#pulse')!.hidden = true;
   for (const [i, model] of (['RAGING_VLAD', 'BRUNO', 'FROST_ALEXANDER', 'WATER_TIMUR', 'COMBINE', 'GREEDY_MENTOR', 'NSVI_ZHABYCH', 'VADIM_UA'] as const).entries())
     room.enemyTypes[i + 1] = { model, label: model, element: 'NONE', hp: 100 };
@@ -83,7 +88,15 @@ app.ticker.add(clock => {
   if (tick !== last) {
     const enemies: DefenseFrame['enemies'] = [];
     const shots: DefenseFrame['shots'] = [];
-    if (control) {
+    if (elite) {
+      for (let i = 0; i < 6; i++) {
+        const col = i % 3;
+        enemies.push({ team: 0, route: 0, wave: i < 3 ? 26 : 27, id: i,
+          x: 1620 + col * 340 + (left.checked ? -1 : 1) * (phase - 180) * .5, y: i < 3 ? 1220 : 1550,
+          hp: col === 0 ? 50 : col === 1 ? 200 : 100, maxHp: col ? 200 : undefined,
+          elite: col !== 0, barrier: col === 2 ? 150 : undefined });
+      }
+    } else if (control) {
       const dir = left.checked ? -1 : 1;
       for (let i = 0; i < 8; i++) enemies.push({ team: 0, route: 0, wave: i + 1, id: i + 1, hp: 80,
         x: 1555 + i % 4 * 265 + dir * (phase - 180) * .3, y: i < 4 ? 1240 : 1570, warded: i === 6 && phase < 180, rushing: i > 5 && phase < 180 });
@@ -176,7 +189,8 @@ app.ticker.add(clock => {
   }
   view.draw(room, 0, 1420, 1040, 1080, 1260, null, -1, clock.deltaMS / 1000, null);
 });
-document.querySelector('#status')!.textContent = control ? 'Wave elementals / Zhabych ward and boost / Vadim boost.' : said ? 'Said / absorption up to ten / ordinary walk.' :
+document.querySelector('#status')!.textContent = elite ? 'Ordinary / elite / wounded elite with a shield.' :
+  control ? 'Wave elementals / Zhabych ward and boost / Vadim boost.' : said ? 'Said / absorption up to ten / ordinary walk.' :
   yura ? 'Yura / mirrored walk / dash / interrupted dash.' :
   zhabych ? 'NSVI Zhabych / ghost / golden beams.' :
   'Kirill, Vlad, Goth girl / Alexander, Mentor, Timur / Arthur / Yarik / Nikon.';

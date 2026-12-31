@@ -120,6 +120,8 @@ function Enemies({ rules }: { rules: Rules }) {
       </strong>)}
     </div>
     <p>{t('Other pairs deal normal damage. Physical damage always deals ×1 and neutral damage always deals ×0.5.')}</p>
+    <p><strong>{t('Elite enemies')}</strong> {t('A gold health bar frame marks enemies with twice the HP, 10% more speed and a 50% higher bounty. Stuns, freezes, fear and timed slows last 30% less.')}</p>
+    <p>{t('Starting on wave 26, 5% of ordinary enemies at each door are elite. The share rises by 5 percentage points every 10 waves, reaching 25% on wave 66. Round up per door. Boss waves and elementals are exempt.')}</p>
     <div className="td-guide-grid">
       {(Object.entries(enemies) as [Model, [string, string]][]).map(([model, [art, skill]]) =>
         <Entry key={model} art={'/assets/' + art + '.svg'} name={t(enemyModels[model])}>{skill}</Entry>)}
