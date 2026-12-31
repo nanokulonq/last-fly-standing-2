@@ -12,10 +12,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TelegramBotTest {
     private final ObjectMapper json = new ObjectMapper();
-    private final List<JsonNode> sends = new ArrayList<>(), edits = new ArrayList<>(), answers = new ArrayList<>();
+    private final List<JsonNode> sends = new ArrayList<>(), edits = new ArrayList<>(), answers = new ArrayList<>(), menus = new ArrayList<>();
     private final List<Feed> feeds = new ArrayList<>();
     private final List<MessageStore.Address> addresses = new ArrayList<>();
     private int error;
+    private boolean menuRejected;
     private TelegramBot bot;
 
     @BeforeEach void setup() throws Exception {
@@ -25,6 +26,10 @@ class TelegramBotTest {
                 case "getMe" -> json.readTree("{\"id\":10,\"username\":\"GameBot\"}");
                 case "getWebhookInfo" -> json.readTree("{\"url\":\"\"}");
                 case "getStickerSet" -> json.readTree("{\"stickers\":[{\"custom_emoji_id\":\"100\"}]}");
+                case "setMyCommands" -> {
+                    if (menuRejected) throw new BotApi.Failure(429, 8, "error");
+                    menus.add(body); yield json.valueToTree(true);
+                }
                 case "sendMessage" -> {
                     sends.add(body);
                     yield json.valueToTree(Map.of("message_id", sends.size()));
@@ -56,6 +61,20 @@ class TelegramBotTest {
     private void click(int message, int user, String mode) throws Exception {
         bot.accept(json.valueToTree(Map.of("callback_query", Map.of("id", "query", "data", "lfs:" + mode,
                 "from", Map.of("id", user), "message", Map.of("message_id", message, "chat", Map.of("id", -5))))), 200);
+    }
+
+    @Test void commandMenuIsLocalizedAndItsRejectionDoesNotStopTheBot() throws Exception {
+        assertEquals(2, menus.size());
+        assertFalse(menus.getFirst().has("language_code"));
+        assertEquals("en", menus.getLast().path("language_code").asText());
+        for (JsonNode menu : menus) {
+            assertEquals(1, menu.path("commands").size());
+            assertEquals("lfs", menu.at("/commands/0/command").asText());
+        }
+        menuRejected = true;
+        bot.initialize();
+        command("/lfs@GameBot");
+        assertEquals(1, sends.size());
     }
 
     @Test void menuOwnershipAndDuplicateClicksAreLocalToEachPost() throws Exception {
