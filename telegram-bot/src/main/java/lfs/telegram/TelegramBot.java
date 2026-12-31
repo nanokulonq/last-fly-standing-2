@@ -90,6 +90,21 @@ public final class TelegramBot implements AutoCloseable {
                 emoji = Emoji.fromSet(null, overrides);
             }
         }
+        publishCommands();
+    }
+
+    /** Fills the client's command menu. Russian is the fallback for every language without its own list. */
+    private void publishCommands() throws InterruptedException {
+        try {
+            api.call("setMyCommands", Map.of("commands", commands("Создать комнату: Классика или Tower Defense")));
+            api.call("setMyCommands", Map.of("commands", commands("Create a room: Classic or Tower Defense"), "language_code", "en"));
+        } catch (IOException unavailable) {
+            LOG.log(System.Logger.Level.WARNING, "Command menu not updated. /lfs still works when typed.");
+        }
+    }
+
+    private static List<Map<String, String>> commands(String description) {
+        return List.of(Map.of("command", "lfs", "description", description));
     }
 
     private void run() {
