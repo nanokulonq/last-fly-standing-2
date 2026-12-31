@@ -331,6 +331,6 @@ class DefenseMutationTest {
         double ms = 0;
         var pending = game.members.get(1).fishing;
         while (ms < 4000 && pending.position(ms) < offer.zone()) ms++;
-        assertEquals(40, game.hook(1, offer.attempt(), ms, (long) ((offer.biteMs() + ms) * 1e6)).gold());
+        assertEquals(80, game.hook(1, offer.attempt(), ms, (long) ((offer.biteMs() + ms) * 1e6)).gold());
     }
 }

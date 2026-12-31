@@ -5,6 +5,7 @@ import {
   rewards, towerArt, type DefenseRoom, type Element, type WaveDefinition,
 } from './defense';
 import { MercenaryList } from './DefenseMercenaries';
+import { MutationGuide } from './DefenseMutations';
 import { itemDescription, itemKind, itemName } from './DefenseItems';
 import { auraInfo, basicInfo, branchName, ElementalInfo, skillInfo } from './DefenseSkills';
 
@@ -157,6 +158,7 @@ export function DefenseGuide({ rules }: { rules: Rules }) {
     { title: t('Basics'), content: <Basics rules={rules}/> },
     { title: t('Towers'), content: <Towers rules={rules}/>, preview: true },
     { title: t('Enemies'), content: <Enemies rules={rules}/> },
+    { title: t('Mutations'), content: <MutationGuide/> },
     { title: t('Elementals'), content: <Elementals rules={rules}/>, preview: true },
     { title: t('Mercenaries'), content: <MercenaryList balance={rules.balance}/>, preview: true },
     { title: t('Items'), content: <Items rules={rules}/>, preview: true },

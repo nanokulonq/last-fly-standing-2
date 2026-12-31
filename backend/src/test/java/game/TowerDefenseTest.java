@@ -611,7 +611,7 @@ class TowerDefenseTest {
         assertEquals(2, saved.size());
     }
 
-    @Test void fishingChargesAccumulatePerWaveAndDoubleForSoloPlayers() {
+    @Test void fishingChargesAccumulateEquallyForSoloAndPairedPlayers() {
         var quick = new TowerDefense(new DefenseContent(TOWERS, n -> new Wave(FIRST, 1, SPAWN_INTERVAL)));
         for (int i = 1; i <= 3; i++) quick.join(i, "Player " + i);
         quick.reset(1, true);
@@ -620,10 +620,10 @@ class TowerDefenseTest {
         assertEquals(1, quick.wave);
         assertEquals(3, quick.members.get(1).charges);
         assertEquals(3, quick.members.get(2).charges);
-        assertEquals(6, quick.members.get(3).charges);
+        assertEquals(3, quick.members.get(3).charges);
         while (quick.wave < 2) quick.step();
         assertEquals(6, quick.members.get(1).charges);
-        assertEquals(12, quick.members.get(3).charges);
+        assertEquals(6, quick.members.get(3).charges);
         quick.cast(1, quick.epoch, 0);
         assertEquals(5, quick.members.get(1).charges);
         assertEquals(5, quick.snapshot("ABCDEF").players().getFirst().charges());
@@ -632,14 +632,14 @@ class TowerDefenseTest {
         assertEquals(4, quick.wave);
         assertEquals(9, quick.members.get(1).charges);
         assertEquals(9, quick.members.get(2).charges);
-        assertEquals(18, quick.members.get(3).charges);
+        assertEquals(9, quick.members.get(3).charges);
         quick.cast(1, quick.epoch, 0);
         quick.cast(3, quick.epoch, 0);
         assertEquals(8, quick.members.get(1).charges);
-        assertEquals(17, quick.members.get(3).charges);
+        assertEquals(8, quick.members.get(3).charges);
         for (int i = 0; i < waveTicks; i++) quick.step();
         assertEquals(9, quick.members.get(1).charges);
-        assertEquals(18, quick.members.get(3).charges);
+        assertEquals(9, quick.members.get(3).charges);
         quick.leave(2);
         quick.lanes[1].hp = 0;
         for (int i = 0; i < waveTicks; i++) quick.step();
@@ -649,15 +649,27 @@ class TowerDefenseTest {
         var rows = quick.snapshot("ABCDEF").matchResults();
         assertEquals(18, rows.getFirst().fishingChances());
         assertEquals(18, rows.get(1).fishingChances());
-        assertEquals(30, rows.getLast().fishingChances());
+        assertEquals(15, rows.getLast().fishingChances());
         quick.reset(1, true);
         assertEquals(0, quick.members.get(1).charges);
         assertNull(quick.members.get(1).fishing);
     }
 
-    @Test void fishingPaysOnlyForATimelyPressInsideTheZone() {
-        join(1); game.reset(1, true);
+    @Test void soloCatchPaysTwiceThePairedReward() {
+        join(3); game.reset(1, true);
         advance(OPENING_TICKS);
+        for (int id : new int[]{1, 3}) {
+            game.cast(id, game.epoch, 0);
+            var attempt = game.members.get(id).fishing;
+            double ms = hitTime(attempt);
+            assertEquals(id == 3 ? 40 : 20, game.hook(id, attempt.id(), ms, arrival(attempt, ms, 80)).gold(), 1e-9);
+        }
+    }
+
+    @Test void fishingPaysOnlyForATimelyPressInsideTheZone() {
+        join(2); game.reset(1, true);
+        advance(OPENING_TICKS);
+        game.members.get(1).charges = 4;
         game.cast(1, game.epoch, 1_000_000_000L);
         var attempt = game.members.get(1).fishing;
         double ms = hitTime(attempt);
@@ -686,13 +698,13 @@ class TowerDefenseTest {
         var early = game.members.get(1).fishing;
         assertFalse(game.hook(1, early.id(), -1, arrival(early, 0, 0)).caught());
         assertEquals(gold + 20, game.members.get(1).gold);
-        assertEquals(6 - 4, game.members.get(1).charges);
+        assertEquals(0, game.members.get(1).charges);
         assertEquals(24.2, DefenseFishing.reward(3), 1e-9);
         advance(DefenseBalance.DEFAULT.interestTicks() - game.tick);
         game.surrender(1);
         var stats = game.snapshot("ABCDEF").matchResults().getFirst();
         assertEquals(1, stats.catches());
-        assertEquals(6, stats.fishingChances());
+        assertEquals(3, stats.fishingChances());
         assertEquals(20 + (gold + 20) * .02, stats.goldEarned(), 1e-9);
         game.reset(1, true);
         game.surrender(1);

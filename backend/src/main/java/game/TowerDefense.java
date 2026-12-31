@@ -1655,7 +1655,7 @@ final class TowerDefense {
         DefenseFishing.Prize prize = null;
         if (state == Engine.State.PLAYING && epoch == pending.epoch() && active(m)
                 && (pending.hit(elapsedMs, nanos) || m.items.equipped(ROD) && random.nextInt(100) < m.settings.rodChance())) {
-            gold = DefenseFishing.reward(pending.wave()) * (m.doubleCatch ? 2 : 1) * (m.talents.branch == ADVENTURE ? boost(m.talents.s.fishBonus()) : 1);
+            gold = DefenseFishing.reward(pending.wave()) * goldShares(m.team) * (m.doubleCatch ? 2 : 1) * (m.talents.branch == ADVENTURE ? boost(m.talents.s.fishBonus()) : 1);
             if (m.talents.has(ANGLER)) {
                 var s = m.talents.s;
                 prize = DefenseFishing.prize(s, random.nextInt(100));
@@ -1759,11 +1759,10 @@ final class TowerDefense {
     }
 
     void grantFishing(Member m, boolean includeBase) {
-        int shares = goldShares(m.team);
-        int grant = includeBase ? DefenseFishing.CHARGES_PER_WAVE * shares : 0;
-        if (m.talents.path == ANGLER) grant += shares == 2 ? m.talents.s.extraSolo() : m.talents.s.extraCharges();
+        int grant = includeBase ? DefenseFishing.CHARGES_PER_WAVE : 0;
+        if (m.talents.path == ANGLER) grant += count(m.team) == 1 ? m.talents.s.extraSolo() : m.talents.s.extraCharges();
         m.fishingChances += grant;
-        m.charges = Math.min(DefenseFishing.MAX_CHARGES * shares, m.charges + grant);
+        m.charges = Math.min(DefenseFishing.MAX_CHARGES, m.charges + grant);
     }
 
     private double teamGold(int team) {

@@ -59,7 +59,7 @@ export const mercenaries = {
     skill: 'Every 8s marks the most expensive working tower. After 2s it shuts down for 5s. Alternates targets when possible.' },
   VAT: { cost: 150, model: 'VAT', art: 'td/vat', name: 'VAT 2027',
     skill: 'Halves bounties within 700 and stores half the lost gold. Defenders get the stash on death, senders on arrival.' },
-  MIRROR: { cost: 175, model: 'KIRILL', art: 'kirill/hawaiian-shirt', name: 'Looking-Glass Timur',
+  MIRROR: { cost: 175, model: 'KIRILL', art: 'td/mirror', name: 'Looking-Glass Kirill',
     skill: 'Five hits of one type grant 90% resistance to it for 5s. Includes physical and neutral hits.' },
   INFECTOR: { cost: 175, model: 'VLAD', art: 'vlad/character', name: 'HIV-positive Vlad',
     skill: 'Every 3s infects two nearest ordinary enemies. Vlad and infected hosts leave parasites with 35% HP and ×1.5 speed.' },

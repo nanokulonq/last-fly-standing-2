@@ -43,6 +43,10 @@
 .td-guide-skill small { display: block; font-size: inherit; }
 .td-guide-skill small + small { margin-top: 6px; }
 .td-guide-skill small:last-child { color: #f3d288; font-size: 14px; }
+.td-guide-mutation h4 { margin: 0; font-size: 17px; }
+.td-guide-mutation[data-kind=rare] h4 { color: #89cdff; }
+.td-guide-mutation[data-kind=legendary] h4 { color: #ffce68; }
+.td-guide-mutation[data-kind=positive] h4 { color: var(--lime); }
 .td-guide-cycle { margin: 12px 0; column-gap: 22px; font-size: 15px; }
 .td-guide-note { padding: 10px 24px; color: #acbaa4; border-top: 1px solid #394536; }
 @media (max-width: 690px) {
