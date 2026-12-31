@@ -38,12 +38,14 @@ final class DefenseMercenaries {
     record Order(Kind item, int route, int sender) {}
     private static final Kind[] CHEAP = Arrays.stream(Kind.values()).filter(k -> k.cost > 0 && k.cost < 150).toArray(Kind[]::new);
     private static final int ALLY_RADIUS = 600;
+    private static final int ENTRANCE_INTERVAL = 3 * 60;
     // Keep recurring summons bounded independently of normal releases and reserved wave splits.
     private static final int LIMIT = 256;
     final List<Order> orders = new ArrayList<>(3);
     int tapes, lastWave, count;
     boolean damaged;
     private final List<Creep> active = new ArrayList<>();
+    private final List<Creep> waiting = new ArrayList<>(3);
     private final List<Creep> pending = new ArrayList<>();
     private final Map<Integer, Creep> seats = new HashMap<>();
     private int ordinal;
@@ -90,6 +92,7 @@ final class DefenseMercenaries {
 
     void clear() {
         active.clear();
+        waiting.clear();
         pending.clear();
         orders.clear();
         seats.clear();
@@ -103,10 +106,14 @@ final class DefenseMercenaries {
         lastWave = wave;
         double base = definition.enemy().hp() / (definition.enemy().model().equals("TIMUR") ? 2 : 1);
         int total = definition.groups().stream().mapToInt(EnemyGroup::countPerDoor).sum() * 2 * (lane.doubled ? 2 : 1);
+        int[] positions = new int[ROUTES.size()];
         for (Order order : orders) {
             Stats stats = balance.mercenaries().get(order.item);
+            int arrival = tick + positions[order.route]++ * ENTRANCE_INTERVAL;
+            // Reserve capacity and passenger seats now, but start ability clocks on arrival.
             Creep c = create(lane, order.item, order.sender, base, base * stats.hpMultiplier, stats.speed,
-                    tick, wave, order.route, 0);
+                    arrival, wave, order.route, 0);
+            waiting.add(c);
             if (order.item == BUS) {
                 c.merc.passengers = new ArrayList<>(5);
                 // Sample distinct release positions, including later groups, without duplicating enemies.
@@ -117,6 +124,14 @@ final class DefenseMercenaries {
             }
         }
         orders.clear();
+    }
+
+    void release(Lane lane, int tick) {
+        if (waiting.isEmpty()) return;
+        for (int i = 0; i < waiting.size();) {
+            if (waiting.get(i).spawnedAt <= tick) pending.add(waiting.remove(i));
+            else i++;
+        }
         flush(lane);
     }
 
@@ -137,15 +152,14 @@ final class DefenseMercenaries {
         c.extra = true;
         c.place(distance, tick);
         count++;
-        pending.add(c);
         return c;
     }
 
     private void spawn(Lane lane, Creep parent, Kind kind, int amount, double hp, double speed, int tick) {
         for (int i = 0; i < amount && count + orders.size() < LIMIT; i++) {
             var u = parent.merc;
-            create(lane, kind, u == null ? -1 : u.sender, u == null ? hp : u.baseHp, hp, speed, tick,
-                    parent.wave, parent.routeIndex, Math.max(0, parent.distance() - i * 36));
+            pending.add(create(lane, kind, u == null ? -1 : u.sender, u == null ? hp : u.baseHp, hp, speed, tick,
+                    parent.wave, parent.routeIndex, Math.max(0, parent.distance() - i * 36)));
         }
     }
 
@@ -200,7 +214,7 @@ final class DefenseMercenaries {
                 if (targets.isEmpty()) continue;
                 u.used = true;
                 targets.sort(Comparator.comparingDouble(a -> Math.hypot(a.x - c.x, a.y - c.y)));
-                targets.stream().limit(3).forEach(a -> a.protectedBy = c);
+                targets.stream().limit(3).forEach(a -> a.bind(c, tick));
             }
             if (age <= 0) continue;
             switch (u.kind) {
@@ -214,13 +228,22 @@ final class DefenseMercenaries {
                     }
                 }
                 case MEDIC -> {
-                    if (age % 120 != 0) continue;
-                    var patients = allies(lane, c);
-                    patients.removeIf(a -> a.is(MEDIC) || a.hp >= a.maxHp() || !near(a, c, ALLY_RADIUS));
-                    patients.sort(Comparator.comparingDouble(a -> a.hp / a.maxHp()));
-                    patients.stream().limit(5).forEach(a -> a.hp = Math.min(a.maxHp(), a.hp + a.maxHp() * .08));
-                    if (!patients.isEmpty() && game.shots.size() < TEAMS * CELLS.size())
-                        game.shots.add(new Shot(team, -1, c.id, c.x, c.y, tick, 0, List.of(), null, ALLY_RADIUS));
+                    if (age % 300 != 0) continue;
+                    Creep patient = null;
+                    double lowest = 1;
+                    for (int i = 0; i < lane.size; i++) {
+                        Creep a = lane.enemies[i];
+                        if (!ally(a, c) || a.is(MEDIC) || !near(a, c, ALLY_RADIUS)) continue;
+                        double fraction = a.hp / a.maxHp();
+                        if (fraction < lowest) {
+                            lowest = fraction;
+                            patient = a;
+                        }
+                    }
+                    if (patient == null) continue;
+                    patient.hp = Math.min(patient.maxHp(), patient.hp + patient.maxHp() * .08);
+                    if (game.shots.size() < TEAMS * CELLS.size())
+                        game.shots.add(new Shot(team, -1, patient.id, patient.x, patient.y, tick, 0, List.of(), null, TILE / 2));
                 }
                 case QUEEN -> {
                     if (age % 240 == 0) spawn(lane, c, MINI_RITA, 3, u.baseHp * .15, c.type.speed() * 2, tick);

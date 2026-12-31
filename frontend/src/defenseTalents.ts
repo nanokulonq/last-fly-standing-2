@@ -119,6 +119,7 @@ export const talentGroups = {
   ],
   'Impregnable Fortress': [
     ['saves', 'Saves per match', 1, 100],
+    ['saveCooldownWaves', 'Save cooldown (waves)', 1, 9999],
     ['saveHp', 'Remaining HP', 1, 100],
     ['saveSeconds', 'Invulnerability (s)', 1, 600],
     ['teamDamage', 'Team damage +%', 0, 1000],

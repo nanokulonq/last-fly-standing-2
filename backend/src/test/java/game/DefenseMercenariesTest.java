@@ -48,7 +48,7 @@ class DefenseMercenariesTest {
 
     @Test void firstClearAndIntactDoorsPayOnceEvenWithRepairsAndSharedPreparation() {
         start(BODYGUARD);
-        lane.strike(1, game.tick);
+        lane.strike(1, game.tick, game.wave);
         lane.hp++;
         for (var c : ordinary()) hit(c, 1e6);
         game.step();
@@ -96,13 +96,43 @@ class DefenseMercenariesTest {
         assertEquals(1, lane.enemies[1].routeIndex);
         assertNull(lane.enemies[1].mutation);
         assertEquals(3000, lane.enemies[1].maxHp());
+        assertEquals(2, living().stream().filter(c -> c.merc != null).count());
+        run(180);
+        assertEquals(3, living().stream().filter(c -> c.merc != null).count());
+        assertEquals(0, living().getLast().routeIndex);
         assertThrows(IllegalArgumentException.class, () -> game.sendMercenary(1, 1, 0, "DRUMMER", 1, 0, 7));
-        run(5 + AFTER_LAST_SPAWN_TICKS + BREAK_TICKS);
+        run(5 + AFTER_LAST_SPAWN_TICKS + BREAK_TICKS - 180);
         game.sendMercenary(1, 1, 0, "DRUMMER", 1, 0, 8);
         game.surrender(1);
         game.reset(1, true);
         assertEquals(0, game.lanes[0].mercs.tapes);
         assertTrue(game.lanes[1].mercs.orders.isEmpty());
+    }
+
+    @Test void sameDoorReleasesInOrderAcrossAnEarlyClearAndStartsClocksOnArrival() {
+        start(MEDIC, QUEEN, DRUMMER);
+        for (var c : ordinary()) hit(c, 1e6);
+        run(173);
+        assertEquals(1, living().size());
+        assertTrue(living().getFirst().is(MEDIC));
+        game.step();
+        assertEquals(2, living().size());
+        var queen = living().getLast();
+        assertTrue(queen.is(QUEEN));
+        assertEquals(game.tick, queen.spawnedAt);
+        assertEquals(0, queen.distance());
+        run(179);
+        assertEquals(2, game.wave);
+        assertFalse(living().stream().anyMatch(c -> c.is(DRUMMER)));
+        game.step();
+        var drummer = living().getLast();
+        assertTrue(drummer.is(DRUMMER));
+        assertEquals(1, drummer.wave);
+        assertEquals(OPENING_TICKS + 360, drummer.spawnedAt);
+        run(59);
+        assertFalse(living().stream().anyMatch(c -> c.is(MINI_RITA)));
+        game.step();
+        assertEquals(3, living().stream().filter(c -> c.is(MINI_RITA)).count());
     }
 
     @Test void guardSharesOnlyInRangeAndNeverPaysOrCounts() {
@@ -120,18 +150,34 @@ class DefenseMercenariesTest {
         assertEquals(12, lane.occupiedSlots);
     }
 
-    @Test void drumCleansesAndExpiresAndMedicsPrioritizeFiveWoundedNonMedics() {
-        start(DRUMMER, MEDIC);
-        var medic = lane.enemies[1];
-        medic.hp = 1500;
+    @Test void medicHealsOnlyTheMostWoundedNearbyNonMedicEveryFiveSeconds() {
+        start(MEDIC);
+        var medic = lane.enemies[0];
+        medic.hp = 100;
         var left = ordinary().stream().filter(c -> c.routeIndex == 0).toList();
-        for (int i = 0; i < left.size(); i++) left.get(i).hp = 300 + 50 * i;
-        run(114);
-        assertEquals(1500, medic.hp);
-        assertEquals(380, left.getFirst().hp);
-        assertEquals(550, left.getLast().hp);
-        run(179);
-        var target = left.getFirst();
+        var far = ordinary().stream().filter(c -> c.routeIndex == 1).findFirst().orElseThrow();
+        far.hp = 50;
+        left.getFirst().hp = 350;
+        left.getLast().hp = 300;
+        run(293);
+        assertEquals(300, left.getLast().hp);
+        game.step();
+        assertEquals(100, medic.hp);
+        assertEquals(50, far.hp);
+        assertEquals(380, left.getLast().hp);
+        assertEquals(350, left.getFirst().hp);
+        assertEquals(left.getLast().id, game.shots.getLast().target());
+        run(299);
+        assertEquals(350, left.getFirst().hp);
+        game.step();
+        assertEquals(430, left.getFirst().hp);
+        assertEquals(380, left.getLast().hp);
+    }
+
+    @Test void drumCleansesAndExpires() {
+        start(DRUMMER);
+        run(293);
+        var target = ordinary().getFirst();
         target.slow(game.tick, 200, 30);
         game.step();
         assertEquals(0, target.slowUntil);
@@ -182,9 +228,10 @@ class DefenseMercenariesTest {
     }
 
     @Test void vatDividesBountyAndReturnsQuarterExactlyOnce() {
-        start(VAT, VAT);
+        lane.mercs.orders.add(new DefenseMercenaries.Order(VAT, 1, 0));
+        start(VAT);
         var first = lane.enemies[0];
-        hit(lane.enemies[2], 1000);
+        hit(lane.enemies[3], 1000);
         assertEquals(.5, game.members.get(3).goldEarned);
         hit(first, 4000);
         assertEquals(.75, game.members.get(3).goldEarned);
@@ -254,22 +301,53 @@ class DefenseMercenariesTest {
         assertEquals(99, lane.hp);
     }
 
-    @Test void deathsReleasePassengersAndBreakProtectionImmediately() {
-        start(BUS, GOMEL);
-        var guard = lane.enemies[1];
-        var protectedUnits = living().stream().filter(c -> c.protectedBy == guard).toList();
-        assertFalse(protectedUnits.isEmpty());
-        assertTrue(protectedUnits.size() <= 3);
-        for (var c : protectedUnits) {
-            hit(c, 100);
-            assertEquals(c.maxHp(), c.hp);
-        }
-        hit(guard, 5000);
-        for (var c : protectedUnits) assertNull(c.protectedBy);
-        var bus = lane.enemies[0];
+    @Test void delayedBusReservesItsPassengersAndReleasesThemOnDeath() {
+        start(MEDIC, BUS);
+        assertEquals(7, ordinary().size());
+        assertFalse(living().stream().anyMatch(c -> c.is(BUS)));
+        run(174);
+        var bus = living().getLast();
+        assertTrue(bus.is(BUS));
+        assertEquals(5, bus.merc.passengers.size());
         for (int i = 0; i < 26; i++) hit(bus, 1e6);
         game.step();
         assertEquals(12, ordinary().size());
+    }
+
+    @Test void bondsCleanseAndPreventSlowsAndStunsButAllowDamageUntilDeathBreaksThem() {
+        start(MEDIC, GOMEL);
+        run(173);
+        for (var c : ordinary()) {
+            c.slow(game.tick, 200, 30);
+            c.stun(game.tick);
+        }
+        lane.smokeUntil = game.tick + 200;
+        game.step();
+        var guard = living().getLast();
+        assertTrue(guard.is(GOMEL));
+        var protectedUnits = living().stream().filter(c -> c.protectedBy == guard).toList();
+        assertEquals(3, protectedUnits.size());
+        for (var c : protectedUnits) {
+            hit(c, 100);
+            assertEquals(c.maxHp() - 100, c.hp);
+            assertTrue(c.stunUntil <= game.tick);
+            assertTrue(c.freezable(game.tick));
+            c.slow(game.tick, 200, 60);
+            assertEquals(0, c.slowPercent(game.tick));
+        }
+        run(121);
+        for (var c : protectedUnits) {
+            assertEquals(1, c.honeySpeed);
+            assertFalse(c.stun(game.tick, 60));
+        }
+        assertTrue(guard.honeySpeed < 1);
+        hit(guard, 5000);
+        for (var c : protectedUnits) {
+            assertNull(c.protectedBy);
+            assertTrue(c.stun(game.tick, 60));
+            c.slow(game.tick, 200, 60);
+            assertEquals(60, c.slowPercent(game.tick));
+        }
     }
 
     @Test void directorShieldsAtEveryThresholdAndSummonsOnlyCheapContracts() {

@@ -51,9 +51,12 @@ async function checkTowerBalance() {
   for (const bad of [{ logicChance: 101 }, { steleHp: 0 }, { roadmapHp: 101 }, { cigarSlow: 30.5 }, { wrenchCooldown: null }])
     assert.ok((await save({ ...draft, items: { ...draft.items, ...bad } })).failed);
   assert.deepEqual([draft.talents.branchWave, draft.talents.pathWave, draft.talents.ultimateWave], [10, 20, 35]);
-  for (const patch of [{ branchWave: 20 }, { goldChance: 51 }, { favoriteLimit: 0 }, { rewindSeconds: 100 }])
+  assert.equal(draft.talents.saveCooldownWaves, 5);
+  for (const patch of [{ branchWave: 20 }, { goldChance: 51 }, { favoriteLimit: 0 }, { rewindSeconds: 100 },
+    { saveCooldownWaves: 0 }, { saveCooldownWaves: 10000 }])
     assert.ok((await save({ ...draft, talents: { ...draft.talents, ...patch } })).failed);
   draft.talents.branchWave = 1;
+  draft.talents.saveCooldownWaves = 3;
   assert.equal(Object.keys(draft.mercenaries).length, 12);
   for (const bad of [{ hpMultiplier: 0 }, { speed: -1 }]) {
     const invalid = structuredClone(draft);

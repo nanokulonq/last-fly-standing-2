@@ -158,7 +158,7 @@ final class DefenseFields {
                 }
             } else c.acidTicks = 0;
             c.iceSlow = Math.max(0, ice);
-            if (ice < 0 || c.controlImmune(tick)) c.iceTicks = 0;
+            if (ice < 0 || c.ignoresSlowAndStun(tick)) c.iceTicks = 0;
             else if (++c.iceTicks == 101 && c.freezable(tick) && c.stun(tick, 45))
                 c.freezeReadyAt = c.stunUntil + FREEZE_COOLDOWN_TICKS;
             if (c.steam != null && steam == null) game.burn(c, c.steam.burn, c.steam.owner, Element.FIRE);
