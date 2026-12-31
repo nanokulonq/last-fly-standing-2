@@ -4,7 +4,7 @@ import { disconnect, send, useGame } from './store';
 import { enemyKey, isMercenary, categories, elements, elementals, itemKeys, itemArt, passive, untargeted, type ItemAim, enemyElements, towerArt, levelsFor, catalog, missingElement, requiredElements, comboId, comboLevels, purchaseKeys, overlapsThermal, type Combo, flies, formatAmount, goldRates, slowLevels, isInspection, type Choice, type DefenseRoom, type Element, type FlyClass, useDefense } from './defense';
 import { auraInfo, basicInfo, branchName, ElementalInfo, freezeChance, goldLabel, gunInfo, skillInfo, slowLabel, stoneInfo } from './DefenseSkills';
 import { DefenseChat } from './DefenseChat';
-import { DefenseGuide } from './DefenseGuide';
+import { DefenseGuide, interestTiers } from './DefenseGuide';
 import { Incoming, MercenaryList, MercenaryPicker, Tapes } from './DefenseMercenaries';
 import { Inventory, RewardPicker, ExchangeReel, ArenaPicker, itemName } from './DefenseItems';
 import { DefenseSettings } from './DefenseSettings';
@@ -158,7 +158,7 @@ function GoldMeter({ player }: { player: DefenseRoom['players'][number] }) {
   const seconds = Math.ceil((player.interestTicks - elapsed) / 60);
   return <div className="td-bank">
     <Gold amount={player.gold}/>
-    <div className="td-interest">
+    <div className="td-interest" title={interestTiers()}>
       <div><span>{t('Interest')} {player.interestPercent}%</span><b>+{formatAmount(player.interest)}</b><time>{player.interestPercent ? t`${seconds}s` : t('Frozen')}</time></div>
       <progress aria-label={t('Interest')} max={player.interestTicks} value={elapsed}/>
     </div>

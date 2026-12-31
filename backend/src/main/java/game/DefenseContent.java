@@ -33,6 +33,7 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
     static final int STUN_TICKS = 30, STUN_COOLDOWN_TICKS = 2 * 60, FREEZE_COOLDOWN_TICKS = 3 * 60;
     static final int OPENING_TICKS = 5 * 60, BREAK_TICKS = 3 * 60, AFTER_LAST_SPAWN_TICKS = 15 * 60;
     static final int INTEREST_PERCENT = 2;
+    static final int FULL_RATE_LIMIT = 50_000, HALF_RATE_LIMIT = 200_000;
 
     enum Element implements DefenseItems.Item {
         ELECTRIC, FROST, FIRE, WATER, PHYSICAL, NEUTRAL, NONE;

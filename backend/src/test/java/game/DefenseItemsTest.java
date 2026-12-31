@@ -201,7 +201,8 @@ class DefenseItemsTest {
         steps(599);
         assertEquals(gold, player.gold);
         game.step();
-        assertEquals(gold + (int) (gold * .04), player.gold);
+        assertTrue(gold > 200_000);
+        assertEquals(gold + 5_000 + (int) ((gold - 200_000) * .008), player.gold);
         game.sell(1, 1, 0, 1, 4);
         game.sell(1, 1, 0, 2, 4);
         assertEquals(630, player.interval(900));
