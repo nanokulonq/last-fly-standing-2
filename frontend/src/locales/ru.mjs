@@ -475,7 +475,7 @@ export default {
   'Damage per pulse': 'Урон за импульс',
   'Effect radius': 'Радиус эффекта',
   'Thermal Shock ranges must not overlap.': 'Радиусы атак «Термошоков» не должны пересекаться.',
-  'Three cold/hot pairs deal {0}% max HP. Hits refresh the 5s timer. Ranges cannot overlap.': 'Три пары попаданий холодом и жаром снимают {0}% макс. HP. Удары обновляют таймер в 5 с. Радиусы атак не должны пересекаться.',
+  'Three cold/hot pairs deal {0}% of max HP, halved against boss wave enemies and elementals. Hits refresh the 5s timer. Ranges cannot overlap.': 'Три пары попаданий холодом и жаром снимают {0}% макс. HP. Враги волн с отметкой «Босс» и элементали теряют вдвое меньше. Удары обновляют таймер в 5 с. Радиусы атак не должны пересекаться.',
   'Cryo Discharge · Slows by {0}% on hit. Every 4th charge deals +{1} damage and stuns for 1.5s.': 'Криоразряд · Замедляет на {0}% при попадании. Каждый 4-й заряд наносит ещё {1} урона и оглушает на 1,5 с.',
   'Permafrost · Ice slows up to {0}%, then briefly freezes enemies. They cannot freeze again for 3s after thawing.': 'Вечная мерзлота · Лёд постепенно замедляет врагов до {0}%, затем ненадолго замораживает. После оттаивания они 3 с невосприимчивы к заморозке.',
   'Overload · Every 5th hit stuns, explodes for {0} and ignites neighbors for {1}/s.': 'Перегрузка · Каждый 5-й удар оглушает цель. Взрыв наносит {0} урона и поджигает соседей на {1} урона/с.',
