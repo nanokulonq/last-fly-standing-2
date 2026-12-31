@@ -439,6 +439,12 @@
 .td-options button span { text-align: left; flex: 1; }
 .td-options button small { display: block; margin-top: 3px; font-weight: normal; }
 .td-tools small { color: #bed0bd; padding: 0 5px; font-size: 12px; text-wrap: balance; }
+.td-paused { text-align: center; width: min(320px, 100%); padding: 22px; }
+.td-paused .primary { width: 100%; margin-top: 16px; }
+.td-pause { width: auto; padding: 10px 16px; }
+.td-pause, .td-paused .primary { justify-content: center; gap: 8px; }
+.td-pause kbd, .td-paused kbd { margin: 0; }
+.td-match[data-paused=true] .td-reel * { animation-play-state: paused; }
 .td-end { text-align: center; width: min(660px, 100%); padding: 22px; max-height: 100%; overflow: auto; }
 .td-end > p, .td-end > .text-button { margin-top: 8px; }
 .td-results { margin-top: 18px; max-height: max(170px, 36vh); overflow: auto; border: 1px solid #394536; border-radius: 10px; }

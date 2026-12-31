@@ -299,6 +299,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   const me = room.players.find(p => p.id === id)!;
   const area = room.areas[me.team];
   const active = area?.hp > 0;
+  // The server applies the same rule: one connected defender still in the match.
+  const canPause = active && !ended && room.players.filter(q => q.online && room.areas[q.team]?.hp > 0).length === 1;
+  const paused = !!room.paused;
+  const pause = (value: boolean) => send({ type: 'pause', epoch: room.epoch, paused: value });
   const steleCount = area?.walls?.filter(w => w.owner === id).length ?? 0;
   const spinning = useDefense(s => !!me.spin && s.tick < me.spin.until);
   const cleared = room.spawnAt > 0 && area?.kills === area?.waveSize;
@@ -398,7 +402,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     if (aim && (me.inventory[aim.slot] !== aim.item || me.lockedContracts?.includes(aim.slot) || me.locked?.includes(aim.item))) setAim(null);
   }, [aim, me]);
   controls.current.action = action;
-  controls.current.blocked = !!(aim && isMercenary(aim.item)) || confirm || shop || talents || fishing || ended || !connected;
+  controls.current.blocked = !!(aim && isMercenary(aim.item)) || confirm || shop || talents || fishing || ended || !connected || active && paused;
   controls.current.choice = active ? choice : inspected;
   function focus(team: number) {
     if (!active && inspected && inspected.team !== team) select(null);
@@ -407,11 +411,22 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
   useEffect(() => {
     if (confirm || ended || (inspected ? !building : !active)) select(null);
     if (!host || ended) setConfirm(false);
-    if (!active || ended || confirm) { setFishing(false); setShop(false); setTalents(false); }
-  }, [active, confirm, ended, host, inspected, building]);
+    if (!active || ended || confirm || paused) { setFishing(false); setShop(false); setTalents(false); }
+  }, [active, confirm, ended, host, inspected, building, paused]);
+  useEffect(() => {
+    if (!canPause || !connected) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyP' || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!paused && controls.current.blocked) return;
+      event.preventDefault();
+      pause(!paused);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [canPause, connected, paused, room.epoch]);
   useEffect(() => mountDefense(canvas.current!, id, controls.current, select), [id]);
 
-  return <main className="match td-match" onContextMenu={e => { e.preventDefault(); setAim(null); }}>
+  return <main className="match td-match" data-paused={paused} onContextMenu={e => { e.preventDefault(); setAim(null); }}>
     <div ref={canvas} className="td-canvas" aria-label={t('Tower Defense map')}/>
     {!ended && <><div className="td-top">
       <div className="td-overview">
@@ -419,6 +434,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
           <div className="td-stat">
             <strong>{room.spawnAt > 0 ? t`Wave ${room.wave + 1} in ${countdown}s`
               : room.waveEndsAt > 0 ? t`Wave ${room.wave} · ${countdown}s` : t`Wave ${room.wave}`}</strong>
+            {paused && <span>{t('Paused')}</span>}
             {area && <span className="td-life">♥ {area.hp}/{area.maxHp ?? room.rules.goalHp}{!!area.shieldHp && ' 🛡 ' + area.shieldHp}</span>}
           </div>
           {currentEnemy && <span className="td-wave" style={{ color: badgeColor(currentEnemy.element) }}>
@@ -448,6 +464,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
         {!active && <SpectatorRoster room={room} focus={focus}/>}
       </div>
       <div className="td-actions">
+        {canPause && !paused && <button className="secondary td-pause" onClick={() => pause(true)}><kbd>P</kbd> {t('Pause')}</button>}
         {host && <button className="surrender-button" onClick={() => setConfirm(true)}>{t('Surrender')}</button>}
         {musicVolume}
       </div>
@@ -608,7 +625,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       </div> : <div className="td-watch"><strong>{area ? t('Goal destroyed · Spectating') : t('Spectating · You’ll play next match')}</strong>
         <small>{t('Click a tower to see its stats')}</small></div>}
     </div></>}
-    {active && !ended && !confirm && !talents && !shop && !fishing && (aim && isMercenary(aim.item)
+    {active && !ended && !paused && !confirm && !talents && !shop && !fishing && (aim && isMercenary(aim.item)
       ? <MercenaryPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
       : aim?.item === 'HANDS'
       ? <ArenaPicker room={room} me={me} aim={aim} cancel={() => setAim(null)}/>
@@ -617,6 +634,10 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
     {talents && active && !ended && <TalentTree room={room} me={me} close={() => setTalents(false)}/>}
     {shop && active && !ended && <OrbShop room={room} me={me} close={() => setShop(false)}/>}
     {fishing && active && !ended && <FishingGame room={room} solo={room.players.filter(q => q.team === me.team).length === 1} bonus={p?.branch === 'ADVENTURE' ? s.fishBonus : 0} doubleCatch={area.doubleCatch} charges={me.charges} onClose={() => setFishing(false)}/>}
+    {paused && canPause && !confirm && <div className="results-backdrop"><section className="panel td-paused" role="dialog" aria-modal="true" aria-label={t('Paused')}>
+      <h2>{t('Paused')}</h2>
+      <button className="primary" autoFocus onClick={() => pause(false)}><kbd>P</kbd> {t('Resume')}</button>
+    </section></div>}
     {confirm && host && !ended && <Confirmation onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false); send({ type: 'surrender' });
     }}/>}

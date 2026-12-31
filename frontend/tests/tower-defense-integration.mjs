@@ -943,6 +943,15 @@ try {
   await guest.wait(c => c.room.areas[0].towers.length === 0);
   await host.close();
   await guest.wait(c => !c.room.players[0].online);
+  await rejected(spectator, { type: 'pause', epoch, paused: true });
+  guest.send({ type: 'pause', epoch, paused: true });
+  await spectator.wait(c => c.room.paused);
+  const pausedTick = spectator.room.frame.tick, received = spectator.messages.length;
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.ok(!spectator.messages.slice(received).some(m => m.type === 'defense'));
+  await rejected(guest, { type: 'fishCast', epoch });
+  guest.send({ type: 'pause', epoch, paused: false });
+  await spectator.wait(c => !('paused' in c.room) && c.messages.some(m => m.type === 'defense' && m.tick > pausedTick && m.tick <= pausedTick + 3));
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
   const matchResults = spectator.room.matchResults;
