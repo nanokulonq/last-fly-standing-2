@@ -45,7 +45,14 @@ final class TowerDefense {
             return (talents.path == BANKER ? talents.s.rate() : INTEREST_PERCENT) * (items.equipped(COIN) ? settings.coinMultiplier() : 1);
         }
 
-        double interest() { return (gold + fractionalGold) * interestPercent() / 100 * (talents.has(BANKER) && talents.payments + 1 == talents.s.paymentStep() ? talents.s.paymentFactor() : 1); }
+        double interest() {
+            double balance = gold + fractionalGold;
+            double weightedGold = Math.min(balance, FULL_RATE_LIMIT)
+                    + Math.max(0, Math.min(balance, HALF_RATE_LIMIT) - FULL_RATE_LIMIT) * .5
+                    + Math.max(0, balance - HALF_RATE_LIMIT) * .2;
+            boolean bonus = talents.has(BANKER) && talents.payments + 1 == talents.s.paymentStep();
+            return weightedGold * interestPercent() / 100 * (bonus ? talents.s.paymentFactor() : 1);
+        }
 
         int interval(int base) {
             double seconds = items.equipped(MEDAL) ? Math.min(settings.medalCap(), maxTowers * settings.medalSeconds()) : 0;

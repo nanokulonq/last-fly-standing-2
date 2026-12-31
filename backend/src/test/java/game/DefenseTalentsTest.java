@@ -93,7 +93,7 @@ class DefenseTalentsTest {
         assertEquals(100, game.members.get(2).goldEarned);
         for (int i = 1; i <= 5; i++) {
             double before = me.goldEarned;
-            double expected = (100000 + before) * (i == 5 ? .12 : .06);
+            double expected = (3_000 + (50_000 + before) * .03) * (i == 5 ? 2 : 1);
             me.interestStart = game.tick - 719;
             game.step();
             assertEquals(expected, me.goldEarned - before, 1e-7);

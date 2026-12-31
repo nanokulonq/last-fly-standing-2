@@ -207,7 +207,7 @@ class TowerDefenseTest {
         assertThrows(IllegalArgumentException.class, () -> game.join(13, m.name, 999));
         advance(DefenseBalance.DEFAULT.interestTicks() - game.tick);
         assertEquals(x, m.x);
-        assertEquals((int) (gold * 1.02), m.gold);
+        assertEquals(gold + 1_000 + (gold - 50_000) / 100, m.gold);
         assertEquals(1, game.join(14, "Renamed", 1));
         assertSame(m, game.members.get(1));
         assertEquals(12, game.members.size());
@@ -356,6 +356,22 @@ class TowerDefenseTest {
         advance(OPENING_TICKS + travel + GOAL_HP / 2 * FIRST.attackTicks());
         assertEquals(Engine.State.DEFEAT, game.state);
         assertEquals(0, game.lanes[1].hp);
+    }
+
+    @Test void interestAppliesEachRateOnlyToGoldInItsBand() {
+        join(1); game.reset(1, true);
+        var saver = game.members.get(1);
+        saver.gold = 50_000;
+        assertEquals(1_000, saver.interest());
+        saver.earn(.5);
+        assertEquals(1_000.005, saver.interest(), 1e-9);
+        saver.earn(149_999.5);
+        assertEquals(2_500, saver.interest());
+        saver.earn(.5);
+        assertEquals(2_500.002, game.snapshot("ABCDEF").players().getFirst().interest(), 1e-9);
+        advance(DefenseBalance.DEFAULT.interestTicks());
+        assertEquals(202_500, saver.gold);
+        assertEquals(2_510.002008, saver.interest(), 1e-9);
     }
 
     @Test void interestCompoundsOnUnspentGoldAndFractionsAcrossTicksButResetsWithMatch() {

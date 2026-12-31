@@ -978,7 +978,7 @@ try {
   await rejected(await open(), { type: 'join', code: guest.room.code });
   guest.send({ type: 'start', training: true });
   await spectator.wait(c => c.room.state === 'PLAYING' && c.room.training);
-  assert.ok(spectator.room.players.every(p => p.gold === 100_000 && p.interest === 2_000));
+  assert.ok(spectator.room.players.every(p => p.gold === 100_000 && p.interest === 1_500));
   await rejected(guest, { type: 'start', training: true });
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
