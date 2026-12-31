@@ -34,7 +34,7 @@ class DefenseWavesTest {
     @Test void existingSqliteRotationLoadsUnchangedAndCanBeExtendedAndReopened() throws Exception {
         var file = directory.resolve("game.sqlite");
         new AuthDatabase(file).close();
-        String old = "[" + FIRST.replace("}", ",\"boss\":true,\"hpMultiplier\":1.5,\"goldMultiplier\":0.25}") + "," + SECOND + "]";
+        String old = "[" + FIRST.replace("}", ",\"boss\":true,\"mutation\":true,\"hpMultiplier\":1.5,\"goldMultiplier\":0.25}") + "," + SECOND + "]";
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + file);
              var update = c.prepareStatement("UPDATE defense_balance SET waves=?")) {
             update.setString(1, old);
@@ -46,6 +46,7 @@ class DefenseWavesTest {
             var settings = db.defenseSettings().block();
             var first = settings.waves().getFirst();
             assertTrue(first.boss());
+            assertFalse(first.mutation());
             assertEquals(1.5, first.first().hpMultiplier());
             assertEquals(.25, first.first().goldMultiplier());
             assertEquals(14, settings.content().wave().apply(1).killCount());
@@ -57,16 +58,20 @@ class DefenseWavesTest {
                 assertEquals(old, rows.getString(1));
             }
             var second = settings.waves().getLast();
-            mixed = new DefenseSettings(settings.balance(), List.of(
-                    new DefenseWaves.Definition(first.first(), first.boss(), true, List.of(second.first())), second));
+            var rotation = new java.util.ArrayList<>(java.util.Collections.nCopies(15, second));
+            rotation.set(0, first);
+            rotation.add(new DefenseWaves.Definition(first.first(), first.boss(), true, List.of(second.first())));
+            mixed = new DefenseSettings(settings.balance(), rotation);
             db.saveDefenseSettings(new AuthSession("a", "b", 1, "Admin", "admin", Long.MAX_VALUE), mixed).block();
         } finally { db.close(); }
         var reopened = new AuthDatabase(file);
         try {
             assertEquals(mixed, reopened.initialDefenseSettings);
-            assertTrue(reopened.initialDefenseSettings.content().wave().apply(1).mutation());
-            assertFalse(reopened.initialDefenseSettings.content().wave().apply(2).mutation());
-            assertEquals(16, reopened.initialDefenseSettings.content().wave().apply(1).killCount());
+            var wave = reopened.initialDefenseSettings.content().wave();
+            assertTrue(wave.apply(16).mutation());
+            assertEquals(16, wave.apply(16).killCount());
+            assertFalse(wave.apply(17).mutation());
+            assertTrue(wave.apply(32).mutation());
         } finally { reopened.close(); }
     }
 

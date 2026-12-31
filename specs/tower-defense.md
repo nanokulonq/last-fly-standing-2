@@ -58,6 +58,18 @@ Any active teammate may buy a tower in any vacant build cell in their own area. 
 
 [Mercenaries](td-mercenaries.md) use the team fly tape balance, personal inventory and a shared queue per opposing arena.
 
+### Elite enemies
+
+Starting on match wave 26, promote 5% of ordinary releases per door. Increase the share by five percentage points every ten waves, capped at 25% from wave 66 onward. Use the match wave even when the rotation repeats. Waves marked **Boss** never promote enemies.
+
+[Wave.eliteReleases](../backend/src/main/java/game/DefenseContent.java) counts all eligible groups together for one door. Exclude elemental models regardless of group element. Include ordinary models with any element. Round up once per door after any doubling. For example, 30 ordinary enemies at 5% give two elites per door, or three per door if doubled. Sample without replacement at wave start. Mirror the selected releases at both doors and across teams even when capacity delays them. In doubled areas, choose the remaining quota from extra copies of selected releases. Summons, mercenaries, generals, splits and other spawned units never enter the draw.
+
+Double base HP before [mutations](td-mutations.md), multiply walking speed by 1.1 and multiply the individual [bounty](#gold) by 1.5 before bonuses and sharing. Unpaid extras still award nothing. Preserve the status through revival and later waves. Splits retain their usual fractions of the increased HP and walking speed. Vadim's creations and portal echoes use the increased HP for their fractions. None of these descendants are elite.
+
+Apply 70% of the final personal stun, freeze, fear and timed slow durations after talent bonuses, rounded to the nearest tick with ties upward. Keep slow strength, [repeat bans](#control-effects), displacement, continuous fields and shared area timers unchanged.
+
+In frames and snapshots, send sparse `elite: true` and the individual `maxHp` for elites. Also override `maxHp` for descendants with scaled HP. Keep the shared group definition unchanged. Draw a gold frame around elite health bars, retaining the element color and showing any shield above the frame. Explain the rules under **How to play → Enemies**.
+
 ### Items and boss rewards
 
 The **Boss** checkbox marks a wave for rewards independently of its enemy model and summoned bosses. A team earns one selection per defender on the last required kill from both doors, including Arthur's children and any doubled releases. Keep separate remaining counts for uncleared boss waves across shared transitions. A timeout, another team's clear or goal destruction grants no reward. Offline defenders retain pending choices. Spectators receive none.
@@ -183,7 +195,7 @@ Each enemy has one burn. Apply fire affinity to both direct and burn damage. Sta
 
 A player needs both elements personally unlocked to build or upgrade a dual-element tower. Each pair has a single ID and one set of tiers, independent of the catalog used. Direct hits and secondary effects use the damage element below. Shared stun immunity, burn ownership, weakness, invulnerability, bounty and grave rules still apply. Except for [Alchemy](#alchemist-towers), counters belong to each victim, are shared across towers of the same kind and persist through waves. A grave clears them.
 
-- **Thermal Shock** (`THERMAL`, frost + fire). Each turret alternates frost and fire starting with frost, including across target changes. Two opposite hits form one pair and consume both hits. A repeated temperature keeps the pending hit. The third pair (six alternating hits) adds the triggering tier's percentage of the victim's maximum HP, without a matchup multiplier, and clears both the count and pending hit. Five seconds without a Thermal Shock hit clears both. Each such hit renews that victim's timer. Reject a build or upgrade before charging when its attack circle touches or overlaps another Thermal Shock in the same team area. Use both current ranges and the proposed new range for the changing tower.
+- **Thermal Shock** (`THERMAL`, frost + fire). Each turret alternates frost and fire starting with frost, including across target changes. Two opposite hits form one pair and consume both hits. A repeated temperature keeps the pending hit. The third pair (six alternating hits) adds the triggering tier's percentage of the victim's maximum HP, without a matchup multiplier, and clears both the count and pending hit. Halve only this percentage once if the victim came from a wave marked **Boss** or is a [summoned](#summoned-elementals) or [wave elemental](#wave-elementals). Five seconds without a Thermal Shock hit clears both. Each such hit renews that victim's timer. Reject a build or upgrade before charging when its attack circle touches or overlaps another Thermal Shock in the same team area. Use both current ranges and the proposed new range for the changing tower.
 - **Superconductor** (`SUPERCONDUCTOR`, frost + electricity, electric damage). Cryo Discharge applies its three-second [slow](#control-effects) on every hit. Every fourth charge resets the counter, adds bonus damage and attempts a 1.5-second stun.
 - **Ice Tide** (`TIDE`, frost + water, frost damage). Permafrost reaches the level's maximum [slow](#control-effects) in six equal steps, the first on contact and the next every 20 ticks. At the sixth step attempt one 0.75-second freeze, subject to both the stun and freeze bans. Count time in overlapping pools once. Leaving all ice resets exposure. Use the stronger of ice and ordinary slow.
 - **Plasma Reactor** (`PLASMA`, fire + electricity, electric damage). Overload consumes five hits, attempts a one-second stun on the target and adds explosion damage to it. Within the explosion radius other enemies take explosion damage and ignite. Both the explosion and burn use electricity.
@@ -267,7 +279,7 @@ Release groups in order in each area. The first pair of each subsequent group is
 
 | Field | Meaning |
 | --- | --- |
-| `boss` | Boolean enabling [personal item rewards](#items-and-boss-rewards) on full team clearance. |
+| `boss` | Marks a boss wave for [personal item rewards](#items-and-boss-rewards), [Thermal Shock](#dual-element-towers) and [Hunter](td-talents.md). |
 | `countPerDoor` | Positive integer releases per entrance in this group. The sum per entrance across the wave is bounded by [MAX_PER_DOOR](../backend/src/main/java/game/DefenseWaves.java). Before item effects each team faces twice this sum in initial enemies. |
 | `enemyType` | Model ID, one of `timur`, `mentor`, `alexander`, `kirill`, `vlad`, `dima`, `andrey`, `yarik`, `goth`, `arthur`, `nikon`, `vadim_ua`, `rita`, `nikon_chepukh`, `ilya`, `nsvi_zhabych`, `yura`, `said`, or a [wave elemental](#wave-elementals): `raging_vlad`, `bruno`, `frost_alexander`, `water_timur`, `combine`, `greedy_mentor`. |
 | `element` | Independent of the model, one of `none`, `electric`, `frost`, `fire`, `water`. Use `none` for an ordinary enemy. |
@@ -288,7 +300,7 @@ All classes have Interest. At each [configured interval](#saved-balance), apply 
 
 The clock starts with the first preparation and runs continuously across waves and breaks. The server samples the balance after accepted purchases, upgrades and sales and before combat on that tick. Waiting spectators and eliminated teams earn nothing. Defeat stops the clock and a new match starts it from zero.
 
-**General → Economy** sets the nonnegative base gold per kill (`balance.enemyGold`, default in [DefenseBalance](../backend/src/main/java/game/DefenseBalance.java)). For match wave n, the kill bounty is `enemyGold × 1.10^(n − 1) × goldMultiplier`, independent of the number of enemies. The exponent continues across rotation boundaries. For a bounty of 10 and a 100% [Transmuter mark](#alchemist-towers), the marked enemy pays 5 to each teammate plus 10 to the mark owner. With a ×2 [roadmap](#items-and-boss-rewards), each receives 10 and the mark owner still earns an extra 10.
+**General → Economy** sets the nonnegative base gold per kill (`balance.enemyGold`, default in [DefenseBalance](../backend/src/main/java/game/DefenseBalance.java)). For match wave n, the kill bounty before the [elite multiplier](#elite-enemies) is `enemyGold × 1.10^(n − 1) × goldMultiplier`, independent of the number of enemies. The exponent continues across rotation boundaries. For a bounty of 10 and a 100% [Transmuter mark](#alchemist-towers), the marked enemy pays 5 to each teammate plus 10 to the mark owner. With a ×2 [roadmap](#items-and-boss-rewards), each receives 10 and the mark owner still earns an extra 10.
 
 Each enemy keeps its bounty from spawn, even during preparation or a later wave. On a paying kill, immediately credit the full reward to a solo defender or half to each defender on that team, including reserved offline seats. The attacker and damage contribution do not affect the split. [Offspring](#enemy-abilities) and removal on elimination award nothing. Personal balances retain fractional earnings across kills, purchases and waves. Only whole gold is displayed and spendable. A new match resets both the balance and its fractional remainder.
 

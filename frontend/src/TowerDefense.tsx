@@ -98,7 +98,7 @@ export function DefenseLobby({ room, invite, musicVolume }: DefenseProps & { inv
         <div className="panel-heading"><h2>{t('Players')}</h2><span className="count">{room.players.length} / {room.areas.length * room.rules.teamSize}</span></div>
         {invite}
         <ClassPicker flyClass={flyClass}/>
-        <DefenseSettings towers={room.rules.towers} flyClass={flyClass}/>
+        <DefenseSettings rules={room.rules} flyClass={flyClass}/>
       </aside>
       <section className="setup-panel panel td-setup">
         <div className="td-team-heading">
@@ -645,7 +645,7 @@ export function DefenseMatch({ room, Confirmation, musicVolume }: DefenseProps &
       <h2>{t('Defeat')}</h2><p>Tower Defense · {room.training && <>{t('Training')} · </>}{t`Wave ${room.wave}`}</p>
       {room.matchResults && <DefenseResults results={room.matchResults} localId={id}/>}
       <ClassPicker flyClass={me.flyClass}/>
-      <DefenseSettings towers={room.rules.towers} flyClass={me.flyClass}/>
+      <DefenseSettings rules={room.rules} flyClass={me.flyClass}/>
       {host ? <div className="result-actions">
         <button className="secondary" onClick={() => send({ type: 'lobby' })}>{t('Back to lobby')}</button>
         <button className="primary" onClick={() => send({ type: 'start', training: room.training })}>{t('Play again ')} ↻</button>

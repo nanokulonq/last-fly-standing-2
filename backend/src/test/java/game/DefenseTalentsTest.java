@@ -1,7 +1,10 @@
 package game;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.file.Path;
+import java.sql.DriverManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -68,17 +71,54 @@ class DefenseTalentsTest {
         game.step();
         assertTrue(me.talents.ultimate);
         assertEquals(127, lane.hp);
-        assertFalse(lane.strike(15, game.tick));
+        assertFalse(lane.strike(15, game.tick, game.wave));
         assertEquals(127, lane.hp);
-        assertFalse(lane.strike(200, game.tick));
+        assertFalse(lane.strike(200, game.tick, game.wave));
         assertEquals(31, lane.hp);
-        assertFalse(lane.strike(300, game.tick + 600));
-        assertTrue(lane.strike(31, game.tick + 601));
+        assertFalse(lane.strike(300, game.tick + 600, game.wave));
+        assertTrue(lane.strike(31, game.tick + 601, game.wave));
         game.surrender(1);
         game.reset(1, true);
         assertNull(me.talents.branch);
         assertEquals(100, game.lanes[0].hp);
         assertThrows(IllegalArgumentException.class, () -> game.talent(1, 1, "choose", "MAGIC", -1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5,39,true", "5,40,false", "2,37,false"})
+    void fortressRequiresBothAChargeAndTheNextEligibleWave(int cooldown, int next, boolean falls) throws Exception {
+        ObjectNode draft = DefenseSettings.JSON.valueToTree(DefenseBalance.DEFAULT);
+        ((ObjectNode) draft.path("talents")).put("saves", 2).put("saveCooldownWaves", cooldown);
+        start(content.withBalance(DefenseSettings.JSON.treeToValue(draft, DefenseBalance.class)));
+        path(GUARDIAN);
+        assertFalse(lane.strike(500, game.tick, game.wave));
+        assertEquals(35 + cooldown, game.snapshot("ROOM").areas().getFirst().nextSaveWave());
+        game.wave = next;
+        assertEquals(falls, lane.strike(500, lane.lockUntil + 1, game.wave));
+        assertEquals(falls ? 1 : 2, lane.saved);
+        if (!falls) {
+            assertEquals(0, game.snapshot("ROOM").areas().getFirst().nextSaveWave());
+            assertTrue(lane.strike(500, lane.lockUntil + 1, next + cooldown));
+        }
+        game.surrender(1);
+        game.reset(1, true);
+        assertEquals(0, game.lanes[0].saved);
+        assertEquals(0, game.lanes[0].nextSaveWave);
+    }
+
+    @Test void existingTalentSettingsGainCooldownWithoutChangingSaves(@TempDir Path temp) throws Exception {
+        Path file = temp.resolve("game.sqlite");
+        new AuthDatabase(file).close();
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + file); var s = c.createStatement()) {
+            s.executeUpdate("UPDATE defense_balance SET settings=json_set(json_remove(settings, "
+                    + "'$.talents.saveCooldownWaves'), '$.talents.saves', 4)");
+        }
+        var db = new AuthDatabase(file);
+        try {
+            var talents = db.initialDefenseSettings.balance().talents();
+            assertEquals(5, talents.saveCooldownWaves());
+            assertEquals(4, talents.saves());
+        } finally { db.close(); }
     }
 
     @Test void bankerStacksAndOnlyMultipliesThePersonalShare() {
