@@ -31,6 +31,7 @@ public class GameServer implements WebSocketHandler {
     final SecureRandom random = new SecureRandom();
     final List<MusicPlayback.Track> musicCatalog = MusicPlayback.loadCatalog();
     final DefenseContent defenseContent;
+    final int timeScale;
     long lastTick = System.nanoTime(); double accumulator;
     static final class Room {
         String code; Engine engine; final TowerDefense defense;
@@ -56,9 +57,12 @@ public class GameServer implements WebSocketHandler {
         }
     }
     GameServer() { this(null); }
+    GameServer(AuthDatabase authDatabase) { this(authDatabase, 1); }
     @org.springframework.beans.factory.annotation.Autowired
-    public GameServer(AuthDatabase authDatabase) {
+    GameServer(AuthDatabase authDatabase, AuthSettings settings) { this(authDatabase, settings.testTimeScale); }
+    private GameServer(AuthDatabase authDatabase, int timeScale) {
         this.authDatabase = authDatabase;
+        this.timeScale = timeScale;
         defenseContent = (authDatabase == null ? DefenseWaves.load(DefenseBalance.DEFAULT) : authDatabase.initialDefenseSettings).content();
         if (authDatabase != null) authDatabase.selectionListener = this::loadoutChanged;
         loop.scheduleAtFixedRate(this::pulse, 0, 4, TimeUnit.MILLISECONDS);
@@ -423,7 +427,7 @@ public class GameServer implements WebSocketHandler {
 
     void pulse() {
         try {
-            long now = System.nanoTime(); accumulator += Math.min(.1, (now - lastTick) / 1e9); lastTick = now;
+            long now = System.nanoTime(); accumulator += Math.min(.1, (now - lastTick) / 1e9) * timeScale; lastTick = now;
             for (int i = 0; i < 2048; i++) { Runnable cmd = commands.poll(); if (cmd == null) break; cmd.run(); }
             for (Peer p : new ArrayList<>(peers.values())) {
                 if (expired(p, now)) disconnect(p);
@@ -434,7 +438,7 @@ public class GameServer implements WebSocketHandler {
             }
             for (Room room : rooms.values()) if (room.start != null) finishStart(room);
             int steps = 0;
-            while (accumulator >= Engine.DT && steps++ < 5) {
+            while (accumulator >= Engine.DT && steps++ < 5 * timeScale) {
                 for (Room room : rooms.values()) {
                     if (room.defense != null) { stepDefense(room); continue; }
                     Engine e = room.engine; if (e.state != Engine.State.PLAYING) continue;
@@ -446,7 +450,7 @@ public class GameServer implements WebSocketHandler {
                 }
                 accumulator -= Engine.DT;
             }
-            if (accumulator > .1) accumulator = 0;
+            if (accumulator > .1 * timeScale) accumulator = 0;
             telegram.refresh(now);
             for (Room room : rooms.values()) updateMusic(room, System.nanoTime());
         } catch (Exception e) { System.err.println("Game loop failure: " + e); }

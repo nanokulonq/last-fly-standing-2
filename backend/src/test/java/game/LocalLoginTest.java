@@ -34,6 +34,22 @@ class LocalLoginTest {
         }, web.authentication()).configureClient().defaultHeader(HttpHeaders.HOST, host).build();
     }
 
+    @Test void testClockScaleIsBoundedAndLimitedToLoopbackHttp() {
+        assertEquals(1, settings(ORIGIN).testTimeScale);
+        assertEquals(1, settings("https://game.example").testTimeScale);
+        assertEquals(4, scaled(ORIGIN, "4").testTimeScale);
+        assertEquals(1, scaled("https://game.example", "1").testTimeScale);
+        for (String invalid : List.of("0", "-1", "9"))
+            assertThrows(IllegalArgumentException.class, () -> scaled(ORIGIN, invalid));
+        for (String origin : List.of("https://game.example", "https://localhost"))
+            assertThrows(IllegalArgumentException.class, () -> scaled(origin, "4"));
+    }
+
+    private AuthSettings scaled(String origin, String scale) {
+        return new AuthSettings(new MockEnvironment().withProperty("game.public-url", origin)
+                .withProperty("game.project-root", temp.toString()).withProperty("game.test.time-scale", scale));
+    }
+
     @Test void localLoginAllowsSettingsEditsAndRecoversTheSameProfile() {
         AuthSettings settings = settings(ORIGIN);
         AuthDatabase db = new AuthDatabase(settings);

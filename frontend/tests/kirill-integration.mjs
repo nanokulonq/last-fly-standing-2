@@ -13,8 +13,9 @@ try {
   const { kirill: defaults } = host.room.settings;
   assert.equal(defaults.stunDuration, .75);
   assert.equal(defaults.speed, 400);
+  // The host stands beside Kirill for the whole preparation, so random flights need a large HP margin.
   // Keep Kirill still and remove the random course objects from shot and collision checks.
-  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, andreyHp: 6, dimaHp: 6, yaroslavHp: 6, bossSpeed: 0, kirill: { speed: 0, obstacleCount: 0 }, playerHp: 100,
+  host.send({ type: 'settings', settings: { bossHp: 12, kirillHp: 12, andreyHp: 6, dimaHp: 6, yaroslavHp: 6, bossSpeed: 0, kirill: { speed: 0, obstacleCount: 0 }, playerHp: 1000,
     playerDamage: 5, playerRate: 12, playerBulletSpeed: 3000, pickupHeartInterval: 600,
     pickupUpgradeMinInterval: 600, pickupUpgradeMaxInterval: 600 } });
   await guest.wait(c => c.room.settings.bossHp === 12);
@@ -47,7 +48,7 @@ try {
   const stunLength = stunned.kirill.statuses.get(host.id).stunnedUntil - stunned.motionTick;
   assert.ok(stunLength >= 42 && stunLength <= 45);
   const fly = stunned.actors.find(a => a.id === host.id);
-  assert.ok(fly.hp <= 97, 'The fly took body contact damage before the book stun');
+  assert.ok(fly.hp <= 997, 'The fly took body contact damage before the book stun');
   assert.ok(stunned.playerHits.some(hit => hit.player === host.id && hit.damage === 2), 'Book damage is delivered alongside the stun');
   assert.ok(fly.y >= stunned.bossY + tuned.bodyRadiusY + 20, 'The body stopped the fly at the fixed surface');
   const interview = await host.wait(c => c.frame?.kirill?.phase === KirillPhase.interview && c.frame, 35_000);

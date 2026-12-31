@@ -37,12 +37,13 @@ try {
   await cryo.wait(c=>c.frame.playerBullets===0);
   skill(cryo,'Q'); await cryo.wait(c=>me(c).kit.mistUntil>c.frame.motionTick);
   assert.ok(Math.abs(cryo.frame.frost.timur.scale-.35)<1e-5);
+  const late=await open();
   skill(cryo,'E'); await cryo.wait(c=>c.frame.frost.timur.freezePower===1&&c.frame.frost.timur.scale===0);
   assert.equal(cryo.frame.frost.timur.stacks,0);
   const until=cryo.frame.frost.timur.freezeUntil;
   await queen.wait(c=>c.frame.frost.timur.freezeUntil===until);
   assert.equal(queen.frame.frost.timur.scale,0);
-  const late=await open(); late.send({type:'join',code:host.room.code,name:'Observer'}); await late.wait(c=>c.frame);
+  late.send({type:'join',code:host.room.code,name:'Observer'}); await late.wait(c=>c.frame);
   assert.equal(late.frame.frost.timur.freezeUntil,until); assert.equal(late.frame.frost.timur.scale,0);
   assert.ok(late.frame.queen.shells.some(shell=>shell.owner===queen.id&&shell.maxHp===200)); assert.equal(late.frame.actors.find(p=>p.id===cryo.id).kit.mistUntil,me(cryo).kit.mistUntil);
   assert.deepEqual(late.frame.impacts,[]); assert.ok(!late.frame.actors.some(p=>p.id===late.id));
@@ -68,7 +69,11 @@ try {
     else finisher.shootBoss(true);
   },33);timers.push(combat);
   await finisher.wait(c=>c.frame.fightPhase===FightPhase.final&&c.frame.bruno.hp===0&&c.frame.bossHp>0&&c.frame.bossHp<=75&&c.frame.playerBullets===0,35000);
-  clearInterval(combat);assert.equal(finisher.frame.frost.timur.stacks,10);
+  clearInterval(combat);
+  // Shots fired before the server applies the ceasefire must land before the finishing freeze is measured.
+  finisher.input(0,0,finisher.frame.bossX,finisher.frame.bossY,false);
+  await finisher.wait(c=>me(c).seq===c.seq&&c.frame.playerBullets===0);
+  assert.ok(finisher.frame.bossHp>0);assert.equal(finisher.frame.frost.timur.stacks,10);
   const remaining=finisher.frame.bossHp;skill(finisher,'E');await finisher.wait(c=>c.frame?.bossHp===0&&c.frame.bruno.hp===0&&c.frame.fightPhase===FightPhase.final);
   assert.equal(finisher.frame.state,1);assert.equal(finisher.frame.bossHp,0);
   assert.ok(finisher.frame.impacts.some(h=>h.id===-finisher.id&&h.kind===2&&Math.abs(h.damage-remaining)<.01));
@@ -89,6 +94,7 @@ try {
     await dual.wait(c=>c.frame.playerBullets===0);
   }
   assert.ok(dual.frame.frost.timur.stacks>0&&dual.frame.frost.bruno.stacks>0);
+  const observer=await open(); // Connected before the freeze so that a slow setup cannot outlast it.
   dual.send({type:'skill',epoch:dual.room.epoch,slot:'E',x:-10000,y:10000});
   await dual.wait(c=>c.frame.frost.timur.freezePower>0&&c.frame.frost.bruno.freezePower>0);
   const frozen=dual.frame;
@@ -97,8 +103,8 @@ try {
   assert.equal(me(dual).kit.eReady-frozen.frost.timur.freezeUntil,1200);
   assert.ok(frozen.impacts.some(h=>h.kind===2&&h.boss===0&&h.damage>0));
   assert.ok(frozen.impacts.some(h=>h.kind===2&&h.boss===1&&h.damage>0));
-  const observer=await open();observer.send({type:'join',code:dual.room.code,name:'Freeze observer'});await observer.wait(c=>c.frame);
-  assert.deepEqual(observer.frame.frost,frozen.frost);
+  observer.send({type:'join',code:dual.room.code,name:'Freeze observer'});await observer.wait(c=>c.frame);
+  assert.deepEqual(observer.initialFrame.frost,frozen.frost);
 
 
   const striker = await open();

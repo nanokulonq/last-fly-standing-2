@@ -10,7 +10,7 @@ try {
     const count=host.messages.filter(m=>m.type==='error').length;
     host.send({type:'settings',settings:changes});await host.wait(c=>c.messages.filter(m=>m.type==='error').length>count);
   }
-  guest.send({type:'settings',settings:{pickupHeartInterval:.25}});await guest.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('admins')));
+  guest.send({type:'settings',settings:{pickupHeartInterval:.25}});await guest.wait(c=>c.messages.some(m=>m.type==='error'&&m.message.includes('permission')));
   host.send({type:'settings',settings:{pickupHeartInterval:.5,pickupUpgradeMinInterval:.5,pickupUpgradeMaxInterval:.5,pickupNukePercent:25,playerHp:1000,playerSpeed:1000,bossSpeed:0,tongueCooldown:60,rainStartInterval:10,rainEndInterval:10,rainStartSpeed:50,rainEndSpeed:50}});
   await guest.wait(c=>c.room.settings.pickupNukePercent===25);host.send({type:'start'});await host.wait(c=>c.frame?.pickups.drops.some(d=>d.kind!==0));
   const first=host.frame.pickups.drops.find(d=>d.kind!==0);assert.notEqual(first.kind,4);

@@ -86,7 +86,7 @@ Public play requires Telegram credentials. For loopback HTTP development, see th
 
 The optional [room bot](specs/telegram-bot.md) runs inside the backend JAR. Configure [browser login](#telegram-login-setup) and an HTTPS `GAME_PUBLIC_URL` first. Set `TELEGRAM_BOT_TOKEN` to the BotFather **Bot API token** on the server. This secret is separate from the OIDC credentials. Leaving it empty disables polling without disabling login. Compose passes it through from the ignored root `.env`.
 
-Use one long-polling process per token. An active webhook or another poller conflicts with [getUpdates](https://core.telegram.org/bots/api#getupdates). The game logs a startup warning for an active webhook and never changes it. Give the bot permission to post in the intended chat. Send `/lfs` privately or in a group. In a group with other bots use `/lfs@<bot>` if [privacy mode](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get) prevents delivery. The author chooses the mode, then anyone with the invitation can join.
+Use one long-polling process per token. An active webhook or another poller conflicts with [getUpdates](https://core.telegram.org/bots/api#getupdates). The game logs a startup warning for an active webhook and never changes it. Give the bot permission to post in the intended chat. Send `/lfs` privately or in a group, or pick it from Telegram's command menu. The bot registers that menu at startup and replaces a default command list set in BotFather. In a group with other bots use `/lfs@<bot>` if [privacy mode](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get) prevents delivery. The author chooses the mode, then anyone with the invitation can join.
 
 ### Room emoji
 
@@ -99,7 +99,7 @@ To keep assignments stable across later reordering, run `node scripts/telegram-e
 ```sh
 ./gradlew :backend:test
 npm --prefix frontend test
-# Running application required:
+# Built frontend and JAR required; starts its own servers:
 npm --prefix frontend run test:integration
 ```
 
