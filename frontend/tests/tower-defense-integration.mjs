@@ -665,6 +665,7 @@ async function checkYura(editor, original) {
   const waves = [{ ...original.waves[0], enemyType: 'YURA', element: 'NONE', countPerDoor: 1, speed: 120 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
   const host = await open();
+  const spectator = await open(); // Signed in early: a slow login could outlast the short dash.
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await host.wait(c => c.room);
   host.send({ type: 'class', class: 'AQUARIUS' });
@@ -677,7 +678,8 @@ async function checkYura(editor, original) {
   const sample = m => m.type === 'defense' && m.enemies.find(e => e.route === 0);
   const held = await host.wait(c => c.messages.map(sample).find(e => e?.dashUntil));
   assert.equal(held.hp, 25);
-  const spectator = await join(host);
+  spectator.send({ type: 'join', code: host.room.code });
+  await spectator.wait(c => c.room);
   const joined = spectator.room.frame.enemies.find(e => e.route === 0);
   assert.equal(joined.dashUntil, held.dashUntil);
   assert.ok(joined.invulnerable);
