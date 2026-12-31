@@ -109,7 +109,7 @@ final class DefenseWaves {
             if (values == null || values.length == 0) throw new IOException("Expected a non-empty array of waves");
             for (int i = 0; i < values.length; i++)
                 if (values[i] == null) throw new IOException("Missing wave " + (i + 1));
-            return new DefenseSettings(balance, List.of(values));
+            return DefenseSettings.fromStored(balance, values);
         } catch (IOException | IllegalArgumentException ex) {
             throw new IllegalStateException("Invalid TD waves in " + (bundled ? "bundled " + FILE : file) + ": " + ex.getMessage(), ex);
         }

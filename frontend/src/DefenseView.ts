@@ -884,9 +884,13 @@ export class DefenseView {
         const bar = y + (wave.model === 'COMBINE' ? 78 : 58) * size;
         const color = merc ? 0xffb956 : wave.element === 'NONE' ? enemyElements.NONE.color : elements[wave.element].color;
         const bars = boss || enemy.general || merc ? g : layer.healthBars;
+        if (enemy.elite) {
+          bars.roundRect(x - 43 * size - 5, bar - 5, 86 * size + 10, 23, 9).fill(ink);
+          bars.roundRect(x - 43 * size - 3, bar - 3, 86 * size + 6, 19, 7).fill(0xffd34e);
+        }
         bars.roundRect(x - 43 * size, bar, 86 * size, 13, 5).fill(ink);
         bars.rect(x - 40 * size, bar + 3, 80 * size * enemy.hp / maxHp, 7).fill(color);
-        if (enemy.barrier) bars.rect(x - 40 * size, bar - 4, 80 * size * enemy.barrier / maxHp, 5).fill(0x84e7ff);
+        if (enemy.barrier) bars.rect(x - 40 * size, bar - (enemy.elite ? 10 : 4), 80 * size * enemy.barrier / maxHp, 5).fill(0x84e7ff);
         if (enemy.napalm && (boss || this.root.scale.x > .55))
           this.label(`×${enemy.napalm}`, ox + x + 43 * size + 22, oy + bar + 6, 0xff903d).scale.set(.8);
         if (boss || enemy.general || merc && !helper) {

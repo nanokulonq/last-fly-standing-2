@@ -2,23 +2,40 @@ import { ARENA_WIDTH, CENTER_X, CENTER_Y } from '../src/arenaGeometry.mjs';
 import { WebSocket } from 'ws';
 import { FightPhase, KirillPhase, decodeFrame, isBrunoActive, isCutscene } from '../src/protocol.mjs';
 export const base = process.env.GAME_URL ?? 'http://localhost:8090';
+/** Simulation clock multiplier of the fixture; scales game-time margins that must cover a real round trip. */
+export const timeScale = Number(process.env.GAME_TEST_TIME_SCALE ?? 1);
 let cookieIndex = 0;
+// One session per role is always prepared in advance: a login takes long enough on a busy machine for a phase
+// to end before a late observer joins, especially with an accelerated clock.
+const spareLogins = new Map();
+async function login(role) {
+  const response = await fetch(new URL(`/fixture/login?role=${role}`, process.env.GAME_TEST_AUTH_URL));
+  const body = await response.json();
+  if (!response.ok || !body.cookie) throw new Error('Could not authenticate the integration client');
+  return body.cookie;
+}
+async function takeLogin(role) {
+  const spare = spareLogins.get(role);
+  spareLogins.delete(role); // Claimed synchronously so parallel clients never share an account.
+  const cookie = await spare ?? await login(role);
+  spareLogins.set(role, login(role).catch(() => null)); // A failed spare is retried by the next client.
+  return cookie;
+}
 export class Client {
   constructor({ role = 'admin' } = {}) { this.fixtureRole = role; this.messages = []; this.frame = null; this.bytes = 0; this.frames = 0; this.spawned = 0; this.seq = 0; this.id = 0; this.room = null; this.waiters = new Set(); }
   async open() {
     if (!this.cookie) {
       if (process.env.GAME_TEST_AUTH_URL) {
-        const response = await fetch(new URL(`/fixture/login?role=${this.fixtureRole}`, process.env.GAME_TEST_AUTH_URL));
-        const login = await response.json();
-        if (!response.ok || !login.cookie) throw new Error('Could not authenticate the integration client');
-        this.cookie = login.cookie;
+        this.cookie = await takeLogin(this.fixtureRole);
       } else {
         this.cookie = JSON.parse(process.env.GAME_SESSION_COOKIES ?? '[]')[cookieIndex++];
         if (!this.cookie) throw new Error('Authenticated integration clients require GAME_TEST_AUTH_URL or GAME_SESSION_COOKIES; see specs/verification.md.');
       }
     }
     const url = new URL('/ws', base); url.protocol = url.protocol.replace('http', 'ws');
-    this.ws = new WebSocket(url, { origin: new URL(base).origin, headers: { Cookie: this.cookie } });
+    // Deliver one message per tick. Otherwise a delayed process handles several frames before `await wait()` resumes,
+    // and the test reads a later frame than the one that satisfied its predicate.
+    this.ws = new WebSocket(url, { origin: new URL(base).origin, headers: { Cookie: this.cookie }, allowSynchronousEvents: false });
     this.ws.on('message', (data, binary) => {
       this.bytes += data.length;
       if (binary) { this.previousFrame = this.frame; this.frame = decodeFrame(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)); if (this.frames === 0) this.initialFrame = this.frame; this.frames++; this.spawned += this.frame.spawned.length; }
@@ -71,11 +88,20 @@ export class Client {
     throw new Error(`Could not create a match starting with ${encounter}`);
   }
   waitForCombat() { return this.wait(c => c.room?.startCountdown === -1 && c.frame?.epoch === c.room.epoch); }
+  /** Not always the first message: a slow setup can receive a heartbeat pong before joining a room. */
+  get welcome() { return this.messages.find(m => m.type === 'welcome'); }
+  /** Attached to wait timeouts so that a failure shows where the match got stuck. */
+  summary() {
+    const { frame: f, room: r } = this, me = f?.actors?.find(actor => actor.id === this.id);
+    return { state: r?.state, encounter: r?.encounter, wave: r?.wave, epoch: r?.epoch, countdown: r?.startCountdown, choosing: r?.choosingUpgrades,
+      tick: f?.tick, motionTick: f?.motionTick, fightPhase: f?.fightPhase, kirillPhase: f?.kirill?.phase, bossHp: f?.bossHp, boss: f && [f.bossX, f.bossY],
+      duo: f?.kirill && [f.kirill.dimaHp, f.kirill.car.hp], me: me && [me.x, me.y, me.hp], lastError: this.messages.findLast(m => m.type === 'error')?.message };
+  }
   wait(predicate, timeout = 10000) {
     const timeoutError = new Error('Timed out waiting for server state');
     return new Promise((resolve, reject) => {
       const check = () => { const value = predicate(this); if (value) { clearTimeout(timer); this.waiters.delete(check); resolve(value); } };
-      const timer = setTimeout(() => { this.waiters.delete(check); reject(timeoutError); }, timeout);
+      const timer = setTimeout(() => { this.waiters.delete(check); timeoutError.cause = this.summary(); reject(timeoutError); }, timeout);
       this.waiters.add(check); check();
     });
   }

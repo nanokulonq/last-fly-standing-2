@@ -281,7 +281,7 @@ final class TowerDefense {
         private final History history;
         DefenseTalents.Travel travelHistory;
         Rewind timeJump;
-        boolean bossWave;
+        boolean bossWave, eliteBase;
         // Any unique owner of these skills: a summoned boss or the same elemental in a wave.
         final Element elemental;
         private Slow slows;
@@ -372,6 +372,7 @@ final class TowerDefense {
             this(parent.type, tick, unit == VadimUnit.DRONE ? parent.flightPath() : parent.route,
                     id, parent.wave, parent.group, 0, 0, null, parent.routeIndex);
             this.unit = unit;
+            eliteBase = parent.eliteBase;
             extra = parent.extra;
             x = parent.x;
             y = parent.y;
@@ -393,10 +394,14 @@ final class TowerDefense {
             return copy;
         }
 
+        // Descendants use the parent's base HP for their fractions, without elite control resistance.
+        boolean elite() { return eliteBase && child == 0 && unit == null && !echo; }
+
         double maxHp() {
-            if (unit == VadimUnit.DRONE) return type.hp() * .01;
-            if (unit != null) return type.hp() * .1;
-            double base = type.hp() * (general ? 10 : doll ? .25 : child == 0 ? 1 : .5);
+            double base = type.hp() * (eliteBase ? 2 : 1);
+            if (unit == VadimUnit.DRONE) return base * .01;
+            if (unit != null) return base * .1;
+            base *= general ? 10 : doll ? .25 : child == 0 ? 1 : .5;
             return base * (mutation == HEAVYWEIGHT ? 1.5 : 1 + .05 * kin) * (1 + .1 * absorbed);
         }
 
@@ -423,6 +428,7 @@ final class TowerDefense {
             Creep copy = new Creep(type, tick, route, id, wave, group, 0, index, null, routeIndex, !miniature);
             copy.doll = miniature;
             copy.bossWave = bossWave;
+            copy.eliteBase = eliteBase;
             copy.hp = copy.maxHp();
             copy.extra = extra;
             copy.travelTenths = travelTenths;
@@ -476,6 +482,18 @@ final class TowerDefense {
             return mutation == HEAVYWEIGHT || ghostUntil != 0 || tick < bottleUntil || warded(tick);
         }
 
+        boolean ignoresSlowAndStun(int tick) {
+            return protectedBy != null || controlImmune(tick);
+        }
+
+        void bind(Creep protector, int tick) {
+            protectedBy = protector;
+            clearSlows();
+            honeySpeed = 1;
+            stunUntil = Math.min(stunUntil, tick);
+            statueUntil = 0;
+        }
+
         /** Rejects every new negative effect, not only control. Damage still applies. */
         boolean warded(int tick) { return tick < wardUntil; }
 
@@ -483,7 +501,7 @@ final class TowerDefense {
 
         // Damage follows movement, so the last protected step is on the expiry tick.
         boolean ignoresAreaSlow(int tick) {
-            return tick <= bottleUntil || tick <= wardUntil || mutation == HEAVYWEIGHT;
+            return protectedBy != null || tick <= bottleUntil || tick <= wardUntil || mutation == HEAVYWEIGHT;
         }
 
         /** Zhabych sheds everything whenever he releases a ghost. */
@@ -494,8 +512,12 @@ final class TowerDefense {
 
         private int missingTenths() { return (int) Math.floor((1 - hp / maxHp()) * 10 + 1e-9); }
 
+        private int controlTicks(int duration) {
+            return elite() ? (duration * 7 + 5) / 10 : duration;
+        }
+
         void scare(int tick, int duration) {
-            if (ghostUntil == 0 && tick >= bottleUntil && !warded(tick)) fearUntil = tick + duration;
+            if (ghostUntil == 0 && tick >= bottleUntil && !warded(tick)) fearUntil = tick + controlTicks(duration);
         }
 
         /** Distance walked from the entrance, never beyond the exit. */
@@ -505,8 +527,8 @@ final class TowerDefense {
 
         /** Every strength keeps its own deadline. The strongest active one applies. */
         void slow(int tick, int duration, int percent) {
-            if (controlImmune(tick)) return;
-            int until = tick + duration;
+            if (ignoresSlowAndStun(tick)) return;
+            int until = tick + controlTicks(duration);
             // Combos follow the timer even when the slow itself is disabled in settings.
             slowUntil = Math.max(slowUntil, until);
             if (percent == 0) return;
@@ -545,15 +567,15 @@ final class TowerDefense {
 
         /** Callers check {@link #freezable}. Elemental Chaos deliberately ignores the cooldown. */
         void freeze(int tick, int duration) {
-            frozenUntil = Math.max(frozenUntil, tick + duration);
+            frozenUntil = Math.max(frozenUntil, tick + controlTicks(duration));
             freezeReadyAt = Math.max(freezeReadyAt, frozenUntil + FREEZE_COOLDOWN_TICKS);
         }
 
         void stun(int tick) { stun(tick, STUN_TICKS); }
 
         boolean stun(int tick, int duration) {
-            if (controlImmune(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
-            stunUntil = tick + duration;
+            if (ignoresSlowAndStun(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
+            stunUntil = tick + controlTicks(duration);
             if (tick < dashUntil) dashUntil = -1;
             return true;
         }
@@ -563,7 +585,7 @@ final class TowerDefense {
         }
 
         boolean invulnerable(int tick) {
-            return protectedBy != null || ghostUntil != 0 || phased(this, tick) || tick < dashUntil
+            return ghostUntil != 0 || phased(this, tick) || tick < dashUntil
                     || tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
         }
 
@@ -610,6 +632,7 @@ final class TowerDefense {
                 step = speed * honeySpeed * multiplier;
             }
             if (!carried) step *= doll ? 1.5 : speedFactor;
+            if (!carried && eliteBase && unit == null && !echo) step *= 1.1;
             if (tick <= drumUntil) step *= 1.5;
             if (!carried && tick <= rushUntil) step *= 1.3;
             if (unarmored) step *= 2;
@@ -816,7 +839,7 @@ final class TowerDefense {
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         final DefenseMercenaries mercs = new DefenseMercenaries();
         DefenseTalents defender, hunter;
-        int maxHp = GOAL_HP, roadmapHp, shieldHp, shieldUntil, saved, boostUntil;
+        int maxHp = GOAL_HP, roadmapHp, shieldHp, shieldUntil, saved, nextSaveWave, boostUntil;
         final List<DefenseBait> baits = new ArrayList<>();
         final ArrayDeque<DefenseChaos.Event> reactions = new ArrayDeque<>();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
@@ -869,7 +892,7 @@ final class TowerDefense {
         boolean chrono() { return defender != null && defender.path == CHRONOMANCER; }
 
         /** Returns true when the goal falls. */
-        boolean strike(int damage, int tick) {
+        boolean strike(int damage, int tick, int wave) {
             if (tick <= lockUntil) return false;
             if (tick < shieldUntil) {
                 int absorbed = Math.min(damage, shieldHp);
@@ -879,9 +902,11 @@ final class TowerDefense {
             }
             mercs.damaged = true;
             hp -= damage;
-            if (hp <= 0 && defender != null && defender.has(GUARDIAN) && saved < defender.s.saves()) {
+            if (hp <= 0 && defender != null && defender.has(GUARDIAN) && saved < defender.s.saves()
+                    && wave >= nextSaveWave) {
                 var s = defender.s;
                 saved++;
+                nextSaveWave = saved < s.saves() ? wave + s.saveCooldownWaves() : 0;
                 hp = s.saveHp();
                 repair(s.saveRepair());
                 lockUntil = tick + s.saveSeconds() * 60;
@@ -1004,7 +1029,7 @@ final class TowerDefense {
             return group == wave.groups().size() - 1 && pairsInGroup == wave.groups().get(group).countPerDoor();
         }
 
-        void release(int tick, int wave, Wave definition, double baseBounty, RandomGenerator random, double gold) {
+        void release(int tick, int wave, Wave definition, byte[] elites, double baseBounty, RandomGenerator random, double gold) {
             if (tick < nextPairAt || finished(definition)) return;
             int next = pairsInGroup == definition.groups().get(group).countPerDoor() ? group + 1 : group;
             EnemyGroup batch = definition.groups().get(next);
@@ -1025,13 +1050,16 @@ final class TowerDefense {
                 assign(general, mutation, random, gold);
                 enemies[size++] = general;
             }
+            int eliteCount = elites[spawned / ROUTES.size()];
             for (int i = 0; i < count; i++) {
                 int route = i % ROUTES.size();
                 boolean extra = i >= ROUTES.size();
-                double bounty = extra ? 0 : baseBounty * batch.goldMultiplier();
+                boolean elite = eliteCount > (extra ? 1 : 0);
+                double bounty = extra ? 0 : baseBounty * batch.goldMultiplier() * (elite ? 1.5 : 1);
                 var creep = new Creep(batch.enemy(), tick, ROUTES.get(route), nextId++, wave, group, bounty, 0, null, route);
                 creep.extra = extra;
                 creep.bossWave = definition.boss();
+                creep.eliteBase = elite;
                 if (creep.boss(Element.FROST)) chillers.add(creep);
                 assign(creep, mutation, random, gold);
                 if (mutation == LINK && route == 1) pair(enemies[size - 1], creep);
@@ -1067,6 +1095,7 @@ final class TowerDefense {
     int host, epoch, tick, wave, spawnAt;
     private int waveEndsAt, waveSize;
     private Wave currentWave;
+    private byte[] eliteReleases;
     DefenseMutation mutation;
     private DefenseMutation nextMutation;
     private double baseBounty;
@@ -1204,8 +1233,7 @@ final class TowerDefense {
         firstClear = null;
         tick = wave = waveEndsAt = 0;
         currentWave = start ? content.wave().apply(1) : null;
-        mutation = start ? roll(currentWave, random) : null;
-        nextMutation = start ? roll(content.wave().apply(2), random) : null;
+        mutation = nextMutation = null;
         waveSize = start ? DefenseMutation.kills(currentWave, mutation, false) : 0;
         spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
@@ -1720,6 +1748,7 @@ final class TowerDefense {
         }
         if (starting) {
             wave++;
+            eliteReleases = currentWave.eliteReleases(wave, random);
             // Interest for this tick has been paid. No releases or combat rewards have run yet.
             for (Member m : members.values()) if (active(m)) m.waveStartGold = m.gold;
             baseBounty = content.balance().enemyGold() * Math.pow(1.10, wave - 1);
@@ -1738,9 +1767,10 @@ final class TowerDefense {
         for (int i = 0; i < TEAMS; i++) {
             Lane lane = lanes[i];
             if (lane.hp <= 0) continue;
+            lane.mercs.release(lane, tick);
             if (spawnAt == 0 && waveEndsAt == 0) {
                 int previous = lane.group;
-                lane.release(tick, wave, currentWave, baseBounty, random, mutation == WEALTH_TAX ? teamGold(i) : 0);
+                lane.release(tick, wave, currentWave, eliteReleases, baseBounty, random, mutation == WEALTH_TAX ? teamGold(i) : 0);
                 if (previous != lane.group) dirty = true;
             }
             if (tick >= lane.nextPhase) {
@@ -2234,7 +2264,7 @@ final class TowerDefense {
                     shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, 0, List.of(), null, null,
                             false, 110, 0, null, Element.FIRE, false));
                 dirty = true;
-                if (lane.strike(1, tick)) { lane.eliminate(); break; }
+                if (lane.strike(1, tick, wave)) { lane.eliminate(); break; }
                 continue;
             }
             if (creep == null || !creep.targetable(tick)) continue;
@@ -2253,7 +2283,7 @@ final class TowerDefense {
             creep.attackAt = tick + creep.type.attackTicks();
             dirty = true;
             if (creep.wall != null) lane.strike(creep.wall, creep.strikeDamage(creep.type.damage()));
-            else if (lane.strike(creep.strikeDamage(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1)), tick)) { lane.eliminate(); break; }
+            else if (lane.strike(creep.strikeDamage(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1)), tick, wave)) { lane.eliminate(); break; }
         }
     }
 
@@ -2297,6 +2327,7 @@ final class TowerDefense {
                 turret.hot = !turret.hot;
                 if (!creep.warded(tick) && creep.thermalHit(tick, element)) {
                     maxHpDamage = creep.maxHp() * tier.skillDamage() / 100;
+                    if (creep.bossWave || creep.elemental != null) maxHpDamage *= 0.5;
                     burst = 90;
                 }
             }
@@ -2801,7 +2832,7 @@ final class TowerDefense {
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
             mutation = nextMutation;
-            nextMutation = roll(content.wave().apply(wave + 2), random);
+            nextMutation = roll(wave + 2, content.wave().apply(wave + 2), random);
             spawnAt = tick + BREAK_TICKS;
             dirty = true;
         }
@@ -2857,6 +2888,7 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int shieldUntil,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int boostUntil,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int savesUsed,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) int nextSaveWave,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseBait.View> baits) {}
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
@@ -2870,6 +2902,7 @@ final class TowerDefense {
                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer protector,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) int group,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean general,
+                  @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean elite,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean phased,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) double maxHp,
                   @JsonInclude(JsonInclude.Include.NON_DEFAULT) double barrier,
@@ -2976,7 +3009,8 @@ final class TowerDefense {
                         c.merc == null ? null : c.merc.kind, c.merc == null ? 0 : c.spawnedAt,
                         c.infected, c.drumUntil > tick, c.tauntUntil > tick, c.unarmored,
                         c.protectedBy == null ? null : c.protectedBy.id, c.group,
-                        c.general, phased(c, tick), c.merc != null || c.general || c.doll || c.kin > 0 || c.absorbed > 0 || c.mutation == HEAVYWEIGHT ? c.maxHp() : 0,
+                        c.general, c.elite(), phased(c, tick),
+                        c.eliteBase || c.merc != null || c.general || c.doll || c.kin > 0 || c.absorbed > 0 || c.mutation == HEAVYWEIGHT ? c.maxHp() : 0,
                         c.barrier, c.partner == null ? 0 : 1 + Math.min(c.id, c.partner.id), c.linkUntil, c.summon,
                         c.is(MIRROR) ? c.merc.resistance(tick) : c.adaptation != null ? c.adaptation.activeResistance(tick) :
                                 c.mentor == null ? null : c.mentor.activeResistance(tick),
@@ -3044,6 +3078,7 @@ final class TowerDefense {
                     lane.walls.stream().map(w -> new Wall(w.id, w.owner, w.x, w.y, w.hp, w.maxHp)).toList(),
                     lane.elementals.swords(), lane.elementals.portals(), lane.maxHp,
                     tick < lane.shieldUntil ? lane.shieldHp : 0, lane.shieldUntil, lane.boostUntil, lane.saved,
+                    lane.nextSaveWave > wave ? lane.nextSaveWave : 0,
                     lane.baits.stream().filter(b -> b.hp > 0).map(DefenseBait::view).toList()));
         }
         int additional = currentWave == null ? 0 : currentWave.groups().size() - 1;

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.EnumSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static game.DefenseContent.*;
@@ -84,10 +85,12 @@ class DefenseDualTest {
         assertEquals(HP - 11 * 150 - 20000, c.hp);
     }
 
-    @Test void eachTierAlternatesAffinityButTheSixthHitAlwaysUsesUnmodifiedMaxHp() {
+    @ParameterizedTest
+    @CsvSource({"ANDREY, false, 1", "ANDREY, true, 0.5", "BRUNO, false, 0.5", "BRUNO, true, 0.5"})
+    void thermalHalvesOnlyTheMaxHpBonusOnceForBossWavesOrElementals(String model, boolean boss, double factor) {
         for (int level = 1; level <= 4; level++) {
             var frost = new DefenseContent(TOWERS, n -> new Wave(
-                    new Enemy("ANDREY", "Test", Element.FROST, HP, 1, 1, 60), 1, 1));
+                    new Enemy(model, "Test", Element.FROST, HP, 1, 1, 60), 1, 1, 1, boss));
             if (level == 1) game.join(1, "Host");
             else game.surrender(1);
             game.start(1, frost, true);
@@ -97,8 +100,20 @@ class DefenseDualTest {
             steps(OPENING_TICKS + 151);
             var expected = new int[]{150, 1050, 7350, 73500};
             var percent = new int[]{2, 4, 7, 15};
-            assertEquals(HP - 9 * expected[level - 1] - HP * percent[level - 1] / 100, game.lanes[0].enemies[0].hp);
+            assertEquals(HP - 9 * expected[level - 1] - HP * percent[level - 1] * factor / 100, game.lanes[0].enemies[0].hp);
         }
+    }
+
+    @Test void thermalAlsoHalvesTheBonusAgainstAnOrbSummonBeforeTheFirstWave() {
+        game.join(1, "Host");
+        game.start(1, content, true);
+        game.members.get(1).unlocked.addAll(EnumSet.of(Element.FROST, Element.FIRE));
+        game.build(1, 1, 0, CELL, "THERMAL");
+        game.buyOrb(1, 1, "WATER");
+        game.useOrb(1, 1, 0, "WATER");
+        var target = game.lanes[0].bosses.getFirst();
+        steps(151);
+        assertEquals(target.maxHp() * 0.99 - 3 * (150 + 75), target.hp);
     }
 
     @Test void anyThermalHitRefreshesOnlyItsVictimAndEqualTemperaturesCannotPair() {

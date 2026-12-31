@@ -3,7 +3,7 @@ import { moveWave, waveDrop } from './defenseWaves.mjs';
 import {
   contracts, mercenaries, itemArt, bossElements, catalog, categories, comboId, comboIds, comboLevels, elementals, elements, enemyElements, enemyModels, flies,
   goldRates, nativeElement, slowLevels, requiredElements, towerArt, towerKeys, useBalance, type Combo, type DefenseBalance, type Element,
-  type EnemyGroup, type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
+  type DefenseRoom, type EnemyGroup, type FlyClass, type Tower, type TowerLevel, type WaveDefinition,
 } from './defense';
 import { FlyPortrait } from './Classes';
 import { send, useGame } from './store';
@@ -159,7 +159,7 @@ function waveRow({ boss, mutation, additionalEnemies = [], ...first }: WaveDefin
   return { id, boss, mutation, groups: [first, ...additionalEnemies].map((enemy, key) => ({ enemy, key })) };
 }
 
-function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: () => void }) {
+function WaveEditor({ initial, firstMutation, onEdit }: { initial: WaveDefinition[]; firstMutation: number; onEdit: () => void }) {
   // Keep unsaved input values attached to their row across moves and deletions.
   const [rows, setRows] = useState(() => initial.map(waveRow));
   const nextId = useRef(initial.length);
@@ -239,6 +239,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
   return <>
     <div className="td-wave-toolbar">
       <span>{drag && drag.to >= 0 ? `${drag.from + 1} → ${drag.to + 1}` : `${t('Waves')} · ${rows.length} / ${maxWaves}`}</span>
+      <small>{t`Mutations unlock on wave ${firstMutation}.`}</small>
       <button className="secondary" type="button" disabled={rows.length >= maxWaves} onClick={event => {
         const last = readWaves(new FormData(event.currentTarget.form!)).at(-1)!;
         setRows([...rows, waveRow(last, nextId.current++)]);
@@ -263,7 +264,12 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
             </svg>{t`Wave ${i + 1}`}
           </button>
           <label className="td-boss-toggle"><input type="checkbox" name={'boss.' + i} defaultChecked={boss}/>{t('Boss')}</label>
-          <label className="td-boss-toggle"><input type="checkbox" name={'mutation.' + i} defaultChecked={mutation}/>{t('Mutation')}</label>
+          <label className="td-boss-toggle">
+            <input type="checkbox" name={'mutation.' + i} disabled={i + 1 < firstMutation}
+              checked={i + 1 >= firstMutation && !!mutation} onChange={event => {
+                setRows(rows.map(row => row.id === id ? { ...row, mutation: event.target.checked } : row));
+              }}/>{t('Mutation')}
+          </label>
           <button type="button" aria-label={t`Delete wave ${i + 1}`} title={t`Delete wave ${i + 1}`} disabled={rows.length === 1}
             onClick={() => { setRows(rows.filter(row => row.id !== id)); onEdit(); }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -318,7 +324,7 @@ function WaveEditor({ initial, onEdit }: { initial: WaveDefinition[]; onEdit: ()
   </>;
 }
 
-export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClass: FlyClass }) {
+export function DefenseSettings({ rules: { towers, mutationOdds }, flyClass }: { rules: DefenseRoom['rules']; flyClass: FlyClass }) {
   const allowed = useGame(s => s.canEditSettings);
   const dialog = useRef<HTMLDialogElement>(null);
   const details = useRef<HTMLDivElement>(null);
@@ -537,7 +543,8 @@ export function DefenseSettings({ towers, flyClass }: { towers: Tower[]; flyClas
             <div data-section="TALENTS" hidden={section !== 'TALENTS'}><TalentSettings saved={saved.talents}/></div>
             <div data-section="ITEMS" hidden={section !== 'ITEMS'}><ItemSettings saved={saved.items}/></div>
             <div className="td-waves" hidden={section !== 'WAVES'} data-section="WAVES">
-              <WaveEditor initial={snapshot.waves} onEdit={() => { setSubmitted(false); setTooLarge(false); }}/>
+              <WaveEditor initial={snapshot.waves} firstMutation={mutationOdds[0].fromWave}
+                onEdit={() => { setSubmitted(false); setTooLarge(false); }}/>
             </div>
           </div>
           <footer>

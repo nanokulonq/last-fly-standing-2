@@ -1,10 +1,12 @@
 # Tower Defense wave mutations
 
-The optional **Mutation** checkbox belongs to the whole [wave](tower-defense.md#wave-configuration). [DefenseMutation](../backend/src/main/java/game/DefenseMutation.java) makes one authoritative draw per enabled match wave for the entire room. Draw the first two at match start, promote the forecast at the next preparation and draw one new forecast. Repeating the rotation rolls again. A disabled wave consumes no draw. Pick the category first, then choose uniformly among eligible entries in that category.
+The optional **Mutation** checkbox belongs to the whole [wave](tower-defense.md#wave-configuration). Rows 1–15 are always unchecked and disabled, including after reordering or deleting rows. Omit their selections from the draft on save. Ignore legacy flags on these rows when loading files or SQLite and reject new saves that enable them. The rotation repeats its flags, so a rotation shorter than 16 rows has no mutations.
+
+[DefenseMutation](../backend/src/main/java/game/DefenseMutation.java) makes one authoritative draw per enabled match wave for the entire room. Start with an empty forecast. At each preparation promote the forecast and draw for the following wave. Disabled waves consume no draw. Repeating the rotation rolls again. Select the category using `ODDS` for the one-based match wave being forecast, independent of the rotation index, then choose uniformly among eligible entries in that category. Room `rules.mutationOdds` supplies the same ordered percentages and inclusive `fromWave` thresholds to the guide and editor.
 
 All groups, doubled releases and Arthur's children use their original wave's mutation. Boss waves remain eligible unless explicitly excluded below. [Mercenaries and their children](td-mercenaries.md), orb summons, portal echoes, drones, eggs, mini Vadims and ghosts receive no wave mutation. Effects on survivors persist across preparations and subsequent waves. Area effects start at wave start and end on that team's last required death, including splits. Overlapping copies of the same area effect do not stack. Wait for every surviving area's releases before advancing on another team's clear of a mutated wave.
 
-## Common (50%)
+## Common
 
 - **Adrenaline** gives +0.7% movement speed per 1% of missing HP.
 - **Pack** reduces incoming damage by 5% per living ally within 300 units, up to 35%. **Loner** gives +50% speed and 25% damage reduction with no such allies. Ignore eggs and ghosts.
@@ -15,7 +17,7 @@ All groups, doubled releases and Arthur's children use their original wave's mut
 - **Rebound** doubles speed for two seconds following the end of a stun.
 - **Heavyweight** gives +50% maximum HP, halves speed and prevents slows, stuns, knockback and freezing.
 
-## Rare (30%)
+## Rare
 
 - **Blood Ties** grants each living carrier within 400 units of a death +5% speed and 5% of its base maximum as both current and maximum HP. Keep up to ten stacks for life.
 - **Matryoshka** is unavailable if any group contains Arthur. Each final death, including Kirill's second death, releases two small copies at the victim's progress with 25% maximum HP, 150% speed, no model abilities, no further split and no gold or Mint charges. Reserve two slots per original and count all three kills.
@@ -24,7 +26,7 @@ All groups, doubled releases and Arthur's children use their original wave's mut
 - **Immortal Bond** pairs opposite entrances by release, separately for extra pairs. After innate revival, hold the first fallen partner's slot and defer both death rewards for up to six seconds. If the partner dies in time, settle both. Otherwise revive the first at 50% HP and break the bond permanently. Arthurs that split together pair their corresponding children.
 - **Adaptation** uses Greedy Mentor's resistance logic with fixed parameters. Every three consecutive hits of the same elemental type add 15% resistance after the hit, up to 60%. Each hit refreshes its element for ten seconds. Physical and neutral hits break the streak without receiving a reduction.
 
-## Legendary (10%)
+## Legendary
 
 - **One for All** splits half of a resolved hit equally among other living, vulnerable members of that wave in the same area. With no recipients the target takes the entire hit. Transfers remove HP directly without further sharing or on-hit stacks. Credit actual losses to the attacker.
 - **Upside Down** reverses the area's [elemental matchups](tower-defense.md#waves-and-building), including lingering damage, until the team clears the affected wave. Physical and neutral damage stay unchanged.
@@ -32,7 +34,7 @@ All groups, doubled releases and Arthur's children use their original wave's mut
 - **Wealth Tax** grants each spawn a shield worth 5% of its HP per complete step of unspent team gold, capped at 100%. The step is 1,000 through wave 19, 5,000 on waves 20–39, 10,000 on waves 40–60 and 25,000 thereafter. Absorb damage before HP loss and damage credit.
 - **Apocalypse** independently assigns a uniformly random common mutation at each spawn.
 
-## Positive (10%)
+## Positive
 
 - **Gold Rush** doubles the wave's kill bounties before team division. Personal Alchemy income stays unchanged.
 - **Fishing Day** doubles the area's reward for casts made during the effect, including rod rescues.

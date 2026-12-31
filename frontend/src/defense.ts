@@ -50,7 +50,7 @@ export const mercenaries = {
   DRUMMER: { cost: 75, model: 'NIKON', art: 'td/drummer', name: 'Nikon the Drummer',
     skill: 'Every 5s removes slows and boosts movement speed by 50% for 3s within 600.' },
   MEDIC: { cost: 100, model: 'ALEXANDER', art: 'alexander/character', name: 'Alexander the Medic',
-    skill: 'Every 2s restores 8% max HP to the five most wounded allies within 600, excluding medics.' },
+    skill: 'Every 5s restores 8% max HP to the ally with the lowest HP percentage within 600, excluding medics.' },
   QUEEN: { cost: 100, model: 'RITA', art: 'td/rita/character', name: 'Queen Rita',
     skill: 'Spawns 3 mini Ritas every 4s and 8 on death. Each has 15% wave HP and double speed.' },
   CHARMER: { cost: 125, model: 'KIRILL', art: 'kirill/character_idle', name: 'Charming Kirill',
@@ -66,7 +66,7 @@ export const mercenaries = {
   BUS: { cost: 250, model: 'BUS', art: 'td/bus', name: 'Minibus',
     skill: 'Carries five enemies to the junction. No knockback. Caps hits at 2% max HP until half health, then sheds armor and doubles speed. Explodes at the doors for 1 damage.' },
   GOMEL: { cost: 250, model: 'GOTH', art: 'vlad/goth/character', name: 'Grimy Girl from Gomel',
-    skill: 'Binds up to three allies once. They take no damage while she lives.' },
+    skill: 'Binds up to three allies once. They are immune to slows and stuns while she lives.' },
   ZHUKOV: { cost: 500, model: 'MENTOR', art: 'mentor/character', name: 'Director Zhukov',
     skill: 'Legendary. Summons a random mercenary costing under 150 every 10s. At 75%, 50% and 25% HP shields allies within 600 for 30% of their max HP. One per arena per wave.' },
 } as const;
@@ -257,7 +257,7 @@ export type DefenseFrame = {
     merc?: Mercenary | 'MINI_RITA' | 'PARASITE'; born?: number; protector?: number; infected?: boolean;
     drumming?: boolean; unarmored?: boolean; taunting?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
-    general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
+    general?: boolean; elite?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
     driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rushing?: boolean; warded?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;
@@ -277,13 +277,14 @@ export type DefenseRoom = {
   matchResults?: { id: number; name: string; team: number; damageDealt: number; goldEarned: number;
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
+    mutationOdds: { fromWave: number; common: number; rare: number; legendary: number; positive: number }[];
     goalHp: number; teamSize: number; steleLimit: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { talents?: Talents; id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];
     interestStart: number; interestTicks: number; interestPercent: number; discount: number;
     locked?: Item[]; lockedContracts?: number[]; cooldowns?: Partial<Record<Item, number>>; offer?: Reward[];
     spin?: { item: Reward; start: number; until: number } }[];
-  areas: { maxHp?: number; shieldHp?: number; shieldUntil?: number; boostUntil?: number; savesUsed?: number;
+  areas: { maxHp?: number; shieldHp?: number; shieldUntil?: number; boostUntil?: number; savesUsed?: number; nextSaveWave?: number;
     baits?: (Point & { hp: number; until: number })[]; tapes: number; mercenaryOpen: boolean; incoming?: { item: Mercenary; sender: number; route: number }[];
     hp: number; kills: number; waveSize: number; group?: number; inverted?: boolean; doubleCatch?: boolean; fullRefund?: boolean; doubleNext?: boolean; casts?: ItemCast[]; lockUntil?: number; smokeUntil?: number;
     beer?: { cell: number; fromX: number; fromY: number; radius: number; start: number; impact: number; until: number }[];

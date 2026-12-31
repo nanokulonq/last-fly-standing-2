@@ -52,7 +52,7 @@ export function skillInfo(type: Combo, level: ComboLevel, balance: DefenseBalanc
     case 'CYCLONE': return t`Ice Cyclone · A 3s moving storm slows enemies inside by ${slow}%. Each enemy adds one strike/s, up to ${skills.cycloneMaxRate}. Each strike deals ${skill}.`;
     case 'GEYSER': return t`Eruption · Electric damage or death shatters the obsidian shell, dealing ${skill} damage to nearby enemies.`;
     case 'ION': return t`Ionization · Gas deals ${skill} every ${formatAmount(skills.ionPulseTicks / 60)}s for 3s. Each death adds ${skills.ionBonusPercent}% damage and 0.5s, up to ${skills.ionMaxStacks} times.`;
-    case 'THERMAL': return t`Three cold/hot pairs deal ${skill}% max HP. Hits refresh the 5s timer. Ranges cannot overlap.`;
+    case 'THERMAL': return t`Three cold/hot pairs deal ${skill}% of max HP, halved against boss wave enemies and elementals. Hits refresh the 5s timer. Ranges cannot overlap.`;
     case 'SUPERCONDUCTOR': return t`Cryo Discharge · Slows by ${slow}% on hit. Every 4th charge deals +${skill} damage and stuns for 1.5s.`;
     case 'TIDE': return t`Permafrost · Ice slows up to ${slow}%, then briefly freezes enemies. They cannot freeze again for 3s after thawing.`;
     case 'PLASMA': return t`Overload · Every 5th hit stuns, explodes for ${skill} and ignites neighbors for ${burn}/s.`;

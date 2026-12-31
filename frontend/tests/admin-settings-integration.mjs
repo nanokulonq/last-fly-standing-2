@@ -12,8 +12,8 @@ try {
   const host = await open('user'), admin = await open('admin'), guest = await open('user');
   host.send({ type: 'create' }); await host.wait(c => c.room);
   for (const client of [admin, guest]) { client.send({ type: 'join', code: host.room.code }); await client.wait(c => c.room); }
-  assert.equal(host.messages[0].canEditSettings, false); assert.equal(guest.messages[0].canEditSettings, false);
-  assert.equal(admin.messages[0].canEditSettings, true); assert.notEqual(admin.id, admin.room.host);
+  assert.equal(host.welcome.canEditSettings, false); assert.equal(guest.welcome.canEditSettings, false);
+  assert.equal(admin.welcome.canEditSettings, true); assert.notEqual(admin.id, admin.room.host);
   const initial = host.room.settings;
   for (const client of [host, guest]) {
     await reject(client, { type: 'settings', role: 'admin', canEditSettings: true, settings: { playerHp: 28, classes: { aceQCooldown: 2 } } }, /permission/);
@@ -49,7 +49,7 @@ try {
     local.cookie = response.headers.get('set-cookie').split(';', 1)[0];
     await local.open(); clients.push(local);
     local.send({ type: 'join', code: adminHost.room.code }); await local.wait(c => c.room);
-    assert.equal(local.messages[0].canEditSettings, true);
+    assert.equal(local.welcome.canEditSettings, true);
     assert.notEqual(local.id, local.room.host);
     local.send({ type: 'settings', settings: { playerHp: 36 } });
     await adminHost.wait(c => c.room.settings.playerHp === 36);
