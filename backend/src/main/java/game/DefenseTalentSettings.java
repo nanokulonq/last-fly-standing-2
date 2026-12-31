@@ -17,7 +17,7 @@ record DefenseTalentSettings(
         int chaosFreeze, int chaosLightning, int chaosDamage, int chaosDuration, int chaosGold,
         int closedPower, int basicSpeed, int primaryPower, int physicalCrit, int neutralFactor,
         int doorHp, int doorRadius, int doorDamage, int repair, int guardianHp, int shieldHp,
-        int shieldSeconds, int doorSpeed, int saves, int saveHp, int saveSeconds, int teamDamage,
+        int shieldSeconds, int doorSpeed, int saves, int saveCooldownWaves, int saveHp, int saveSeconds, int teamDamage,
         int teamSeconds, int saveRepair, int chronoSlow, int corridorSlow, int pushPower,
         int rewindSeconds, int rewindCooldown, int fishBonus, int extraChoices, int specialDamage,
         int extraCharges, int extraSolo, int zoneBonus, int goldChance, int repairChance,
@@ -29,7 +29,7 @@ record DefenseTalentSettings(
         10, 20, 35, 15, 90, 10, 3, 20, 5000, 1, 200, 5, 2, 15, 15, 3, 25, 1, 10, 10, 10, 3, 40, 50, 1, 10,
         16, 10, 10, 5, 180, 10, 50, 10, 10, 3, 50, 500, 10, 5, 2, 3, 2, 25, 5, 5, 40, 4, 50, 50,
         20, 250, 50, 10, 25, 3, 5, 5, 100, 10, 200, 100, 3, 10, 50, 5, 100, 20, 50, 100, 100, 200,
-        25, 500, 30, 2, 50, 15, 10, 25, 1, 1, 10, 100, 10, 30, 30, 15, 30, 6, 45, 25, 1, 10, 1, 2,
+        25, 500, 30, 2, 50, 15, 10, 25, 1, 5, 1, 10, 100, 10, 30, 30, 15, 30, 6, 45, 25, 1, 10, 1, 2,
         30, 50, 20, 15, 10, 4, 1, 2, 3, 30, 10, 500, 10, 10, 40, 10, 20, 15, 50, 40, 50);
 
     DefenseTalentSettings {
@@ -114,6 +114,7 @@ record DefenseTalentSettings(
         check(shieldSeconds, 1, 600);
         check(doorSpeed, 0, 500);
         check(saves, 1, 100);
+        check(saveCooldownWaves, 1, 9999);
         check(saveHp, 1, 100);
         check(saveSeconds, 1, 600);
         check(teamDamage, 0, 1000);

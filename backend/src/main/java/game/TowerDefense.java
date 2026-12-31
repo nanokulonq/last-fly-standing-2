@@ -476,6 +476,18 @@ final class TowerDefense {
             return mutation == HEAVYWEIGHT || ghostUntil != 0 || tick < bottleUntil || warded(tick);
         }
 
+        boolean ignoresSlowAndStun(int tick) {
+            return protectedBy != null || controlImmune(tick);
+        }
+
+        void bind(Creep protector, int tick) {
+            protectedBy = protector;
+            clearSlows();
+            honeySpeed = 1;
+            stunUntil = Math.min(stunUntil, tick);
+            statueUntil = 0;
+        }
+
         /** Rejects every new negative effect, not only control. Damage still applies. */
         boolean warded(int tick) { return tick < wardUntil; }
 
@@ -483,7 +495,7 @@ final class TowerDefense {
 
         // Damage follows movement, so the last protected step is on the expiry tick.
         boolean ignoresAreaSlow(int tick) {
-            return tick <= bottleUntil || tick <= wardUntil || mutation == HEAVYWEIGHT;
+            return protectedBy != null || tick <= bottleUntil || tick <= wardUntil || mutation == HEAVYWEIGHT;
         }
 
         /** Zhabych sheds everything whenever he releases a ghost. */
@@ -505,7 +517,7 @@ final class TowerDefense {
 
         /** Every strength keeps its own deadline. The strongest active one applies. */
         void slow(int tick, int duration, int percent) {
-            if (controlImmune(tick)) return;
+            if (ignoresSlowAndStun(tick)) return;
             int until = tick + duration;
             // Combos follow the timer even when the slow itself is disabled in settings.
             slowUntil = Math.max(slowUntil, until);
@@ -552,7 +564,7 @@ final class TowerDefense {
         void stun(int tick) { stun(tick, STUN_TICKS); }
 
         boolean stun(int tick, int duration) {
-            if (controlImmune(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
+            if (ignoresSlowAndStun(tick) || stunUntil != 0 && tick - stunUntil < STUN_COOLDOWN_TICKS) return false;
             stunUntil = tick + duration;
             if (tick < dashUntil) dashUntil = -1;
             return true;
@@ -563,7 +575,7 @@ final class TowerDefense {
         }
 
         boolean invulnerable(int tick) {
-            return protectedBy != null || ghostUntil != 0 || phased(this, tick) || tick < dashUntil
+            return ghostUntil != 0 || phased(this, tick) || tick < dashUntil
                     || tick < shieldUntil && tick >= shieldUntil - SHIELD_DURATION;
         }
 
@@ -816,7 +828,7 @@ final class TowerDefense {
         static final int CAPACITY = 2 * DefenseWaves.MAX_PER_DOOR * ROUTES.size();
         final DefenseMercenaries mercs = new DefenseMercenaries();
         DefenseTalents defender, hunter;
-        int maxHp = GOAL_HP, roadmapHp, shieldHp, shieldUntil, saved, boostUntil;
+        int maxHp = GOAL_HP, roadmapHp, shieldHp, shieldUntil, saved, nextSaveWave, boostUntil;
         final List<DefenseBait> baits = new ArrayList<>();
         final ArrayDeque<DefenseChaos.Event> reactions = new ArrayDeque<>();
         int hp, kills, size, occupiedSlots, spawned, nextPairAt, nextId;
@@ -869,7 +881,7 @@ final class TowerDefense {
         boolean chrono() { return defender != null && defender.path == CHRONOMANCER; }
 
         /** Returns true when the goal falls. */
-        boolean strike(int damage, int tick) {
+        boolean strike(int damage, int tick, int wave) {
             if (tick <= lockUntil) return false;
             if (tick < shieldUntil) {
                 int absorbed = Math.min(damage, shieldHp);
@@ -879,9 +891,11 @@ final class TowerDefense {
             }
             mercs.damaged = true;
             hp -= damage;
-            if (hp <= 0 && defender != null && defender.has(GUARDIAN) && saved < defender.s.saves()) {
+            if (hp <= 0 && defender != null && defender.has(GUARDIAN) && saved < defender.s.saves()
+                    && wave >= nextSaveWave) {
                 var s = defender.s;
                 saved++;
+                nextSaveWave = saved < s.saves() ? wave + s.saveCooldownWaves() : 0;
                 hp = s.saveHp();
                 repair(s.saveRepair());
                 lockUntil = tick + s.saveSeconds() * 60;
@@ -1737,6 +1751,7 @@ final class TowerDefense {
         for (int i = 0; i < TEAMS; i++) {
             Lane lane = lanes[i];
             if (lane.hp <= 0) continue;
+            lane.mercs.release(lane, tick);
             if (spawnAt == 0 && waveEndsAt == 0) {
                 int previous = lane.group;
                 lane.release(tick, wave, currentWave, baseBounty, random, mutation == WEALTH_TAX ? teamGold(i) : 0);
@@ -2233,7 +2248,7 @@ final class TowerDefense {
                     shots.add(new Shot(team, -1, creep.id, creep.x, creep.y, tick, 0, List.of(), null, null,
                             false, 110, 0, null, Element.FIRE, false));
                 dirty = true;
-                if (lane.strike(1, tick)) { lane.eliminate(); break; }
+                if (lane.strike(1, tick, wave)) { lane.eliminate(); break; }
                 continue;
             }
             if (creep == null || !creep.targetable(tick)) continue;
@@ -2252,7 +2267,7 @@ final class TowerDefense {
             creep.attackAt = tick + creep.type.attackTicks();
             dirty = true;
             if (creep.wall != null) lane.strike(creep.wall, creep.strikeDamage(creep.type.damage()));
-            else if (lane.strike(creep.strikeDamage(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1)), tick)) { lane.eliminate(); break; }
+            else if (lane.strike(creep.strikeDamage(creep.type.damage() * (creep.mutation == BERSERK ? 2 : 1)), tick, wave)) { lane.eliminate(); break; }
         }
     }
 
@@ -2856,6 +2871,7 @@ final class TowerDefense {
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int shieldUntil,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int boostUntil,
                 @JsonInclude(JsonInclude.Include.NON_DEFAULT) int savesUsed,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) int nextSaveWave,
                 @JsonInclude(JsonInclude.Include.NON_EMPTY) List<DefenseBait.View> baits) {}
     record Position(int id, double x, double y) {}
     record Rewind(int tick, double x, double y) {}
@@ -3043,6 +3059,7 @@ final class TowerDefense {
                     lane.walls.stream().map(w -> new Wall(w.id, w.owner, w.x, w.y, w.hp, w.maxHp)).toList(),
                     lane.elementals.swords(), lane.elementals.portals(), lane.maxHp,
                     tick < lane.shieldUntil ? lane.shieldHp : 0, lane.shieldUntil, lane.boostUntil, lane.saved,
+                    lane.nextSaveWave > wave ? lane.nextSaveWave : 0,
                     lane.baits.stream().filter(b -> b.hp > 0).map(DefenseBait::view).toList()));
         }
         int additional = currentWave == null ? 0 : currentWave.groups().size() - 1;

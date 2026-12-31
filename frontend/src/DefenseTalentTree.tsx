@@ -60,6 +60,7 @@ export function TalentTree({ room, me, close }: { room: DefenseRoom; me: Defende
   const chosen = p?.branch === branch[0] && (!path || p.path === path[0] && (!final || p.ultimate));
   const required = final ? settings.ultimateWave : path ? settings.pathWave : settings.branchWave;
   const absolute = chosen && focus === 'Absolute Element';
+  const area = room.areas[me.team];
   const unavailable = branch[0] === other || (p && branch[0] !== p.branch) || (p?.path && path && p.path !== path[0]);
   const canChoose = !unavailable && room.wave >= required && (absolute ? !p.primary && primary :
     !final && (path ? p && !p.path : !p));
@@ -69,7 +70,8 @@ export function TalentTree({ room, me, close }: { room: DefenseRoom; me: Defende
     focus === 'Factory' ? t`Paid builds · ${p.builds ?? 0}/${settings.copyStep}` :
     focus === 'Hunter' ? t`Elementals defeated · ${p.elementalKills ?? 0}` :
     focus === 'Superweapon' ? t`Assignments · ${p.assignments ?? 0}/${settings.legendLimit}` :
-    focus === 'Impregnable Fortress' ? t`Saves used · ${room.areas[me.team].savesUsed ?? 0}/${settings.saves}` : null
+    focus === 'Impregnable Fortress' ? <>{t`Saves used · ${area.savesUsed ?? 0}/${settings.saves}`}
+      {area.nextSaveWave && <><br/>{t`Next save available on wave ${area.nextSaveWave}`}</>}</> : null
   ) : null;
   const submit = () => {
     if (canChoose) send({ type: 'talent', epoch: room.epoch, action: 'choose', value: absolute ? primary : path?.[0] ?? branch[0] });

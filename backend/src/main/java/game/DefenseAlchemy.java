@@ -106,7 +106,7 @@ final class DefenseAlchemy {
     }
 
     static void gild(Creep c, int tick, int owner, DefenseBalance.ComboLevel tier, double power, int level, int slow) {
-        if (c.controlImmune(tick)) return;
+        if (c.ignoresSlowAndStun(tick)) return;
         Credit e = credit(c, owner);
         e.gildSlow = Math.min(100, e.gildSlow + slow);
         if (++e.layers == 5) {

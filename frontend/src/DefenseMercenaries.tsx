@@ -17,7 +17,7 @@ export function MercenaryList({ balance, shop }: { balance: DefenseRoom['rules']
   const full = shop && !shop.me.inventory.includes(null);
   return <>
     <p>{t('Your team earns 50 tapes per wave, 20 for clearing first and 10 for taking no door damage. The team can hold 500 tapes.')}</p>
-    <p>{t('From wave 5, buy a contract and activate it to pick an enemy entrance for the next wave. Each arena can receive up to three mercenaries, then skips a wave. They give no gold, ignore mutations and do not count toward clearing the wave.')}</p>
+    <p>{t('From wave 5, buy a contract and activate it to pick an enemy entrance for the next wave. Each arena can receive up to three mercenaries, then skips a wave. Mercenaries from the same entrance arrive 3 seconds apart. They give no gold, ignore mutations and do not count toward clearing the wave.')}</p>
     {full && <p role="status">{t('No free slots')}</p>}
     <div className="td-contracts">
       {contracts.map(item => {
