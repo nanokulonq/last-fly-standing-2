@@ -277,6 +277,7 @@ export type DefenseRoom = {
   matchResults?: { id: number; name: string; team: number; damageDealt: number; goldEarned: number;
     catches: number; fishingChances: number }[];
   rules: { strongAgainst: Record<Affinity, Affinity>; columns: number; width: number; height: number; tile: number; paths: Point[][];
+    mutationOdds: { fromWave: number; common: number; rare: number; legendary: number; positive: number }[];
     goalHp: number; teamSize: number; steleLimit: number; interestTicks: number; interestPercent: number; cells: Point[]; towers: Tower[]; balance: DefenseBalance };
   players: { talents?: Talents; id: number; name: string; online: boolean; team: number; gold: number; interest: number; flyClass: FlyClass; charges: number;
     orbPurchases: number; unlocked: Element[]; summoned: Element[]; inventory: (Item | null)[];

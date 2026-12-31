@@ -163,7 +163,7 @@ export function DefenseGuide({ rules }: { rules: Rules }) {
     { title: t('Basics'), content: <Basics rules={rules}/> },
     { title: t('Towers'), content: <Towers rules={rules}/>, preview: true },
     { title: t('Enemies'), content: <Enemies rules={rules}/> },
-    { title: t('Mutations'), content: <MutationGuide/> },
+    { title: t('Mutations'), content: <MutationGuide odds={rules.mutationOdds}/> },
     { title: t('Elementals'), content: <Elementals rules={rules}/>, preview: true },
     { title: t('Mercenaries'), content: <MercenaryList balance={rules.balance}/>, preview: true },
     { title: t('Items'), content: <Items rules={rules}/>, preview: true },

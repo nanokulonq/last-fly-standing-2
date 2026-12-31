@@ -147,8 +147,8 @@ final class AuthDatabase {
                 if (!rows.next()) throw new SQLException("Missing defense balance");
                 balance = DefenseSettings.JSON.readValue(rows.getString(1), DefenseBalance.class);
                 String waves = rows.getString(2);
-                if (waves != null) return new DefenseSettings(balance,
-                        List.of(DefenseSettings.JSON.readValue(waves, DefenseWaves.Definition[].class)));
+                if (waves != null) return DefenseSettings.fromStored(balance,
+                        DefenseSettings.JSON.readValue(waves, DefenseWaves.Definition[].class));
             }
             if (!startup) throw new SQLException("Missing defense waves");
             DefenseSettings initial = DefenseWaves.load(balance);

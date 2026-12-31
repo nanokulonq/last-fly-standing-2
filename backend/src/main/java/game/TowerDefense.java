@@ -1204,8 +1204,7 @@ final class TowerDefense {
         firstClear = null;
         tick = wave = waveEndsAt = 0;
         currentWave = start ? content.wave().apply(1) : null;
-        mutation = start ? roll(currentWave, random) : null;
-        nextMutation = start ? roll(content.wave().apply(2), random) : null;
+        mutation = nextMutation = null;
         waveSize = start ? DefenseMutation.kills(currentWave, mutation, false) : 0;
         spawnAt = start ? OPENING_TICKS : 0;
         if (start) epoch++;
@@ -2801,7 +2800,7 @@ final class TowerDefense {
             waveEndsAt = 0;
             currentWave = content.wave().apply(wave + 1);
             mutation = nextMutation;
-            nextMutation = roll(content.wave().apply(wave + 2), random);
+            nextMutation = roll(wave + 2, content.wave().apply(wave + 2), random);
             spawnAt = tick + BREAK_TICKS;
             dirty = true;
         }

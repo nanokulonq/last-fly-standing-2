@@ -4,6 +4,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static game.DefenseContent.*;
 import static game.DefenseContent.Element.*;
@@ -32,29 +34,48 @@ class DefenseMutationTest {
     private void steps(int count) { while (count-- > 0) game.step(); }
     private double hit(int slot, double damage) { return game.hit(0, lane, slot, damage, PHYSICAL, 1); }
 
-    @Test void drawKeepsCategoryBoundariesAndFiltersOnlyWithinCategory() {
+    @Test void earlyAndDisabledWavesConsumeNoDraw() {
+        var groups = List.of(group("ANDREY", 1));
+        var random = new Random(37);
+        for (int n = 1; n <= 15; n++) assertNull(roll(n, new Wave(groups, false, true), random));
+        assertNull(roll(61, new Wave(groups, false, false), random));
+        assertEquals(new Random(37).nextLong(), random.nextLong());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "16,25,65,20,0,15", "26,35,50,35,5,10", "36,45,40,40,15,5",
+            "46,60,30,45,20,5", "61,1000,20,45,30,5"
+    })
+    void drawKeepsCategoryBoundariesAndFiltersOnlyWithinCategory(int first, int last, int common,
+                                                                 int rare, int legendary, int positive) {
         var mixed = List.of(group("KIRILL", 1), group("ARTHUR", 1));
         var restricted = new Wave(mixed, true, true);
         var ordinary = new Wave(List.of(mixed.getFirst()), false, true);
-        assertNull(roll(new Wave(mixed, false, false), new Random()));
-        var outcomes = EnumSet.noneOf(DefenseMutation.class);
-        for (int bucket = 0; bucket < 100; bucket++) {
-            int value = bucket;
-            int width = bucket < 50 ? 9 : bucket < 80 ? 6 : 5;
-            for (int index = 0; index < width; index++) {
-                int choice = index;
-                var random = new Random() {
-                    @Override public int nextInt(int bound) { return bound == 100 ? value : choice % bound; }
-                };
-                var draw = roll(ordinary, random);
-                outcomes.add(draw);
-                assertEquals(bucket < 50, draw.ordinal() <= HEAVYWEIGHT.ordinal());
-                assertEquals(bucket >= 50 && bucket < 80, EnumSet.range(KINSHIP, ADAPTATION).contains(draw));
-                assertEquals(bucket >= 80 && bucket < 90, EnumSet.range(ONE_FOR_ALL, APOCALYPSE).contains(draw));
-                assertFalse(EnumSet.of(MATRYOSHKA, EMPLOYER).contains(roll(restricted, random)));
+        var categories = List.of(EnumSet.range(ADRENALINE, HEAVYWEIGHT), EnumSet.range(KINSHIP, ADAPTATION),
+                EnumSet.range(ONE_FOR_ALL, APOCALYPSE), EnumSet.range(GOLD_RUSH, EMPLOYER));
+        for (int number : new int[]{first, last}) {
+            int[] counts = new int[4];
+            for (int bucket = 0; bucket < 100; bucket++) {
+                int value = bucket;
+                var draws = EnumSet.noneOf(DefenseMutation.class);
+                var filtered = EnumSet.noneOf(DefenseMutation.class);
+                for (int index = 0; index < 9; index++) {
+                    int choice = index;
+                    var random = new Random() {
+                        @Override public int nextInt(int bound) { return bound == 100 ? value : choice % bound; }
+                    };
+                    draws.add(roll(number, ordinary, random));
+                    filtered.add(roll(number, restricted, random));
+                }
+                int category = categories.indexOf(draws);
+                assertTrue(category >= 0);
+                counts[category]++;
+                draws.removeAll(EnumSet.of(MATRYOSHKA, EMPLOYER));
+                assertEquals(draws, filtered);
             }
+            assertArrayEquals(new int[]{common, rare, legendary, positive}, counts);
         }
-        assertEquals(EnumSet.allOf(DefenseMutation.class), outcomes);
     }
 
     @Test void previewIsStableThroughMixedGroupsTimeoutAndRotation() {
@@ -63,8 +84,21 @@ class DefenseMutationTest {
         game.join(1, "Host");
         game.random = new Random(37);
         game.reset(1, true);
+        lane = game.lanes[0];
+        steps(OPENING_TICKS);
+        for (int n = 1; n <= 15; n++) {
+            assertEquals(n, game.wave);
+            assertNull(game.mutation);
+            assertEquals(n == 15, game.snapshot("ROOM").nextMutation() != null);
+            steps(60);
+            for (int i = 0; i < lane.size; i++) if (lane.enemies[i] != null) hit(i, 1000);
+            game.step();
+            if (n < 15) steps(BREAK_TICKS);
+        }
         var preview = game.snapshot("ROOM");
-        steps(OPENING_TICKS + 60);
+        assertNotNull(preview.mutation());
+        assertNotNull(preview.nextMutation());
+        steps(BREAK_TICKS + 60);
         for (var c : game.lanes[0].enemies) if (c != null) assertEquals(preview.mutation(), c.waveMutation);
         steps(AFTER_LAST_SPAWN_TICKS);
         assertEquals(preview.nextMutation(), game.snapshot("ROOM").mutation());
