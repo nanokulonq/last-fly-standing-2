@@ -1,5 +1,6 @@
 package game;
 
+import java.util.List;
 import java.util.random.RandomGenerator;
 
 import static game.DefenseContent.*;
@@ -18,15 +19,32 @@ enum DefenseMutation {
     private static final DefenseMutation[] LEGENDARY = { ONE_FOR_ALL, INVERSION, ESCORT, WEALTH_TAX, APOCALYPSE };
     private static final DefenseMutation[] POSITIVE = { GOLD_RUSH, FISHING, SALE, BLACK_FRIDAY, EMPLOYER };
 
-    static DefenseMutation roll(Wave wave, RandomGenerator random) {
-        if (!wave.mutation()) return null;
+    record Odds(int fromWave, int common, int rare, int legendary, int positive) {
+        Odds {
+            if (common + rare + legendary + positive != 100)
+                throw new IllegalArgumentException("Mutation chances must total 100%");
+        }
+    }
+    static final List<Odds> ODDS = List.of(
+            new Odds(16, 65, 20,  0, 15),
+            new Odds(26, 50, 35,  5, 10),
+            new Odds(36, 40, 40, 15,  5),
+            new Odds(46, 30, 45, 20,  5),
+            new Odds(61, 20, 45, 30,  5));
+    static final int FIRST_WAVE = ODDS.getFirst().fromWave();
+
+    static DefenseMutation roll(int number, Wave wave, RandomGenerator random) {
+        if (number < FIRST_WAVE || !wave.mutation()) return null;
+        int index = ODDS.size() - 1;
+        while (number < ODDS.get(index).fromWave()) index--;
+        Odds odds = ODDS.get(index);
         int n = random.nextInt(100);
-        if (n < 50) return common(random);
-        if (n < 80) {
+        if (n < odds.common()) return common(random);
+        if (n < odds.common() + odds.rare()) {
             boolean arthur = wave.groups().stream().anyMatch(g -> g.enemy().offspring() > 0);
             return RARE[random.nextInt(RARE.length - (arthur ? 1 : 0))];
         }
-        if (n < 90) return LEGENDARY[random.nextInt(LEGENDARY.length)];
+        if (n < 100 - odds.positive()) return LEGENDARY[random.nextInt(LEGENDARY.length)];
         return POSITIVE[random.nextInt(POSITIVE.length - (wave.boss() ? 1 : 0))];
     }
 

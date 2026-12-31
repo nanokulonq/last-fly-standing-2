@@ -191,9 +191,9 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
     record MapRules(int columns, int width, int height, int tile, List<List<Cell>> paths,
                     int goalHp, int teamSize, int steleLimit, int interestTicks, int interestPercent, List<Cell> cells, List<Tower> towers,
-                    Map<Element, Element> strongAgainst, DefenseBalance balance) {}
+                    Map<Element, Element> strongAgainst, List<DefenseMutation.Odds> mutationOdds, DefenseBalance balance) {}
     MapRules rules() {
         return new MapRules(COLUMNS, WIDTH, HEIGHT, TILE, PATHS, GOAL_HP, TEAM_SIZE, DefenseItems.Stele.LIMIT_PER_PLAYER,
-                balance.interestTicks(), INTEREST_PERCENT, CELLS, towers, Element.STRONG_AGAINST, balance);
+                balance.interestTicks(), INTEREST_PERCENT, CELLS, towers, Element.STRONG_AGAINST, DefenseMutation.ODDS, balance);
     }
 }

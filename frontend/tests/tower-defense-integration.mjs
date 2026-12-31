@@ -270,41 +270,59 @@ async function checkTowerBalance() {
     assert.equal(host.room.enemy.hp, original.balance.enemyHp);
     assert.equal(host.room.enemy.model, original.waves[0].enemyType);
     assert.deepEqual(host.room.rules.balance, original.balance);
-    await checkMixedWave(editor, original);
-    await checkArthur(editor, original);
-    await checkVadim(editor, original);
-    await checkRita(editor, original);
-    await checkYura(editor, original);
-    await checkSaid(editor, original);
-    await checkZhabych(editor, original);
-    await checkNikon(editor, original);
-    await checkTriples(editor, original);
-    await checkEngineer(editor, original);
-    await checkAlchemy(editor, original);
-    await checkGreedyMentor(editor, original);
-    await checkElementalSkills(editor, original);
-    await checkElementalWave(editor, original);
+    // Let this room reach wave 16 while the other checks edit settings for new matches.
+    const preview = await startMutationPreview(editor, original);
+    await Promise.all([checkMutationForecast(preview), checkEnemyWaves(editor, original)]);
   } finally {
     await balanceRequest(editor, original);
   }
+}
+
+async function checkEnemyWaves(editor, original) {
+  for (const check of [checkMixedWave, checkArthur, checkVadim, checkRita, checkYura, checkSaid, checkZhabych,
+    checkNikon, checkTriples, checkEngineer, checkAlchemy, checkGreedyMentor, checkElementalSkills, checkElementalWave])
+    await check(editor, original);
+}
+
+async function startMutationPreview(editor, original) {
+  const balance = structuredClone(original.balance);
+  Object.assign(balance.electric[0], { range: 5000, damage: 1000000, attacksPerSecond: 5 });
+  const plain = { ...original.waves[0], countPerDoor: 1 };
+  const marked = { ...plain, mutation: true };
+  for (const early of [1, 15])
+    assert.ok((await balanceRequest(editor, { balance, waves: [...Array(early - 1).fill(plain), marked] })).failed);
+  const waves = [...Array(15).fill(plain), marked, marked];
+  assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
+  const preview = await open();
+  preview.send({ type: 'create', game: 'TOWER_DEFENSE' });
+  await preview.wait(c => c.room);
+  preview.send({ type: 'start' });
+  await preview.wait(c => c.room.state === 'PLAYING');
+  assert.equal(preview.room.mutation, undefined);
+  assert.equal(preview.room.nextMutation, undefined);
+  preview.send({ type: 'build', epoch: preview.room.epoch, team: 0, cell: 0, tower: 'ELECTRIC_BASIC' });
+  return preview;
+}
+
+async function checkMutationForecast(preview) {
+  await preview.wait(c => c.room.nextMutation, 75000);
+  assert.equal(preview.room.wave, 14);
+  assert.equal(preview.room.mutation, undefined);
+  const forecast = preview.room.nextMutation;
+  await preview.wait(c => c.room.mutation && c.room.nextMutation);
+  assert.equal(preview.room.wave, 15);
+  assert.equal(preview.room.mutation, forecast);
+  const observer = await join(preview);
+  assert.equal(observer.room.mutation, preview.room.mutation);
+  assert.equal(observer.room.nextMutation, preview.room.nextMutation);
+  await observer.close();
+  await preview.close();
 }
 
 async function checkMixedWave(editor, original) {
   const second = { enemyType: 'DIMA', element: 'FIRE', countPerDoor: 1, speed: 200,
     spawnIntervalSeconds: .25, hpMultiplier: 3, goldMultiplier: 2 };
   const waves = [{ ...original.waves[0], countPerDoor: 1, spawnIntervalSeconds: 2, additionalEnemies: [second] }];
-  const mutated = [{ ...waves[0], mutation: true }];
-  assert.deepEqual((await balanceRequest(editor, { ...original, waves: mutated })).settings.waves, mutated);
-  const preview = await open();
-  preview.send({ type: 'create', game: 'TOWER_DEFENSE' });
-  await preview.wait(c => c.room);
-  preview.send({ type: 'start' });
-  await preview.wait(c => c.room?.mutation && c.room.nextMutation);
-  const observer = await join(preview);
-  assert.equal(observer.room.mutation, preview.room.mutation);
-  assert.equal(observer.room.nextMutation, preview.room.nextMutation);
-  await observer.close();
-  await preview.close();
   assert.deepEqual((await balanceRequest(editor, { ...original, waves })).settings.waves, waves);
   assert.deepEqual((await balanceRequest(editor)).settings.waves, waves);
   const host = await open();

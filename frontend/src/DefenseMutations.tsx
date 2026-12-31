@@ -1,4 +1,5 @@
 import { t } from './i18n.mjs';
+import type { DefenseRoom } from './defense';
 
 const categories = {
   common: () => t('Common mutation'),
@@ -51,18 +52,31 @@ const notes: { [K in Mutation]?: () => string } = {
   EMPLOYER: () => t('Never appears on boss waves.'),
 };
 
-export function MutationGuide() {
+export function MutationGuide({ odds }: { odds: DefenseRoom['rules']['mutationOdds'] }) {
   const groups = [
-    ['common', t('Common mutations'), 50], ['rare', t('Rare mutations'), 30],
-    ['legendary', t('Legendary mutations'), 10], ['positive', t('Positive mutations'), 10],
+    ['common', t('Common mutations')], ['rare', t('Rare mutations')],
+    ['legendary', t('Legendary mutations')], ['positive', t('Positive mutations')],
   ] as const;
   return <>
     <p>{t('A mutation changes a whole wave and is the same for every team. Waves that can mutate are marked in Defense settings. Each marked wave gets one random mutation, including boss waves.')}</p>
     <p>{t('The panel in the upper-left corner shows the mutations of the current and next waves, so you can prepare in advance.')}</p>
     <p>{t('Survivors keep their mutation on later waves. Upside Down, Fishing Day, Sale and Black Friday work on your map from the start of the wave until your team kills all its enemies. Mercenaries and summoned elementals do not mutate.')}</p>
-    <p>{t('First the category is drawn with the chance shown below, then a mutation from it. All mutations in a category are equally likely.')}</p>
-    {groups.map(([kind, title, chance]) => <section key={kind}>
-      <h3>{title} · {chance}%</h3>
+    <p>{t('The wave number determines the category chances. Each available mutation in that category is equally likely.')}</p>
+    <div className="td-guide-odds">
+      <table>
+        <thead><tr><th scope="col">{t('Waves')}</th>{groups.map(([kind, title]) =>
+          <th key={kind} scope="col" data-kind={kind}>{title}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row">1–{odds[0].fromWave - 1}</th><td colSpan={groups.length}>{t('No mutation')}</td></tr>
+          {odds.map((row, i) => <tr key={row.fromWave}>
+            <th scope="row">{row.fromWave}{odds[i + 1] ? '–' + (odds[i + 1].fromWave - 1) : '+'}</th>
+            {groups.map(([kind]) => <td key={kind}>{row[kind]}%</td>)}
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+    {groups.map(([kind, title]) => <section key={kind}>
+      <h3>{title}</h3>
       <div className="td-guide-grid">
         {(Object.keys(mutations) as Mutation[]).filter(id => mutations[id][0] === kind).map(id => {
           const [, name, description] = mutations[id];

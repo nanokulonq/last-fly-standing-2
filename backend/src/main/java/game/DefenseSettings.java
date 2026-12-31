@@ -25,6 +25,18 @@ record DefenseSettings(DefenseBalance balance, List<DefenseWaves.Definition> wav
         waves = List.copyOf(waves);
         if (waves.isEmpty() || waves.size() > DefenseWaves.MAX_WAVES)
             throw new IllegalArgumentException("Invalid wave count.");
+        for (int i = 0; i < waves.size() && i + 1 < DefenseMutation.FIRST_WAVE; i++)
+            if (waves.get(i).mutation()) throw new IllegalArgumentException("Mutation on an early wave.");
+    }
+
+    // Older files and databases may have enabled mutations before the first eligible row.
+    static DefenseSettings fromStored(DefenseBalance balance, DefenseWaves.Definition[] waves) {
+        for (int i = 0; i < waves.length && i + 1 < DefenseMutation.FIRST_WAVE; i++) {
+            var wave = waves[i];
+            if (wave.mutation())
+                waves[i] = new DefenseWaves.Definition(wave.first(), wave.boss(), wave.additionalEnemies());
+        }
+        return new DefenseSettings(balance, List.of(waves));
     }
 
     DefenseContent content() {
