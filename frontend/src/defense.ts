@@ -257,7 +257,7 @@ export type DefenseFrame = {
     merc?: Mercenary | 'MINI_RITA' | 'PARASITE'; born?: number; protector?: number; infected?: boolean;
     drumming?: boolean; unarmored?: boolean; taunting?: boolean;
     summon?: { owner: number; element: Element; maxHp: number }; laserCell?: number; resistance?: Partial<Record<Element, number>>;
-    general?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
+    general?: boolean; elite?: boolean; phased?: boolean; maxHp?: number; barrier?: number; bond?: number; linkUntil?: number;
     unit?: 'DRONE' | 'EGG' | 'MINI'; small?: boolean; atGoal?: boolean; reviveAt?: number; invulnerable?: boolean;
     driving?: boolean; scared?: boolean; bottleUntil?: number; dashUntil?: number; screamUntil?: number; knives?: number; absorbed?: number; ghostUntil?: number; echo?: boolean; rushing?: boolean; warded?: boolean; rewind?: Point & { tick: number } })[];
   shots: (Point & { team: number; target: number; cell: number; tick: number; bounty?: number; logic?: number;

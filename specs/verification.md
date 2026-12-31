@@ -4,6 +4,8 @@ Use checks appropriate to the affected contracts, adding meaningful regression c
 
 ## Automated suites
 
+[DefenseEliteTest](../backend/src/test/java/game/DefenseEliteTest.java) checks [elite enemies](tower-defense.md#elite-enemies) at each wave boundary, per-door rounding, shared releases, mixed and doubled waves, boss and elemental exclusions, HP, movement, control timers, shared gold, survivors and splits. Open the [ability scene](../frontend/tests/defense-abilities.html) with `?elite` to compare ordinary, full-health elite and wounded shielded elite bars with and without an element.
+
 For [Nerdy Yura](tower-defense.md#enemy-abilities), [DefenseAbilitiesTest](../backend/src/test/java/game/DefenseAbilitiesTest.java) covers the strict threshold, lethal hits, protection through the five-tile dash, bends, steles and stun timing. The isolated TD socket suite checks wave editing, live protection and a spectator joining during preparation for the dash. Open the [ability scene](../frontend/tests/defense-abilities.html) with `?yura` to compare mirrored walking, the shield and an interrupted dash. Append `&tick=165` for the brace or `&tick=189` for the dash and stun.
 
 [DefenseSaidTest](../backend/src/test/java/game/DefenseSaidTest.java) covers [Said's](tower-defense.md#enemy-abilities) radius, healing, limit, graves, fractional goal damage and portal copies. The isolated TD socket suite checks wave editing and a live absorption. Open the [enemy ability scene](../frontend/tests/defense-abilities.html) with `?said` to compare his growth with his ordinary walk in both directions.

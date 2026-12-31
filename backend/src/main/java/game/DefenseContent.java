@@ -3,6 +3,7 @@ package game;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Arrays;
 import java.util.List;
+import java.util.random.RandomGenerator;
 import java.util.stream.Stream;
 import java.util.Map;
 import java.util.function.IntFunction;
@@ -138,6 +139,30 @@ record DefenseContent(List<Tower> towers, BiFunction<Integer, DefenseBalance, Wa
 
         Enemy enemy() { return groups.getFirst().enemy(); }
         int killCount() { return groups.stream().mapToInt(EnemyGroup::killCount).sum(); }
+
+        /** Elite enemies per door at each release: 0, 1, or 2 if the extra pair is elite too. */
+        byte[] eliteReleases(int number, RandomGenerator random) {
+            var selected = new byte[groups.stream().mapToInt(EnemyGroup::countPerDoor).sum()];
+            if (boss || number < 26) return selected;
+            int percent = Math.min(5, 1 + (number - 26) / 10) * 5;
+            int[] slots = new int[selected.length];
+            int eligible = 0, offset = 0;
+            for (var group : groups) {
+                int count = group.countPerDoor();
+                if (EnemyType.valueOf(group.enemy().model()).elemental == null)
+                    for (int i = 0; i < count; i++) slots[eligible++] = offset + i;
+                offset += count;
+            }
+            int count = Math.ceilDiv(eligible * percent, 100);
+            // Round once per door even when an item doubles the releases in just one area.
+            int extras = Math.ceilDiv(2 * eligible * percent, 100) - count;
+            for (int i = 0; i < count; i++) {
+                int pick = random.nextInt(eligible);
+                selected[slots[pick]] = (byte) (i < extras ? 2 : 1);
+                slots[pick] = slots[--eligible];
+            }
+            return selected;
+        }
     }
 
     enum EnemyType {
