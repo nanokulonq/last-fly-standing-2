@@ -271,6 +271,10 @@ public class GameServer implements WebSocketHandler {
                 game.reset(p.defenseId, false);
             }
             case "surrender" -> game.surrender(p.defenseId);
+            case "pause" -> {
+                if (!m.path("paused").isBoolean()) throw new IllegalArgumentException("Invalid message or settings.");
+                game.pause(p.defenseId, integer(m, "epoch"), m.path("paused").booleanValue());
+            }
             case "talent" -> {
                 game.talent(p.defenseId, integer(m, "epoch"), m.path("action").asText(),
                         m.path("value").asText(), m.has("target") ? integer(m, "target") : -1);
@@ -453,7 +457,7 @@ public class GameServer implements WebSocketHandler {
     }
     private void stepDefense(Room room) throws com.fasterxml.jackson.core.JsonProcessingException {
         TowerDefense game = room.defense;
-        if (game.state != Engine.State.PLAYING) return;
+        if (game.state != Engine.State.PLAYING || game.paused) return;
         game.step();
         if (game.dirty) broadcast(room);
         if (game.tick % 3 == 0 && game.state == Engine.State.PLAYING) {

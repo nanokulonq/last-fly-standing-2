@@ -665,6 +665,7 @@ async function checkYura(editor, original) {
   const waves = [{ ...original.waves[0], enemyType: 'YURA', element: 'NONE', countPerDoor: 1, speed: 120 }];
   assert.deepEqual((await balanceRequest(editor, { balance, waves })).settings.waves, waves);
   const host = await open();
+  const spectator = await open(); // Signed in early: a slow login could outlast the short dash.
   host.send({ type: 'create', game: 'TOWER_DEFENSE' });
   await host.wait(c => c.room);
   host.send({ type: 'class', class: 'AQUARIUS' });
@@ -677,7 +678,8 @@ async function checkYura(editor, original) {
   const sample = m => m.type === 'defense' && m.enemies.find(e => e.route === 0);
   const held = await host.wait(c => c.messages.map(sample).find(e => e?.dashUntil));
   assert.equal(held.hp, 25);
-  const spectator = await join(host);
+  spectator.send({ type: 'join', code: host.room.code });
+  await spectator.wait(c => c.room);
   const joined = spectator.room.frame.enemies.find(e => e.route === 0);
   assert.equal(joined.dashUntil, held.dashUntil);
   assert.ok(joined.invulnerable);
@@ -964,6 +966,15 @@ try {
   await guest.wait(c => c.room.areas[0].towers.length === 0);
   await host.close();
   await guest.wait(c => !c.room.players[0].online);
+  await rejected(spectator, { type: 'pause', epoch, paused: true });
+  guest.send({ type: 'pause', epoch, paused: true });
+  await spectator.wait(c => c.room.paused);
+  const pausedTick = spectator.room.frame.tick, received = spectator.messages.length;
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.ok(!spectator.messages.slice(received).some(m => m.type === 'defense'));
+  await rejected(guest, { type: 'fishCast', epoch });
+  guest.send({ type: 'pause', epoch, paused: false });
+  await spectator.wait(c => !('paused' in c.room) && c.messages.some(m => m.type === 'defense' && m.tick > pausedTick && m.tick <= pausedTick + 3));
   guest.send({ type: 'surrender' });
   await spectator.wait(c => c.room.state === 'DEFEAT');
   const matchResults = spectator.room.matchResults;

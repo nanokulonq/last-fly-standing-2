@@ -1099,7 +1099,7 @@ final class TowerDefense {
     DefenseMutation mutation;
     private DefenseMutation nextMutation;
     private double baseBounty;
-    boolean dirty;
+    boolean dirty, paused;
     final List<Shot> shots = new ArrayList<>();
 
     private DefenseContent content;
@@ -1135,6 +1135,7 @@ final class TowerDefense {
             m.online = true;
             m.name = name;
             if (host == 0) host = m.id;
+            keepPause();
             return m.id;
         }
         if (members.size() >= TEAMS * TEAM_SIZE) throw new IllegalArgumentException("This room is full (12 players).");
@@ -1203,6 +1204,36 @@ final class TowerDefense {
             m.fishing = null;
         }
         if (host == id) host = members.values().stream().filter(p -> p.online).mapToInt(p -> p.id).findFirst().orElse(0);
+        keepPause();
+    }
+
+    /** The only connected defender still in the match, or null. Spectators and reserved seats do not play. */
+    private Member soloDefender() {
+        Member solo = null;
+        for (Member m : members.values()) if (m.online && active(m)) {
+            if (solo != null) return null;
+            solo = m;
+        }
+        return solo;
+    }
+
+    /** A returning teammate or the departure of the paused player resumes the match. */
+    private void keepPause() {
+        paused &= soloDefender() != null;
+    }
+
+    void pause(int id, int epoch, boolean pause) {
+        if (state != Engine.State.PLAYING || this.epoch != epoch) throw new IllegalArgumentException("No match is running.");
+        Member solo = soloDefender();
+        if (solo == null || solo.id != id) throw new IllegalArgumentException("Only a player defending alone can pause the match.");
+        paused = pause;
+        // Fishing runs on wall-clock time and cannot be suspended.
+        if (pause) solo.fishing = null;
+    }
+
+    /** Whether gameplay commands for this match are accepted now. */
+    private boolean accepts(int epoch) {
+        return state == Engine.State.PLAYING && this.epoch == epoch && !paused;
     }
 
     void requireReset(int id) {
@@ -1227,6 +1258,7 @@ final class TowerDefense {
 
     private void reset(boolean start, boolean training) {
         this.training = training;
+        paused = false;
         matchResults = List.of();
         Arrays.setAll(lanes, i -> new Lane());
         shots.clear();
@@ -1270,6 +1302,7 @@ final class TowerDefense {
 
     private void defeat() {
         state = Engine.State.DEFEAT;
+        paused = false;
         matchResults = members.values().stream().filter(m -> m.team >= 0)
                 .sorted(Comparator.comparingInt(m -> m.team))
                 .map(m -> new MatchStats(m.id, m.name, m.team, m.damageDealt, m.goldEarned, m.catches, m.fishingChances))
@@ -1311,7 +1344,7 @@ final class TowerDefense {
 
     void move(int id, int epoch, int seq, double x, double y) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || seq <= m.sequence
+        if (!accepts(epoch) || !active(m) || seq <= m.sequence
                 || !Double.isFinite(x) || !Double.isFinite(y) || x < 0 || y < 0 || x > WIDTH || y > HEIGHT) return;
         int margin = 30;
         m.targetX = Math.clamp(x, LEFT + margin, RIGHT - margin);
@@ -1350,7 +1383,7 @@ final class TowerDefense {
 
     void build(int id, int epoch, int team, int cell, String type, boolean free) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || team != m.team
+        if (!accepts(epoch) || !active(m) || team != m.team
                 || cell < 0 || cell >= CELLS.size() || lanes[team].towers[cell] != null)
             throw new IllegalArgumentException("Choose a free cell in your area.");
         Tower tower = content.towers().stream().filter(t -> t.id().equals(type)).findFirst()
@@ -1407,7 +1440,7 @@ final class TowerDefense {
 
     private Turret ownedTower(int id, int epoch, int team, int cell) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m) || team != m.team
+        if (!accepts(epoch) || !active(m) || team != m.team
                 || cell < 0 || cell >= CELLS.size())
             throw new IllegalArgumentException("Cannot change this tower.");
         Turret turret = lanes[team].towers[cell];
@@ -1479,7 +1512,7 @@ final class TowerDefense {
 
     private Member itemUser(int id, int epoch) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m)) throw invalid();
+        if (!accepts(epoch) || !active(m)) throw invalid();
         return m;
     }
 
@@ -1669,7 +1702,7 @@ final class TowerDefense {
     /** Spends one charge and replaces any unfinished attempt of the same player. */
     DefenseFishing.Offer cast(int id, int epoch, long nanos) {
         Member m = members.get(id);
-        if (state != Engine.State.PLAYING || this.epoch != epoch || !active(m))
+        if (!accepts(epoch) || !active(m))
             throw new IllegalArgumentException("You cannot fish now.");
         if (m.charges <= 0) throw new IllegalArgumentException("No fishing charges left.");
         m.charges--;
@@ -1713,7 +1746,7 @@ final class TowerDefense {
     }
 
     void step() {
-        if (state != Engine.State.PLAYING) return;
+        if (state != Engine.State.PLAYING || paused) return;
         tick++;
         boolean starting = tick == spawnAt;
         for (Member m : members.values()) if (active(m)) {
@@ -2978,6 +3011,7 @@ final class TowerDefense {
     record AccountResult(long userId, int waves, double damage, double gold, int catches) {}
     record MatchStats(int id, String name, int team, double damageDealt, double goldEarned, int catches, int fishingChances) {}
     record Snapshot(String type, String game, String code, int host, Engine.State state, int epoch, boolean training,
+                    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean paused,
                     int wave, int waveSize, int spawnAt, int waveEndsAt, boolean bossWave, double fishGold, Enemy enemy,
                     @JsonInclude(JsonInclude.Include.NON_NULL) DefenseMutation mutation,
                     @JsonInclude(JsonInclude.Include.NON_NULL) DefenseMutation nextMutation,
@@ -3085,7 +3119,7 @@ final class TowerDefense {
         if (spawnAt == 0 && currentWave != null) enemyTypes.put(typeKey(wave, 0), currentWave.enemy());
         for (int i = 1; i <= additional; i++)
             enemyTypes.put(typeKey(spawnAt == 0 ? wave : wave + 1, i), currentWave.groups().get(i).enemy());
-        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, wave, waveSize, spawnAt, waveEndsAt,
+        return new Snapshot("room", "TOWER_DEFENSE", code, host, state, epoch, training, paused, wave, waveSize, spawnAt, waveEndsAt,
                 currentWave != null && currentWave.boss(), DefenseFishing.reward(wave),
                 currentWave == null ? null : currentWave.enemy(), mutation, nextMutation, additional, enemyTypes, content.rules(),
                 members.values().stream().map(m -> new Player(m.id, m.name, m.online, m.team, m.gold,
